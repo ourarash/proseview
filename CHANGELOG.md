@@ -82,6 +82,12 @@ section here becomes the release notes on GitHub.
   start.
 - Folders left open in the file browser stay open after deleting or renaming a
   file there.
+- Beat Map moment cards and active-sentence highlights now maintain clear
+  contrast on light themes.
+- Switching between agent tabs in the hosted static demo updates the panel
+  immediately instead of lagging behind an async check.
+- Fresh books started with `proseview new` open directly onto their starter
+  scene with clearer first-run guidance.
 
 ## 0.5.1 — 2026-11-19
 

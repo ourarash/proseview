@@ -4425,7 +4425,15 @@ def serve(
     _write_runtime_file(root, port, session_token)
 
     if open_browser:
-        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+        open_url = url
+        starter = root / "manuscript" / "ch01" / "01-first-scene.md"
+        try:
+            from .books import FIRST_SCENE
+            if starter.is_file() and starter.read_text(encoding="utf-8") == FIRST_SCENE:
+                open_url = f"{url}/#/scene/ch01%2F01-first-scene.md"
+        except OSError:
+            pass
+        threading.Timer(0.5, lambda: webbrowser.open(open_url)).start()
 
     # Windows has no SIGINT for another process; Ctrl-Break is what a caller
     # can actually deliver. Route it into the same unwind so the runtime file

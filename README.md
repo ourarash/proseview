@@ -3,21 +3,20 @@
 **A writing studio for novels in plain Markdown.**
 
 [![CI](https://github.com/ourarash/proseview/actions/workflows/ci.yml/badge.svg)](https://github.com/ourarash/proseview/actions/workflows/ci.yml)
-![status](https://img.shields.io/badge/status-alpha-orange)
+[![PyPI](https://img.shields.io/pypi/v/proseview)](https://pypi.org/project/proseview/)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
 [Website](https://ourarash.github.io/proseview/) ·
 [Try a sample book](https://ourarash.github.io/proseview/demo/#/scene/ch01%2F01-down-the-rabbit-hole.md) ·
-[Start a book in your browser](https://ourarash.github.io/proseview/write/) ·
 [Quick start](#quick-start)
 
 Proseview is a local web app that turns a folder of Markdown scenes into a writing studio in your browser. You read, edit, revise, and publish in clean book typography while your files stay plain `.md` on disk—compatible with Obsidian, VS Code, Vim, and Git. Everything runs locally on your machine with no account, database, or telemetry; AI is optional and stays off until you ask.
 
 ![The Proseview dashboard with the file sidebar open on chapter one's scenes: a Progress card with the words against the goal, today's words, words a day, the writing streak, words per chapter and days to finish, above the scene list](https://raw.githubusercontent.com/ourarash/proseview/main/docs/images/dashboard.png)
 
-> **Try it first:** Browse [*Alice's Adventures in Wonderland*](https://ourarash.github.io/proseview/demo/#/scene/ch01%2F01-down-the-rabbit-hole.md) in the live demo, or [start a book in your browser](https://ourarash.github.io/proseview/write/) with nothing to install and download it later.
+> **Try it first:** Browse [*Alice's Adventures in Wonderland*](https://ourarash.github.io/proseview/demo/#/scene/ch01%2F01-down-the-rabbit-hole.md) in the live demo—edit scenes in place, toggle all 13 local prose checks, and explore storylines with nothing to install.
 
 ## Quick start
 
@@ -33,7 +32,7 @@ curl -LsSf https://ourarash.github.io/proseview/install.sh | sh
 irm https://raw.githubusercontent.com/ourarash/proseview/main/site/install.ps1 | iex
 ```
 
-No Python setup or admin password needed (installs via [uv](https://docs.astral.sh/uv/), asks for your book folder, and adds a **Proseview** launcher). Already use Python 3.11+? Install with `pipx install proseview` (use `pipx install "proseview[claude]"` if you want the optional Claude agent tab). Run the installer again to update.
+No Python setup or admin password needed (installs via [uv](https://docs.astral.sh/uv/), asks for your book folder, and adds a **Proseview** launcher). Already use Python 3.11+? Install with `pipx install proseview` (use `pipx install "proseview[claude]"` if you want the optional Claude agent tab). Run the installer again to update, or uninstall anytime with `uv tool uninstall proseview` (your book folder is never touched).
 
 ```bash
 proseview                     # Open your last book (or the book in the current folder)
@@ -173,9 +172,9 @@ In Chrome or Edge, click the install icon in the address bar to open `http://loc
 - [What the numbers mean](docs/analytics.md)
 - [Exporting: EPUB, PDF and Word](docs/export.md)
 
-## Status & Development
+## Development
 
-Proseview is alpha (see [plans/roadmap.md](plans/roadmap.md)). Known gap: the `$` skill picker on the Claude tab lists only Codex's skills.
+Proseview is actively developed (see [plans/roadmap.md](plans/roadmap.md)). Known gap: the `$` skill picker on the Claude tab lists only Codex's skills.
 
 ```bash
 pip install -e ".[dev]"

@@ -153,7 +153,7 @@
             --border: #414649;
             --border-strong: #596064;
             --shadow-card: 0 10px 30px hsla(200, 6%, 4%, 0.5);
-            --shadow-dock: -12px 0 36px rgba(0, 0, 0, 0.78), -3px 0 12px rgba(0, 0, 0, 0.55), inset 1px 0 0 rgba(255, 255, 255, 0.04);
+            --shadow-dock: -10px 0 32px rgba(240, 232, 213, 0.07);
             --button-hover: #323739;
             --button-active: #633736;
             --chart-grid: rgba(148, 163, 184, 0.18);

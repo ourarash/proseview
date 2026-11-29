@@ -38,6 +38,7 @@
             --border: #e2e8f0;
             --border-strong: #cbd5e1;
             --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.1);
+            --shadow-dock: -10px 0 32px rgba(15, 23, 42, 0.16);
             --button-hover: #eff6ff;
             --button-active: #dbeafe;
             --chart-grid: rgba(148, 163, 184, 0.28);
@@ -134,6 +135,7 @@
             --border: #233149;
             --border-strong: #334155;
             --shadow-card: 0 10px 30px rgba(2, 6, 23, 0.45);
+            --shadow-dock: -12px 0 36px rgba(0, 0, 0, 0.78), -3px 0 12px rgba(0, 0, 0, 0.55), inset 1px 0 0 rgba(255, 255, 255, 0.04);
             --button-hover: #172554;
             --button-active: #1e3a8a;
             --chart-grid: rgba(148, 163, 184, 0.18);
@@ -230,6 +232,7 @@
             --border: rgba(255, 255, 255, 0.08);
             --border-strong: rgba(255, 255, 255, 0.14);
             --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.4);
+            --shadow-dock: -12px 0 36px rgba(0, 0, 0, 0.78), -3px 0 12px rgba(0, 0, 0, 0.55), inset 1px 0 0 rgba(255, 255, 255, 0.04);
             --button-hover: #2a3a32;
             --button-active: #1a3028;
             --chart-grid: rgba(200, 210, 220, 0.1);
@@ -327,6 +330,7 @@
             --border: rgba(185, 181, 184, 0.1);
             --border-strong: rgba(185, 181, 184, 0.2);
             --shadow-card: 0 2px 10px rgba(23, 16, 21, 0.18);
+            --shadow-dock: -12px 0 36px rgba(0, 0, 0, 0.78), -3px 0 12px rgba(0, 0, 0, 0.55), inset 1px 0 0 rgba(255, 255, 255, 0.04);
             --button-hover: #4a3f5e;
             --button-active: #5d283c;
             --chart-grid: rgba(121, 115, 121, 0.24);
@@ -5138,7 +5142,7 @@
             color: var(--text-main);
             background: var(--surface-card);
             border-left: 1px solid var(--border);
-            box-shadow: -10px 0 32px rgba(15, 23, 42, 0.16);
+            box-shadow: var(--shadow-dock);
         }
 
         .discuss-panel[hidden] {

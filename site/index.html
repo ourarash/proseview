@@ -5,10 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Proseview · A free writing studio for novels</title>
 <meta name="description" content="The page you read is the page you write on. Proseview is a free, open-source writing studio for novels in plain Markdown: clean book typography, 13 local prose checks, storylines, optional AI agents, and EPUB, print-ready PDF, and Word export.">
+<meta property="og:type" content="website">
 <meta property="og:title" content="Proseview · A free writing studio for novels">
 <meta property="og:description" content="The page you read is the page you write on. A free, open-source writing studio for novels in plain Markdown.">
 <meta property="og:url" content="https://ourarash.github.io/proseview/">
 <meta property="og:image" content="https://ourarash.github.io/proseview/images/write-a-scene-light.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Proseview · A free writing studio for novels">
+<meta name="twitter:description" content="The page you read is the page you write on. A free, open-source writing studio for novels in plain Markdown.">
+<meta name="twitter:image" content="https://ourarash.github.io/proseview/images/write-a-scene-light.png">
 <link rel="stylesheet" href="landing.css">
 <script>try{if(localStorage.getItem('proseview-site-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%23cb4c48%22/%3E%3Cpath d=%22M5.5 14.2c3.4-1.1 6.8-.6 10 1.6v10.4c-3.2-2.1-6.6-2.6-10-1.6z%22 fill=%22%23fff%22/%3E%3Cpath d=%22M26.5 14.2c-3.4-1.1-6.8-.6-10 1.6v10.4c3.2-2.1 6.6-2.6 10-1.6z%22 fill=%22%23fff%22 fill-opacity=%22.86%22/%3E%3Cpath d=%22M14.5 9.2c1.3-1.5 2.9-1.6 4.3-.2 1.4-1.9 3.4-2.4 5.4-1.4%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%221.7%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -50,14 +55,14 @@
     <div class="hero-cli-tabs" role="tablist" aria-label="Install method">
       <button type="button" role="tab" aria-selected="true" data-hero-cmd="curl -LsSf https://ourarash.github.io/proseview/install.sh | sh" data-hero-os="mac">Mac / Linux</button>
       <button type="button" role="tab" aria-selected="false" data-hero-cmd="irm https://raw.githubusercontent.com/ourarash/proseview/main/site/install.ps1 | iex" data-hero-os="win">Windows</button>
-      <button type="button" role="tab" aria-selected="false" data-hero-cmd='pipx install "proseview[claude]"' data-hero-os="pipx">pipx</button>
+      <button type="button" role="tab" aria-selected="false" data-hero-cmd="pipx install proseview" data-hero-os="pipx">pipx</button>
     </div>
     <div class="install hero-install">
       <code id="heroInstallCmd">curl -LsSf https://ourarash.github.io/proseview/install.sh | sh</code>
       <button type="button" data-copy="heroInstallCmd">Copy</button>
     </div>
   </div>
-  <p class="fine">macOS, Windows &amp; Linux · works with Obsidian, Git &amp; VS Code · or <a href="write/">start a book in your browser →</a></p>
+  <p class="fine">macOS, Windows &amp; Linux · works with Obsidian, Git &amp; VS Code</p>
   <div class="hero-stage">
     <figure class="shot hero-shot">
       <img src="images/write-a-scene-light.png" data-light-src="images/write-a-scene-light.png" data-dark-src="images/write-a-scene.png" width="2560" height="1520" alt="A scene of Alice's Adventures in Wonderland open in Proseview's editor, with the manuscript's chapter folders and scene files in the sidebar">
@@ -166,7 +171,7 @@
       <p class="prose">Press <kbd>E</kbd> to write in the same typography you read in, edit story bibles and YAML notes in place, and search the entire manuscript with <kbd>Cmd/Ctrl+K</kbd> across six themes and seven fonts.</p>
     </div>
     <figure class="shot">
-      <img src="images/search-palette-light.png" data-light-src="images/search-palette-light.png" data-dark-src="images/search-palette-dark.png" loading="lazy" alt="Cmd/Ctrl+K instant search palette open over the typeset scene, showing grouped file, story-bible, and scene matches for Queen">
+      <img src="images/search-palette-light.png" data-light-src="images/search-palette-light.png" data-dark-src="images/search-palette-dark.png" width="2400" height="1560" loading="lazy" alt="Cmd/Ctrl+K instant search palette open over the typeset scene, showing grouped file, story-bible, and scene matches for Queen">
     </figure>
   </div>
 </section>
@@ -242,11 +247,11 @@
     <p class="prose">Spot repeated words, passive voice, and sluggish sentences as you revise, completely offline and with no AI required. Toggle any check in the Analysis panel to highlight it right inside your scene.</p>
     <ul class="notes">
       <li><strong>13 built-in checks:</strong> repetition, nearby echoes, filter verbs (<em>felt, saw, heard</em>), passive voice, crutch words, dialogue tags, POV slips, and more.</li>
-      <li><strong>Scene &amp; book insights:</strong> sentence-length rhythm, vocabulary variety (MATTR &amp; MTLD), and a chapter-by-chapter character chart.</li>
+      <li><strong>Scene &amp; book insights:</strong> sentence-length rhythm, vocabulary variety, and a chapter-by-chapter character chart.</li>
     </ul>
   </div>
   <figure class="shot">
-    <img src="images/highlights-final-light.png" data-light-src="images/highlights-final-light.png" data-dark-src="images/highlights-final-dark.png" loading="lazy" alt="Analysis panel open beside the opening scene of Alice's Adventures in Wonderland with Sensory, Filter Verbs, Repeats, and Passive Voice switched on and underlined in the prose">
+    <img src="images/highlights-final-light.png" data-light-src="images/highlights-final-light.png" data-dark-src="images/highlights-final-dark.png" width="2400" height="1462" loading="lazy" alt="Analysis panel open beside the opening scene of Alice's Adventures in Wonderland with Sensory, Filter Verbs, Repeats, and Passive Voice switched on and underlined in the prose">
   </figure>
 </section>
 
@@ -315,7 +320,7 @@
     </div>
     <div class="hero-stage bm-stage" id="beatMapStage" data-view="strip">
       <figure class="shot hero-shot">
-        <img id="beatMapImg" src="images/beat-map-strip-light.png" data-strip-light="images/beat-map-strip-light.png" data-strip-dark="images/beat-map-strip-dark.png" data-sidebar-light="images/beat-map-light.png" data-sidebar-dark="images/beat-map.png" loading="lazy" alt="Beat Map horizontal tension strip above the opening scene of Alice's Adventures in Wonderland, highlighting the White Rabbit moment directly in the prose">
+        <img id="beatMapImg" src="images/beat-map-strip-light.png" data-strip-light="images/beat-map-strip-light.png" data-strip-dark="images/beat-map-strip-dark.png" data-sidebar-light="images/beat-map-light.png" data-sidebar-dark="images/beat-map.png" width="2400" height="1196" loading="lazy" alt="Beat Map horizontal tension strip above the opening scene of Alice's Adventures in Wonderland, highlighting the White Rabbit moment directly in the prose">
       </figure>
 
       <!-- Top Strip annotations (2400x1196 -> 780x389 inside 1200x389) -->
@@ -446,7 +451,7 @@
       </div>
       <div class="illus-media">
         <figure class="shot illus-menu">
-          <img src="images/scene-image-menu-light.png" data-light-src="images/scene-image-menu-light.png" data-dark-src="images/scene-image-menu-dark.png" loading="lazy" alt="Scene Image style picker showing six visual styles: Ink & Watercolor, Woodcut & Engraving, 35mm Film Still, Charcoal & Pencil, Oil Painting, and Minimalist Gouache">
+          <img src="images/scene-image-menu-light.png" data-light-src="images/scene-image-menu-light.png" data-dark-src="images/scene-image-menu-dark.png" width="752" height="1094" loading="lazy" alt="Scene Image style picker showing six visual styles: Ink & Watercolor, Woodcut & Engraving, 35mm Film Still, Charcoal & Pencil, Oil Painting, and Minimalist Gouache">
         </figure>
         <figure class="shot">
           <video autoplay loop muted playsinline preload="metadata" width="1280" height="760" data-theme-video="demo-illustration" aria-label="Choosing the Woodcut and Engraving style, Codex drawing Alice at the rabbit-hole, and Insert into scene placing the picture above the chapter's opening">
@@ -470,7 +475,7 @@
     </ul>
   </div>
   <figure class="shot">
-    <img src="images/export-preview-light.png" data-light-src="images/export-preview-light.png" data-dark-src="images/export-preview.png" loading="lazy" alt="The Export dialog previewing the facing pages of a paperback interior">
+    <img src="images/export-preview-light.png" data-light-src="images/export-preview-light.png" data-dark-src="images/export-preview.png" width="1956" height="1451" loading="lazy" alt="The Export dialog previewing the facing pages of a paperback interior">
   </figure>
 </section>
 
@@ -535,7 +540,7 @@
     </table>
   </div>
   <p class="compare-swipe" aria-hidden="true">Swipe table to compare all tools →</p>
-  <p class="compare-note">Checked against each product's own website in November 2026. Prices in US dollars. Proseview works offline once installed; the browser writer needs a connection to open, and remote phone mode connects to your computer over Tailscale.</p>
+  <p class="compare-note">Checked against each product's own website in November 2026. Prices in US dollars. Proseview works offline once installed; remote phone mode connects to your computer over Tailscale.</p>
 </section>
 
 <section class="ways" id="get-started">
@@ -572,7 +577,7 @@
       <a class="button" href="https://github.com/ourarash/proseview#quick-start">Read the quick start</a>
     </article>
   </div>
-  <p class="ways-note">Just trying it? <a href="write/">Start a book in your browser →</a></p>
+  <p class="ways-note">Just exploring? <a href="demo/#/scene/ch01%2F01-down-the-rabbit-hole.md">Try the Alice sample book →</a></p>
 </section>
 
 <section class="faq" id="faq">
@@ -584,7 +589,7 @@
   </details>
   <details>
     <summary>Where is my book stored?</summary>
-    <p>On your computer, as plain Markdown files in your own folder. If you start a book in the browser, it is kept in that browser's storage on your device, and clearing the site's data deletes it, so use <em>Download it</em> to keep a copy. Proseview has no server that receives your book. To back it up, keep the folder in Git and push it to a private repository, on GitHub or anywhere else.</p>
+    <p>On your computer, as plain Markdown files in your own folder. Proseview has no server that receives your book. To back it up, keep the folder in Git and push it to a private repository, on GitHub or anywhere else.</p>
   </details>
   <details>
     <summary>Do I need Obsidian?</summary>
@@ -600,11 +605,7 @@
   </details>
   <details>
     <summary>Can I try it without installing?</summary>
-    <p>Yes. The <a href="demo/#/scene/ch01%2F01-down-the-rabbit-hole.md">sample book</a> shows the dashboard for <em>Alice's Adventures in Wonderland</em>, and you can <a href="write/">start a book in your browser</a> with nothing to install. A book started there stays in that browser until you download it.</p>
-  </details>
-  <details>
-    <summary>Can I move a book from the browser to my computer?</summary>
-    <p>Yes. <em>Download it</em> gives you the book as a zip of its folder. Unzip it and run <code>proseview open path/to/folder</code>.</p>
+    <p>Yes. Open the <a href="demo/#/scene/ch01%2F01-down-the-rabbit-hole.md">sample book</a> (<em>Alice's Adventures in Wonderland</em>) in your browser. You can edit scenes in place, toggle all 13 local prose checks, explore storylines, and switch themes and fonts with nothing to install.</p>
   </details>
 </section>
 
@@ -680,6 +681,13 @@ document.querySelectorAll('[data-copy]').forEach(function (button) {
     var attr = 'data-' + beatView + '-' + (dark ? 'dark' : 'light');
     var want = beatImg.getAttribute(attr);
     if (want && beatImg.getAttribute('src') !== want) beatImg.setAttribute('src', want);
+    if (beatView === 'sidebar') {
+      beatImg.setAttribute('width', '2560');
+      beatImg.setAttribute('height', '1520');
+    } else {
+      beatImg.setAttribute('width', '2400');
+      beatImg.setAttribute('height', '1196');
+    }
   }
   function applyTheme(theme) {
     var dark = theme === 'dark';

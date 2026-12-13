@@ -16971,7 +16971,7 @@
         }
 
         .scene-view-btn.is-active {
-            background: var(--bg-card);
+            background: var(--bg-card, var(--surface-card));
             color: var(--text-primary, var(--text-main));
             box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
         }
@@ -17064,6 +17064,80 @@
         .scene-overview-card-beat.is-missing dd {
             color: var(--text-muted);
             font-style: italic;
+        }
+
+        .scene-overview-card-summary {
+            margin: 0;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        /* A story field on a card: reads as text, edits on click. */
+        .scene-card-field {
+            display: block;
+            width: 100%;
+            margin: -2px -4px;
+            padding: 2px 4px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            background: none;
+            color: var(--text-main);
+            font: inherit;
+            line-height: inherit;
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+
+        button.scene-card-field {
+            cursor: text;
+        }
+
+        button.scene-card-field:hover {
+            border-color: var(--border);
+            background: var(--surface-muted);
+        }
+
+        button.scene-card-field:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 0;
+        }
+
+        .scene-card-field.is-empty {
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        button.scene-card-field.is-empty {
+            opacity: .7;
+        }
+
+        .scene-overview-card:hover button.scene-card-field.is-empty,
+        button.scene-card-field.is-empty:focus-visible {
+            opacity: 1;
+        }
+
+        .scene-card-field-input {
+            display: block;
+            width: calc(100% + 8px);
+            margin: -3px -4px;
+            padding: 2px 4px;
+            border: 1px solid var(--primary);
+            border-radius: 4px;
+            background: var(--surface-field);
+            color: var(--text-main);
+            font: inherit;
+            line-height: inherit;
+            resize: none;
+            overflow: hidden;
+        }
+
+        .scene-card-field-input:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent);
+        }
+
+        .scene-card-field-input.is-saving {
+            opacity: .6;
         }
 
         .scene-overview-card-foot {

@@ -276,115 +276,307 @@
             });
         }
 
+        // ── Overview scene cards ─────────────────────────────────────────
+        // One card per scene: its summary, POV/place/time, and Goal /
+        // Conflict / Outcome, all read from the scene's frontmatter. The
+        // summary and the three beats can be edited on the card: click one,
+        // type, and Enter (or clicking away) saves it to the scene file's
+        // frontmatter; Esc puts it back.
+        var CARD_STORY_FIELDS = [['goal', 'Goal'], ['conflict', 'Conflict'], ['outcome', 'Outcome']];
+        var CARD_BEAT_TIPS = {
+            goal: 'From goal: in this scene’s YAML frontmatter — what the POV character wants at the start of the scene.',
+            conflict: 'From conflict: in this scene’s YAML frontmatter — what obstacle or friction stands in their way.',
+            outcome: 'From outcome: in this scene’s YAML frontmatter — how the scene turns out (for example, yes-but or no-and).'
+        };
+
+        function _cardFm(m) {
+            return (m && m.fm && typeof m.fm === 'object' && !Array.isArray(m.fm)) ? m.fm : {};
+        }
+
+        function _cardText(value) {
+            if (value == null) return '';
+            if (Array.isArray(value)) return value.map(function(v) { return String(v); }).join(', ');
+            if (typeof value === 'object') return '';
+            return _unquoteYamlScalar(String(value).trim());
+        }
+
+        // The page's frontmatter reader keeps a quoted YAML string's quotes
+        // (a value with ": " in it has to be quoted); show the text inside.
+        function _unquoteYamlScalar(s) {
+            // A folded or literal block (summary: >) reads as its text.
+            s = s.replace(/^[>|][+-]?\s+/, '');
+            if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') {
+                try { return JSON.parse(s); } catch (e) { return s.slice(1, -1); }
+            }
+            if (s.length >= 2 && s[0] === "'" && s[s.length - 1] === "'") {
+                return s.slice(1, -1).replace(/''/g, "'");
+            }
+            return s;
+        }
+
+        function _cardsEditable() {
+            return !(window.PROSEVIEW_STATIC && !window.PROSEVIEW_STATIC_EDITS);
+        }
+
+        // Save one story field of scene p. The card may hold an old copy of
+        // the scene (the dashboard does not refetch scenes as files change),
+        // so the scene is read again first: the field is saved only if it
+        // still says what the card showed, and never over a change made
+        // elsewhere to that same field.
+        function saveSceneStoryField(p, field, shownValue, newValue) {
+            if (typeof _pmEditMode !== 'undefined' && _pmEditMode && typeof curIdx === 'number' && paths[curIdx] === p) {
+                if (typeof sidebarShowToast === 'function') {
+                    sidebarShowToast('Save or cancel your open edits in this scene first.', true);
+                }
+                return Promise.resolve(false);
+            }
+            if (!meta[p] || !meta[p].abs_path) return Promise.resolve(false);
+            return fetch('/scene-data?path=' + encodeURIComponent(p), { cache: 'no-store' }).then(function(r) {
+                return r.ok ? r.json() : null;
+            }).catch(function() { return null; }).then(function(data) {
+                var fresh = data && data.meta && data.meta[p];
+                if (fresh) {
+                    meta[p] = fresh;
+                    if (data.contents && typeof data.contents[p] === 'string') contents[p] = data.contents[p];
+                }
+                var m = meta[p];
+                if (_cardText(_cardFm(m)[field]) !== shownValue) {
+                    throw new Error('its ' + field + ' changed in the file since; the card now shows it');
+                }
+                var value = _cardFm(m)[field];
+                if (value != null && typeof value === 'object') {
+                    throw new Error('its ' + field + ' is a list or a block; edit it in the scene');
+                }
+                var nextFm = updateYamlScalarField(m.frontmatter_text, field, newValue);
+                return fetch('/save-scene', {
+                    method: 'POST',
+                    headers: pvHeaders(),
+                    body: JSON.stringify({ abs_path: m.abs_path, content: null, open_mtime: m.mtime, frontmatter: nextFm })
+                }).then(function(r) {
+                    if (r.status === 409) throw new Error('the scene changed on disk while saving; try again');
+                    return r.json();
+                }).then(function(res) {
+                    if (!res || !res.ok) throw new Error((res && res.error) || 'the save failed');
+                    m.frontmatter_text = nextFm.trim() ? nextFm.trim() : null;
+                    if (res.mtime) m.mtime = res.mtime;
+                    if (res.revision) m.revision = res.revision;
+                    m.fm = Object.assign({}, _cardFm(m));
+                    if (newValue) m.fm[field] = newValue;
+                    else delete m.fm[field];
+                    return true;
+                });
+            }).catch(function(err) {
+                if (typeof sidebarShowToast === 'function') {
+                    sidebarShowToast('Not saved: ' + ((err && err.message) || 'unknown error') + '.', true);
+                }
+                return false;
+            });
+        }
+        window.saveSceneStoryField = saveSceneStoryField;
+
+        function _rerenderOverviewCard(p, focusField) {
+            var grid = document.getElementById('sceneCardsGrid');
+            if (!grid) return;
+            var old = Array.prototype.find.call(grid.children, function(c) { return c.dataset.scenePath === p; });
+            if (!old) return;
+            var card = _buildOverviewSceneCard(p);
+            old.replaceWith(card);
+            if (focusField) {
+                var target = card.querySelector('[data-field="' + focusField + '"]');
+                if (target) target.focus({ preventScroll: true });
+            }
+            applyIssueFilter();
+        }
+
+        function _startCardFieldEdit(control, p, field, label, original) {
+            var input = document.createElement('textarea');
+            input.className = 'scene-card-field-input';
+            input.rows = 1;
+            input.value = original;
+            input.dataset.field = field;
+            input.setAttribute('aria-label', label + ' of ' + ((meta[p] && meta[p].title) || p));
+            input.placeholder = control.dataset.placeholder || '';
+            control.replaceWith(input);
+            function fit() {
+                input.style.height = 'auto';
+                input.style.height = input.scrollHeight + 'px';
+            }
+            fit();
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+            var done = false;
+            function finish(save, keepFocus) {
+                if (done) return;
+                done = true;
+                // Frontmatter fields are one line each.
+                var value = input.value.replace(/\s*\n\s*/g, ' ').trim();
+                var refocus = keepFocus ? field : '';
+                if (!save || value === original) {
+                    _rerenderOverviewCard(p, refocus);
+                    return;
+                }
+                input.readOnly = true;
+                input.classList.add('is-saving');
+                saveSceneStoryField(p, field, original, value).then(function() {
+                    _rerenderOverviewCard(p, refocus);
+                });
+            }
+            input.addEventListener('input', fit);
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                    e.preventDefault();
+                    finish(true, true);
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    finish(false, true);
+                }
+            });
+            input.addEventListener('blur', function() { finish(true, false); });
+        }
+
+        // The text of one editable field: a button that turns into a text box.
+        function _cardFieldControl(p, field, label, value, placeholder) {
+            var text = _cardText(value);
+            var editable = _cardsEditable() && !(value != null && typeof value === 'object');
+            var el = document.createElement(editable ? 'button' : 'span');
+            el.className = 'scene-card-field' + (text ? '' : ' is-empty');
+            el.dataset.field = field;
+            el.textContent = text || (editable ? placeholder : 'Not set in frontmatter');
+            if (editable) {
+                el.type = 'button';
+                el.dataset.placeholder = placeholder;
+                el.title = 'Edit the ' + label.toLowerCase() + ' (saved in this scene’s frontmatter)';
+                el.addEventListener('click', function() { _startCardFieldEdit(el, p, field, label, text); });
+            }
+            return el;
+        }
+
+        function _buildOverviewSceneCard(p) {
+            const m = meta[p] || {};
+            const fm = _cardFm(m);
+            const words = typeof m.words === 'number' ? m.words : 0;
+            const todos = (m.todos ? m.todos.length : 0) + (m.fm_todos ? m.fm_todos.length : 0);
+            const notes = m.notes ? m.notes.length : 0;
+            const status = _cardText(fm.status);
+            const missingBeats = (!_cardText(fm.goal) || !_cardText(fm.conflict)) ? '1' : '0';
+            const card = document.createElement('article');
+            card.className = 'scene-overview-card' + (words < 200 ? ' is-stub' : '');
+            card.dataset.scenePath = p;
+            card.dataset.dlg = String(m.dlg_pct || 0);
+            card.dataset.sent = String(m.avg_sent || 0);
+            card.dataset.rep = String(m.rep_pct || 0);
+            // The same slug as the scene table's rows, so the status filter matches both.
+            const statusSlug = status ? status.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'unknown';
+            card.dataset.status = statusSlug;
+            card.dataset.todos = String(todos);
+            card.dataset.notes = String(notes);
+            card.dataset.words = String(words);
+            card.dataset.missingBeats = missingBeats;
+            const lbl = m.label ? String(m.label).trim() : '';
+            const colorExpr = (lbl && typeof labelColorCssExpr === 'function') ? labelColorCssExpr(m.label_slot) : '';
+            card.dataset.label = lbl;
+            if (lbl && colorExpr) {
+                card.dataset.labelColor = '1';
+                card.style.setProperty('--label-color', colorExpr);
+            }
+
+            const head = document.createElement('div');
+            head.className = 'scene-overview-card-head';
+            const link = document.createElement('a');
+            link.href = 'javascript:void(0)';
+            link.className = 'scene-overview-card-title scene-table-link';
+            link.dataset.scenePath = p;
+            link.textContent = m.title || p;
+            link.onclick = function() { openSceneModal(p); };
+            const wordsBadge = document.createElement('span');
+            wordsBadge.className = 'scene-overview-card-words' + (words < 200 ? ' is-stub' : '');
+            wordsBadge.textContent = words.toLocaleString() + 'w' + (words < 200 ? ' · stub (< 200w)' : '');
+            wordsBadge.dataset.tip = words < 200
+                ? 'Short draft / stub: this scene has fewer than 200 words of prose and still needs drafting.'
+                : 'Prose words in this scene (excluding YAML frontmatter and HTML comments).';
+            head.append(link, wordsBadge);
+            card.appendChild(head);
+
+            const sub = document.createElement('div');
+            sub.className = 'scene-overview-card-sub';
+            const metaParts = [m.chapter || ''];
+            const pov = _cardText(fm.pov);
+            const where = _cardText(fm.where) || _cardText(fm.location);
+            const when = _cardText(fm.when);
+            if (pov) metaParts.push('POV: ' + pov);
+            if (where) metaParts.push(where);
+            if (when) metaParts.push(when);
+            sub.textContent = metaParts.filter(Boolean).join(' · ');
+            card.appendChild(sub);
+
+            const summary = document.createElement('p');
+            summary.className = 'scene-overview-card-summary';
+            summary.appendChild(_cardFieldControl(p, 'summary', 'Summary', fm.summary, 'Add a one-line summary'));
+            card.appendChild(summary);
+
+            const beats = document.createElement('dl');
+            beats.className = 'scene-overview-card-beats';
+            CARD_STORY_FIELDS.forEach(function(pair) {
+                const field = pair[0];
+                const label = pair[1];
+                const row = document.createElement('div');
+                row.className = 'scene-overview-card-beat' + (!_cardText(fm[field]) ? ' is-missing' : '');
+                const dt = document.createElement('dt');
+                dt.textContent = label;
+                dt.dataset.tip = CARD_BEAT_TIPS[field] || '';
+                const dd = document.createElement('dd');
+                dd.appendChild(_cardFieldControl(p, field, label, fm[field], 'Add ' + label.toLowerCase()));
+                row.append(dt, dd);
+                beats.appendChild(row);
+            });
+            card.appendChild(beats);
+
+            const foot = document.createElement('div');
+            foot.className = 'scene-overview-card-foot';
+            if (lbl && colorExpr) {
+                const lp = document.createElement('span');
+                lp.className = 'badge label-pill';
+                lp.style.setProperty('--label-color', colorExpr);
+                const dot = document.createElement('span');
+                dot.className = 'label-pill-dot';
+                lp.append(dot, document.createTextNode(lbl));
+                foot.appendChild(lp);
+            }
+            // As in the scene table: almost every scene is a draft, so only
+            // a status that differs from it gets a tag.
+            if (status && ['draft', 'drafted'].indexOf(statusSlug) === -1) {
+                const st = document.createElement('span');
+                st.className = 'badge status-badge status-' + statusSlug;
+                st.textContent = status;
+                foot.appendChild(st);
+            }
+            if (todos > 0) {
+                const tb = document.createElement('span');
+                tb.className = 'badge todo-badge';
+                tb.title = todos + ' TODO(s)';
+                tb.textContent = todos + ' todo';
+                foot.appendChild(tb);
+            }
+            if (notes > 0) {
+                const nb = document.createElement('span');
+                nb.className = 'badge note-badge';
+                nb.title = notes + ' note(s)';
+                nb.textContent = notes + ' note';
+                foot.appendChild(nb);
+            }
+            if (foot.childNodes.length) card.appendChild(foot);
+            return card;
+        }
+
         window.renderOverviewSceneCards = function() {
             const grid = document.getElementById('sceneCardsGrid');
             if (!grid) return;
+            // A field being typed in keeps its card until it is saved.
+            if (grid.querySelector('.scene-card-field-input')) return;
             grid.replaceChildren();
             if (typeof paths === 'undefined' || typeof meta === 'undefined') return;
-            paths.forEach(function(p) {
-                const m = meta[p] || {};
-                const words = typeof m.words === 'number' ? m.words : 0;
-                const todos = (m.todos ? m.todos.length : 0) + (m.fm_todos ? m.fm_todos.length : 0);
-                const notes = m.notes ? m.notes.length : 0;
-                const missingBeats = (!m.goal || !m.conflict) ? '1' : '0';
-                const card = document.createElement('article');
-                card.className = 'scene-overview-card' + (words < 200 ? ' is-stub' : '');
-                card.dataset.scenePath = p;
-                card.dataset.dlg = String(m.dlg_pct || 0);
-                card.dataset.sent = String(m.avg_sent || 0);
-                card.dataset.rep = String(m.rep_pct || 0);
-                card.dataset.status = String(m.status || 'none');
-                card.dataset.todos = String(todos);
-                card.dataset.notes = String(notes);
-                card.dataset.words = String(words);
-                card.dataset.missingBeats = missingBeats;
-                const lbl = m.label ? String(m.label).trim() : '';
-                const colorExpr = (lbl && typeof labelColorCssExpr === 'function') ? labelColorCssExpr(m.label_slot) : '';
-                card.dataset.label = lbl;
-                if (lbl && colorExpr) {
-                    card.dataset.labelColor = '1';
-                    card.style.setProperty('--label-color', colorExpr);
-                }
-
-                const head = document.createElement('div');
-                head.className = 'scene-overview-card-head';
-                const link = document.createElement('a');
-                link.href = 'javascript:void(0)';
-                link.className = 'scene-overview-card-title scene-table-link';
-                link.dataset.scenePath = p;
-                link.textContent = m.title || p;
-                link.onclick = function() { openSceneModal(p); };
-                const wordsBadge = document.createElement('span');
-                wordsBadge.className = 'scene-overview-card-words' + (words < 200 ? ' is-stub' : '');
-                wordsBadge.textContent = words.toLocaleString() + 'w' + (words < 200 ? ' · stub (< 200w)' : '');
-                const wordsTip = words < 200
-                    ? 'Short draft / stub: this scene has fewer than 200 words of prose and still needs drafting.'
-                    : 'Prose words in this scene (excluding YAML frontmatter and HTML comments).';
-                wordsBadge.dataset.tip = wordsTip;
-                head.append(link, wordsBadge);
-                card.appendChild(head);
-
-                const sub = document.createElement('div');
-                sub.className = 'scene-overview-card-sub';
-                const metaParts = [m.chapter || ''];
-                if (m.pov) metaParts.push('POV: ' + m.pov);
-                if (m.where) metaParts.push(m.where);
-                if (m.when) metaParts.push(m.when);
-                sub.textContent = metaParts.filter(Boolean).join(' · ');
-                card.appendChild(sub);
-
-                const beatTips = {
-                    Goal: 'From goal: in this scene\u2019s YAML frontmatter \u2014 what the POV character wants at the start of the scene.',
-                    Conflict: 'From conflict: in this scene\u2019s YAML frontmatter \u2014 what obstacle or friction stands in their way.',
-                    Outcome: 'From outcome: in this scene\u2019s YAML frontmatter \u2014 how the scene turns out (for example, yes-but or no-and).'
-                };
-                const beats = document.createElement('dl');
-                beats.className = 'scene-overview-card-beats';
-                [['Goal', m.goal], ['Conflict', m.conflict], ['Outcome', m.outcome]].forEach(function(pair) {
-                    const row = document.createElement('div');
-                    row.className = 'scene-overview-card-beat' + (!pair[1] ? ' is-missing' : '');
-                    const dt = document.createElement('dt');
-                    dt.textContent = pair[0];
-                    dt.dataset.tip = beatTips[pair[0]] || '';
-                    const dd = document.createElement('dd');
-                    dd.textContent = pair[1] || 'Not set in frontmatter';
-                    row.append(dt, dd);
-                    beats.appendChild(row);
-                });
-                card.appendChild(beats);
-
-                const foot = document.createElement('div');
-                foot.className = 'scene-overview-card-foot';
-                if (lbl && colorExpr) {
-                    const lp = document.createElement('span');
-                    lp.className = 'badge label-pill';
-                    lp.style.setProperty('--label-color', colorExpr);
-                    const dot = document.createElement('span');
-                    dot.className = 'label-pill-dot';
-                    lp.append(dot, document.createTextNode(lbl));
-                    foot.appendChild(lp);
-                }
-                if (m.status) {
-                    const st = document.createElement('span');
-                    st.className = 'scene-status status-' + m.status;
-                    st.textContent = m.status;
-                    foot.appendChild(st);
-                }
-                if (todos > 0) {
-                    const tb = document.createElement('span');
-                    tb.className = 'todo-badge';
-                    tb.textContent = '📝 ' + todos + ' TODO' + (todos > 1 ? 's' : '');
-                    foot.appendChild(tb);
-                }
-                if (notes > 0) {
-                    const nb = document.createElement('span');
-                    nb.className = 'note-badge';
-                    nb.textContent = '💬 ' + notes;
-                    foot.appendChild(nb);
-                }
-                if (foot.childNodes.length) card.appendChild(foot);
-                grid.appendChild(card);
-            });
+            paths.forEach(function(p) { grid.appendChild(_buildOverviewSceneCard(p)); });
             applyIssueFilter();
         };
 
@@ -394,9 +586,8 @@
             const tableBtn = document.getElementById('sceneViewTableBtn');
             const cardsBtn = document.getElementById('sceneViewCardsBtn');
             const showCards = mode === 'cards';
-            if (showCards && grid && !grid.childNodes.length) {
-                window.renderOverviewSceneCards();
-            }
+            // Drawn each time they are shown, from the scenes as they are now.
+            if (showCards && grid) window.renderOverviewSceneCards();
             if (table) table.hidden = showCards;
             if (grid) grid.hidden = !showCards;
             if (tableBtn) {

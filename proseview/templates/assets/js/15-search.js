@@ -412,6 +412,10 @@
             if (hidden > 0) {
                 html += '<div class="search-more">+' + hidden + ' more hits hidden</div>';
             }
+            if (typeof bookReplaceAvailable === 'function' && bookReplaceAvailable()) {
+                html += '<button type="button" class="search-replace-link" data-replace-query="'
+                    + _searchEscHtml(query) + '">Replace “' + _searchEscHtml(query) + '” across the book…</button>';
+            }
 
             panel.innerHTML = html;
             panel.hidden = false;
@@ -776,6 +780,11 @@
 
             // Click on a result row activates it.
             panel.addEventListener('click', function(e) {
+                const replaceLink = e.target.closest('.search-replace-link');
+                if (replaceLink) {
+                    if (typeof openBookReplace === 'function') openBookReplace(replaceLink.dataset.replaceQuery || '');
+                    return;
+                }
                 const row = e.target.closest('.search-row');
                 if (!row) return;
                 const idx = parseInt(row.dataset.idx, 10);

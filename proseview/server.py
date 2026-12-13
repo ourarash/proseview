@@ -1878,6 +1878,34 @@ class _Handler(BaseHTTPRequestHandler):
         except OSError as exc:
             self._send_json({"ok": False, "error": f"Could not save: {exc}"}, 500)
 
+    def _handle_book_replace(self, path: str) -> None:
+        """Find and replace across the book: preview, apply, or undo (see replace.py)."""
+        from . import replace as book_replace
+
+        try:
+            body = self._read_json_limited()
+            root = Path(self.repo_root)
+            if path == "/api/replace/undo":
+                result = book_replace.undo(root, str(body.get("undo_id") or ""))
+                touched = list(result["restored"])
+            else:
+                cfg = Config.load(root)
+                opts = book_replace.ReplaceOptions.from_body(body)
+                if path == "/api/replace/preview":
+                    self._send_json(book_replace.preview(root, cfg, opts))
+                    return
+                result = book_replace.apply(root, cfg, opts, body.get("selections"))
+                touched = [entry["path"] for entry in result["changed"]]
+            if touched:
+                self.invalidate("content", tuple(touched))
+            self._send_json(result)
+        except PermissionError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 403)
+        except (ContextError, ValueError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+        except OSError as exc:
+            self._send_json({"ok": False, "error": f"Could not replace: {exc}"}, 500)
+
     @staticmethod
     def _is_loopback_authority(value: str) -> bool:
         try:
@@ -3186,6 +3214,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/files/save":
             self._handle_note_save()
+            return
+        if path in {"/api/replace/preview", "/api/replace/apply", "/api/replace/undo"}:
+            self._handle_book_replace(path)
             return
         if path == "/api/files/reveal":
             self._handle_file_reveal()

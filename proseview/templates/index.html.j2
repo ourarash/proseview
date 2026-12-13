@@ -849,6 +849,30 @@
     </dialog>
 
     <dialog id="searchPalette" class="search-palette" aria-labelledby="searchPaletteTitle"></dialog>
+    <dialog id="bookReplaceDialog" class="ledger-dialog book-replace-dialog" aria-labelledby="bookReplaceTitle">
+        <div class="ledger-head">
+            <h2 id="bookReplaceTitle">Find and replace</h2>
+            <button type="button" class="ledger-close" onclick="closeBookReplace()" aria-label="Close">&times;</button>
+        </div>
+        <div class="replace-fields">
+            <label for="replaceFind"><span>Find</span><input id="replaceFind" type="text" autocomplete="off" spellcheck="false"></label>
+            <label for="replaceWith"><span>Replace with</span><input id="replaceWith" type="text" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="replace-options">
+            <label><input id="replaceMatchCase" type="checkbox" checked> Match case</label>
+            <label><input id="replaceWholeWord" type="checkbox" checked> Whole word</label>
+            <label title="Will &rarr; Bill, WILL &rarr; BILL, will &rarr; bill"><input id="replacePreserveCase" type="checkbox"> Keep each match&rsquo;s capitals</label>
+            <label title="The fields between the --- lines at the top of a file, such as title or pov"><input id="replaceFrontmatter" type="checkbox"> Include frontmatter</label>
+            <label class="replace-scope" for="replaceScope"><span class="sr-only">Where</span><select id="replaceScope" class="issue-filter"><option value="scenes">Scenes</option><option value="all">Scenes and notes</option></select></label>
+        </div>
+        <div id="replaceResults" class="replace-results" hidden></div>
+        <div class="replace-foot">
+            <p id="replaceStatus" class="replace-status" role="status" aria-live="polite"></p>
+            <button type="button" id="replaceUndoBtn" class="replace-undo-btn" hidden>Undo</button>
+            <button type="button" id="replaceApplyBtn" class="replace-apply-btn" disabled title="Replace the ticked matches (&#8984;&#8629; / Ctrl+Enter)">Replace</button>
+        </div>
+        <p class="ledger-note">Each changed file is backed up first, so its History tab can restore it. Links and image paths are never changed.</p>
+    </dialog>
 
 
         <div id="sceneModal" class="modal" role="main" aria-labelledby="modalTitle"><div class="modal-content"><header class="modal-header" data-toolbar-mode="auto" data-toolbar-hidden="false"><div class="modal-header-inner">
@@ -873,6 +897,7 @@
                 <div id="modalHeaderExtras" class="scene-toolbar-menu-wrap"><button id="sceneMoreBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleSceneToolbarMenu('sceneMoreMenu', this)" aria-label="More scene actions" aria-haspopup="dialog" aria-controls="sceneMoreMenu" aria-expanded="false" title="More scene actions (export, refresh, focus mode, settings)">&#8230;</button><div id="sceneMoreMenu" class="scene-toolbar-popover scene-more-menu" role="dialog" aria-label="More scene actions" hidden>
                     <button id="modalRefreshBtn" type="button" class="scene-toolbar-menu-action" onclick="closeSceneToolbarMenus();refreshContent()"><span aria-hidden="true">&#8635;</span> Refresh from disk</button>
                     <a id="modalEditorBtn" class="scene-toolbar-menu-action" target="_blank" title="Open in {{ editor_label }}"><span aria-hidden="true">&#8599;</span> Open in {{ editor_label }}</a>
+                    <button id="modalFindReplaceBtn" type="button" class="scene-toolbar-menu-action" onclick="closeSceneToolbarMenus();openBookReplace(String(window.getSelection ? window.getSelection() : ''))" aria-keyshortcuts="Meta+Shift+H Control+Shift+H" title="Find and replace across the book (&#8984;&#8679;H / Ctrl+Shift+H)"><span aria-hidden="true">&#8644;</span> Find and replace&hellip;</button>
                     <button id="modalReadBookBtn" type="button" class="scene-toolbar-menu-action" onclick="closeSceneToolbarMenus();openBookView(paths[curIdx], {layout: 'text'})" title="Read on from this scene through the rest of the book"><span aria-hidden="true">&#9776;</span> Read the book from here</button>
                     <button id="modalPrintLayoutBtn" type="button" class="scene-toolbar-menu-action" onclick="closeSceneToolbarMenus();openBookView(paths[curIdx], {layout: 'print'})" title="See the book as Export prints it, at this scene's chapter"><span aria-hidden="true">&#9113;</span> Print layout</button>
                     <button id="modalExportSceneBtn" type="button" class="scene-toolbar-menu-action" onclick="closeSceneToolbarMenus();openExportForCurrentScene('scene')" aria-keyshortcuts="X" title="Export this scene (X)"><span aria-hidden="true">&#8615;</span> Export this scene…</button>

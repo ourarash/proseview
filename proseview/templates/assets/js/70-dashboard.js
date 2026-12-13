@@ -43,7 +43,11 @@
               cfg.options.scales.x.title && cfg.options.scales.x.title.text || 'X';
             var yAxisName = cfg.options && cfg.options.scales && cfg.options.scales.y &&
               cfg.options.scales.y.title && cfg.options.scales.y.title.text || 'Y';
-            (scatter ? ['Point', 'Series', xAxisName, yAxisName] : ['Category', 'Series', 'Value']).forEach(function(label) {
+            var isLexScatter = id === 'lexicalScatterChart';
+            var headers = isLexScatter
+              ? ['Scene', xAxisName, yAxisName, 'Most repeated']
+              : (scatter ? ['Point', 'Series', xAxisName, yAxisName] : ['Category', 'Series', 'Value']);
+            headers.forEach(function(label) {
               var th = document.createElement('th');
               th.scope = 'col';
               th.textContent = label;
@@ -53,8 +57,38 @@
             table.appendChild(head);
             var body = document.createElement('tbody');
             datasets.forEach(function(ds, datasetIndex) {
-              (ds.data || []).forEach(function(value, index) {
+              var rowsData = (ds.data || []).slice();
+              if (isLexScatter) {
+                rowsData.sort(function(a, b) {
+                  return ((a.y || 0) / 100 + (a.x || 0)) - ((b.y || 0) / 100 + (b.x || 0));
+                });
+              }
+              rowsData.forEach(function(value, index) {
                 var row = document.createElement('tr');
+                if (isLexScatter && value && typeof value === 'object') {
+                  var nameTh = document.createElement('th');
+                  nameTh.scope = 'row';
+                  if (value.label) {
+                    var linkBtn = document.createElement('button');
+                    linkBtn.type = 'button';
+                    linkBtn.className = 'chart-data-scene-btn';
+                    linkBtn.textContent = value.title || value.label;
+                    linkBtn.title = value.label;
+                    linkBtn.addEventListener('click', function() { openSceneModal(value.label); });
+                    nameTh.appendChild(linkBtn);
+                  } else {
+                    nameTh.textContent = value.title || 'Scene ' + (index + 1);
+                  }
+                  var tdX = document.createElement('td');
+                  tdX.textContent = typeof value.x === 'number' ? (value.x * 100).toFixed(1) + '%' : '—';
+                  var tdY = document.createElement('td');
+                  tdY.textContent = typeof value.y === 'number' ? Math.round(value.y) + ' words' : '—';
+                  var tdRep = document.createElement('td');
+                  tdRep.textContent = value.rep || '—';
+                  row.append(nameTh, tdX, tdY, tdRep);
+                  body.appendChild(row);
+                  return;
+                }
                 var cells;
                 if (scatter && value && typeof value === 'object') {
                   cells = [value.label || labels[index] || 'Point ' + (index + 1), ds.label || 'Value', value.x, value.y];
@@ -124,48 +158,569 @@
 
 
 
-          // Built on demand by the Analysis tab -- see 19-analysis.js. Kept in
-          // this closure so it still has makeChart and the theme helpers.
-          window.buildAnalysisCharts = function(data) {
-            if (chartRefs.lexicalScatterChart) { chartRefs.lexicalScatterChart.destroy(); }
-            if (chartRefs.presenceChart) { chartRefs.presenceChart.destroy(); }
-            if (chartRefs.locationChart) { chartRefs.locationChart.destroy(); }
-            if (chartRefs.coOccurChart) { chartRefs.coOccurChart.destroy(); }
+            const _lexicalScatterState = {
+              data: null,
+              labels: 'outliers',
+              color: 'health',
+              chapter: 'all',
+              showMedian: true,
+              selectedPath: '',
+            };
 
-            // On a phone the legend goes below the plot, and takes height from it.
-            var phone = window.innerWidth < 640;
-            chartRefs.presenceChart = makeChart('presenceChart', phone ? 460 : 250, {
-                type: 'line', data: presenceChartData,
-                options: { scales: { x: { title: { display: true, text: 'Chapter' } }, y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Scenes' } } }, plugins: { legend: { position: phone ? 'bottom' : 'right', labels: { boxWidth: 10, font: { size: 9 } } } } }
-            });
+            function _computeLexicalBounds(points, bands) {
+              const mattrFloor = (bands && bands.mattr && bands.mattr[0]) || 0.66;
+              const mtldFloor = (bands && bands.mtld && bands.mtld[0]) || 60;
+              if (!points || !points.length) {
+                return { xMin: 0.65, xMax: 0.85, yMin: 50, yMax: 180 };
+              }
+              let minX = mattrFloor;
+              let maxX = (bands && bands.mattr && bands.mattr[1]) || 0.72;
+              let minY = mtldFloor;
+              let maxY = (bands && bands.mtld && bands.mtld[1]) || 85;
+              points.forEach(function(p) {
+                if (typeof p.x === 'number') {
+                  if (p.x < minX) minX = p.x;
+                  if (p.x > maxX) maxX = p.x;
+                }
+                if (typeof p.y === 'number') {
+                  if (p.y < minY) minY = p.y;
+                  if (p.y > maxY) maxY = p.y;
+                }
+              });
+              const xMin = Math.max(0.4, Math.floor((minX - 0.015) * 100) / 100);
+              const xMax = Math.min(1.0, Math.ceil((maxX + 0.015) * 100) / 100);
+              const yMin = Math.max(10, Math.floor((minY - 8) / 10) * 10);
+              const yMax = Math.ceil((maxY + 12) / 10) * 10;
+              return {
+                xMin: xMin,
+                xMax: xMax > xMin ? xMax : xMin + 0.1,
+                yMin: yMin,
+                yMax: yMax > yMin ? yMax : yMin + 40,
+              };
+            }
 
-            chartRefs.locationChart = makeChart('locationChart', 250, {
-                type: 'bar', data: locationChartData,
-                options: { indexAxis: 'y', plugins: { legend: { display: false } } }
-            });
+            var lexicalLabelsPlugin = {
+              id: 'lexicalLabels',
+              afterDatasetsDraw: function(chart) {
+                var dataObj = chart.config && chart.config.data;
+                var mode = dataObj && dataObj._lexLabelsMode;
+                var ctx = chart.ctx;
+                var area = chart.chartArea;
+                if (!area) return;
+                ctx.save();
+                ctx.font = '600 10px Inter, system-ui, sans-serif';
+                ctx.fillStyle = dataObj._lexLabelColor || '#94a3b8';
+                ctx.globalAlpha = 0.65;
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText('\u2199 Repeats more', area.left + 6, area.bottom - 5);
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'top';
+                ctx.fillText('Richer variety \u2197', area.right - 6, area.top + 6);
+                ctx.restore();
+                if (!mode || mode === 'none') return;
+                var meta = chart.getDatasetMeta(0);
+                var pts = (dataObj.datasets && dataObj.datasets[0] && dataObj.datasets[0].data) || [];
+                if (!meta || !Array.isArray(meta.data) || !pts.length) return;
+                var outlierSet = dataObj._lexOutlierSet || {};
+                var selectedPath = dataObj._lexSelectedPath || '';
+                ctx.save();
+                ctx.font = '600 10.5px Inter, system-ui, sans-serif';
+                ctx.fillStyle = dataObj._lexLabelColor || '#94a3b8';
+                ctx.textBaseline = 'middle';
+                meta.data.forEach(function(el, i) {
+                  var p = pts[i];
+                  if (!p) return;
+                  var show = mode === 'all' || (mode === 'outliers' && (outlierSet[p.label] || p.label === selectedPath));
+                  if (!show) return;
+                  var props = el.getProps(['x', 'y'], true);
+                  var label = p.title || p.label || '';
+                  if (!label) return;
+                  var alignRight = props.x > area.right - 95;
+                  ctx.textAlign = alignRight ? 'right' : 'left';
+                  ctx.fillText(label, props.x + (alignRight ? -9 : 9), props.y);
+                });
+                ctx.restore();
+              }
+            };
 
-            chartRefs.coOccurChart = makeChart('coOccurChart', 250, {
-                type: 'bar', data: coOccurChartData,
-                options: { indexAxis: 'y', scales: { x: { ticks: { precision: 0 } } }, plugins: { legend: { display: false } } }
-            });
+            function _buildLexicalScatterConfig(points, bands, lex, opts) {
+              const expanded = !!(opts && opts.expanded);
+              const bounds = _computeLexicalBounds(points, bands);
+              const mattrMed = Number(lex && lex.mattrMedian) || 0;
+              const mtldMed = Number(lex && lex.mtldMedian) || 0;
+              const chapters = [];
+              const chIndex = {};
+              points.forEach(function(p) {
+                if (p && p.chapter && chIndex[p.chapter] === undefined) {
+                  chIndex[p.chapter] = chapters.length;
+                  chapters.push(p.chapter);
+                }
+              });
+              const sorted = points.slice().sort(function(a, b) {
+                return ((a.y || 0) / 100 + (a.x || 0)) - ((b.y || 0) / 100 + (b.x || 0));
+              });
+              const outlierSet = {};
+              sorted.slice(0, 4).forEach(function(p) { if (p.label) outlierSet[p.label] = true; });
+              sorted.slice(-2).forEach(function(p) { if (p.label) outlierSet[p.label] = true; });
 
-            const NO_CAST = 'No characters yet. Add a <code>characters:</code> list to '
-                + '<code>.proseview.yaml</code>, or put one Markdown file per character in '
-                + '<code>story-bible/characters/</code>. A character file\u2019s '
-                + '<code>name:</code> is matched against each scene\u2019s <code>characters:</code> '
-                + 'list, or its prose, so multi-word names work.';
-            noteIfEmpty('presenceChart', presenceChartData, NO_CAST);
-            noteIfEmpty('coOccurChart', coOccurChartData, NO_CAST);
-            noteIfEmpty('locationChart', locationChartData,
-                'No settings yet. Add <code>where:</code> to a scene\u2019s frontmatter, or '
-                + 'group scenes into folders by location.');
+              const mattrFloor = (bands && bands.mattr && bands.mattr[0]) || 0.66;
+              const mtldFloor = (bands && bands.mtld && bands.mtld[0]) || 60;
+              const annotations = {
+                target: {
+                  type: 'box',
+                  display: false,
+                  xMin: mattrFloor,
+                  xMax: bounds.xMax,
+                  yMin: mtldFloor,
+                  yMax: bounds.yMax,
+                  borderWidth: 0,
+                }
+              };
+              if (bounds.xMin < mattrFloor) {
+                annotations.belowLeft = {
+                  type: 'box',
+                  xMin: bounds.xMin,
+                  xMax: mattrFloor,
+                  yMin: bounds.yMin,
+                  yMax: bounds.yMax,
+                  borderWidth: 0,
+                };
+              }
+              if (bounds.yMin < mtldFloor) {
+                annotations.belowBottom = {
+                  type: 'box',
+                  xMin: Math.max(bounds.xMin, mattrFloor),
+                  xMax: bounds.xMax,
+                  yMin: bounds.yMin,
+                  yMax: mtldFloor,
+                  borderWidth: 0,
+                };
+              }
+              if (bounds.xMin < mattrFloor && bounds.yMax > mtldFloor) {
+                annotations.floorX = {
+                  type: 'line',
+                  xMin: mattrFloor,
+                  xMax: mattrFloor,
+                  yMin: Math.max(bounds.yMin, mtldFloor),
+                  yMax: bounds.yMax,
+                  borderWidth: 1,
+                };
+              }
+              if (bounds.yMin < mtldFloor && bounds.xMax > mattrFloor) {
+                annotations.floorY = {
+                  type: 'line',
+                  xMin: Math.max(bounds.xMin, mattrFloor),
+                  xMax: bounds.xMax,
+                  yMin: mtldFloor,
+                  yMax: mtldFloor,
+                  borderWidth: 1,
+                };
+              }
+              const showMedian = expanded ? _lexicalScatterState.showMedian : true;
+              if (showMedian && mattrMed > 0) {
+                annotations.medianX = {
+                  type: 'line',
+                  xMin: mattrMed,
+                  xMax: mattrMed,
+                  yMin: bounds.yMin,
+                  yMax: bounds.yMax,
+                  borderWidth: 1,
+                  borderDash: [4, 4],
+                };
+              }
+              if (showMedian && mtldMed > 0) {
+                annotations.medianY = {
+                  type: 'line',
+                  xMin: bounds.xMin,
+                  xMax: bounds.xMax,
+                  yMin: mtldMed,
+                  yMax: mtldMed,
+                  borderWidth: 1,
+                  borderDash: [4, 4],
+                };
+              }
 
-            chartRefs.lexicalScatterChart = makeChart('lexicalScatterChart', 350, {
-              type: 'scatter', data: { datasets: data.scatterChart.datasets },
-              options: { scales: { x: { min:0.65, max:0.85, title: { display: true, text: 'Nearby words (MATTR)' } }, y: { min:50, max:180, title: { display: true, text: 'Across a scene (MTLD)' } } },
-              plugins: { legend: { display: false }, annotation: { annotations: { target: { type: 'box', xMin: data.scatterChart.bands.mattr[0], xMax: 0.85, yMin: data.scatterChart.bands.mtld[0], yMax: 180, borderWidth: 1 } } } } }
-            });
-          };
+              return {
+                type: 'scatter',
+                data: {
+                  _lexColorMode: expanded ? _lexicalScatterState.color : 'health',
+                  _lexLabelsMode: expanded ? _lexicalScatterState.labels : 'none',
+                  _lexChapterIndex: chIndex,
+                  _lexMattrMedian: mattrMed,
+                  _lexMtldMedian: mtldMed,
+                  _lexOutlierSet: outlierSet,
+                  _lexSelectedPath: expanded ? _lexicalScatterState.selectedPath : '',
+                  datasets: [{
+                    data: points,
+                    pointRadius: expanded ? 5.5 : 4.2,
+                    pointHoverRadius: expanded ? 7.5 : 6.2,
+                  }],
+                },
+                plugins: [lexicalLabelsPlugin],
+                options: {
+                  scales: {
+                    x: {
+                      min: bounds.xMin,
+                      max: bounds.xMax,
+                      ticks: {
+                        callback: function(v) { return Math.round(v * 100) + '%'; }
+                      },
+                      title: { display: true, text: 'Nearby words (MATTR)' }
+                    },
+                    y: {
+                      min: bounds.yMin,
+                      max: bounds.yMax,
+                      title: { display: true, text: 'Across a scene (MTLD)' }
+                    }
+                  },
+                  onHover: function(evt, elements) {
+                    var target = evt && evt.native && evt.native.target;
+                    if (!target) return;
+                    if (elements && elements.length) target.style.cursor = 'pointer';
+                    else target.style.cursor = expanded ? 'default' : 'zoom-in';
+                  },
+                  onClick: function(evt, elements) {
+                    if (elements && elements.length) {
+                      var idx = elements[0].index;
+                      var pt = points[idx];
+                      if (pt && pt.label) {
+                        if (expanded) {
+                          _lexicalScatterState.selectedPath = pt.label;
+                          _renderLexicalExpandedChart();
+                        } else {
+                          openSceneModal(pt.label);
+                        }
+                      }
+                      return;
+                    }
+                    if (!expanded) openLexicalScatterModal();
+                  },
+                  plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                      callbacks: {
+                        title: function(items) {
+                          var raw = items && items[0] && items[0].raw;
+                          return raw ? (raw.title || raw.label || 'Scene') : 'Scene';
+                        },
+                        label: function(ctx) {
+                          var raw = ctx.raw || {};
+                          var lines = [];
+                          if (raw.label) lines.push(raw.label + (raw.words ? ' · ' + raw.words.toLocaleString() + ' words' : ''));
+                          if (typeof raw.x === 'number') lines.push('Nearby words: ' + (raw.x * 100).toFixed(1) + '%');
+                          if (typeof raw.y === 'number') lines.push('Across scene: ' + Math.round(raw.y) + ' words');
+                          if (raw.rep) lines.push('Most repeated: ' + raw.rep);
+                          lines.push(expanded ? 'Click dot to inspect' : 'Click dot to open scene');
+                          return lines;
+                        }
+                      }
+                    },
+                    annotation: { annotations: annotations }
+                  }
+                }
+              };
+            }
+
+            function _renderLexicalLegend(container, mode, chapters) {
+              if (!container) return;
+              container.replaceChildren();
+              container.hidden = false;
+              const palette = getThemePalette();
+              const addDot = function(color, text) {
+                const item = document.createElement('span');
+                item.className = 'variety-legend-item';
+                const dot = document.createElement('span');
+                dot.className = 'variety-legend-dot';
+                dot.style.background = color;
+                item.append(dot, text);
+                container.appendChild(item);
+              };
+              if (mode === 'chapter') {
+                const chColors = [
+                  cssVar('--story-c0') || palette.primary,
+                  cssVar('--story-c1') || palette.warning,
+                  cssVar('--story-c2') || palette.success,
+                  cssVar('--story-c3') || palette.secondary,
+                  cssVar('--story-c4') || palette.pink,
+                  cssVar('--story-c5') || palette.cyan,
+                  cssVar('--story-c6') || palette.danger,
+                  cssVar('--story-c7') || palette.neutral,
+                ];
+                chapters.forEach(function(ch, i) {
+                  addDot(chColors[i % chColors.length], ch);
+                });
+              } else {
+                addDot(palette.primary, 'Healthy variety');
+                addDot(palette.warning, 'Flatter than your median');
+                addDot(palette.danger, 'Repeats words (below usual)');
+              }
+              const medItem = document.createElement('span');
+              medItem.className = 'variety-legend-item';
+              const dash = document.createElement('span');
+              dash.className = 'variety-legend-dash';
+              medItem.append(dash, 'Your book’s median');
+              const zoneItem = document.createElement('span');
+              zoneItem.className = 'variety-legend-item';
+              const zoneSwatch = document.createElement('span');
+              zoneSwatch.className = 'variety-legend-zone';
+              zoneItem.append(zoneSwatch, 'Below usual floor');
+              container.append(medItem, zoneItem);
+            }
+
+            function _renderLexicalExpandedModal() {
+              const payload = _lexicalScatterState.data;
+              if (!payload || !payload.scatterChart) return;
+              const allPts = (payload.scatterChart.datasets && payload.scatterChart.datasets[0] && payload.scatterChart.datasets[0].data) || [];
+              const bands = payload.scatterChart.bands || { mattr: [0.66, 0.72], mtld: [60, 85] };
+              const lex = payload.lexical || {};
+
+              const chapters = [];
+              allPts.forEach(function(p) {
+                if (p && p.chapter && chapters.indexOf(p.chapter) === -1) chapters.push(p.chapter);
+              });
+              const chSel = document.getElementById('lexicalModalChapter');
+              if (chSel) {
+                const prev = _lexicalScatterState.chapter;
+                chSel.replaceChildren();
+                const allOpt = document.createElement('option');
+                allOpt.value = 'all';
+                allOpt.textContent = 'All chapters';
+                chSel.appendChild(allOpt);
+                chapters.forEach(function(c) {
+                  const opt = document.createElement('option');
+                  opt.value = c;
+                  opt.textContent = c;
+                  chSel.appendChild(opt);
+                });
+                chSel.value = chapters.indexOf(prev) >= 0 ? prev : 'all';
+                _lexicalScatterState.chapter = chSel.value;
+              }
+
+              const sub = document.getElementById('lexicalModalSubtitle');
+              if (sub) {
+                sub.textContent = allPts.length + ' scenes · Usual for ' + (lex.genreLabel || 'your range') + ': ' +
+                  Math.round(bands.mattr[0] * 100) + '–' + Math.round(bands.mattr[1] * 100) + '% nearby, ' +
+                  bands.mtld[0] + '–' + bands.mtld[1] + ' words across scene';
+              }
+
+              document.querySelectorAll('[data-lex-labels]').forEach(function(btn) {
+                const active = btn.dataset.lexLabels === _lexicalScatterState.labels;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+              });
+              document.querySelectorAll('[data-lex-color]').forEach(function(btn) {
+                const active = btn.dataset.lexColor === _lexicalScatterState.color;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+              });
+              const medChk = document.getElementById('lexicalModalShowMedian');
+              if (medChk) medChk.checked = _lexicalScatterState.showMedian;
+
+              _renderLexicalExpandedChart();
+              _renderLexicalLegend(document.getElementById('lexicalModalLegend'), _lexicalScatterState.color, chapters);
+            }
+
+            function _renderLexicalExpandedChart() {
+              const payload = _lexicalScatterState.data;
+              if (!payload || !payload.scatterChart) return;
+              const allPts = (payload.scatterChart.datasets && payload.scatterChart.datasets[0] && payload.scatterChart.datasets[0].data) || [];
+              const bands = payload.scatterChart.bands || { mattr: [0.66, 0.72], mtld: [60, 85] };
+              const lex = payload.lexical || {};
+              const pts = _lexicalScatterState.chapter === 'all'
+                ? allPts
+                : allPts.filter(function(p) { return p.chapter === _lexicalScatterState.chapter; });
+
+              if (chartRefs.lexicalScatterExpandedChart) {
+                chartRefs.lexicalScatterExpandedChart.destroy();
+              }
+              const cfg = _buildLexicalScatterConfig(pts, bands, lex, { expanded: true });
+              chartRefs.lexicalScatterExpandedChart = makeChart('lexicalScatterExpandedChart', 440, cfg);
+              _renderLexicalModalInspector(pts, lex);
+            }
+
+            function _renderLexicalModalInspector(pts, lex) {
+              const panel = document.getElementById('lexicalModalInspector');
+              if (!panel) return;
+              panel.replaceChildren();
+              if (!pts.length) return;
+              const sorted = pts.slice().sort(function(a, b) {
+                return ((a.y || 0) / 100 + (a.x || 0)) - ((b.y || 0) / 100 + (b.x || 0));
+              });
+              let selected = pts.find(function(p) { return p.label === _lexicalScatterState.selectedPath; }) || sorted[0];
+              _lexicalScatterState.selectedPath = selected.label;
+
+              const card = document.createElement('div');
+              card.className = 'chart-inspector-card';
+              const kicker = document.createElement('div');
+              kicker.className = 'chart-inspector-kicker';
+              kicker.textContent = 'Selected scene';
+              const title = document.createElement('h3');
+              title.className = 'chart-inspector-title';
+              title.textContent = selected.title || selected.label;
+              const path = document.createElement('div');
+              path.className = 'chart-inspector-path';
+              path.textContent = selected.label + (selected.words ? ' · ' + selected.words.toLocaleString() + ' words' : '');
+
+              const stats = document.createElement('div');
+              stats.className = 'chart-inspector-stats';
+              const makeBox = function(lbl, val, sub) {
+                const box = document.createElement('div');
+                box.className = 'chart-inspector-stat';
+                const l = document.createElement('div'); l.className = 'chart-inspector-stat-label'; l.textContent = lbl;
+                const v = document.createElement('div'); v.className = 'chart-inspector-stat-val'; v.textContent = val;
+                const s = document.createElement('div'); s.className = 'chart-inspector-stat-sub'; s.textContent = sub;
+                box.append(l, v, s);
+                return box;
+              };
+              stats.append(
+                makeBox('Nearby words', typeof selected.x === 'number' ? (selected.x * 100).toFixed(1) + '%' : '—', 'median ' + (lex.mattrMedianText || '—')),
+                makeBox('Across scene', typeof selected.y === 'number' ? Math.round(selected.y) + ' w' : '—', 'median ' + (lex.mtldMedianText || '—'))
+              );
+              card.append(kicker, title, path, stats);
+
+              const reps = Array.isArray(selected.topReps) && selected.topReps.length ? selected.topReps : (selected.rep ? [selected.rep] : []);
+              if (reps.length) {
+                const repLine = document.createElement('div');
+                repLine.style.cssText = 'font-size:11px;color:var(--text-muted);margin-bottom:10px;';
+                repLine.append('Top repeated: ');
+                const strong = document.createElement('strong');
+                strong.style.color = 'var(--text-main)';
+                strong.textContent = reps.join(', ');
+                repLine.appendChild(strong);
+                card.appendChild(repLine);
+              }
+
+              const openBtn = document.createElement('button');
+              openBtn.type = 'button';
+              openBtn.className = 'chart-inspector-open-btn';
+              openBtn.textContent = 'Open scene →';
+              openBtn.addEventListener('click', function() {
+                closeLexicalScatterModal();
+                openSceneModal(selected.label);
+              });
+              card.appendChild(openBtn);
+              panel.appendChild(card);
+
+              const listLabel = document.createElement('div');
+              listLabel.className = 'chart-inspector-kicker';
+              listLabel.textContent = 'Lowest variety first';
+              panel.appendChild(listLabel);
+
+              const list = document.createElement('div');
+              list.className = 'chart-inspector-list';
+              sorted.slice(0, 12).forEach(function(sc) {
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'chart-inspector-row' + (sc.label === selected.label ? ' is-active' : '');
+                const rowTitle = document.createElement('span');
+                rowTitle.className = 'chart-inspector-row-title';
+                rowTitle.textContent = sc.title || sc.label;
+                const rowVals = document.createElement('span');
+                rowVals.className = 'chart-inspector-row-vals';
+                rowVals.textContent = (sc.x * 100).toFixed(0) + '% · ' + Math.round(sc.y) + 'w';
+                row.append(rowTitle, rowVals);
+                row.addEventListener('click', function() {
+                  _lexicalScatterState.selectedPath = sc.label;
+                  _renderLexicalExpandedChart();
+                });
+                list.appendChild(row);
+              });
+              panel.appendChild(list);
+
+              const guide = document.createElement('div');
+              guide.className = 'chart-inspector-card chart-inspector-guide';
+              const guideKicker = document.createElement('div');
+              guideKicker.className = 'chart-inspector-kicker';
+              guideKicker.textContent = 'How to read this';
+              const p1 = document.createElement('p');
+              p1.textContent = 'Bottom-left scenes repeat words both close together and across the scene—start there if prose feels flat.';
+              const p2 = document.createElement('p');
+              p2.textContent = 'Dashed lines mark your book’s median; the faint amber zone marks the genre minimum in Settings.';
+              guide.append(guideKicker, p1, p2);
+              panel.appendChild(guide);
+            }
+
+            window.openLexicalScatterModal = function() {
+              const dlg = document.getElementById('lexicalScatterModal');
+              if (!dlg || !_lexicalScatterState.data) return;
+              if (!dlg.open) dlg.showModal();
+              requestAnimationFrame(function() { _renderLexicalExpandedModal(); });
+            };
+            window.closeLexicalScatterModal = function() {
+              const dlg = document.getElementById('lexicalScatterModal');
+              if (dlg && dlg.open) dlg.close();
+            };
+            window.setLexicalModalLabels = function(mode) {
+              _lexicalScatterState.labels = mode;
+              _renderLexicalExpandedModal();
+            };
+            window.setLexicalModalColor = function(mode) {
+              _lexicalScatterState.color = mode;
+              _renderLexicalExpandedModal();
+            };
+            window.setLexicalModalChapter = function(ch) {
+              _lexicalScatterState.chapter = ch || 'all';
+              _renderLexicalExpandedModal();
+            };
+            window.setLexicalModalMedian = function(show) {
+              _lexicalScatterState.showMedian = !!show;
+              _renderLexicalExpandedChart();
+            };
+
+            const lexDlg = document.getElementById('lexicalScatterModal');
+            if (lexDlg && !lexDlg.dataset.boundBackdrop) {
+              lexDlg.dataset.boundBackdrop = '1';
+              lexDlg.addEventListener('click', function(e) {
+                if (e.target === lexDlg) closeLexicalScatterModal();
+              });
+            }
+
+            // Built on demand by the Analysis tab -- see 19-analysis.js. Kept in
+            // this closure so it still has makeChart and the theme helpers.
+            window.buildAnalysisCharts = function(data) {
+              if (chartRefs.lexicalScatterChart) { chartRefs.lexicalScatterChart.destroy(); }
+              if (chartRefs.presenceChart) { chartRefs.presenceChart.destroy(); }
+              if (chartRefs.locationChart) { chartRefs.locationChart.destroy(); }
+              if (chartRefs.coOccurChart) { chartRefs.coOccurChart.destroy(); }
+
+              // On a phone the legend goes below the plot, and takes height from it.
+              var phone = window.innerWidth < 640;
+              chartRefs.presenceChart = makeChart('presenceChart', phone ? 460 : 250, {
+                  type: 'line', data: presenceChartData,
+                  options: { scales: { x: { title: { display: true, text: 'Chapter' } }, y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Scenes' } } }, plugins: { legend: { position: phone ? 'bottom' : 'right', labels: { boxWidth: 10, font: { size: 9 } } } } }
+              });
+
+              chartRefs.locationChart = makeChart('locationChart', 250, {
+                  type: 'bar', data: locationChartData,
+                  options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+              });
+
+              chartRefs.coOccurChart = makeChart('coOccurChart', 250, {
+                  type: 'bar', data: coOccurChartData,
+                  options: { indexAxis: 'y', scales: { x: { ticks: { precision: 0 } } }, plugins: { legend: { display: false } } }
+              });
+
+              const NO_CAST = 'No characters yet. Add a <code>characters:</code> list to '
+                  + '<code>.proseview.yaml</code>, or put one Markdown file per character in '
+                  + '<code>story-bible/characters/</code>. A character file\u2019s '
+                  + '<code>name:</code> is matched against each scene\u2019s <code>characters:</code> '
+                  + 'list, or its prose, so multi-word names work.';
+              noteIfEmpty('presenceChart', presenceChartData, NO_CAST);
+              noteIfEmpty('coOccurChart', coOccurChartData, NO_CAST);
+              noteIfEmpty('locationChart', locationChartData,
+                  'No settings yet. Add <code>where:</code> to a scene\u2019s frontmatter, or '
+                  + 'group scenes into folders by location.');
+
+              _lexicalScatterState.data = data;
+              var scatterPts = (data.scatterChart && data.scatterChart.datasets && data.scatterChart.datasets[0] && data.scatterChart.datasets[0].data) || [];
+              var scatterBands = (data.scatterChart && data.scatterChart.bands) || { mattr: [0.66, 0.72], mtld: [60, 85] };
+              chartRefs.lexicalScatterChart = makeChart('lexicalScatterChart', 300,
+                _buildLexicalScatterConfig(scatterPts, scatterBands, data.lexical || {}, { expanded: false })
+              );
+              _renderLexicalLegend(document.getElementById('lexicalScatterLegend'), 'health', []);
+            };
+
 
         });
 

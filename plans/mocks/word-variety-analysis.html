@@ -1,0 +1,1916 @@
+<!doctype html>
+<html lang="en" data-theme="graphite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proseview · Word variety — clickable proposal</title>
+<style>
+:root {
+  color-scheme: light;
+  --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-reading: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --primary: #2563eb;
+  --secondary: #8b5cf6;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --bg-app: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-muted: #f1f5f9;
+  --surface-soft: #eff6ff;
+  --surface-field: #ffffff;
+  --surface-success: #dcfce7;
+  --surface-warn: #fef3c7;
+  --surface-danger: #fee2e2;
+  --surface-tooltip: #ffffff;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --text-soft: #475569;
+  --text-success: #166534;
+  --text-warning: #92400e;
+  --text-danger: #991b1b;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-pop: 0 18px 48px rgba(15, 23, 42, 0.18);
+  --button-hover: #eff6ff;
+
+  --zone-below: rgba(217, 119, 6, 0.16);
+  --zone-usual: rgba(22, 163, 74, 0.18);
+  --zone-usual-border: rgba(22, 163, 74, 0.48);
+  --zone-rich: rgba(22, 163, 74, 0.09);
+  --chart-target-fill: rgba(22, 163, 74, 0.10);
+  --chart-target-border: rgba(22, 163, 74, 0.35);
+  --chart-grid: rgba(148, 163, 184, 0.25);
+  --dot-healthy: #2563eb;
+  --dot-watch: #d97706;
+  --dot-low: #dc2626;
+  --marker-color: #ef4444;
+
+  --story-c0: #2a78d6;
+  --story-c1: #eb6834;
+  --story-c2: #1baf7a;
+  --story-c3: #eda100;
+  --story-c4: #e87ba4;
+  --story-c5: #008300;
+  --story-c6: #4a3aa7;
+  --story-c7: #e34948;
+}
+
+[data-theme="graphite"] {
+  color-scheme: dark;
+  --primary: #5aa9ff;
+  --secondary: #a78bfa;
+  --success: #3fb97a;
+  --warning: #f0ad4e;
+  --danger: #e56b6f;
+  --bg-app: #191a1a;
+  --surface-card: #222323;
+  --surface-muted: #2c2e2e;
+  --surface-soft: #28313a;
+  --surface-field: #262828;
+  --surface-success: #1b362a;
+  --surface-warn: #382c16;
+  --surface-danger: #3b1d20;
+  --surface-tooltip: #171818;
+  --text-main: #e6e7e8;
+  --text-muted: #93989d;
+  --text-soft: #b8bdc2;
+  --text-success: #86e0b0;
+  --text-warning: #f7cf86;
+  --text-danger: #f5a3a6;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.36);
+  --shadow-pop: 0 24px 64px rgba(0, 0, 0, 0.68);
+  --button-hover: #2d3238;
+
+  --zone-below: rgba(240, 173, 78, 0.18);
+  --zone-usual: rgba(63, 185, 122, 0.28);
+  --zone-usual-border: rgba(110, 224, 165, 0.55);
+  --zone-rich: rgba(63, 185, 122, 0.11);
+  --chart-target-fill: rgba(63, 185, 122, 0.14);
+  --chart-target-border: rgba(110, 224, 165, 0.38);
+  --chart-grid: rgba(255, 255, 255, 0.07);
+  --dot-healthy: #5aa9ff;
+  --dot-watch: #f0ad4e;
+  --dot-low: #f07178;
+  --marker-color: #f07178;
+
+  --story-c0: #5aa9ff;
+  --story-c1: #f0885a;
+  --story-c2: #3fb97a;
+  --story-c3: #f0b849;
+  --story-c4: #e87ba4;
+  --story-c5: #a78bfa;
+  --story-c6: #38bdf8;
+  --story-c7: #f07178;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #60a5fa;
+  --secondary: #a78bfa;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --bg-app: #020617;
+  --surface-card: #0f172a;
+  --surface-muted: #162033;
+  --surface-soft: #15243c;
+  --surface-field: #111827;
+  --surface-success: #0f2d23;
+  --surface-warn: #3b2a13;
+  --surface-danger: #3b1419;
+  --surface-tooltip: #0b1120;
+  --text-main: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-soft: #cbd5e1;
+  --text-success: #86efac;
+  --text-warning: #fcd34d;
+  --text-danger: #fca5a5;
+  --border: #233149;
+  --border-strong: #334155;
+  --shadow-card: 0 8px 24px rgba(2, 6, 23, 0.45);
+  --shadow-pop: 0 24px 64px rgba(0, 0, 0, 0.72);
+  --button-hover: #172554;
+
+  --zone-below: rgba(251, 191, 36, 0.18);
+  --zone-usual: rgba(52, 211, 153, 0.26);
+  --zone-usual-border: rgba(134, 239, 172, 0.52);
+  --zone-rich: rgba(52, 211, 153, 0.10);
+  --chart-target-fill: rgba(52, 211, 153, 0.14);
+  --chart-target-border: rgba(134, 239, 172, 0.36);
+  --chart-grid: rgba(148, 163, 184, 0.16);
+  --dot-healthy: #60a5fa;
+  --dot-watch: #fbbf24;
+  --dot-low: #f87171;
+  --marker-color: #f87171;
+
+  --story-c0: #3987e5;
+  --story-c1: #d95926;
+  --story-c2: #199e70;
+  --story-c3: #c98500;
+  --story-c4: #d55181;
+  --story-c5: #9085e9;
+  --story-c6: #22d3ee;
+  --story-c7: #e66767;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg-app);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+button, select {
+  font: inherit;
+  color: inherit;
+}
+
+.mock-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 24px;
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--border);
+}
+.mock-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mock-badge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--primary);
+  border: 1px solid var(--border-strong);
+}
+.mock-title {
+  font-weight: 650;
+  color: var(--text-main);
+}
+.mock-sub {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.mock-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.seg-group {
+  display: inline-flex;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+.seg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.seg-btn:hover { color: var(--text-main); }
+.seg-btn.active {
+  background: var(--surface-card);
+  color: var(--text-main);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.page {
+  max-width: 1120px;
+  margin: 26px auto 60px;
+  padding: 0 24px;
+}
+
+.stats-layout {
+  display: grid;
+  grid-template-columns: 1fr 440px;
+  gap: 24px;
+  align-items: stretch;
+}
+
+@media (max-width: 940px) {
+  .stats-layout { grid-template-columns: 1fr; }
+}
+
+.card {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px 22px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+.card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.info-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: help;
+  flex-shrink: 0;
+}
+.info-tip:hover::after,
+.info-tip:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 7px);
+  transform: translateX(-50%);
+  width: 260px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--surface-tooltip);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-pop);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.45;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.status-pill.is-good {
+  background: var(--surface-success);
+  color: var(--text-success);
+  border-color: var(--zone-usual-border);
+}
+.status-pill.is-warn {
+  background: var(--surface-warn);
+  color: var(--text-warning);
+  border-color: rgba(240, 173, 78, 0.45);
+}
+.status-pill .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.section-note {
+  margin: 0 0 18px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* Metric block */
+.metric-block {
+  margin-bottom: 22px;
+}
+.metric-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+.metric-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.metric-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.metric-value {
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+}
+.metric-verdict {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.metric-verdict.is-rich {
+  background: var(--surface-success);
+  color: var(--text-success);
+}
+.metric-verdict.is-usual {
+  background: var(--surface-soft);
+  color: var(--primary);
+}
+.metric-verdict.is-low {
+  background: var(--surface-warn);
+  color: var(--text-warning);
+}
+.metric-explain {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 3-zone calibrated bar */
+.range-wrap {
+  position: relative;
+  padding-top: 4px;
+}
+.range-bar {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface-muted);
+  overflow: visible;
+  display: flex;
+  border: 1px solid var(--border);
+}
+.zone-seg {
+  height: 100%;
+  position: relative;
+}
+.zone-seg:first-child { border-radius: 5px 0 0 5px; }
+.zone-seg.zone-below { background: var(--zone-below); }
+.zone-seg.zone-usual {
+  background: var(--zone-usual);
+  border-left: 1.5px solid var(--zone-usual-border);
+  border-right: 1.5px solid var(--zone-usual-border);
+}
+.zone-seg.zone-rich {
+  background: var(--zone-rich);
+  border-radius: 0 5px 5px 0;
+}
+.current-marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--marker-color);
+  box-shadow: 0 0 0 2px var(--surface-card);
+  z-index: 3;
+  transition: left 220ms ease;
+}
+.median-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text-main);
+  opacity: 0.45;
+  z-index: 2;
+  transition: left 220ms ease;
+}
+.range-ticks {
+  position: relative;
+  height: 18px;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.range-tick {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.range-tick.is-start { transform: translateX(0); }
+.range-tick.is-end { transform: translateX(-100%); }
+.range-tick.is-band {
+  color: var(--text-success);
+  font-weight: 600;
+}
+
+.health-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.health-ref {
+  font-size: 11px;
+  color: var(--text-soft);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.health-ref strong {
+  color: var(--text-main);
+  font-weight: 650;
+}
+
+/* Actionable lowest-variety list */
+.low-list-box {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.low-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.low-list-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.text-link {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+.text-link:hover { text-decoration: underline; }
+
+.low-scene-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.low-scene-btn {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.low-scene-btn:hover {
+  border-color: var(--primary);
+  background: var(--button-hover);
+}
+.low-scene-name {
+  font-weight: 600;
+  color: var(--text-main);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.low-scene-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+.low-scene-meta code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-soft);
+}
+.low-scene-scores {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.mini-pill {
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-weight: 600;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  color: var(--text-soft);
+}
+.mini-pill.is-below {
+  background: var(--surface-warn);
+  color: var(--text-warning);
+  border-color: rgba(240, 173, 78, 0.45);
+}
+
+/* Right card: scatter + expand */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-muted);
+  color: var(--text-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--button-hover);
+  border-color: var(--primary);
+  color: var(--text-main);
+}
+.icon-btn svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scatter-stage {
+  position: relative;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.08);
+  padding: 6px 6px 2px;
+  cursor: zoom-in;
+  transition: border-color 140ms ease;
+}
+[data-theme="light"] .scatter-stage {
+  background: #f8fafc;
+}
+.scatter-stage:hover {
+  border-color: var(--border-strong);
+}
+.scatter-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  user-select: none;
+}
+
+.scatter-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.legend-items {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.legend-dash {
+  width: 14px;
+  height: 0;
+  border-top: 1.5px dashed var(--text-muted);
+  display: inline-block;
+}
+
+.chart-data {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.chart-data summary {
+  width: fit-content;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-weight: 550;
+}
+.chart-data summary:hover { color: var(--text-main); }
+.data-table-wrap {
+  max-height: 220px;
+  overflow: auto;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.chart-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.chart-data-table th,
+.chart-data-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.chart-data-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.chart-data-table td.num,
+.chart-data-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table-scene-link {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-weight: 550;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.table-scene-link:hover { text-decoration: underline; }
+
+/* Floating tooltip */
+.chart-tooltip {
+  position: fixed;
+  z-index: 120;
+  pointer-events: none;
+  background: var(--surface-tooltip);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 8px 10px;
+  box-shadow: var(--shadow-pop);
+  font-size: 11.5px;
+  min-width: 190px;
+  max-width: 260px;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 90ms ease, transform 90ms ease;
+}
+.chart-tooltip.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.tt-title { font-weight: 700; color: var(--text-main); }
+.tt-path { font-size: 10.5px; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 5px; }
+.tt-grid { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 11px; }
+.tt-k { color: var(--text-muted); }
+.tt-v { font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.tt-hint { margin-top: 5px; padding-top: 4px; border-top: 1px solid var(--border); font-size: 10.5px; color: var(--primary); }
+
+/* Expanded chart modal */
+dialog.chart-modal {
+  width: min(1080px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-card);
+  color: var(--text-main);
+  padding: 0;
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+dialog.chart-modal::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(2px);
+}
+.modal-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.modal-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.modal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border);
+}
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.toolbar-label {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+.select-field {
+  background: var(--surface-field);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+.check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.modal-body-grid {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+@media (max-width: 860px) {
+  .modal-body-grid {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}
+.modal-chart-pane {
+  padding: 16px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.modal-inspector {
+  border-left: 1px solid var(--border);
+  padding: 16px 18px;
+  overflow-y: auto;
+  background: var(--bg-app);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.inspector-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 13px;
+}
+.inspector-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.inspector-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 2px;
+}
+.inspector-path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.stat-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.stat-box {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 9px;
+}
+.stat-box-label { font-size: 10.5px; color: var(--text-muted); }
+.stat-box-val { font-size: 15px; font-weight: 700; margin-top: 1px; }
+.stat-box-sub { font-size: 10px; color: var(--text-muted); }
+.primary-btn {
+  width: 100%;
+  border: 0;
+  border-radius: 7px;
+  background: var(--primary);
+  color: #fff;
+  padding: 8px 12px;
+  font-weight: 650;
+  font-size: 12px;
+  cursor: pointer;
+}
+.primary-btn:hover { filter: brightness(1.08); }
+
+.inspector-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.inspector-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-card);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+.inspector-row:hover {
+  border-color: var(--primary);
+  background: var(--button-hover);
+}
+.inspector-row.active {
+  border-color: var(--primary);
+  background: var(--surface-soft);
+}
+
+/* Scene preview dialog (simulates openSceneModal) */
+dialog.scene-modal {
+  width: min(640px, calc(100vw - 32px));
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-card);
+  color: var(--text-main);
+  padding: 0;
+  box-shadow: var(--shadow-pop);
+}
+dialog.scene-modal::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+.scene-prose {
+  font-family: var(--font-reading);
+  font-size: 15px;
+  line-height: 1.7;
+  padding: 18px 22px 22px;
+  color: var(--text-main);
+}
+.scene-prose mark {
+  background: var(--surface-warn);
+  color: var(--text-warning);
+  padding: 1px 3px;
+  border-radius: 3px;
+}
+.repeat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.repeat-chip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+/* SVG point interactivity */
+.plot-dot {
+  cursor: pointer;
+  transition: r 110ms ease, opacity 140ms ease;
+}
+.plot-dot:hover {
+  stroke: var(--text-main);
+  stroke-width: 2;
+}
+.plot-dot.is-selected {
+  stroke: var(--text-main);
+  stroke-width: 2.5;
+}
+.dot-label {
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--text-soft);
+  pointer-events: none;
+}
+.quadrant-note {
+  font-size: 10px;
+  fill: var(--text-muted);
+  opacity: 0.78;
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<div class="mock-bar">
+  <div class="mock-bar-left">
+    <span class="mock-badge">Clickable Mock</span>
+    <span class="mock-title">Analysis → Word variety</span>
+    <span class="mock-sub">Click any dot, scene row, or “Expand” to try the interactions</span>
+  </div>
+  <div class="mock-controls">
+    <div class="seg-group" role="group" aria-label="Manuscript scenario">
+      <button type="button" class="seg-btn active" data-scenario="healthy">Contemporary (healthy)</button>
+      <button type="button" class="seg-btn" data-scenario="repetitive">Draft with repetition</button>
+    </div>
+    <div class="seg-group" role="group" aria-label="Theme">
+      <button type="button" class="seg-btn active" data-theme-pick="graphite">Graphite</button>
+      <button type="button" class="seg-btn" data-theme-pick="dark">Dark</button>
+      <button type="button" class="seg-btn" data-theme-pick="light">Light</button>
+    </div>
+  </div>
+</div>
+
+<main class="page">
+  <div class="stats-layout">
+
+    <!-- LEFT CARD: WORD VARIETY -->
+    <section class="card" aria-labelledby="wordVarietyTitle">
+      <div class="card-header">
+        <div class="card-title-row">
+          <h2 id="wordVarietyTitle" class="card-title">Word variety</h2>
+          <span class="info-tip" tabindex="0" data-tip="Measures how often your prose introduces new words rather than repeating recent ones. Targets come from Settings → Word variety.">i</span>
+        </div>
+        <button type="button" id="overallStatusPill" class="status-pill is-good" title="Click to inspect lowest-variety scenes in the expanded chart">
+          <span class="dot"></span>
+          <span id="overallStatusText">Healthy overall</span>
+        </button>
+      </div>
+
+      <p class="section-note" id="varietyLeadNote">
+        Your book uses richer vocabulary than typical Contemporary fiction, with no scenes repeating excessively.
+      </p>
+
+      <!-- Metric 1: Nearby words -->
+      <div class="metric-block">
+        <div class="metric-head">
+          <div class="metric-name-wrap">
+            <span class="metric-name">Nearby words</span>
+            <span class="info-tip" tabindex="0" data-tip="Share of different words in every 100-word window (MATTR), averaged across scenes.">i</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="mattrVerdict" class="metric-verdict is-rich">Richer than usual</span>
+            <span id="mattrVal" class="metric-value">73.9%</span>
+          </div>
+        </div>
+        <p class="metric-explain" id="mattrExplain">In a typical 100-word stretch, ~74 of the words are different.</p>
+
+        <div class="range-wrap">
+          <div class="range-bar" id="mattrBar">
+            <div class="zone-seg zone-below" id="mattrZoneBelow"></div>
+            <div class="zone-seg zone-usual" id="mattrZoneUsual"></div>
+            <div class="zone-seg zone-rich" id="mattrZoneRich"></div>
+            <div class="median-tick" id="mattrMedianTick" title="Median scene"></div>
+            <div class="current-marker" id="mattrMarker" title="Whole-book score"></div>
+          </div>
+          <div class="range-ticks" id="mattrTicks"></div>
+        </div>
+
+        <div class="health-refs" id="mattrRefs"></div>
+      </div>
+
+      <!-- Metric 2: Across a scene -->
+      <div class="metric-block">
+        <div class="metric-head">
+          <div class="metric-name-wrap">
+            <span class="metric-name">Across a scene</span>
+            <span class="info-tip" tabindex="0" data-tip="Average words the prose runs before its share of new words drops (MTLD). Unlike raw word ratios, long scenes aren't penalized.">i</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="mtldVerdict" class="metric-verdict is-rich">Richer than usual</span>
+            <span id="mtldVal" class="metric-value">108 words</span>
+          </div>
+        </div>
+        <p class="metric-explain" id="mtldExplain">Your median scene runs 108 words before its vocabulary starts repeating.</p>
+
+        <div class="range-wrap">
+          <div class="range-bar" id="mtldBar">
+            <div class="zone-seg zone-below" id="mtldZoneBelow"></div>
+            <div class="zone-seg zone-usual" id="mtldZoneUsual"></div>
+            <div class="zone-seg zone-rich" id="mtldZoneRich"></div>
+            <div class="current-marker" id="mtldMarker" title="Median scene"></div>
+          </div>
+          <div class="range-ticks" id="mtldTicks"></div>
+        </div>
+
+        <div class="health-refs" id="mtldRefs"></div>
+      </div>
+
+      <!-- Actionable bottom list -->
+      <div class="low-list-box">
+        <div class="low-list-head">
+          <span class="low-list-title" id="lowListHeading">Lowest variety scenes</span>
+          <button type="button" class="text-link" id="openExpandedFromLeft">Compare all in chart ⤢</button>
+        </div>
+        <div class="low-scene-list" id="lowSceneList"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT CARD: SCATTER CHART -->
+    <figure class="card" aria-labelledby="scatterTitle">
+      <div class="card-header">
+        <div class="card-title-row">
+          <h2 id="scatterTitle" class="card-title">Word variety by scene</h2>
+          <span class="info-tip" tabindex="0" data-tip="Horizontal: nearby words (%). Vertical: across a scene (words). Dashed lines mark your book's median. Click any dot to open that scene.">i</span>
+        </div>
+        <button type="button" class="icon-btn" id="expandChartBtn" aria-label="Expand chart">
+          <svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          <span>Expand</span>
+        </button>
+      </div>
+
+      <p class="section-note" style="margin-bottom: 10px;">
+        Each dot is a scene. Click a dot to open it, or click the chart to expand &amp; inspect labels.
+      </p>
+
+      <div class="scatter-stage" id="compactScatterStage" title="Click empty space to expand chart · Click a dot to open scene">
+        <svg id="compactScatterSvg" class="scatter-svg" viewBox="0 0 400 285"></svg>
+      </div>
+
+      <div class="scatter-legend">
+        <div class="legend-items">
+          <span class="legend-item"><span class="legend-dot" style="background: var(--dot-healthy)"></span>Usual / rich</span>
+          <span class="legend-item"><span class="legend-dot" style="background: var(--dot-watch)"></span>Low tail / flagged</span>
+          <span class="legend-item"><span class="legend-dash"></span>Book median</span>
+        </div>
+        <span id="scatterZoomNote" style="font-size:10.5px;">Auto-fitted axes</span>
+      </div>
+
+      <details class="chart-data">
+        <summary>View chart data (sorted lowest first)</summary>
+        <div class="data-table-wrap">
+          <table class="chart-data-table">
+            <thead>
+              <tr>
+                <th>Scene</th>
+                <th class="num">Nearby</th>
+                <th class="num">Across scene</th>
+                <th>Most repeated</th>
+              </tr>
+            </thead>
+            <tbody id="compactTableBody"></tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+
+  </div>
+</main>
+
+<!-- FLOATING TOOLTIP -->
+<div id="chartTooltip" class="chart-tooltip" role="status" aria-hidden="true"></div>
+
+<!-- EXPANDED CHART MODAL -->
+<dialog id="expandedChartModal" class="chart-modal" aria-labelledby="expandedChartTitle">
+  <div class="modal-shell">
+    <div class="modal-head">
+      <div>
+        <h2 id="expandedChartTitle" class="modal-title">Word variety by scene</h2>
+        <p id="expandedChartSubtitle" class="modal-subtitle"></p>
+      </div>
+      <button type="button" class="icon-btn" id="closeExpandedBtn">✕ Close</button>
+    </div>
+
+    <div class="modal-toolbar">
+      <div class="toolbar-group">
+        <span class="toolbar-label">Labels:</span>
+        <div class="seg-group" id="modalLabelMode">
+          <button type="button" class="seg-btn active" data-labels="outliers">Outliers</button>
+          <button type="button" class="seg-btn" data-labels="all">All</button>
+          <button type="button" class="seg-btn" data-labels="none">None</button>
+        </div>
+
+        <span class="toolbar-label" style="margin-left:6px;">Color by:</span>
+        <div class="seg-group" id="modalColorMode">
+          <button type="button" class="seg-btn active" data-color="health">Health</button>
+          <button type="button" class="seg-btn" data-color="chapter">Chapter</button>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <label class="toolbar-label" for="modalChapterFilter">Chapter:</label>
+        <select id="modalChapterFilter" class="select-field"></select>
+        <label class="check-label">
+          <input type="checkbox" id="modalShowMedian" checked>
+          Book median lines
+        </label>
+      </div>
+    </div>
+
+    <div class="modal-body-grid">
+      <div class="modal-chart-pane">
+        <div class="scatter-stage" style="cursor: default; flex: 1; display: flex; align-items: center;">
+          <svg id="expandedScatterSvg" class="scatter-svg" viewBox="0 0 720 470"></svg>
+        </div>
+        <div class="scatter-legend" id="modalLegendBar"></div>
+      </div>
+
+      <aside class="modal-inspector" id="modalInspector"></aside>
+    </div>
+  </div>
+</dialog>
+
+<!-- MOCK SCENE PREVIEW MODAL -->
+<dialog id="scenePreviewModal" class="scene-modal" aria-labelledby="scenePreviewTitle">
+  <div class="modal-head">
+    <div>
+      <h2 id="scenePreviewTitle" class="modal-title"></h2>
+      <p id="scenePreviewPath" class="modal-subtitle" style="font-family: var(--font-mono);"></p>
+    </div>
+    <button type="button" class="icon-btn" id="closeScenePreviewBtn">✕ Close</button>
+  </div>
+  <div class="modal-toolbar" style="justify-content: flex-start; gap: 16px;" id="scenePreviewStats"></div>
+  <div class="scene-prose" id="scenePreviewBody"></div>
+</dialog>
+
+<script>
+(function() {
+  const CHAPTER_COLORS = [
+    'var(--story-c0)', 'var(--story-c1)', 'var(--story-c2)', 'var(--story-c3)',
+    'var(--story-c4)', 'var(--story-c5)', 'var(--story-c6)', 'var(--story-c7)'
+  ];
+
+  const SCENARIOS = {
+    healthy: {
+      genre: 'Contemporary',
+      mattrBand: [0.66, 0.72],
+      mtldBand: [60, 85],
+      bookMattr: 0.739,
+      bookMtld: 106,
+      scenes: [
+        { path: 'ch01/01-platform.md', title: 'Platform Four', ch: 'ch01', words: 1180, mattr: 0.728, mtld: 97, rep: 'train (9×)', topReps: ['train (9×)', 'ticket (6×)', 'clock (5×)'], excerpt: 'She checked the departure board twice before stepping past the iron turnstile. A commuter train hissed in on track four, trailing damp coal smoke and the metallic rattle of coupling chains.' },
+        { path: 'ch01/02-tea-shop.md', title: 'The Tea Shop', ch: 'ch01', words: 940, mattr: 0.744, mtld: 115, rep: 'kettle (6×)', topReps: ['kettle (6×)', 'porcelain (4×)', 'steam (4×)'], excerpt: 'Behind the steamed glass, rows of amber tins caught the streetlight. Mr. Sato poured boiling water in a slow, deliberate spiral until the roasted leaves unfurled.' },
+        { path: 'ch01/03-letter.md', title: 'An Unopened Letter', ch: 'ch01', words: 1320, mattr: 0.751, mtld: 119, rep: 'envelope (7×)', topReps: ['envelope (7×)', 'seal (5×)', 'desk (4×)'], excerpt: 'The postmark was smudged almost beyond legibility, yet the slant of the blue ink across the envelope was unmistakable after twelve years.' },
+        { path: 'ch02/01-harbor.md', title: 'Low Tide at Harbor', ch: 'ch02', words: 1410, mattr: 0.761, mtld: 130, rep: 'gull (5×)', topReps: ['gull (5×)', 'pier (5×)', 'rope (4×)'], excerpt: 'Weathered pilings stood knee-deep in glistening silt while trawlers rocked gently against rubber fenders at the end of the slip.' },
+        { path: 'ch02/02-archive.md', title: 'Basement Archive', ch: 'ch02', words: 1050, mattr: 0.749, mtld: 112, rep: 'ledger (8×)', topReps: ['ledger (8×)', 'shelf (6×)', 'dust (5×)'], excerpt: 'Fluorescent tubes flickered overhead, casting pale shadows between steel shelving packed with municipal tax ledgers from the nineteen-seventies.' },
+        { path: 'ch02/03-argument.md', title: 'Kitchen Argument', ch: 'ch02', words: 870, mattr: 0.701, mtld: 84, rep: 'said (12×)', topReps: ['said (12×)', 'never (9×)', 'listen (6×)'], excerpt: '“You never listen,” Mara said, setting her mug down hard enough to slosh coffee across the counter. “I said I would call once the hearing ended.”' },
+        { path: 'ch03/01-bridge.md', title: 'Across the Suspension Bridge', ch: 'ch03', words: 1290, mattr: 0.757, mtld: 123, rep: 'wind (7×)', topReps: ['wind (7×)', 'cable (5×)', 'fog (5×)'], excerpt: 'Halfway across the span, coastal fog swallowed both towers, leaving only the hum of traffic vibrating through the steel walkway.' },
+        { path: 'ch03/02-clinic.md', title: 'Waiting Room', ch: 'ch03', words: 890, mattr: 0.715, mtld: 92, rep: 'chair (8×)', topReps: ['chair (8×)', 'minute (6×)', 'clipboard (4×)'], excerpt: 'Three plastic chairs faced a reception window fogged with condensation. Every ten minutes the wall clock clicked forward with an audible snap.' },
+        { path: 'ch03/03-dinner.md', title: 'Late Dinner', ch: 'ch03', words: 1120, mattr: 0.736, mtld: 109, rep: 'glass (7×)', topReps: ['glass (7×)', 'plate (5×)', 'quiet (5×)'], excerpt: 'Candlelight softened the scratches on the oak table as they passed bowls of roasted fennel and sourdough in careful silence.' },
+        { path: 'ch04/01-studio.md', title: 'North-Light Studio', ch: 'ch04', words: 1510, mattr: 0.770, mtld: 145, rep: 'canvas (6×)', topReps: ['canvas (6×)', 'ochre (4×)', 'brush (4×)'], excerpt: 'Turpentine and linseed hung in the cool air beneath the skylight, where half-finished coastal studies leaned three deep against the plaster wall.' },
+        { path: 'ch04/02-interrogation.md', title: 'Back Room Questions', ch: 'ch04', words: 780, mattr: 0.687, mtld: 70, rep: 'door (14×)', topReps: ['door (14×)', 'key (9×)', 'wait (8×)'], excerpt: 'He watched the <mark>door</mark>. Every footstep outside made him glance back at the <mark>door</mark>, half expecting the latch to turn and the <mark>door</mark> to swing inward.' },
+        { path: 'ch04/03-bus.md', title: 'Night Bus Home', ch: 'ch04', words: 960, mattr: 0.718, mtld: 67, rep: 'stop (11×)', topReps: ['stop (11×)', 'window (7×)', 'neon (5×)'], excerpt: 'At every <mark>stop</mark> along the boulevard the brakes sighed, neon slid across the rain-streaked glass, and another tired shift worker stepped aboard.' },
+        { path: 'ch05/01-orchard.md', title: 'October Orchard', ch: 'ch05', words: 1380, mattr: 0.774, mtld: 139, rep: 'apple (6×)', topReps: ['apple (6×)', 'frost (5×)', 'bough (4×)'], excerpt: 'Crisp morning sun warmed the bark of the heirloom russets while bruised windfalls sweetened the damp clover between rows.' },
+        { path: 'ch05/02-phonecall.md', title: 'Two-Minute Call', ch: 'ch05', words: 690, mattr: 0.692, mtld: 76, rep: 'know (13×)', topReps: ['know (13×)', 'told (9×)', 'fine (7×)'], excerpt: '“I <mark>know</mark> what you told me,” he muttered into the receiver. “You don’t need to repeat it, I <mark>know</mark>.”' },
+        { path: 'ch05/03-courthouse.md', title: 'Courthouse Steps', ch: 'ch05', words: 1210, mattr: 0.745, mtld: 118, rep: 'step (7×)', topReps: ['step (7×)', 'briefcase (5×)', 'coat (5×)'], excerpt: 'Reporters clustered near the granite balustrades, microphones tilted upward as the afternoon breeze caught the edges of her trench coat.' },
+        { path: 'ch06/01-ferry.md', title: 'Island Ferry', ch: 'ch06', words: 1140, mattr: 0.752, mtld: 115, rep: 'wake (6×)', topReps: ['wake (6×)', 'deck (5×)', 'spray (4×)'], excerpt: 'Salt spray beaded on the railing as the ferry cleared the breakwater and turned its blunt bow toward the headland.' },
+        { path: 'ch06/02-attic.md', title: 'The Cedar Trunk', ch: 'ch06', words: 1090, mattr: 0.764, mtld: 130, rep: 'photo (7×)', topReps: ['photo (7×)', 'ribbon (4×)', 'cedar (4×)'], excerpt: 'Beneath folded woolens lay a bundle of silver-gelatin prints tied in faded grosgrain ribbon, each dated in pencil on the reverse.' },
+        { path: 'ch06/03-garage.md', title: 'Mechanic’s Bay', ch: 'ch06', words: 840, mattr: 0.713, mtld: 89, rep: 'wrench (8×)', topReps: ['wrench (8×)', 'bolt (6×)', 'grease (5×)'], excerpt: 'A drop light swung from the open hood, throwing sharp shadows across scarred knuckles and socket trays.' },
+        { path: 'ch07/01-hallway.md', title: 'Third-Floor Hallway', ch: 'ch07', words: 920, mattr: 0.723, mtld: 94, rep: 'shadow (9×)', topReps: ['shadow (9×)', 'carpet (6×)', 'hinge (4×)'], excerpt: 'Every floorboard between the stairwell and apartment 3B had its own pitch, a map memorized by anyone who came home past midnight.' },
+        { path: 'ch07/02-market.md', title: 'Sunday Market', ch: 'ch07', words: 1240, mattr: 0.758, mtld: 120, rep: 'crate (6×)', topReps: ['crate (6×)', 'basil (4×)', 'awning (4×)'], excerpt: 'Canvas awnings snapped above wooden crates of figs, blood oranges, and bunches of damp herbs tied with butcher’s twine.' },
+        { path: 'ch07/03-rehearsal.md', title: 'Empty Auditorium', ch: 'ch07', words: 1010, mattr: 0.742, mtld: 108, rep: 'note (8×)', topReps: ['note (8×)', 'stage (6×)', 'cello (5×)'], excerpt: 'The final sustained bow stroke hung in the velvet dark of the empty balcony long after the rosin dust settled.' },
+        { path: 'ch08/01-storm.md', title: 'Blackout on Elm', ch: 'ch08', words: 1170, mattr: 0.748, mtld: 117, rep: 'rain (9×)', topReps: ['rain (9×)', 'flashlight (5×)', 'gutter (4×)'], excerpt: 'Sheets of rain drummed against the bay window until the streetlights blinked twice and went out down the entire block.' },
+        { path: 'ch08/02-station.md', title: 'Return Ticket', ch: 'ch08', words: 1080, mattr: 0.733, mtld: 104, rep: 'bench (7×)', topReps: ['bench (7×)', 'suitcase (5×)', 'dawn (4×)'], excerpt: 'Dawn thinned the mist over the rail yard, turning the wet ballast silver as the first local pulled up beside the platform.' },
+        { path: 'ch08/03-epilogue.md', title: 'Morning Windows', ch: 'ch08', words: 980, mattr: 0.756, mtld: 125, rep: 'light (6×)', topReps: ['light (6×)', 'garden (5×)', 'open (4×)'], excerpt: 'She unlatched the casement and propped it wide, letting the scent of wet rosemary drift across the freshly swept floorboards.' }
+      ]
+    },
+    repetitive: {
+      genre: 'Contemporary',
+      mattrBand: [0.66, 0.72],
+      mtldBand: [60, 85],
+      bookMattr: 0.678,
+      bookMtld: 68,
+      scenes: [
+        { path: 'ch01/01-alley.md', title: 'Rain in the Alley', ch: 'ch01', words: 820, mattr: 0.642, mtld: 51, rep: 'alley (16×)', topReps: ['alley (16×)', 'dark (11×)', 'wall (9×)'], excerpt: 'He ran down the <mark>alley</mark> until the <mark>alley</mark> narrowed between brick <mark>wall</mark>s. The <mark>dark</mark> <mark>alley</mark> smelled of wet ash.' },
+        { path: 'ch01/02-diner.md', title: 'Booth by the Door', ch: 'ch01', words: 960, mattr: 0.654, mtld: 56, rep: 'coffee (14×)', topReps: ['coffee (14×)', 'cup (10×)', 'said (10×)'], excerpt: 'She stared into her <mark>coffee</mark> <mark>cup</mark> while he poured more <mark>coffee</mark> into his <mark>cup</mark> and waited.' },
+        { path: 'ch02/01-vault.md', title: 'Locked Storage', ch: 'ch02', words: 1120, mattr: 0.679, mtld: 68, rep: 'box (9×)', topReps: ['box (9×)', 'label (6×)', 'key (5×)'], excerpt: 'Row after row of steel shelving held cardboard cartons numbered in thick marker.' },
+        { path: 'ch02/02-chase.md', title: 'Stairwell Chase', ch: 'ch02', words: 740, mattr: 0.638, mtld: 48, rep: 'stairs (17×)', topReps: ['stairs (17×)', 'step (12×)', 'door (10×)'], excerpt: 'Two flights down the <mark>stairs</mark>, another <mark>door</mark>, another turn down the concrete <mark>stairs</mark> two <mark>step</mark>s at a time.' },
+        { path: 'ch03/01-apartment.md', title: 'Empty Apartment', ch: 'ch03', words: 1090, mattr: 0.706, mtld: 81, rep: 'window (7×)', topReps: ['window (7×)', 'floor (5×)', 'dust (4×)'], excerpt: 'Late afternoon sun laid pale rectangles across the unvarnished oak floorboards.' },
+        { path: 'ch03/02-call.md', title: 'Voicemail Loop', ch: 'ch03', words: 650, mattr: 0.658, mtld: 58, rep: 'phone (15×)', topReps: ['phone (15×)', 'message (10×)', 'wait (8×)'], excerpt: 'He checked the <mark>phone</mark> again, set the <mark>phone</mark> face down, then picked the <mark>phone</mark> back up.' },
+        { path: 'ch04/01-museum.md', title: 'Glass Pavilion', ch: 'ch04', words: 1340, mattr: 0.731, mtld: 94, rep: 'marble (6×)', topReps: ['marble (6×)', 'gallery (5×)', 'light (4×)'], excerpt: 'Vaulted skylights washed the limestone plinths in steady northern daylight while footsteps echoed cleanly beneath the rotunda.' },
+        { path: 'ch04/02-shore.md', title: 'Winter Pier', ch: 'ch04', words: 1190, mattr: 0.719, mtld: 86, rep: 'tide (7×)', topReps: ['tide (7×)', 'water (6×)', 'pier (5×)'], excerpt: 'Brine encrusted the iron cleats along the breakwater where the outgoing current combed dark ribbons of kelp.' },
+        { path: 'ch05/01-office.md', title: 'Corner Office', ch: 'ch05', words: 920, mattr: 0.684, mtld: 71, rep: 'file (8×)', topReps: ['file (8×)', 'desk (6×)', 'chair (5×)'], excerpt: 'Three folders lay squared to the blotter edge beside a brass fountain pen.' },
+        { path: 'ch05/02-hotel.md', title: 'Room 412', ch: 'ch05', words: 890, mattr: 0.672, mtld: 64, rep: 'bed (9×)', topReps: ['bed (9×)', 'lamp (6×)', 'hall (5×)'], excerpt: 'The pleated shade cast a narrow cone of yellow light over the suitcase on the luggage rack.' },
+        { path: 'ch06/01-train.md', title: 'Overnight Express', ch: 'ch06', words: 1250, mattr: 0.724, mtld: 88, rep: 'track (6×)', topReps: ['track (6×)', 'berth (5×)', 'snow (4×)'], excerpt: 'Frost feathered the sleeper compartment corners while birches blurred past the dark glass in pale streaks.' },
+        { path: 'ch06/02-epilogue.md', title: 'Clear Morning', ch: 'ch06', words: 1030, mattr: 0.712, mtld: 79, rep: 'garden (6×)', topReps: ['garden (6×)', 'stone (5×)', 'air (4×)'], excerpt: 'Sparrows flickered through the hedge as the baker’s van turned out onto the cobblestone lane.' }
+      ]
+    }
+  };
+
+  let activeScenarioKey = 'healthy';
+  let selectedPath = null;
+  let modalLabels = 'outliers';
+  let modalColor = 'health';
+  let modalChapter = 'all';
+  let modalShowMedian = true;
+
+  const pct = (v, min, max) => Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100));
+  const median = arr => {
+    const s = [...arr].sort((a, b) => a - b);
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+  const isOutlier = (sc, cfg) => sc.mattr < cfg.mattrBand[0] || sc.mtld < cfg.mtldBand[0];
+  const severity = (sc, cfg) =>
+    Math.max(0, cfg.mattrBand[0] - sc.mattr) * 100 + Math.max(0, cfg.mtldBand[0] - sc.mtld);
+
+  function dotStatus(sc, cfg, mattrMed, mtldMed) {
+    if (isOutlier(sc, cfg)) return 'low';
+    if (sc.mattr < mattrMed - 0.03 || sc.mtld < mtldMed - 25) return 'watch';
+    return 'healthy';
+  }
+
+  function dotColor(sc, cfg, mattrMed, mtldMed, mode, chIndexMap) {
+    if (mode === 'chapter') {
+      const idx = chIndexMap[sc.ch] || 0;
+      return CHAPTER_COLORS[idx % CHAPTER_COLORS.length];
+    }
+    const st = dotStatus(sc, cfg, mattrMed, mtldMed);
+    if (st === 'low') return 'var(--dot-low)';
+    if (st === 'watch') return 'var(--dot-watch)';
+    return 'var(--dot-healthy)';
+  }
+
+  function renderRangeBar(opts) {
+    const { min, max, band, value, medianVal, barPrefix, formatTick, ticks } = opts;
+    const b0 = pct(band[0], min, max);
+    const b1 = pct(band[1], min, max);
+    document.getElementById(barPrefix + 'ZoneBelow').style.width = b0 + '%';
+    document.getElementById(barPrefix + 'ZoneUsual').style.width = (b1 - b0) + '%';
+    document.getElementById(barPrefix + 'ZoneRich').style.width = (100 - b1) + '%';
+    document.getElementById(barPrefix + 'Marker').style.left = pct(value, min, max) + '%';
+    if (medianVal !== undefined) {
+      const medEl = document.getElementById(barPrefix + 'MedianTick');
+      if (medEl) medEl.style.left = pct(medianVal, min, max) + '%';
+    }
+    const ticksEl = document.getElementById(barPrefix + 'Ticks');
+    ticksEl.replaceChildren();
+    ticks.forEach((t, i) => {
+      const span = document.createElement('span');
+      span.className = 'range-tick' + (i === 0 ? ' is-start' : i === ticks.length - 1 ? ' is-end' : '') + (t.band ? ' is-band' : '');
+      span.style.left = pct(t.val, min, max) + '%';
+      span.textContent = formatTick(t.val);
+      ticksEl.appendChild(span);
+    });
+  }
+
+  function renderLeftCard(cfg) {
+    const scenes = cfg.scenes;
+    const mattrMed = median(scenes.map(s => s.mattr));
+    const mtldMed = median(scenes.map(s => s.mtld));
+    const flagged = scenes.filter(s => isOutlier(s, cfg));
+
+    const pill = document.getElementById('overallStatusPill');
+    const pillText = document.getElementById('overallStatusText');
+    const lead = document.getElementById('varietyLeadNote');
+
+    if (flagged.length === 0) {
+      pill.className = 'status-pill is-good';
+      pillText.textContent = `Healthy · 0 of ${scenes.length} flagged`;
+      lead.textContent = `All ${scenes.length} scenes meet or exceed typical ${cfg.genre} variety.`;
+    } else {
+      pill.className = 'status-pill is-warn';
+      pillText.textContent = `${flagged.length} of ${scenes.length} scenes repeat words`;
+      lead.textContent = `${flagged.length} scene${flagged.length === 1 ? '' : 's'} fall below the usual ${cfg.genre} floor (Settings → Word variety).`;
+    }
+
+    // Nearby words
+    const mattrPct = (cfg.bookMattr * 100).toFixed(1) + '%';
+    document.getElementById('mattrVal').textContent = mattrPct;
+    document.getElementById('mattrExplain').textContent =
+      `In a typical 100-word stretch, ~${Math.round(cfg.bookMattr * 100)} words are different.`;
+    const mattrV = document.getElementById('mattrVerdict');
+    if (cfg.bookMattr < cfg.mattrBand[0]) {
+      mattrV.className = 'metric-verdict is-low';
+      mattrV.textContent = 'Below usual';
+    } else if (cfg.bookMattr > cfg.mattrBand[1]) {
+      mattrV.className = 'metric-verdict is-rich';
+      mattrV.textContent = 'Richer than usual';
+    } else {
+      mattrV.className = 'metric-verdict is-usual';
+      mattrV.textContent = 'Within usual range';
+    }
+
+    renderRangeBar({
+      min: 0.60, max: 0.80,
+      band: cfg.mattrBand,
+      value: cfg.bookMattr,
+      medianVal: mattrMed,
+      barPrefix: 'mattr',
+      formatTick: v => Math.round(v * 100) + '%',
+      ticks: [
+        { val: 0.60 },
+        { val: cfg.mattrBand[0], band: true },
+        { val: cfg.mattrBand[1], band: true },
+        { val: 0.80 }
+      ]
+    });
+
+    document.getElementById('mattrRefs').innerHTML =
+      `<span class="health-ref">Median scene: <strong>${(mattrMed * 100).toFixed(1)}%</strong></span>` +
+      `<span class="health-ref">Usual for ${cfg.genre}: <strong>${Math.round(cfg.mattrBand[0] * 100)}–${Math.round(cfg.mattrBand[1] * 100)}%</strong></span>`;
+
+    // Across a scene
+    const mtldRound = Math.round(mtldMed);
+    document.getElementById('mtldVal').textContent = `${mtldRound} words`;
+    document.getElementById('mtldExplain').textContent =
+      `Your median scene runs ${mtldRound} words before vocabulary starts repeating.`;
+    const mtldV = document.getElementById('mtldVerdict');
+    if (mtldMed < cfg.mtldBand[0]) {
+      mtldV.className = 'metric-verdict is-low';
+      mtldV.textContent = 'Below usual';
+    } else if (mtldMed > cfg.mtldBand[1]) {
+      mtldV.className = 'metric-verdict is-rich';
+      mtldV.textContent = 'Richer than usual';
+    } else {
+      mtldV.className = 'metric-verdict is-usual';
+      mtldV.textContent = 'Within usual range';
+    }
+
+    renderRangeBar({
+      min: 40, max: 160,
+      band: cfg.mtldBand,
+      value: mtldMed,
+      barPrefix: 'mtld',
+      formatTick: v => String(v),
+      ticks: [
+        { val: 40 },
+        { val: cfg.mtldBand[0], band: true },
+        { val: cfg.mtldBand[1], band: true },
+        { val: 160 }
+      ]
+    });
+
+    document.getElementById('mtldRefs').innerHTML =
+      `<span class="health-ref">Whole-book average: <strong>${cfg.bookMtld} words</strong></span>` +
+      `<span class="health-ref">Usual for ${cfg.genre}: <strong>${cfg.mtldBand[0]}–${cfg.mtldBand[1]} words</strong></span>`;
+
+    // Bottom 3 scenes
+    const lowest = [...scenes].sort((a, b) => (a.mtld + a.mattr * 100) - (b.mtld + b.mattr * 100)).slice(0, 3);
+    const listEl = document.getElementById('lowSceneList');
+    listEl.replaceChildren();
+    document.getElementById('lowListHeading').textContent =
+      flagged.length ? 'Flagged / lowest variety scenes' : 'Lowest variety scenes (all still healthy)';
+
+    lowest.forEach(sc => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'low-scene-btn';
+      btn.innerHTML =
+        `<div style="min-width:0;">` +
+          `<div class="low-scene-name">${sc.title}</div>` +
+          `<div class="low-scene-meta"><code>${sc.path}</code> · most repeated: <code>${sc.rep}</code></div>` +
+        `</div>` +
+        `<div class="low-scene-scores">` +
+          `<span class="mini-pill ${sc.mattr < cfg.mattrBand[0] ? 'is-below' : ''}">${(sc.mattr * 100).toFixed(1)}%</span>` +
+          `<span class="mini-pill ${sc.mtld < cfg.mtldBand[0] ? 'is-below' : ''}">${sc.mtld}w</span>` +
+        `</div>`;
+      btn.addEventListener('click', () => openScenePreview(sc));
+      listEl.appendChild(btn);
+    });
+  }
+
+  function renderScatterSvg(svgEl, opts) {
+    const { cfg, width, height, pad, expanded } = opts;
+    const allScenes = cfg.scenes;
+    const mattrMed = median(allScenes.map(s => s.mattr));
+    const mtldMed = median(allScenes.map(s => s.mtld));
+
+    const chapters = [...new Set(allScenes.map(s => s.ch))];
+    const chIndexMap = Object.fromEntries(chapters.map((c, i) => [c, i]));
+
+    const visibleScenes = (expanded && modalChapter !== 'all')
+      ? allScenes.filter(s => s.ch === modalChapter)
+      : allScenes;
+
+    // Auto-fit bounds around scenes + band floor
+    const xs = allScenes.map(s => s.mattr);
+    const ys = allScenes.map(s => s.mtld);
+    const xMin = Math.floor((Math.min(...xs, cfg.mattrBand[0]) - 0.015) * 100) / 100;
+    const xMax = Math.ceil((Math.max(...xs, cfg.mattrBand[1]) + 0.015) * 100) / 100;
+    const yMin = Math.floor((Math.min(...ys, cfg.mtldBand[0]) - 8) / 10) * 10;
+    const yMax = Math.ceil((Math.max(...ys, cfg.mtldBand[1]) + 10) / 10) * 10;
+
+    const plotW = width - pad.left - pad.right;
+    const plotH = height - pad.top - pad.bottom;
+    const mapX = x => pad.left + ((x - xMin) / (xMax - xMin)) * plotW;
+    const mapY = y => pad.top + (1 - (y - yMin) / (yMax - yMin)) * plotH;
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs, text) => {
+      const node = document.createElementNS(ns, tag);
+      Object.entries(attrs || {}).forEach(([k, v]) => node.setAttribute(k, v));
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+
+    svgEl.replaceChildren();
+
+    // Target healthy zone (above mattrBand[0] and mtldBand[0])
+    const zx = Math.max(pad.left, mapX(cfg.mattrBand[0]));
+    const zyBottom = Math.min(pad.top + plotH, mapY(cfg.mtldBand[0]));
+    if (zx < pad.left + plotW && zyBottom > pad.top) {
+      svgEl.appendChild(el('rect', {
+        x: zx,
+        y: pad.top,
+        width: pad.left + plotW - zx,
+        height: zyBottom - pad.top,
+        fill: 'var(--chart-target-fill)',
+        stroke: 'var(--chart-target-border)',
+        'stroke-width': 1
+      }));
+    }
+
+    // Gridlines X
+    const xSteps = 5;
+    for (let i = 0; i <= xSteps; i++) {
+      const xv = xMin + ((xMax - xMin) * i) / xSteps;
+      const px = mapX(xv);
+      svgEl.appendChild(el('line', {
+        x1: px, y1: pad.top, x2: px, y2: pad.top + plotH,
+        stroke: 'var(--chart-grid)', 'stroke-width': 1
+      }));
+      svgEl.appendChild(el('text', {
+        x: px, y: pad.top + plotH + 16,
+        'text-anchor': 'middle', fill: 'var(--text-muted)', 'font-size': expanded ? 11 : 10
+      }, Math.round(xv * 100) + '%'));
+    }
+
+    // Gridlines Y
+    const ySteps = expanded ? 6 : 5;
+    for (let i = 0; i <= ySteps; i++) {
+      const yv = yMin + ((yMax - yMin) * i) / ySteps;
+      const py = mapY(yv);
+      svgEl.appendChild(el('line', {
+        x1: pad.left, y1: py, x2: pad.left + plotW, y2: py,
+        stroke: 'var(--chart-grid)', 'stroke-width': 1
+      }));
+      svgEl.appendChild(el('text', {
+        x: pad.left - 8, y: py + 3.5,
+        'text-anchor': 'end', fill: 'var(--text-muted)', 'font-size': expanded ? 11 : 10
+      }, Math.round(yv)));
+    }
+
+    // Axis titles
+    svgEl.appendChild(el('text', {
+      x: pad.left + plotW / 2, y: height - 4,
+      'text-anchor': 'middle', fill: 'var(--text-muted)', 'font-size': expanded ? 12 : 10.5, 'font-weight': 600
+    }, 'Nearby words (% different per 100 words)'));
+
+    const yTitleX = 14;
+    const yTitleY = pad.top + plotH / 2;
+    svgEl.appendChild(el('text', {
+      x: yTitleX, y: yTitleY,
+      transform: `rotate(-90 ${yTitleX} ${yTitleY})`,
+      'text-anchor': 'middle', fill: 'var(--text-muted)', 'font-size': expanded ? 12 : 10.5, 'font-weight': 600
+    }, 'Across a scene (words before repeat)'));
+
+    // Median crosshairs
+    if (!expanded || modalShowMedian) {
+      const mx = mapX(mattrMed);
+      const my = mapY(mtldMed);
+      svgEl.appendChild(el('line', {
+        x1: mx, y1: pad.top, x2: mx, y2: pad.top + plotH,
+        stroke: 'var(--text-muted)', 'stroke-width': 1, 'stroke-dasharray': '4 4', opacity: 0.7
+      }));
+      svgEl.appendChild(el('line', {
+        x1: pad.left, y1: my, x2: pad.left + plotW, y2: my,
+        stroke: 'var(--text-muted)', 'stroke-width': 1, 'stroke-dasharray': '4 4', opacity: 0.7
+      }));
+      if (expanded) {
+        svgEl.appendChild(el('text', {
+          x: mx + 5, y: pad.top + 13, fill: 'var(--text-muted)', 'font-size': 10.5
+        }, `Median ${(mattrMed * 100).toFixed(1)}%`));
+        svgEl.appendChild(el('text', {
+          x: pad.left + 6, y: my - 5, fill: 'var(--text-muted)', 'font-size': 10.5
+        }, `Median ${Math.round(mtldMed)}w`));
+      }
+    }
+
+    if (expanded) {
+      svgEl.appendChild(el('text', {
+        x: pad.left + plotW - 8, y: pad.top + 16,
+        'text-anchor': 'end', class: 'quadrant-note'
+      }, 'Richer variety ↗'));
+      svgEl.appendChild(el('text', {
+        x: pad.left + 8, y: pad.top + plotH - 8,
+        'text-anchor': 'start', class: 'quadrant-note'
+      }, '↙ Repeats more often'));
+    }
+
+    // Outlier rank for expanded labeling
+    const sortedByTail = [...visibleScenes].sort((a, b) => (a.mtld + a.mattr * 100) - (b.mtld + b.mattr * 100));
+    const outlierSet = new Set([
+      ...sortedByTail.slice(0, 4).map(s => s.path),
+      ...sortedByTail.slice(-2).map(s => s.path)
+    ]);
+
+    visibleScenes.forEach(sc => {
+      const cx = mapX(sc.mattr);
+      const cy = mapY(sc.mtld);
+      const st = dotStatus(sc, cfg, mattrMed, mtldMed);
+      const color = dotColor(sc, cfg, mattrMed, mtldMed, expanded ? modalColor : 'health', chIndexMap);
+      const isSel = expanded && selectedPath === sc.path;
+      const r = expanded ? (isSel ? 7 : 5.2) : (st === 'healthy' ? 4 : 4.8);
+
+      const dot = el('circle', {
+        cx, cy, r,
+        fill: color,
+        'fill-opacity': expanded ? 0.92 : 0.9,
+        class: 'plot-dot' + (isSel ? ' is-selected' : '')
+      });
+
+      dot.addEventListener('mouseenter', e => showTooltip(e, sc, cfg));
+      dot.addEventListener('mousemove', moveTooltip);
+      dot.addEventListener('mouseleave', hideTooltip);
+      dot.addEventListener('click', e => {
+        e.stopPropagation();
+        if (expanded) {
+          selectedPath = sc.path;
+          renderExpandedModal();
+        } else {
+          openScenePreview(sc);
+        }
+      });
+
+      svgEl.appendChild(dot);
+
+      if (expanded && (modalLabels === 'all' || (modalLabels === 'outliers' && (outlierSet.has(sc.path) || isSel)))) {
+        const alignRight = cx > pad.left + plotW - 95;
+        svgEl.appendChild(el('text', {
+          x: alignRight ? cx - 8 : cx + 8,
+          y: cy + 3,
+          'text-anchor': alignRight ? 'end' : 'start',
+          class: 'dot-label'
+        }, sc.title));
+      }
+    });
+  }
+
+  function renderCompactRight(cfg) {
+    const svg = document.getElementById('compactScatterSvg');
+    renderScatterSvg(svg, {
+      cfg, width: 400, height: 285,
+      pad: { top: 12, right: 14, bottom: 34, left: 42 },
+      expanded: false
+    });
+
+    const tbody = document.getElementById('compactTableBody');
+    tbody.replaceChildren();
+    const sorted = [...cfg.scenes].sort((a, b) => (a.mtld + a.mattr * 100) - (b.mtld + b.mattr * 100));
+    sorted.forEach(sc => {
+      const tr = document.createElement('tr');
+      const tdName = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'table-scene-link';
+      btn.textContent = sc.title;
+      btn.title = sc.path;
+      btn.addEventListener('click', () => openScenePreview(sc));
+      tdName.appendChild(btn);
+
+      const tdM = document.createElement('td');
+      tdM.className = 'num';
+      tdM.textContent = (sc.mattr * 100).toFixed(1) + '%';
+
+      const tdL = document.createElement('td');
+      tdL.className = 'num';
+      tdL.textContent = sc.mtld + ' w';
+
+      const tdR = document.createElement('td');
+      tdR.textContent = sc.rep;
+
+      tr.append(tdName, tdM, tdL, tdR);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderExpandedModal() {
+    const cfg = SCENARIOS[activeScenarioKey];
+    const chapters = [...new Set(cfg.scenes.map(s => s.ch))];
+    const chSel = document.getElementById('modalChapterFilter');
+    if (chSel.dataset.scenario !== activeScenarioKey) {
+      chSel.dataset.scenario = activeScenarioKey;
+      chSel.innerHTML = '<option value="all">All chapters</option>' +
+        chapters.map(c => `<option value="${c}">${c}</option>`).join('');
+      modalChapter = 'all';
+    }
+    chSel.value = modalChapter;
+
+    document.getElementById('expandedChartSubtitle').textContent =
+      `${cfg.scenes.length} scenes · Usual for ${cfg.genre}: ${Math.round(cfg.mattrBand[0] * 100)}–${Math.round(cfg.mattrBand[1] * 100)}% nearby, ${cfg.mtldBand[0]}–${cfg.mtldBand[1]} words across scene`;
+
+    renderScatterSvg(document.getElementById('expandedScatterSvg'), {
+      cfg, width: 720, height: 470,
+      pad: { top: 18, right: 22, bottom: 42, left: 52 },
+      expanded: true
+    });
+
+    const legendBar = document.getElementById('modalLegendBar');
+    if (modalColor === 'chapter') {
+      legendBar.innerHTML = '<div class="legend-items">' + chapters.map((c, i) =>
+        `<span class="legend-item"><span class="legend-dot" style="background:${CHAPTER_COLORS[i % CHAPTER_COLORS.length]}"></span>${c}</span>`
+      ).join('') + '</div>';
+    } else {
+      legendBar.innerHTML = `<div class="legend-items">
+        <span class="legend-item"><span class="legend-dot" style="background:var(--dot-healthy)"></span>Healthy</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--dot-watch)"></span>Low tail vs book median</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--dot-low)"></span>Below ${cfg.genre} floor</span>
+      </div>`;
+    }
+
+    renderModalInspector(cfg);
+  }
+
+  function renderModalInspector(cfg) {
+    const panel = document.getElementById('modalInspector');
+    panel.replaceChildren();
+    const mattrMed = median(cfg.scenes.map(s => s.mattr));
+    const mtldMed = median(cfg.scenes.map(s => s.mtld));
+
+    const selected = cfg.scenes.find(s => s.path === selectedPath) ||
+      [...cfg.scenes].sort((a, b) => (a.mtld + a.mattr * 100) - (b.mtld + b.mattr * 100))[0];
+    selectedPath = selected.path;
+
+    const card = document.createElement('div');
+    card.className = 'inspector-card';
+    card.innerHTML =
+      `<div class="inspector-kicker">Selected scene</div>` +
+      `<h3 class="inspector-title">${selected.title}</h3>` +
+      `<div class="inspector-path">${selected.path} · ${selected.words.toLocaleString()} words</div>` +
+      `<div class="stat-pair">` +
+        `<div class="stat-box"><div class="stat-box-label">Nearby words</div><div class="stat-box-val">${(selected.mattr * 100).toFixed(1)}%</div><div class="stat-box-sub">median ${(mattrMed * 100).toFixed(1)}%</div></div>` +
+        `<div class="stat-box"><div class="stat-box-label">Across scene</div><div class="stat-box-val">${selected.mtld} w</div><div class="stat-box-sub">median ${Math.round(mtldMed)} w</div></div>` +
+      `</div>` +
+      `<div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">Top repeated: <strong style="color:var(--text-main);">${selected.topReps.join(', ')}</strong></div>`;
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'primary-btn';
+    openBtn.textContent = 'Open scene →';
+    openBtn.addEventListener('click', () => openScenePreview(selected));
+    card.appendChild(openBtn);
+    panel.appendChild(card);
+
+    const listTitle = document.createElement('div');
+    listTitle.className = 'inspector-kicker';
+    listTitle.textContent = 'Lowest to highest variety';
+    panel.appendChild(listTitle);
+
+    const list = document.createElement('div');
+    list.className = 'inspector-list';
+    const sorted = [...cfg.scenes].sort((a, b) => (a.mtld + a.mattr * 100) - (b.mtld + b.mattr * 100));
+    sorted.slice(0, 8).forEach(sc => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'inspector-row' + (sc.path === selected.path ? ' active' : '');
+      row.innerHTML =
+        `<span style="font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${sc.title}</span>` +
+        `<span style="font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap;">${(sc.mattr * 100).toFixed(0)}% · ${sc.mtld}w</span>`;
+      row.addEventListener('click', () => {
+        selectedPath = sc.path;
+        renderExpandedModal();
+      });
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+  }
+
+  // Tooltip
+  const tt = document.getElementById('chartTooltip');
+  function showTooltip(e, sc, cfg) {
+    const lowM = sc.mattr < cfg.mattrBand[0];
+    const lowL = sc.mtld < cfg.mtldBand[0];
+    tt.innerHTML =
+      `<div class="tt-title">${sc.title}</div>` +
+      `<div class="tt-path">${sc.path} · ${sc.words.toLocaleString()} words</div>` +
+      `<div class="tt-grid">` +
+        `<span class="tt-k">Nearby words</span><span class="tt-v" style="color:${lowM ? 'var(--text-warning)' : 'inherit'}">${(sc.mattr * 100).toFixed(1)}%</span>` +
+        `<span class="tt-k">Across scene</span><span class="tt-v" style="color:${lowL ? 'var(--text-warning)' : 'inherit'}">${sc.mtld} words</span>` +
+        `<span class="tt-k">Most repeated</span><span class="tt-v">${sc.rep}</span>` +
+      `</div>` +
+      `<div class="tt-hint">Click dot to ${document.getElementById('expandedChartModal').open ? 'select & inspect' : 'open scene'}</div>`;
+    tt.classList.add('visible');
+    moveTooltip(e);
+  }
+  function moveTooltip(e) {
+    const pad = 14;
+    const x = Math.min(window.innerWidth - tt.offsetWidth - 12, e.clientX + pad);
+    const y = Math.min(window.innerHeight - tt.offsetHeight - 12, e.clientY + pad);
+    tt.style.left = x + 'px';
+    tt.style.top = y + 'px';
+  }
+  function hideTooltip() { tt.classList.remove('visible'); }
+
+  function openScenePreview(sc) {
+    hideTooltip();
+    document.getElementById('scenePreviewTitle').textContent = sc.title;
+    document.getElementById('scenePreviewPath').textContent = sc.path;
+    document.getElementById('scenePreviewStats').innerHTML =
+      `<span><strong>${sc.words.toLocaleString()}</strong> words</span>` +
+      `<span>Nearby: <strong>${(sc.mattr * 100).toFixed(1)}%</strong></span>` +
+      `<span>Across scene: <strong>${sc.mtld} words</strong></span>`;
+    document.getElementById('scenePreviewBody').innerHTML =
+      `<p>${sc.excerpt}</p>` +
+      `<div style="font-family:var(--font-ui);font-size:11.5px;color:var(--text-muted);margin-top:14px;">Top repeated words in this scene:</div>` +
+      `<div class="repeat-chips">${sc.topReps.map(r => `<span class="repeat-chip">${r}</span>`).join('')}</div>`;
+    document.getElementById('scenePreviewModal').showModal();
+  }
+
+  function renderAll() {
+    const cfg = SCENARIOS[activeScenarioKey];
+    renderLeftCard(cfg);
+    renderCompactRight(cfg);
+    if (document.getElementById('expandedChartModal').open) renderExpandedModal();
+  }
+
+  // Event wiring
+  document.querySelectorAll('[data-scenario]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-scenario]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeScenarioKey = btn.dataset.scenario;
+      selectedPath = null;
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll('[data-theme-pick]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-theme-pick]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.documentElement.dataset.theme = btn.dataset.themePick;
+    });
+  });
+
+  function openExpandedModal() {
+    const dlg = document.getElementById('expandedChartModal');
+    if (!dlg.open) dlg.showModal();
+    renderExpandedModal();
+  }
+
+  document.getElementById('expandChartBtn').addEventListener('click', openExpandedModal);
+  document.getElementById('openExpandedFromLeft').addEventListener('click', openExpandedModal);
+  document.getElementById('overallStatusPill').addEventListener('click', openExpandedModal);
+  document.getElementById('compactScatterStage').addEventListener('click', openExpandedModal);
+
+  document.getElementById('closeExpandedBtn').addEventListener('click', () => {
+    document.getElementById('expandedChartModal').close();
+  });
+  document.getElementById('closeScenePreviewBtn').addEventListener('click', () => {
+    document.getElementById('scenePreviewModal').close();
+  });
+
+  document.getElementById('expandedChartModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.close();
+  });
+  document.getElementById('scenePreviewModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.close();
+  });
+
+  document.querySelectorAll('#modalLabelMode .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#modalLabelMode .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      modalLabels = btn.dataset.labels;
+      renderExpandedModal();
+    });
+  });
+
+  document.querySelectorAll('#modalColorMode .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#modalColorMode .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      modalColor = btn.dataset.color;
+      renderExpandedModal();
+    });
+  });
+
+  document.getElementById('modalChapterFilter').addEventListener('change', e => {
+    modalChapter = e.target.value;
+    renderExpandedModal();
+  });
+  document.getElementById('modalShowMedian').addEventListener('change', e => {
+    modalShowMedian = e.target.checked;
+    renderExpandedModal();
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

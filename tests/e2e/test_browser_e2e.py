@@ -2557,6 +2557,39 @@ def test_dashboard_lexical_health_cards_format_values_as_percentages_and_words(
     assert "words" in mtld_text
 
 
+def test_word_variety_cards_and_expanded_scatter_modal(
+    page: Page,
+    server: ProseviewServer,
+):
+    open_dashboard(page, server)
+    page.click('.tab-nav button[data-tab="analysis"]')
+    page.wait_for_selector("#analysisContent:not([hidden])")
+    page.wait_for_function("() => document.querySelectorAll('#analysisLowestList .variety-low-btn').length > 0")
+
+    assert page.locator("#wordVarietyStatusPill").is_visible()
+    assert page.locator("#analysisMattrRefs .health-ref").count() == 2
+    assert page.locator("#analysisMtldRefs .health-ref").count() == 2
+
+    # Open expanded chart modal
+    page.click("#expandLexicalChartBtn")
+    page.wait_for_selector("#lexicalScatterModal[open]")
+    page.wait_for_function("() => !!window.Chart.getChart(document.getElementById('lexicalScatterExpandedChart'))")
+
+    assert page.locator("#lexicalModalInspector .chart-inspector-card").first.is_visible()
+    assert page.locator("#lexicalModalInspector .chart-inspector-guide").is_visible()
+    assert page.locator("#lexicalModalInspector .chart-inspector-row").count() > 0
+
+    # Toggle label & color controls
+    page.click('#lexicalScatterModal [data-lex-labels="all"]')
+    page.click('#lexicalScatterModal [data-lex-color="chapter"]')
+    assert page.locator('#lexicalScatterModal [data-lex-color="chapter"].is-active').count() == 1
+
+    # Open selected scene from the modal inspector
+    page.click("#lexicalModalInspector .chart-inspector-open-btn")
+    page.wait_for_selector("#sceneModal", state="visible")
+    assert page.evaluate("() => !document.getElementById('lexicalScatterModal').open")
+
+
 def test_dashboard_has_landmarks_headings_and_no_horizontal_page_overflow(
     page: Page,
     server: ProseviewServer,

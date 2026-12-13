@@ -3114,6 +3114,7 @@
         .info-tip:focus-visible {
             opacity: 1;
             outline: none;
+            z-index: 2500;
         }
 
         .info-tip::after {
@@ -3121,7 +3122,7 @@
             position: absolute;
             top: calc(100% + 7px);
             left: 50%;
-            z-index: 60;
+            z-index: 2500;
             width: max-content;
             max-width: 260px;
             padding: 8px 10px;
@@ -4601,7 +4602,7 @@
             }
         }
 
-        @media (max-width: 1500px) {
+        @media (max-width: 1180px) {
 
             html:not([data-sidebar="closed"]) .dashboard-grid,
             html:not([data-sidebar="closed"]) .stats-layout {
@@ -21554,3 +21555,580 @@
         html[data-remote="phone"] #filePreviewEditorBtn,
         html[data-remote="phone"] #privacySettingsRow,
         html[data-remote="phone"] #privacyPasswordForm { display: none !important; }
+
+        /* ── Word variety & expandable scatter chart ─────────────────────── */
+        .variety-card {
+            display: flex;
+            flex-direction: column;
+        }
+        .variety-lead {
+            margin: 0 0 18px;
+            line-height: 1.45;
+            font-size: 12px;
+        }
+        .variety-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            background: var(--surface-muted);
+            color: var(--text-soft);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .variety-status-pill.is-good {
+            background: var(--surface-success);
+            color: var(--text-success);
+            border-color: var(--chart-target-border);
+        }
+        .variety-status-pill.is-warn {
+            background: var(--surface-warn);
+            color: var(--text-warning);
+            border-color: var(--warning);
+        }
+        .variety-status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            flex-shrink: 0;
+        }
+        .variety-metric-block {
+            margin-bottom: 20px;
+        }
+        .variety-metric-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 3px;
+        }
+        .variety-metric-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+        .variety-metric-readout {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .variety-metric-value {
+            font-size: 17px;
+            font-weight: 750;
+            color: var(--text-main);
+            font-variant-numeric: tabular-nums;
+        }
+        .variety-verdict {
+            font-size: 10.5px;
+            font-weight: 650;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .variety-verdict.is-rich {
+            background: var(--surface-success);
+            color: var(--text-success);
+        }
+        .variety-verdict.is-usual {
+            background: var(--surface-soft);
+            color: var(--primary);
+        }
+        .variety-verdict.is-low {
+            background: var(--surface-warn);
+            color: var(--text-warning);
+        }
+        .variety-explain {
+            margin: 0 0 10px;
+            line-height: 1.4;
+            font-size: 11.5px;
+        }
+        .variety-range-wrap {
+            position: relative;
+            padding-top: 3px;
+        }
+        .variety-range-bar {
+            height: 11px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            overflow: visible;
+        }
+        .variety-range-bar .range-zone-below,
+        .variety-range-bar .target-zone,
+        .variety-range-bar .range-zone-rich {
+            position: absolute;
+            top: 0;
+            height: 100%;
+        }
+        .variety-range-bar .range-zone-below {
+            left: 0;
+            background: var(--chart-zone-danger);
+            border-radius: 5px 0 0 5px;
+        }
+        .variety-range-bar .target-zone {
+            background: var(--chart-target-fill);
+            border-left: 1.5px solid var(--chart-target-border);
+            border-right: 1.5px solid var(--chart-target-border);
+        }
+        .variety-range-bar .range-zone-rich {
+            background: var(--chart-zone-success);
+            border-radius: 0 5px 5px 0;
+        }
+        .variety-range-bar .median-tick {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            margin-left: -1px;
+            background: var(--text-main);
+            opacity: 0.45;
+            z-index: 2;
+        }
+        .variety-range-bar .current-marker {
+            top: -3px;
+            bottom: -3px;
+            height: auto;
+            width: 4px;
+            margin-left: -2px;
+            border-radius: 2px;
+            background: var(--danger);
+            box-shadow: 0 0 0 2px var(--surface-card);
+            z-index: 3;
+        }
+        .range-ticks {
+            position: relative;
+            height: 16px;
+            margin-top: 4px;
+            font-size: 10px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+        .range-tick {
+            position: absolute;
+            transform: translateX(-50%);
+            white-space: nowrap;
+        }
+        .range-tick.is-start { transform: translateX(0); }
+        .range-tick.is-end { transform: translateX(-100%); }
+        .range-tick.is-band {
+            color: var(--text-success);
+            font-weight: 650;
+        }
+        .variety-low-box {
+            margin-top: auto;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+        }
+        .variety-low-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .variety-low-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+        }
+        .variety-text-link {
+            border: 0;
+            background: transparent;
+            color: var(--primary);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0;
+        }
+        .variety-text-link:hover { text-decoration: underline; }
+        .variety-low-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .variety-low-btn {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            gap: 10px;
+            text-align: left;
+            padding: 7px 10px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--surface-muted);
+            color: inherit;
+            cursor: pointer;
+        }
+        .variety-low-btn:hover {
+            border-color: var(--primary);
+            background: var(--button-hover);
+        }
+        .variety-low-name {
+            font-weight: 600;
+            font-size: 12px;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .variety-low-meta {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            margin-top: 1px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .variety-low-scores {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+        }
+        .variety-mini-pill {
+            padding: 2px 6px;
+            border-radius: 5px;
+            font-weight: 600;
+            background: var(--surface-card);
+            border: 1px solid var(--border);
+            color: var(--text-soft);
+        }
+        .variety-mini-pill.is-below {
+            background: var(--surface-warn);
+            color: var(--text-warning);
+            border-color: var(--warning);
+        }
+
+        /* Scatter expand button & legend */
+        .chart-expand-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 9px;
+            border-radius: 6px;
+            border: 1px solid var(--border-strong);
+            background: var(--surface-muted);
+            color: var(--text-soft);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .chart-expand-btn:hover {
+            background: var(--button-hover);
+            border-color: var(--primary);
+            color: var(--text-main);
+        }
+        .chart-expand-btn svg {
+            width: 12px;
+            height: 12px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .variety-chart-frame {
+            height: 300px;
+        }
+        .variety-chart-guide {
+            margin: 0 0 4px;
+            line-height: 1.45;
+            font-size: 11.5px;
+            color: var(--text-soft);
+        }
+        .variety-chart-action {
+            margin: 0 0 12px;
+            line-height: 1.45;
+            font-size: 11px;
+        }
+        .chart-inspector-guide {
+            font-size: 11px;
+            line-height: 1.45;
+            color: var(--text-muted);
+        }
+        .chart-inspector-guide p {
+            margin: 0 0 5px;
+        }
+        .chart-inspector-guide p:last-child {
+            margin-bottom: 0;
+        }
+        .variety-scatter-legend {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            margin-top: 8px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .variety-legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .variety-legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .variety-legend-dash {
+            width: 14px;
+            height: 0;
+            border-top: 1.5px dashed var(--text-muted);
+            display: inline-block;
+        }
+        .variety-legend-zone {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            background: var(--surface-warn);
+            border: 1px solid var(--warning);
+            display: inline-block;
+        }
+        .chart-data-scene-btn {
+            border: 0;
+            background: transparent;
+            padding: 0;
+            font: inherit;
+            color: var(--primary);
+            font-weight: 550;
+            cursor: pointer;
+            text-align: left;
+        }
+        .chart-data-scene-btn:hover { text-decoration: underline; }
+
+        /* Expanded scatter chart modal */
+        dialog.chart-expand-dialog {
+            width: min(1080px, calc(100vw - 32px));
+            max-width: none;
+            max-height: calc(100vh - 32px);
+            border: 1px solid var(--border-strong);
+            border-radius: 12px;
+            background: var(--surface-card);
+            color: var(--text-main);
+            padding: 0;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+            overflow: hidden;
+        }
+        dialog.chart-expand-dialog::backdrop {
+            background: var(--surface-overlay);
+        }
+        .chart-expand-shell {
+            display: flex;
+            flex-direction: column;
+            max-height: calc(100vh - 32px);
+        }
+        .chart-expand-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+        .chart-expand-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+        }
+        .chart-expand-subtitle {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        .chart-expand-close {
+            border: 1px solid var(--border-strong);
+            background: var(--surface-muted);
+            color: var(--text-soft);
+            border-radius: 6px;
+            width: 30px;
+            height: 30px;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .chart-expand-close:hover {
+            background: var(--button-hover);
+            color: var(--text-main);
+        }
+        .chart-expand-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 20px;
+            background: var(--surface-muted);
+            border-bottom: 1px solid var(--border);
+        }
+        .chart-expand-toolbar-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .chart-expand-label {
+            font-size: 11px;
+            font-weight: 650;
+            color: var(--text-muted);
+        }
+        .chart-expand-check {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11.5px;
+            color: var(--text-soft);
+            cursor: pointer;
+        }
+        .chart-expand-body {
+            display: grid;
+            grid-template-columns: 1fr 290px;
+            min-height: 0;
+            flex: 1;
+            overflow: hidden;
+        }
+        @media (max-width: 860px) {
+            .chart-expand-body {
+                grid-template-columns: 1fr;
+                overflow-y: auto;
+            }
+        }
+        .chart-expand-plot {
+            padding: 16px 20px 14px;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .chart-expand-canvas-wrap {
+            position: relative;
+            height: 440px;
+            min-width: 0;
+        }
+        .chart-expand-canvas-wrap canvas {
+            display: block;
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+        .chart-expand-inspector {
+            border-left: 1px solid var(--border);
+            padding: 14px 16px;
+            overflow-y: auto;
+            background: var(--bg-app);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .chart-inspector-card {
+            background: var(--surface-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+        }
+        .chart-inspector-kicker {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+        .chart-inspector-title {
+            margin: 0 0 2px;
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .chart-inspector-path {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 10.5px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            word-break: break-all;
+        }
+        .chart-inspector-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .chart-inspector-stat {
+            background: var(--surface-muted);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 6px 8px;
+        }
+        .chart-inspector-stat-label {
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+        .chart-inspector-stat-val {
+            font-size: 14px;
+            font-weight: 700;
+            margin-top: 1px;
+        }
+        .chart-inspector-stat-sub {
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+        .chart-inspector-open-btn {
+            width: 100%;
+            border: 0;
+            border-radius: 7px;
+            background: var(--primary);
+            color: var(--text-inverse);
+            padding: 8px 12px;
+            font-weight: 650;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .chart-inspector-open-btn:hover { filter: brightness(1.08); }
+        .chart-inspector-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .chart-inspector-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 9px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface-card);
+            color: inherit;
+            cursor: pointer;
+            text-align: left;
+            width: 100%;
+            font-size: 11.5px;
+        }
+        .chart-inspector-row:hover {
+            border-color: var(--primary);
+            background: var(--button-hover);
+        }
+        .chart-inspector-row.is-active {
+            border-color: var(--primary);
+            background: var(--surface-soft);
+        }
+        .chart-inspector-row-title {
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .chart-inspector-row-vals {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }

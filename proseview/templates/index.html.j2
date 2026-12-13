@@ -466,49 +466,67 @@
         <p id="analysisStatus" class="section-note" role="status" aria-live="polite">Preparing the analysis…</p>
         <div id="analysisContent" hidden>
             <section class="card analysis-findings" aria-labelledby="findingsTitle"><h2 id="findingsTitle" class="card-title">What stands out</h2><ul id="analysisFindings" class="findings-list"></ul></section>
-            <div class="dashboard-grid">
-                <figure class="card chart-figure" aria-labelledby="presenceChartTitle"><div class="card-header"><h2 class="card-title" id="presenceChartTitle">Characters by chapter<span class="info-tip" tabindex="0" role="img" aria-label="A character is in a scene when the scene&#x27;s characters: or pov: frontmatter names them. A scene without a characters: list falls back to whether the name appears in its prose. Use it to spot a character who drops out for a stretch." data-tip="A character is in a scene when the scene&#x27;s characters: or pov: frontmatter names them. A scene without a characters: list falls back to whether the name appears in its prose. Use it to spot a character who drops out for a stretch.">i</span></h2><p class="section-note" style="margin-top: 4px; margin-bottom: 0; line-height: 1.4;">How many scenes in each chapter each character is in.</p></div><div class="chart-frame"><canvas id="presenceChart" aria-hidden="true"></canvas></div><div class="chart-data"></div></figure>
-                <figure class="card chart-figure" aria-labelledby="locationChartTitle"><div class="card-header"><h2 class="card-title" id="locationChartTitle">Words by place<span class="info-tip" tabindex="0" role="img" aria-label="From each scene&#x27;s where: or location: frontmatter, or its folder when it has neither. Places are matched as written, so two spellings count as two places. The eight largest are shown." data-tip="From each scene&#x27;s where: or location: frontmatter, or its folder when it has neither. Places are matched as written, so two spellings count as two places. The eight largest are shown.">i</span></h2><p class="section-note" style="margin-top: 4px; margin-bottom: 0; line-height: 1.4;">How many words of the book happen in each place.</p></div><div class="chart-frame"><canvas id="locationChart" aria-hidden="true"></canvas></div><div class="chart-data"></div></figure>
-            </div>
-
-            <div class="dashboard-grid" style="grid-template-columns: 1fr;">
-                <figure class="card chart-figure" aria-labelledby="coOccurChartTitle"><div class="card-header"><h2 class="card-title" id="coOccurChartTitle">Characters who share scenes<span class="info-tip" tabindex="0" role="img" aria-label="Two characters share a scene when both are in it, by the same rule as Character Presence. Shows your strongest pairings, and who never meets." data-tip="Two characters share a scene when both are in it, by the same rule as Character Presence. Shows your strongest pairings, and who never meets.">i</span></h2><p class="section-note" style="margin-top: 4px; margin-bottom: 0; line-height: 1.4;">How many scenes each pair of characters shares.</p></div><div class="chart-frame"><canvas id="coOccurChart" aria-hidden="true"></canvas></div><div class="chart-data"></div></figure>
-            </div>
 
             <div class="stats-layout" style="margin-bottom: 24px;">
-                <section class="card"><div class="card-header"><h2 class="card-title">Word variety<span class="info-tip" tabindex="0" role="img" aria-label="How many different words the prose uses. Low variety means the same words keep coming back. Its usual range is set in Settings → Word variety." data-tip="How many different words the prose uses. Low variety means the same words keep coming back. Its usual range is set in Settings → Word variety.">i</span></h2></div>
-                    <p class="section-note" style="margin-bottom: 24px; margin-top:0;">Whether the prose keeps finding new words, or keeps coming back to the same ones.</p>
+                <section class="card variety-card"><div class="card-header"><h2 class="card-title">Word variety<span class="info-tip" tabindex="0" role="img" aria-label="How many different words the prose uses. Low variety means the same words keep coming back. Its usual range is set in Settings → Word variety." data-tip="How many different words the prose uses. Low variety means the same words keep coming back. Its usual range is set in Settings → Word variety.">i</span></h2><button type="button" id="wordVarietyStatusPill" class="variety-status-pill" hidden onclick="openLexicalScatterModal()" title="Inspect scenes in the expanded chart"><span class="variety-status-dot" aria-hidden="true"></span><span id="wordVarietyStatusText"></span></button></div>
+                    <p id="wordVarietyLead" class="section-note variety-lead">Whether the prose keeps finding new words, or keeps coming back to the same ones.</p>
 
-                    <div class="health-section" style="margin-bottom: 24px;">
-                        <div style="font-size: 16px; margin-bottom: 4px; font-weight: 500; color: var(--text-primary);">Nearby words: <strong id="analysisMattrText" style="font-weight: 700;"></strong><span class="info-tip" tabindex="0" role="img" aria-label="MATTR, the moving-average type-token ratio: the share of different words in every 100-word window, averaged over the book. Low means words come back close together, as in &quot;He opened the door and walked through the door.&quot;" data-tip="MATTR, the moving-average type-token ratio: the share of different words in every 100-word window, averaged over the book. Low means words come back close together, as in &quot;He opened the door and walked through the door.&quot;">i</span></div>
-                        <p class="section-note" style="margin-top: 0; margin-bottom: 12px; line-height: 1.4;">In a typical 100-word stretch, <strong id="analysisMattrExplanationText"></strong> of the words are different words.</p>
-                        <div style="display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); font-weight: 500;">
-                            <span>Repetitive</span>
-                            <div class="range-bar" style="flex: 1;"><div class="target-zone" id="analysisMattrZone"></div><div class="current-marker" id="analysisMattrMarker"></div></div>
-                            <span>Varied</span>
+                    <div class="health-section variety-metric-block">
+                        <div class="variety-metric-head">
+                            <div class="variety-metric-title">Nearby words<span class="info-tip" tabindex="0" role="img" aria-label="MATTR, the moving-average type-token ratio: the share of different words in every 100-word window, averaged over the book. Low means words come back close together, as in &quot;He opened the door and walked through the door.&quot;" data-tip="MATTR, the moving-average type-token ratio: the share of different words in every 100-word window, averaged over the book. Low means words come back close together, as in &quot;He opened the door and walked through the door.&quot;">i</span></div>
+                            <div class="variety-metric-readout"><span id="analysisMattrVerdict" class="variety-verdict" hidden></span><strong id="analysisMattrText" class="variety-metric-value"></strong></div>
                         </div>
+                        <p class="section-note variety-explain">In a typical 100-word stretch, <strong id="analysisMattrExplanationText"></strong> of the words are different words.</p>
+                        <div class="variety-range-wrap">
+                            <div class="range-bar variety-range-bar"><div class="range-zone-below" id="analysisMattrZoneBelow"></div><div class="target-zone" id="analysisMattrZone"></div><div class="range-zone-rich" id="analysisMattrZoneRich"></div><div class="median-tick" id="analysisMattrMedianTick" title="Median scene"></div><div class="current-marker" id="analysisMattrMarker"></div></div>
+                            <div class="range-ticks" id="analysisMattrTicks"></div>
+                        </div>
+                        <p class="health-refs" id="analysisMattrRefs"></p>
                     </div>
 
-                    <div class="health-section">
-                        <div style="font-size: 16px; margin-bottom: 4px; font-weight: 500; color: var(--text-primary);">Across a scene: <strong id="analysisMtldText" style="font-weight: 700;"></strong><span class="info-tip" tabindex="0" role="img" aria-label="MTLD, the measure of textual lexical diversity: how long a stretch of text runs, on average, before its share of different words drops to 72%. Higher is richer. A scene of &quot;yes&quot;, &quot;no&quot; and &quot;okay&quot; scores low." data-tip="MTLD, the measure of textual lexical diversity: how long a stretch of text runs, on average, before its share of different words drops to 72%. Higher is richer. A scene of &quot;yes&quot;, &quot;no&quot; and &quot;okay&quot; scores low.">i</span></div>
-                        <p class="section-note" style="margin-top: 0; margin-bottom: 12px; line-height: 1.4;">On average the prose runs <strong id="analysisMtldExplanationText"></strong> before its vocabulary starts to repeat.</p>
-                        <div style="display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); font-weight: 500;">
-                            <span>Limited Vocab</span>
-                            <div class="range-bar" style="flex: 1;"><div class="target-zone" id="analysisMtldZone"></div><div class="current-marker" id="analysisMtldMarker"></div></div>
-                            <span>Rich Vocab</span>
+                    <div class="health-section variety-metric-block">
+                        <div class="variety-metric-head">
+                            <div class="variety-metric-title">Across a scene<span class="info-tip" tabindex="0" role="img" aria-label="Measures vocabulary stamina across the whole scene (MTLD), fairly comparing short and long scenes. Starting from word one, it counts how many words pass before 28% of them are repeats, then resets and averages every stretch. Low scores mean the scene keeps circling a small pool of words; higher means sustained variety." data-tip="Measures vocabulary stamina across the whole scene (MTLD), fairly comparing short and long scenes. Starting from word one, it counts how many words pass before 28% of them are repeats, then resets and averages every stretch. Low scores mean the scene keeps circling a small pool of words; higher means sustained variety.">i</span></div>
+                            <div class="variety-metric-readout"><span id="analysisMtldVerdict" class="variety-verdict" hidden></span><strong id="analysisMtldText" class="variety-metric-value"></strong></div>
+                        </div>
+                        <p class="section-note variety-explain">On average, the prose goes <strong id="analysisMtldExplanationText"></strong> before repeats drop its freshness—fair across short and long scenes alike.</p>
+                        <div class="variety-range-wrap">
+                            <div class="range-bar variety-range-bar"><div class="range-zone-below" id="analysisMtldZoneBelow"></div><div class="target-zone" id="analysisMtldZone"></div><div class="range-zone-rich" id="analysisMtldZoneRich"></div><div class="median-tick" id="analysisMtldMedianTick" title="Median scene"></div><div class="current-marker" id="analysisMtldMarker"></div></div>
+                            <div class="range-ticks" id="analysisMtldTicks"></div>
                         </div>
                         <p class="health-refs" id="analysisMtldRefs"></p>
                     </div>
+
+                    <div id="analysisLowestBox" class="variety-low-box" hidden>
+                        <div class="variety-low-head">
+                            <span id="analysisLowestHeading" class="variety-low-title">Lowest variety scenes</span>
+                            <button type="button" class="variety-text-link" onclick="openLexicalScatterModal()">Compare all in chart &#x2922;</button>
+                        </div>
+                        <div id="analysisLowestList" class="variety-low-list"></div>
+                    </div>
                 </section>
 
-                <figure class="card chart-figure" aria-labelledby="lexicalScatterChartTitle"><div class="card-header"><h2 class="card-title" id="lexicalScatterChartTitle">Word variety by scene<span class="info-tip info-tip-end" tabindex="0" role="img" aria-label="Across: local variety (MATTR). Up: whole-scene variety (MTLD). The shaded area starts at the low end of the usual range in Settings → Word variety; anything above or to the right of that is fine." data-tip="Across: local variety (MATTR). Up: whole-scene variety (MTLD). The shaded area starts at the low end of the usual range in Settings → Word variety; anything above or to the right of that is fine.">i</span></h2></div>
-                    <div class="section-note" style="margin-top: 4px; margin-bottom: 12px; line-height: 1.4;">
-                        Each dot is a scene. Dots in the shaded area have healthy variety; dots below or left of it repeat words more than is usual for the range in Settings → Word variety.
-                    </div>
-                    <div class="chart-frame-lg"><canvas id="lexicalScatterChart" aria-hidden="true"></canvas></div><div class="chart-data"></div>
+                <figure class="card chart-figure" aria-labelledby="lexicalScatterChartTitle"><div class="card-header"><h2 class="card-title" id="lexicalScatterChartTitle">Word variety by scene<span class="info-tip info-tip-end" tabindex="0" role="img" aria-label="Left–right: variety within 100-word stretches (MATTR). Bottom–top: vocabulary stamina across the whole scene (MTLD). Dashed lines mark your book’s median; the faint amber zone marks the genre minimum in Settings → Word variety." data-tip="Left–right: variety within 100-word stretches (MATTR). Bottom–top: vocabulary stamina across the whole scene (MTLD). Dashed lines mark your book’s median; the faint amber zone marks the genre minimum in Settings → Word variety.">i</span></h2><button type="button" id="expandLexicalChartBtn" class="chart-expand-btn" onclick="openLexicalScatterModal()" aria-label="Expand Word variety by scene chart"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Expand</span></button></div>
+                    <p class="section-note variety-chart-guide">
+                        Plots each scene by how fresh its wording stays <strong>nearby</strong> (left&ndash;right) and <strong>across the whole scene</strong> (bottom&ndash;top).
+                    </p>
+                    <p class="section-note variety-chart-action">
+                        <strong>How to use it:</strong> Check dots toward the <strong>bottom-left</strong> or inside the <strong>amber zone</strong> (repetitive). Click a dot to open that scene, or click <strong>Expand</strong> to inspect scene labels.
+                    </p>
+                    <div class="chart-frame-lg variety-chart-frame"><canvas id="lexicalScatterChart" aria-hidden="true"></canvas></div>
+                    <div id="lexicalScatterLegend" class="variety-scatter-legend" hidden></div>
+                    <div class="chart-data"></div>
                 </figure>
             </div>
 
+            <div class="dashboard-grid" style="grid-template-columns: 1fr;">
+                <figure class="card chart-figure" aria-labelledby="presenceChartTitle"><div class="card-header"><h2 class="card-title" id="presenceChartTitle">Characters by chapter<span class="info-tip" tabindex="0" role="img" aria-label="A character is in a scene when the scene&#x27;s characters: or pov: frontmatter names them. A scene without a characters: list falls back to whether the name appears in its prose. Use it to spot a character who drops out for a stretch." data-tip="A character is in a scene when the scene&#x27;s characters: or pov: frontmatter names them. A scene without a characters: list falls back to whether the name appears in its prose. Use it to spot a character who drops out for a stretch.">i</span></h2><p class="section-note" style="margin-top: 4px; margin-bottom: 0; line-height: 1.4;">How many scenes in each chapter each character is in.</p></div><div class="chart-frame"><canvas id="presenceChart" aria-hidden="true"></canvas></div><div class="chart-data"></div></figure>
+            </div>
+
+            <div class="dashboard-grid">
+                <figure class="card chart-figure" aria-labelledby="locationChartTitle"><div class="card-header"><h2 class="card-title" id="locationChartTitle">Words by place<span class="info-tip" tabindex="0" role="img" aria-label="From each scene&#x27;s where: or location: frontmatter, or its folder when it has neither. Places are matched as written, so two spellings count as two places. The eight largest are shown." data-tip="From each scene&#x27;s where: or location: frontmatter, or its folder when it has neither. Places are matched as written, so two spellings count as two places. The eight largest are shown.">i</span></h2><p class="section-note" style="margin-top: 4px; margin-bottom: 0; line-height: 1.4;">How many words of the book happen in each place.</p></div><div class="chart-frame"><canvas id="locationChart" aria-hidden="true"></canvas></div><div class="chart-data"></div></figure>
+                <figure class="card chart-figure" aria-labelledby="coOccurChartTitle"><div class="card-header"><h2 class="card-title" id="coOccurChartTitle">Characters who share scenes<span class="info-tip" tabindex="0" role="img" aria-label="Two characters share a scene when both are in it, by the same rule as Character Presence. Shows your strongest pairings, and who never meets." data-tip="Two characters share a scene when both are in it, by the same rule as Character Presence. Shows your strongest pairings, and who never meets.">i</span></h2><p class="section-note" style="margin-top: 4px; margin-bottom: 0; line-height: 1.4;">How many scenes each pair of characters shares.</p></div><div class="chart-frame"><canvas id="coOccurChart" aria-hidden="true"></canvas></div><div class="chart-data"></div></figure>
+            </div>
 
             <details id="analysisTableDetails" class="card analysis-table-card">
                 <summary><h2 class="card-title">Every scene, measured</h2><span class="section-note">Word variety, keywords, dialogue and sentence length for each scene</span></summary>
@@ -567,6 +585,50 @@
             <select id="ledgerCommit" class="issue-filter ledger-commit" hidden></select>
         </div>
         <div id="ledgerBody" class="ledger-body" aria-live="polite"></div>
+    </dialog>
+
+    <dialog id="lexicalScatterModal" class="chart-expand-dialog" aria-labelledby="lexicalModalTitle">
+        <div class="chart-expand-shell">
+            <div class="chart-expand-head">
+                <div>
+                    <h2 id="lexicalModalTitle" class="chart-expand-title">Word variety by scene</h2>
+                    <p id="lexicalModalSubtitle" class="chart-expand-subtitle"></p>
+                </div>
+                <button type="button" class="chart-expand-close" onclick="closeLexicalScatterModal()" aria-label="Close expanded chart">&times;</button>
+            </div>
+            <div class="chart-expand-toolbar">
+                <div class="chart-expand-toolbar-group">
+                    <span class="chart-expand-label">Labels:</span>
+                    <div class="scene-view-switch" role="group" aria-label="Point labels">
+                        <button type="button" class="scene-view-btn is-active" data-lex-labels="outliers" onclick="setLexicalModalLabels('outliers')" aria-pressed="true">Outliers</button>
+                        <button type="button" class="scene-view-btn" data-lex-labels="all" onclick="setLexicalModalLabels('all')" aria-pressed="false">All</button>
+                        <button type="button" class="scene-view-btn" data-lex-labels="none" onclick="setLexicalModalLabels('none')" aria-pressed="false">None</button>
+                    </div>
+                    <span class="chart-expand-label" style="margin-left: 6px;">Color by:</span>
+                    <div class="scene-view-switch" role="group" aria-label="Dot color mode">
+                        <button type="button" class="scene-view-btn is-active" data-lex-color="health" onclick="setLexicalModalColor('health')" aria-pressed="true">Health</button>
+                        <button type="button" class="scene-view-btn" data-lex-color="chapter" onclick="setLexicalModalColor('chapter')" aria-pressed="false">Chapter</button>
+                    </div>
+                </div>
+                <div class="chart-expand-toolbar-group">
+                    <label class="chart-expand-label" for="lexicalModalChapter">Chapter:</label>
+                    <select id="lexicalModalChapter" class="issue-filter" onchange="setLexicalModalChapter(this.value)"></select>
+                    <label class="chart-expand-check">
+                        <input type="checkbox" id="lexicalModalShowMedian" checked onchange="setLexicalModalMedian(this.checked)">
+                        <span>Book median lines</span>
+                    </label>
+                </div>
+            </div>
+            <div class="chart-expand-body">
+                <div class="chart-expand-plot">
+                    <div class="chart-expand-canvas-wrap">
+                        <canvas id="lexicalScatterExpandedChart" aria-hidden="true"></canvas>
+                    </div>
+                    <div id="lexicalModalLegend" class="variety-scatter-legend"></div>
+                </div>
+                <aside id="lexicalModalInspector" class="chart-expand-inspector" aria-label="Selected scene details"></aside>
+            </div>
+        </div>
     </dialog>
 
     <!-- Modals and Overlays -->
@@ -933,7 +995,7 @@
         <div class="discuss-shell">
             <header class="discuss-header">
                 <div class="utility-tabs" role="tablist" aria-label="Right utility dock">
-                    <button type="button" id="utilityTabAnalysis" class="utility-tab active" role="tab" aria-selected="true" onclick="showScenePanelTab('analysis')" title="Scene analysis: dialogue ratio, readability, and word variety" data-tip="Scene analysis: dialogue ratio, readability, and word variety">Analysis</button><button type="button" id="utilityTabHistory" class="utility-tab" role="tab" aria-selected="false" onclick="showScenePanelTab('history')" title="File history: view past versions, changes, and snapshots" data-tip="File history: view past versions, changes, and snapshots">History</button><button type="button" id="utilityTabBeats" class="utility-tab" role="tab" aria-selected="false" onclick="showScenePanelTab('beats')" title="Beat map: narrative progression, tension curve, and story beats" data-tip="Beat map: narrative progression, tension curve, and story beats">Beats</button><button type="button" id="utilityTabCodex" class="utility-tab" role="tab" aria-selected="false" onclick="showDiscussAgentTab('codex', this)" title="Codex: discuss, brainstorm, and revise your manuscript with Codex" data-tip="Codex: discuss, brainstorm, and revise your manuscript with Codex">Codex</button><button type="button" id="utilityTabClaude" class="utility-tab" role="tab" aria-selected="false" onclick="showDiscussAgentTab('claude', this)" title="Claude: discuss, brainstorm, and revise your manuscript with Claude" data-tip="Claude: discuss, brainstorm, and revise your manuscript with Claude">Claude</button><button type="button" id="utilityTabAgy" class="utility-tab" role="tab" aria-selected="false" onclick="showDiscussAgentTab('agy', this)" title="Agy: discuss, brainstorm, and revise your manuscript with Agy" data-tip="Agy: discuss, brainstorm, and revise your manuscript with Agy">Agy</button><button type="button" id="utilityTabGroup" class="utility-tab" role="tab" aria-selected="false" onclick="showScenePanelTab('group')" title="Group: two AI critics debate this scene and propose revisions" data-tip="Group: two AI critics debate this scene and propose revisions">Group</button>
+                    <button type="button" id="utilityTabAnalysis" class="utility-tab active" role="tab" aria-selected="true" onclick="showScenePanelTab('analysis')" title="Scene analysis: dialogue ratio, word variety, and prose checks" data-tip="Scene analysis: dialogue ratio, word variety, and prose checks">Analysis</button><button type="button" id="utilityTabHistory" class="utility-tab" role="tab" aria-selected="false" onclick="showScenePanelTab('history')" title="File history: view past versions, changes, and snapshots" data-tip="File history: view past versions, changes, and snapshots">History</button><button type="button" id="utilityTabBeats" class="utility-tab" role="tab" aria-selected="false" onclick="showScenePanelTab('beats')" title="Beat map: narrative progression, tension curve, and story beats" data-tip="Beat map: narrative progression, tension curve, and story beats">Beats</button><button type="button" id="utilityTabCodex" class="utility-tab" role="tab" aria-selected="false" onclick="showDiscussAgentTab('codex', this)" title="Codex: discuss, brainstorm, and revise your manuscript with Codex" data-tip="Codex: discuss, brainstorm, and revise your manuscript with Codex">Codex</button><button type="button" id="utilityTabClaude" class="utility-tab" role="tab" aria-selected="false" onclick="showDiscussAgentTab('claude', this)" title="Claude: discuss, brainstorm, and revise your manuscript with Claude" data-tip="Claude: discuss, brainstorm, and revise your manuscript with Claude">Claude</button><button type="button" id="utilityTabAgy" class="utility-tab" role="tab" aria-selected="false" onclick="showDiscussAgentTab('agy', this)" title="Agy: discuss, brainstorm, and revise your manuscript with Agy" data-tip="Agy: discuss, brainstorm, and revise your manuscript with Agy">Agy</button><button type="button" id="utilityTabGroup" class="utility-tab" role="tab" aria-selected="false" onclick="showScenePanelTab('group')" title="Group: two AI critics debate this scene and propose revisions" data-tip="Group: two AI critics debate this scene and propose revisions">Group</button>
                 </div>
                 <div class="discuss-heading"><div class="discuss-heading-title"><h2 id="discussTitle">Codex</h2><span id="discussConnection" class="discuss-connection" aria-live="polite">Restoring conversation</span></div><div class="discuss-conversation-actions"><button id="discussCraftButton" type="button" class="discuss-icon-button discuss-craft-launch" onclick="toggleDiscussReviewCards()" aria-label="Review scenes" aria-expanded="false" aria-controls="discussReviewCardPicker" title="Review scenes" data-tip="Review scenes" hidden><span class="discuss-craft-launch-label">Review scenes</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button><button id="discussHistoryClear" type="button" class="discuss-secondary" onclick="clearDiscussHistory()" title="Clear assistance results from this conversation" hidden>Clear results</button><button id="discussNewConversation" type="button" class="discuss-icon-button" onclick="openNewDiscussConversationDialog()" aria-label="New conversation" title="New conversation"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button id="discussHistory" type="button" class="discuss-icon-button" onclick="openDiscussHistoryDialog()" aria-label="Conversation history" title="Conversation history"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button></div></div>
                 <button type="button" class="discuss-close" id="discussClose" onclick="closeDiscuss()" aria-label="Close the agent panel">&times;</button>

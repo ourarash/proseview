@@ -370,10 +370,14 @@ def test_analysis_payload_carries_every_panel_the_tab_renders():
 
     assert set(payload) == {"findings", "tableBody", "scatterChart", "lexical"}
     assert payload["findings"], "Analysis opens with what stands out"
-    assert payload["scatterChart"]["datasets"][0]["data"], "scatter chart needs points"
+    points = payload["scatterChart"]["datasets"][0]["data"]
+    assert points, "scatter chart needs points"
+    assert {"x", "y", "label", "title", "chapter", "words", "rep", "topReps", "outlier"} <= set(points[0])
     for key in ("mattrText", "mtldText", "mattrMarkerLeft", "mtldMarkerLeft",
-                "mattrMedianText", "mtldMedianText", "mtldBand", "genreLabel"):
+                "mattrMedianText", "mtldMedianText", "mattrBand", "mtldBand", "genreLabel"):
         assert payload["lexical"][key], f"missing lexical field {key!r}"
+    assert payload["lexical"]["sceneCount"] == len(points)
+    assert payload["lexical"]["lowestScenes"], "lexical card lists lowest-variety scenes"
     # The Analysis table keeps the four analysis columns and their filter hooks.
     assert "data-dlg=" in payload["tableBody"] and "data-rep=" in payload["tableBody"]
 

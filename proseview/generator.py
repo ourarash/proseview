@@ -65,6 +65,7 @@ from .scenes import (
     scene_is_outlier,
     scene_mattr_median,
     scene_mtld_median,
+    scene_severity,
     manuscript_missing,
     sort_scenes,
 )
@@ -943,6 +944,12 @@ def build_analysis_payload(root: Path, cfg: Config | None = None) -> dict[str, o
 
     m_start = get_pct(cfg.mattr_band[0], 0.65, 0.85)
     l_start = get_pct(cfg.mtld_band[0], 50, 180)
+    measured = [scene for scene in scenes if scene.words > 0]
+    flagged = [scene for scene in measured if scene_is_outlier(scene, cfg)]
+    lowest_scenes = sorted(
+        measured,
+        key=lambda s: (-scene_severity(s, cfg), s.mtld / 100.0 + s.mattr),
+    )[:3]
 
     return {
         "findings": _analysis_findings(scenes, cfg, clean_path),
@@ -955,15 +962,26 @@ def build_analysis_payload(root: Path, cfg: Config | None = None) -> dict[str, o
             "datasets": [
                 {
                     "data": [
-                        {"x": scene.mattr, "y": scene.mtld, "label": clean_path(scene.path)}
-                        for scene in scenes
-                        if scene.words > 0
+                        {
+                            "x": scene.mattr,
+                            "y": scene.mtld,
+                            "label": clean_path(scene.path),
+                            "title": scene.title or clean_path(scene.path),
+                            "chapter": scene.chapter,
+                            "words": scene.words,
+                            "rep": scene.repetition_examples[0] if scene.repetition_examples else "",
+                            "topReps": list(scene.repetition_examples[:3]),
+                            "outlier": scene_is_outlier(scene, cfg),
+                        }
+                        for scene in measured
                     ]
                 }
             ],
             "bands": {"mattr": list(cfg.mattr_band), "mtld": list(cfg.mtld_band)},
         },
         "lexical": {
+            "mattr": round(lexical.mattr, 4),
+            "mtld": round(lexical.mtld, 1),
             "mattrText": f"{lexical.mattr * 100:.1f}%",
             "mattrZoneLeft": f"{m_start:.1f}",
             # The bands are floors: everything from the low end up is healthy.
@@ -981,9 +999,25 @@ def build_analysis_payload(root: Path, cfg: Config | None = None) -> dict[str, o
             "mattrMedian": scene_mattr_median(scenes),
             "mtldMedianText": f"{int(scene_mtld_median(scenes))} words",
             "mattrMedianText": f"{scene_mattr_median(scenes) * 100:.1f}%",
+            "mattrBand": [cfg.mattr_band[0], cfg.mattr_band[1]],
             "mtldBand": [cfg.mtld_band[0], cfg.mtld_band[1]],
             # Settings → Word variety's name for these ranges.
             "genreLabel": lexical_bands(cfg, root)["label"],
+            "sceneCount": len(measured),
+            "flaggedCount": len(flagged),
+            "lowestScenes": [
+                {
+                    "path": clean_path(scene.path),
+                    "title": scene.title or clean_path(scene.path),
+                    "chapter": scene.chapter,
+                    "words": scene.words,
+                    "mattr": round(scene.mattr, 4),
+                    "mtld": round(scene.mtld, 1),
+                    "rep": scene.repetition_examples[0] if scene.repetition_examples else "",
+                    "outlier": scene_is_outlier(scene, cfg),
+                }
+                for scene in lowest_scenes
+            ],
         },
     }
 

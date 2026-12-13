@@ -58,6 +58,26 @@
             plugins.tooltip.borderWidth = 1;
         }
 
+        function chartColorAlpha(color, alpha) {
+            if (!color) return color;
+            const hex = color.trim();
+            const m6 = /^#([0-9a-f]{6})$/i.exec(hex);
+            if (m6) {
+                const n = parseInt(m6[1], 16);
+                return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+            }
+            const m3 = /^#([0-9a-f]{3})$/i.exec(hex);
+            if (m3) {
+                const r = parseInt(m3[1][0] + m3[1][0], 16);
+                const g = parseInt(m3[1][1] + m3[1][1], 16);
+                const b = parseInt(m3[1][2] + m3[1][2], 16);
+                return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+            }
+            const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(hex);
+            if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
+            return color;
+        }
+
         function applyThemeToConfig(id, cfg, palette) {
             const opts = cfg.options || {};
             const plugins = opts.plugins || (opts.plugins = {});
@@ -81,13 +101,48 @@
                 }
             } else if (id === 'coOccurChart') {
                 if (datasets[0]) datasets[0].backgroundColor = palette.secondary;
-            } else if (id === 'lexicalScatterChart') {
-                if (datasets[0]) datasets[0].backgroundColor = palette.primary;
-                const ann = ((plugins.annotation || {}).annotations || {});
-                if (ann.target) {
-                    ann.target.backgroundColor = palette.targetFill;
-                    ann.target.borderColor = palette.targetBorder;
+            } else if (id === 'lexicalScatterChart' || id === 'lexicalScatterExpandedChart') {
+                if (datasets[0]) {
+                    const pts = datasets[0].data || [];
+                    const dataObj = cfg.data || {};
+                    const mode = dataObj._lexColorMode || 'health';
+                    const chColors = [
+                        cssVar('--story-c0') || palette.primary,
+                        cssVar('--story-c1') || palette.warning,
+                        cssVar('--story-c2') || palette.success,
+                        cssVar('--story-c3') || palette.secondary,
+                        cssVar('--story-c4') || palette.pink,
+                        cssVar('--story-c5') || palette.cyan,
+                        cssVar('--story-c6') || palette.danger,
+                        cssVar('--story-c7') || palette.neutral,
+                    ];
+                    const chIndexMap = dataObj._lexChapterIndex || {};
+                    const mattrMed = dataObj._lexMattrMedian || 0;
+                    const mtldMed = dataObj._lexMtldMedian || 0;
+                    const selectedPath = dataObj._lexSelectedPath || '';
+                    datasets[0].pointBackgroundColor = pts.map(p => {
+                        if (mode === 'chapter' && p && p.chapter) {
+                            const idx = chIndexMap[p.chapter] || 0;
+                            return chColors[idx % chColors.length];
+                        }
+                        if (p && p.outlier) return palette.danger;
+                        if (p && (p.x < mattrMed - 0.03 || p.y < mtldMed - 25)) return palette.warning;
+                        return palette.primary;
+                    });
+                    datasets[0].pointBorderColor = pts.map(p => (p && selectedPath && p.label === selectedPath) ? palette.tooltipText : 'transparent');
+                    datasets[0].pointBorderWidth = pts.map(p => (p && selectedPath && p.label === selectedPath) ? 2.5 : 0);
+                    datasets[0].backgroundColor = palette.primary;
+                    dataObj._lexLabelColor = palette.text;
                 }
+                const ann = ((plugins.annotation || {}).annotations || {});
+                const warnFill = chartColorAlpha(palette.warning, 0.11);
+                const warnBorder = chartColorAlpha(palette.warning, 0.36);
+                if (ann.belowLeft) ann.belowLeft.backgroundColor = warnFill;
+                if (ann.belowBottom) ann.belowBottom.backgroundColor = warnFill;
+                if (ann.floorX) ann.floorX.borderColor = warnBorder;
+                if (ann.floorY) ann.floorY.borderColor = warnBorder;
+                if (ann.medianX) ann.medianX.borderColor = chartColorAlpha(palette.text, 0.42);
+                if (ann.medianY) ann.medianY.borderColor = chartColorAlpha(palette.text, 0.42);
             }
         }
 

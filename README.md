@@ -50,6 +50,7 @@ Full novel features (chapters, progress, timeline, export) read from `manuscript
 - **Story bible, YAML & notes:** Edit character bios, plans, and `.yaml` configs (including `.proseview.yaml`) in place with syntax highlighting, callout boxes (`> [!letter]`), inline `<!-- TODO -->` / `<!-- NOTE -->` markers, and automatic backups.
 - **Scene labels & colors:** Tag scenes in frontmatter (`label:`) or from the reading view, customize colors in **Settings → Appearance**, and see them across Overview, Sidebar, continuous reading, and Timeline.
 - **Instant search, find and replace:** `Cmd/Ctrl+K` searches titles, metadata, notes, and prose across your whole project; `Cmd/Ctrl+Shift+H` renames a character or fixes a spelling across every scene (and notes, if you like), with each match listed to keep or skip, backups, and one-click undo.
+- **Read aloud & typewriter scrolling:** The speaker button in the scene toolbar reads the scene in your computer's own voices, sentence by sentence, with the sentence being read marked in the prose. Typewriter scrolling (**Aa** menu) keeps the line you type at one height on screen.
 - **Privacy screen:** `Cmd/Ctrl+J J` covers the window with a decoy spreadsheet, manually or after an idle timeout ([optional password →](docs/configuration.md#privacy-screen-password)).
 
 ![Typing a new closing line into a scene and saving it with Cmd/Ctrl+S, with the word count updating](https://raw.githubusercontent.com/ourarash/proseview/main/docs/images/demo-writing.gif)
@@ -141,6 +142,7 @@ Access is limited to your private Tailscale network—no extra accounts, passwor
 | `Cmd/Ctrl+S` | Save edits and return to reading |
 | `Cmd/Ctrl+K` | Search scenes, notes, and prose |
 | `Cmd/Ctrl+Shift+H` | Find and replace across the book |
+| `Esc` | Stop reading aloud |
 | `Cmd/Ctrl+J J` | Cover / uncover with the privacy screen |
 | `P` / `A` | Polish / ask an agent about selected prose |
 | `X` | Open Export |

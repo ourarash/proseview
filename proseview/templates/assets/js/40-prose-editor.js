@@ -98,6 +98,7 @@
         }
 
         function mountProseView(p) {
+            stopReadAloud();
             if (_pmView) { stashSceneEditorState(); _pmView.destroy(); _pmView = null; }
             var PM = window._PM;
             if (!PM) return;
@@ -232,6 +233,8 @@
                         _updateEditWordDelta();
                     }
                     if (window._editBarFollowSelection) window._editBarFollowSelection();
+                    if (tr.docChanged) stopReadAloud();
+                    typewriterAfterTransaction(tr);
                 },
                 nodeViews: {
                     annotation: PM.createAnnotationNodeView,
@@ -258,6 +261,7 @@
             } catch (e) {}
             _applyLineNumbersClass();
             _applyEditingProseClass();
+            _applyTypewriterClass();
             if (_pmEditMode) _updateEditWordDelta();
             if (typeof aiMaybeRefocusActiveProposal === 'function') {
                 setTimeout(function() { aiMaybeRefocusActiveProposal(p); }, 0);

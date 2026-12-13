@@ -1446,6 +1446,17 @@
             scroll-behavior: auto;
         }
 
+        /* Typewriter scrolling: room under the last line, so it can rise to
+           the typing height too. */
+        .modal-content.editing-prose.typewriter-scrolling #sceneProseHost {
+            padding-bottom: 50vh;
+        }
+
+        /* The sentence being read aloud. */
+        ::highlight(pv-read-aloud) {
+            background-color: color-mix(in srgb, var(--primary) 24%, transparent);
+        }
+
         .modal-header {
             position: sticky;
             top: 0;
@@ -1687,27 +1698,141 @@
             color: var(--primary);
         }
 
-        .scene-toolbar-mode-field {
-            margin: 8px 4px 2px;
-            padding: 9px 6px 4px;
-            border: 0;
-            border-top: 1px solid var(--border);
+        /* On/off settings: the whole row is the switch. */
+        .scene-toolbar-switches {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            margin-top: 4px;
         }
 
-        .scene-toolbar-mode-field legend {
-            padding: 0 4px;
+        .scene-toolbar-switch {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 8px 6px;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--text-main);
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .scene-toolbar-switch:hover {
+            background: var(--surface-muted);
+        }
+
+        .scene-toolbar-switch:focus-visible {
+            outline: 3px solid color-mix(in srgb, var(--primary) 58%, transparent);
+            outline-offset: 1px;
+        }
+
+        .scene-toolbar-switch-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .scene-toolbar-switch-label {
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .scene-toolbar-switch-hint {
             font-size: 11px;
-            font-weight: 700;
             color: var(--text-muted);
         }
 
-        .scene-toolbar-mode-field label {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            margin: 3px 8px 3px 0;
+        .scene-toolbar-switch[aria-checked="true"] .export-switch-track {
+            background: var(--primary);
+        }
+
+        .scene-toolbar-switch[aria-checked="true"] .export-switch-track::after {
+            transform: translateX(14px);
+        }
+
+        .scene-toolbar-mode-field,
+        .scene-toolbar-read-aloud {
+            margin: 8px 0 2px;
+            padding: 10px 0 2px;
+            border: 0;
+            border-top: 1px solid var(--border);
+            min-width: 0;
+        }
+
+        /* Same look as the menu's "Reading appearance" heading. A legend
+           sits on the fieldset's border, so float it inside instead. */
+        .scene-toolbar-read-aloud legend,
+        .scene-toolbar-mode-field legend {
+            float: left;
+            width: 100%;
+            padding: 0 6px 4px;
             font-size: 11px;
+            font-weight: 750;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: .055em;
+        }
+
+        .scene-toolbar-read-aloud legend + *,
+        .scene-toolbar-mode-field legend + * {
+            clear: both;
+        }
+
+        /* Toolbar visibility: one segmented control. */
+        .scene-toolbar-segmented {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2px;
+            margin: 2px 6px 4px;
+            padding: 2px;
+            border-radius: 8px;
+            background: var(--surface-muted);
+        }
+
+        .scene-toolbar-segmented label {
+            position: relative;
+            display: block;
             cursor: pointer;
+        }
+
+        .scene-toolbar-segmented input {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+        }
+
+        .scene-toolbar-segmented span {
+            display: block;
+            padding: 6px 4px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            text-align: center;
+            color: var(--text-soft);
+            white-space: nowrap;
+            transition: background 120ms ease, color 120ms ease;
+        }
+
+        .scene-toolbar-segmented label:hover span {
+            color: var(--text-main);
+        }
+
+        .scene-toolbar-segmented input:checked + span {
+            background: var(--surface-card);
+            color: var(--text-main);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+        }
+
+        .scene-toolbar-segmented input:focus-visible + span {
+            outline: 2px solid color-mix(in srgb, var(--primary) 58%, transparent);
+            outline-offset: 1px;
         }
 
         #sceneMoreMenu {
@@ -11743,13 +11868,6 @@
             display: none;
         }
 
-        /* Active state for the toggle button so it's clear when on. */
-        #modalLineNumbersBtn.is-active {
-            background: var(--surface-muted);
-            color: var(--primary, #58a6ff);
-            border-color: var(--primary, #58a6ff);
-        }
-
         /* Confirm-on-discard dialog (shown when Esc is pressed in edit mode
            with unsaved changes). Centered overlay, compact pill aesthetic. */
         .unsaved-dialog-overlay {
@@ -21178,6 +21296,7 @@
         html.pv-phone #modalFullscreenBtn,
         html.pv-phone #modalFocusBtn,
         html.pv-phone #modalLineNumbersBtn,
+        html.pv-phone #modalTypewriterBtn,
         html.pv-phone #modalFindReplaceBtn,
         html.pv-phone .scene-toolbar-mode-field,
         html.pv-phone #filePreviewEditBtn,

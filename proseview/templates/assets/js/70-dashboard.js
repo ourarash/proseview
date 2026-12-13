@@ -721,6 +721,521 @@
               _renderLexicalLegend(document.getElementById('lexicalScatterLegend'), 'health', []);
             };
 
+          const _rhythmState = { range: '90' };
+
+          function _rhythmShortDate(iso) {
+            if (!iso || typeof iso !== 'string') return '';
+            const parts = iso.split('-').map(Number);
+            if (parts.length !== 3) return iso;
+            return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+          }
+
+          function _rhythmCutoffIso(daysList, rangeVal) {
+            if (rangeVal === 'all' || !daysList.length) return '';
+            const n = Number(rangeVal);
+            if (!Number.isFinite(n) || n <= 0) return '';
+            const idx = Math.max(0, daysList.length - n);
+            return daysList[idx].date || '';
+          }
+
+          function _writingNetLabel(added, removed) {
+            const net = Number(added || 0) - Number(removed || 0);
+            return 'Net: ' + (net > 0 ? '+' : net < 0 ? '\u2212' : '') + Math.abs(net).toLocaleString('en-US');
+          }
+
+          window.setWritingRhythmRange = function(range) {
+            _rhythmState.range = (range === '7' || range === '30' || range === 'all') ? range : '90';
+            buildWritingRhythmChart();
+          };
+
+          function _drawGitBranchIcon(ctx, cx, cy, color) {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            // Main vertical stem between top-left & bottom nodes
+            ctx.beginPath();
+            ctx.moveTo(cx - 2.2, cy - 2);
+            ctx.lineTo(cx - 2.2, cy + 2);
+            ctx.stroke();
+            // Branch curve to top-right node
+            ctx.beginPath();
+            ctx.moveTo(cx - 2.2, cy + 1.4);
+            ctx.quadraticCurveTo(cx + 2.2, cy + 1.4, cx + 2.2, cy - 0.5);
+            ctx.stroke();
+            // Three commit circles (hollow filled with white/dark center look via stroke)
+            [[cx - 2.2, cy - 3.2], [cx - 2.2, cy + 3.2], [cx + 2.2, cy - 1.8]].forEach(function(pt) {
+              ctx.beginPath();
+              ctx.arc(pt[0], pt[1], 1.35, 0, Math.PI * 2);
+              ctx.stroke();
+            });
+            ctx.restore();
+          }
+
+          var gitBarDashPlugin = {
+            id: 'gitBarDash',
+            beforeDatasetsDraw: function(chart) {
+              var dataObj = chart.config && chart.config.data;
+              var sources = dataObj && dataObj._rhythmSources;
+              var area = chart.chartArea;
+              if (!Array.isArray(sources) || !sources.length || !area) return;
+              var meta0 = chart.getDatasetMeta(0);
+              if (!meta0 || !Array.isArray(meta0.data) || !meta0.data.length) return;
+              var lastGitIdx = -1;
+              var firstRecAfterIdx = -1;
+              var vals0 = (chart.data.datasets[0] && chart.data.datasets[0].data) || [];
+              var vals1 = (chart.data.datasets[1] && chart.data.datasets[1].data) || [];
+              sources.forEach(function(src, i) {
+                var active = (vals0[i] || 0) !== 0 || (vals1[i] || 0) !== 0;
+                if (!active) return;
+                if (src === 'git' || src === 'mixed') lastGitIdx = i;
+                else if (lastGitIdx >= 0 && firstRecAfterIdx < 0 && src === 'record') firstRecAfterIdx = i;
+              });
+              if (lastGitIdx < 0) return;
+              var ctx = chart.ctx;
+              var tint = dataObj._gitTintColor;
+              var divCol = dataObj._gitDividerColor;
+              var lblCol = dataObj._gitLabelColor;
+              var iconCol = dataObj._gitIconColor || lblCol;
+              var labelY = area.top - 14;
+              ctx.save();
+              ctx.font = '500 10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+              ctx.textBaseline = 'top';
+              if (firstRecAfterIdx > lastGitIdx && meta0.data[firstRecAfterIdx] && meta0.data[firstRecAfterIdx - 1]) {
+                var xA = meta0.data[firstRecAfterIdx - 1].x;
+                var xB = meta0.data[firstRecAfterIdx].x;
+                var splitX = (xA + xB) / 2;
+                if (tint) {
+                  ctx.fillStyle = tint;
+                  ctx.fillRect(area.left, area.top, Math.max(0, splitX - area.left), area.bottom - area.top);
+                }
+                if (divCol) {
+                  ctx.strokeStyle = divCol;
+                  ctx.lineWidth = 1;
+                  ctx.setLineDash([3, 3]);
+                  ctx.beginPath();
+                  ctx.moveTo(splitX, labelY);
+                  ctx.lineTo(splitX, area.bottom);
+                  ctx.stroke();
+                  ctx.setLineDash([]);
+                }
+                if (lblCol) {
+                  ctx.fillStyle = lblCol;
+                  if (splitX - area.left >= 82) {
+                    var labelW = ctx.measureText('Git commits').width;
+                    ctx.textAlign = 'right';
+                    ctx.fillText('Git commits', splitX - 6, labelY);
+                    if (iconCol) _drawGitBranchIcon(ctx, splitX - 6 - labelW - 8, labelY + 5, iconCol);
+                  }
+                  if (area.right - splitX >= 68) {
+                    ctx.textAlign = 'left';
+                    ctx.fillText('Daily record', splitX + 6, labelY);
+                  }
+                }
+              } else {
+                if (tint) {
+                  ctx.fillStyle = tint;
+                  ctx.fillRect(area.left, area.top, area.right - area.left, area.bottom - area.top);
+                }
+                if (lblCol) {
+                  ctx.fillStyle = lblCol;
+                  ctx.textAlign = 'left';
+                  if (iconCol) _drawGitBranchIcon(ctx, area.left + 8, labelY + 5, iconCol);
+                  ctx.fillText('From git commits', area.left + 17, labelY);
+                }
+              }
+              ctx.restore();
+            },
+            afterDatasetsDraw: function(chart) {
+              var dataObj = chart.config && chart.config.data;
+              var sources = dataObj && dataObj._rhythmSources;
+              var area = chart.chartArea;
+              if (!Array.isArray(sources) || !sources.length || !area) return;
+              var iconCol = dataObj._gitIconColor || dataObj._gitLabelColor;
+              if (!iconCol) return;
+              var ctx = chart.ctx;
+              var minGap = 11;
+              var lastDrawnX = -999;
+              sources.forEach(function(src, i) {
+                if (src !== 'git' && src !== 'mixed') return;
+                var topY = null;
+                var barX = null;
+                chart.data.datasets.forEach(function(ds, dsIdx) {
+                  if (!chart.isDatasetVisible(dsIdx)) return;
+                  var meta = chart.getDatasetMeta(dsIdx);
+                  var el = meta && meta.data && meta.data[i];
+                  if (!el) return;
+                  var props = el.getProps(['x', 'y', 'base'], true);
+                  if (Math.abs(props.base - props.y) < 0.5) return;
+                  barX = props.x;
+                  var candidateTop = Math.min(props.y, props.base);
+                  if (topY === null || candidateTop < topY) topY = candidateTop;
+                });
+                if (topY === null || barX === null) return;
+                if (barX - lastDrawnX < minGap) return;
+                lastDrawnX = barX;
+                var iconY = Math.max(area.top + 5, topY - 7);
+                _drawGitBranchIcon(ctx, barX, iconY, iconCol);
+              });
+            }
+          };
+
+          window.buildWritingRhythmChart = function() {
+            if (typeof writingRhythmData !== 'object' || !writingRhythmData || !writingRhythmData.active_days) return;
+            const dailyCanvas = document.getElementById('writingRhythmChart');
+            const streaksCanvas = document.getElementById('writingStreaksChart');
+            if (!dailyCanvas && !streaksCanvas) return;
+
+            const rangeSel = document.getElementById('writingRhythmRange');
+            if (rangeSel) rangeSel.value = _rhythmState.range;
+
+            if (chartRefs.writingRhythmChart) {
+              chartRefs.writingRhythmChart.destroy();
+              delete chartRefs.writingRhythmChart;
+            }
+            if (chartRefs.writingStreaksChart) {
+              chartRefs.writingStreaksChart.destroy();
+              delete chartRefs.writingStreaksChart;
+            }
+
+            const phone = window.innerWidth < 640;
+            const chartHeight = phone ? 180 : 195;
+            const allDays = Array.isArray(writingRhythmData.days) ? writingRhythmData.days : [];
+            const allStreaks = Array.isArray(writingRhythmData.streaks) ? writingRhythmData.streaks : [];
+            const dailyTarget = Number(writingRhythmData.daily_target) || 0;
+            const cutoffIso = _rhythmCutoffIso(allDays, _rhythmState.range);
+
+            const days = cutoffIso
+              ? allDays.filter(function(d) { return d.date >= cutoffIso; })
+              : allDays;
+            const streaks = cutoffIso
+              ? allStreaks.filter(function(s) { return s.end >= cutoffIso; })
+              : allStreaks;
+
+            const dailySummaryEl = document.getElementById('writingRhythmSummary');
+            if (dailySummaryEl) {
+              const activeDays = days.filter(function(d) { return d.active; });
+              const activeCount = activeDays.length;
+              const gitCount = activeDays.filter(function(d) { return d.source === 'git'; }).length;
+              let summaryText = activeCount + ' active ' + (activeCount === 1 ? 'day' : 'days');
+              if (gitCount > 0) {
+                summaryText += gitCount === activeCount
+                  ? ' (from git)'
+                  : ' (' + gitCount + ' from git)';
+              }
+              dailySummaryEl.textContent = summaryText;
+            }
+
+            const streaksSummaryEl = document.getElementById('writingStreaksSummary');
+            if (streaksSummaryEl) {
+              const curS = Number(writingRhythmData.current_streak) || 0;
+              const bestS = streaks.reduce(function(m, s) { return Math.max(m, Number(s.days) || 0); }, 0);
+              streaksSummaryEl.textContent =
+                'Current ' + curS + (curS === 1 ? ' day' : ' days') +
+                ' \u00b7 Longest ' + bestS + (bestS === 1 ? ' day' : ' days') +
+                ' \u00b7 ' + streaks.length + (streaks.length === 1 ? ' streak' : ' streaks');
+            }
+
+            if (dailyCanvas) {
+              const lastStreak = allStreaks.length ? allStreaks[allStreaks.length - 1] : null;
+              const curStart = lastStreak && lastStreak.current ? lastStreak.start : '';
+              const curEnd = lastStreak && lastStreak.current ? lastStreak.end : '';
+              const writtenData = days.map(function(d) { return d.written || 0; });
+              const cutData = days.map(function(d) { return -Number(d.cut || 0); });
+              const hasCuts = cutData.some(function(v) { return v < 0; });
+              const datasets = [{
+                label: 'Words added',
+                data: writtenData,
+                borderRadius: 3,
+                maxBarThickness: 18
+              }];
+              if (hasCuts) {
+                datasets.push({
+                  label: 'Words removed',
+                  data: cutData,
+                  borderRadius: 2,
+                  maxBarThickness: 18
+                });
+              }
+              const annotations = {};
+              if (dailyTarget > 0) {
+                annotations.goal = {
+                  type: 'line',
+                  yMin: dailyTarget,
+                  yMax: dailyTarget,
+                  borderWidth: 1,
+                  borderDash: [4, 4],
+                  label: {
+                    display: true,
+                    content: 'Net goal ' + dailyTarget.toLocaleString('en-US'),
+                    position: 'end',
+                    padding: { x: 5, y: 2 },
+                    font: { size: 10, weight: '500' }
+                  }
+                };
+              }
+              const hasGitRhythm = days.some(function(d) { return d.active && d.source === 'git'; });
+              chartRefs.writingRhythmChart = makeChart('writingRhythmChart', chartHeight, {
+                type: 'bar',
+                plugins: [gitBarDashPlugin],
+                data: {
+                  _rhythmMode: 'days',
+                  _rhythmFlags: days.map(function(d) {
+                    return !!(curStart && d.date >= curStart && d.date <= curEnd);
+                  }),
+                  _rhythmSources: days.map(function(d) { return d.source || 'record'; }),
+                  labels: days.map(function(d) { return _rhythmShortDate(d.date); }),
+                  datasets: datasets
+                },
+                options: {
+                  layout: { padding: { top: hasGitRhythm ? 18 : 0 } },
+                  interaction: { mode: 'index', intersect: false },
+                  scales: {
+                    x: {
+                      stacked: true,
+                      grid: { display: false },
+                      ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: phone ? 5 : 8 }
+                    },
+                    y: {
+                      stacked: true,
+                      beginAtZero: true,
+                      grace: hasGitRhythm ? '14%' : 0,
+                      ticks: { precision: 0, maxTicksLimit: 5 },
+                      title: { display: true, text: 'Words' }
+                    }
+                  },
+                  plugins: {
+                    legend: {
+                      display: hasCuts,
+                      position: 'bottom',
+                      labels: { boxWidth: 10, font: { size: 10 } }
+                    },
+                    annotation: { annotations: annotations },
+                    tooltip: {
+                      callbacks: {
+                        title: function(items) {
+                          if (!items || !items.length) return '';
+                          const d = days[items[0].dataIndex];
+                          if (!d) return '';
+                          const label = _rhythmShortDate(d.date);
+                          if (!d.active) return label + ' \u00b7 Rest day';
+                          const streakPart = d.streak > 1
+                            ? 'Day ' + d.streak_day + ' of ' + d.streak + 'd streak'
+                            : '1d streak';
+                          const baseTitle = d.revision_only
+                            ? label + ' \u00b7 Revision (' + streakPart + ')'
+                            : label + ' \u00b7 ' + streakPart;
+                          return d.source === 'git' ? baseTitle + ' \u00b7 from git commit' : baseTitle;
+                        },
+                        label: function(ctx) {
+                          const val = Math.abs(Number(ctx.parsed.y || 0));
+                          return (ctx.datasetIndex === 0 ? 'Added: ' : 'Removed: ') + val.toLocaleString('en-US');
+                        },
+                        footer: function(items) {
+                          const d = items && items.length && days[items[0].dataIndex];
+                          return d ? _writingNetLabel(d.written, d.cut) : '';
+                        }
+                      }
+                    }
+                  }
+                }
+              });
+            }
+
+            if (streaksCanvas) {
+              const emptyNote = document.getElementById('writingStreaksEmpty');
+              const hasStreaks = streaks.length > 0;
+              streaksCanvas.hidden = !hasStreaks;
+              if (emptyNote) emptyNote.hidden = hasStreaks;
+              if (hasStreaks) {
+                const labels = streaks.map(function(s) {
+                  if (s.start === s.end) return _rhythmShortDate(s.start);
+                  return _rhythmShortDate(s.start) + '\u2013' + _rhythmShortDate(s.end);
+                });
+                chartRefs.writingStreaksChart = makeChart('writingStreaksChart', chartHeight, {
+                  type: 'bar',
+                  data: {
+                    _rhythmMode: 'streaks',
+                    _rhythmFlags: streaks.map(function(s) { return !!s.current; }),
+                    labels: labels,
+                    datasets: [{
+                      label: 'Streak (days)',
+                      data: streaks.map(function(s) { return s.days; }),
+                      borderRadius: 4,
+                      maxBarThickness: 32
+                    }]
+                  },
+                  options: {
+                    scales: {
+                      x: {
+                        grid: { display: false },
+                        ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: phone ? 4 : 6 }
+                      },
+                      y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0, maxTicksLimit: 6 },
+                        title: { display: true, text: 'Days' }
+                      }
+                    },
+                    plugins: {
+                      legend: { display: false },
+                      tooltip: {
+                        callbacks: {
+                          title: function(items) {
+                            if (!items || !items.length) return '';
+                            const s = streaks[items[0].dataIndex];
+                            if (!s) return '';
+                            return s.start === s.end
+                              ? _rhythmShortDate(s.start)
+                              : _rhythmShortDate(s.start) + ' \u2013 ' + _rhythmShortDate(s.end);
+                          },
+                          label: function(ctx) {
+                            const s = streaks[ctx.dataIndex];
+                            if (!s) return '';
+                            const parts = [
+                              s.days + (s.days === 1 ? ' day' : ' days'),
+                              '+' + Number(s.written || 0).toLocaleString('en-US') + ' written'
+                            ];
+                            if (s.cut) parts.push('\u2212' + Number(s.cut).toLocaleString('en-US') + ' cut');
+                            if (s.revision_days) parts.push(s.revision_days + ' revision-only');
+                            if (s.current) parts.push('Active');
+                            return parts.join(' \u00b7 ');
+                          }
+                        }
+                      }
+                    }
+                  }
+                });
+              }
+            }
+
+            const noteEl = document.getElementById('writingRhythmNote');
+            if (noteEl) {
+              const parts = [];
+              if (writingRhythmData.has_commits_before && writingRhythmData.record_since) {
+                parts.push('Proseview daily record since ' + _rhythmShortDate(writingRhythmData.record_since) + '; git commits before that.');
+              } else if (writingRhythmData.record_since) {
+                parts.push('Measured from Proseview\u2019s daily record.');
+              } else {
+                parts.push('Measured from git manuscript commits.');
+              }
+              parts.push('Revision and cutting days still keep your streak.');
+              if (dailyTarget > 0) parts.push('The goal measures net growth: words added minus words removed.');
+              noteEl.textContent = parts.join(' ');
+            }
+          };
+
+          buildWritingRhythmChart();
+
+          window.buildRevisionSceneChart = function(info) {
+            if (chartRefs.revisionSceneChart) {
+              chartRefs.revisionSceneChart.destroy();
+              delete chartRefs.revisionSceneChart;
+            }
+            const panel = document.getElementById('revisionSceneChartPanel');
+            if (!panel || !info || !Array.isArray(info.sessions)) {
+              if (panel) panel.hidden = true;
+              return;
+            }
+            const canvas = document.getElementById('revisionSceneChart');
+            if (!canvas) return;
+            panel.hidden = false;
+
+            const titleEl = document.getElementById('revisionSceneChartTitle');
+            const metaEl = document.getElementById('revisionSceneChartMeta');
+            const openBtn = document.getElementById('revisionSceneOpenBtn');
+            if (titleEl) titleEl.textContent = info.title || '';
+            if (metaEl) metaEl.textContent = info.meta || '';
+            if (openBtn) {
+              openBtn.onclick = function() {
+                if (info.path) openSceneModal(info.path);
+              };
+            }
+
+            const sessions = info.sessions;
+            if (!sessions.length) {
+              const mount = panel.querySelector('.chart-data');
+              if (mount) mount.replaceChildren();
+              return;
+            }
+            const labels = sessions.map(function(s) { return _rhythmShortDate(s[0]); });
+            const writtenData = sessions.map(function(s) { return s[1] || 0; });
+            const cutData = sessions.map(function(s) { return -Number(s[2] || 0); });
+            const hasCuts = cutData.some(function(v) { return v < 0; });
+            const datasets = [{
+              label: 'Words added',
+              data: writtenData,
+              borderRadius: 3,
+              maxBarThickness: 28
+            }];
+            if (hasCuts) {
+              datasets.push({
+                label: 'Words removed',
+                data: cutData,
+                borderRadius: 2,
+                maxBarThickness: 28
+              });
+            }
+            const phone = window.innerWidth < 640;
+            const hasGitScene = sessions.some(function(s) { return s[3] === 'git' || s[3] === 'mixed'; });
+            chartRefs.revisionSceneChart = makeChart('revisionSceneChart', phone ? 165 : 175, {
+              type: 'bar',
+              plugins: [gitBarDashPlugin],
+              data: {
+                _rhythmMode: 'days',
+                _rhythmFlags: sessions.map(function(_, idx) { return idx === sessions.length - 1; }),
+                _rhythmSources: sessions.map(function(s) { return s[3] || 'record'; }),
+                labels: labels,
+                datasets: datasets
+              },
+              options: {
+                layout: { padding: { top: hasGitScene ? 18 : 0 } },
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                  x: {
+                    stacked: true,
+                    grid: { display: false },
+                    ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: phone ? 5 : 10 }
+                  },
+                  y: {
+                    stacked: true,
+                    beginAtZero: true,
+                    grace: hasGitScene ? '14%' : 0,
+                    ticks: { precision: 0, maxTicksLimit: 4 },
+                    title: { display: true, text: 'Words' }
+                  }
+                },
+                plugins: {
+                  legend: {
+                    display: hasCuts,
+                    position: 'bottom',
+                    labels: { boxWidth: 10, font: { size: 10 } }
+                  },
+                  tooltip: {
+                    callbacks: {
+                      title: function(items) {
+                        if (!items || !items.length) return '';
+                        const s = sessions[items[0].dataIndex];
+                        if (!s) return '';
+                        const dayLabel = _rhythmShortDate(s[0]);
+                        if (s[3] === 'git') return dayLabel + ' \u00b7 from git commit';
+                        if (s[3] === 'mixed') return dayLabel + ' \u00b7 includes git commit';
+                        return dayLabel;
+                      },
+                      label: function(ctx) {
+                        return (ctx.datasetIndex === 0 ? 'Added: ' : 'Removed: ') + Math.abs(Number(ctx.parsed.y || 0)).toLocaleString('en-US');
+                      },
+                      footer: function(items) {
+                        const s = items && items.length && sessions[items[0].dataIndex];
+                        return s ? _writingNetLabel(s[1], s[2]) : '';
+                      }
+                    }
+                  }
+                }
+              }
+            });
+          };
 
         });
 
@@ -1236,6 +1751,7 @@
                 if (btn.scrollIntoView) btn.scrollIntoView({block: 'nearest', inline: 'nearest'});
             }
             currentTab = name;
+            if (name === 'overview' && typeof buildWritingRhythmChart === 'function') buildWritingRhythmChart();
             if (name === 'analysis') buildAnalysisTab();
             if (name === 'timeline') buildTimelineTab();
             if (name === 'tasks') buildTasksTab();

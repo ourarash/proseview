@@ -368,7 +368,7 @@ def test_overview_build_skips_the_lexical_passes():
 def test_analysis_payload_carries_every_panel_the_tab_renders():
     payload = build_analysis_payload(FIXTURE, Config.load(FIXTURE))
 
-    assert set(payload) == {"findings", "tableBody", "scatterChart", "lexical"}
+    assert set(payload) == {"findings", "tableBody", "scatterChart", "lexical", "revisionHeatmap"}
     assert payload["findings"], "Analysis opens with what stands out"
     points = payload["scatterChart"]["datasets"][0]["data"]
     assert points, "scatter chart needs points"
@@ -740,4 +740,76 @@ def test_overview_scene_table_emits_stub_and_missing_beats_attributes_and_cards_
     assert 'data-words="4"' in html
     assert 'data-missing-beats="0"' in html
     assert 'data-missing-beats="1"' in html
+
+
+def test_progress_card_renders_writing_rhythm_chart_and_payload():
+    from proseview.generator import render_html_report
+    from proseview.goals import Goals, writing_rhythm
+    from proseview.history import HistoryRow, WorkingCopyDelta
+    from proseview.scenes import collect_scene_stats, filter_scenes, sort_scenes
+
+    today = date.today()
+    iso = lambda days_ago: (today - timedelta(days=days_ago)).isoformat()
+    history = [
+        HistoryRow("a1", f"{iso(10)}T12:00:00-07:00", 500, 1, 1, 0.75, 110.0, (), "test"),
+        HistoryRow("a2", f"{iso(9)}T12:00:00-07:00", 950, 1, 1, 0.75, 110.0, (), "test"),
+    ]
+    delta = WorkingCopyDelta(words_added_today=320, scenes_touched_today=1, worked_days=frozenset({iso(0)}))
+    cfg = Config.load(FIXTURE)
+    rhythm = writing_rhythm(history, delta, daily_target=cfg.daily_target, today=today)
+    fake = Goals(
+        rolling_velocity=110.0, streak_days=1, per_chapter_target=20_000,
+        per_chapter_current=14_500, words_added_today=320,
+        scenes_touched_today=1, head_total_words=58_000, head_chapter_count=4,
+        rhythm=rhythm,
+    )
+    scenes = collect_scene_stats(FIXTURE, cfg.manuscript_subdir)
+    display = sort_scenes(filter_scenes(scenes, "all", cfg), "path", False)
+    html = render_html_report(scenes, display, FIXTURE, None, cfg, goals=fake)
+
+    for marker in [
+        'id="writingRhythmSectionTitle"',
+        'id="writingRhythmTitle"',
+        'id="writingStreaksTitle"',
+        'id="writingRhythmChart"',
+        'id="writingStreaksChart"',
+        'id="writingRhythmRange"',
+        '<option value="7">Last 7 days</option>',
+        "Current 1 day &middot; Longest 2 days &middot; 2 streaks",
+        "chartRefs.writingRhythmChart = makeChart(",
+        "chartRefs.writingStreaksChart = makeChart(",
+        "id === 'writingRhythmChart' || id === 'writingStreaksChart'",
+    ]:
+        assert marker in html, f"missing writing rhythm marker: {marker!r}"
+
+    rhythm_json = _extract_js_literal(html, "writingRhythmData")
+    parsed = json.loads(rhythm_json)
+    assert parsed["longest_streak"] == 2
+    assert parsed["active_days"] == 3
+    assert len(parsed["streaks"]) == 2
+
+
+def test_analysis_payload_includes_revision_heatmap_and_markup():
+    html = build_dashboard(FIXTURE, Config.load(FIXTURE))
+    for marker in [
+        'id="revisionHeatmapCard"',
+        'id="revisionHeatmapGrid"',
+        'id="revisionRankedBars"',
+        'id="revisionHeatmapRange"',
+        'id="revisionSceneChartPanel"',
+        'id="revisionSceneChart"',
+        'id="hmViewTimeBtn"',
+        'id="hmViewSceneBtn"',
+        'id="hmMetricChurnBtn"',
+        'id="hmMetricRatioBtn"',
+        'id="hmMetricDaysBtn"',
+        "renderRevisionHeatmap(",
+        "buildRevisionSceneChart(",
+    ]:
+        assert marker in html, f"missing analysis heatmap marker: {marker!r}"
+
+    payload = build_analysis_payload(FIXTURE, Config.load(FIXTURE))
+    hm = payload["revisionHeatmap"]
+    assert len(hm["weeks"]) == 12
+    assert hm["chapters"]
 

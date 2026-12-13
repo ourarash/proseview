@@ -401,3 +401,92 @@ def test_a_closed_day_is_kept_for_yesterday_and_the_week(tiny_book: Path):
     week = what_changed(tiny_book, cfg, source="record", period="week")
     assert [d["day"] for d in week["by_day"]] == [days(0), days(1)]
     assert any("record starts on" in note for note in week["notes"])
+
+
+def test_revision_heatmap_data_combines_ledgers_and_git_commits(tiny_book: Path):
+    import os
+    from datetime import date, timedelta
+    from proseview.history import revision_heatmap_data
+    from proseview.ledger import DAY_LEDGERS_PATH
+    from proseview.scenes import collect_scene_stats
+
+    cfg = Config()
+    today = date.today()
+    iso = lambda n: (today - timedelta(days=n)).isoformat()  # noqa: E731
+
+    # Add a scene in ch02, commit it 10 days ago, then seed day-ledgers for recent days
+    ch2 = tiny_book / "manuscript" / "ch02"
+    ch2.mkdir(parents=True, exist_ok=True)
+    (ch2 / "01-turn.md").write_text("---\ntitle: The Turn\n---\n\nTen words in this scene right here for testing.\n", encoding="utf-8")
+    env = dict(os.environ, GIT_AUTHOR_DATE=f"{iso(10)}T12:00:00", GIT_COMMITTER_DATE=f"{iso(10)}T12:00:00")
+    subprocess.run(["git", "add", "."], cwd=tiny_book, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "Add chapter 2"], cwd=tiny_book, env=env, check=True, capture_output=True)
+
+    (tiny_book / DAY_LEDGERS_PATH).parent.mkdir(parents=True, exist_ok=True)
+    (tiny_book / DAY_LEDGERS_PATH).write_text(json.dumps({
+        iso(2): {"since": iso(3), "kind": "day", "rows": [
+            {"path": "manuscript/ch02/01-turn.md", "status": "changed", "old_path": "", "written": 60, "cut": 40},
+        ]},
+        iso(1): {"since": iso(2), "kind": "day", "rows": [
+            {"path": "manuscript/ch02/01-turn.md", "status": "changed", "old_path": "", "written": 30, "cut": 20},
+        ]},
+    }), encoding="utf-8")
+
+    scenes = collect_scene_stats(tiny_book, cfg.manuscript_subdir, lexical=False)
+    data = revision_heatmap_data(tiny_book, cfg, scenes, today=today)
+    assert data["has_data"] is True
+    assert data["has_commits_before"] is True
+    assert len(data["weeks"]) == 12
+
+    by_ch = {c["id"]: c for c in data["chapters"]}
+    ch2_scene = next(s for s in by_ch["Chapter 2"]["scenes"] if s["path"] == "ch02/01-turn.md")
+    assert ch2_scene["written"] >= 90
+    assert ch2_scene["cut"] == 60
+    assert ch2_scene["churn"] >= 150
+    assert ch2_scene["days"] == 3
+    assert ch2_scene["ranges"]["7"] == [90, 60, 2]
+    assert ch2_scene["ranges"]["30"][2] == 3
+    assert [s[0] for s in ch2_scene["sessions"]] == [iso(10), iso(2), iso(1)]
+    assert [s[3] for s in ch2_scene["sessions"]] == ["git", "record", "record"]
+    assert len(data["days_7"]) == 7
+    assert data["since_date"] <= iso(10)
+    assert sum(w[0] + w[1] for w in by_ch["Chapter 2"]["weeks"]) >= 150
+
+
+def test_git_word_churn_counts_prose_and_skips_the_first_commit(tiny_book: Path):
+    """The seed commit is the manuscript's starting point, and frontmatter and
+    TODO/NOTE comments are not prose, matching what the daily record counts."""
+    from proseview.history import _git_word_churn_before
+
+    scene = tiny_book / "manuscript" / "ch01" / "01-opening.md"
+    raw = scene.read_text(encoding="utf-8")
+    assert raw.startswith("---\n")
+    scene.write_text(raw.replace("---\n", "---\nstatus: many words of metadata here\n", 1)
+                     + "\n<!-- TODO: a long note that is not prose at all -->\n", encoding="utf-8")
+    _run(["git", "commit", "-q", "-am", "metadata and a note"], tiny_book)
+
+    events, _aliases = _git_word_churn_before(tiny_book, Config())
+    path = "manuscript/ch01/01-opening.md"
+    by_commit = [(w, c) for _day, p, w, c in events if p == path]
+    # Only "extend opening" moved prose: its 13 added words, nothing cut.
+    assert by_commit == [(13, 0)]
+    assert sum(w for _d, _p, w, _c in events) == 13
+
+
+def test_git_word_churn_is_cached_until_head_moves(tiny_book: Path, monkeypatch):
+    from proseview import history as hist
+
+    calls = []
+    real = hist._read_git_word_churn
+    monkeypatch.setattr(hist, "_read_git_word_churn", lambda *a, **k: calls.append(1) or real(*a, **k))
+    first = hist._git_word_churn_before(tiny_book, Config())
+    assert hist._git_word_churn_before(tiny_book, Config()) == first
+    assert len(calls) == 1
+
+    scene = tiny_book / "manuscript" / "ch01" / "01-opening.md"
+    scene.write_text(scene.read_text(encoding="utf-8") + "\nTwo more.\n", encoding="utf-8")
+    assert hist._git_word_churn_before(tiny_book, Config()) == first, "a save alone reuses the cache"
+    _run(["git", "commit", "-q", "-am", "two more"], tiny_book)
+    events, _ = hist._git_word_churn_before(tiny_book, Config())
+    assert len(calls) == 2
+    assert sum(w for _d, _p, w, _c in events) == sum(w for _d, _p, w, _c in first[0]) + 2

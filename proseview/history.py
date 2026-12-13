@@ -34,7 +34,7 @@ from . import __version__ as PROSEVIEW_VERSION
 from .config import Config
 from .ledger import (
     DAY_TEXT_PREV_PATH, Ledger, build_ledger, combine_rows, read_day_ledgers, read_day_text,
-    record_day_text, store_day_ledger,
+    record_day_text, store_day_ledger, word_changes,
 )
 from .lexical import calculate_lexical_stats, count_words, prose_only
 from .repo import CONTEXT_SKIP_DIRS, decode_repo_bytes
@@ -94,6 +94,7 @@ class WorkingCopyDelta:
     day_totals: dict[str, int] = field(default_factory=dict)
     worked_days: frozenset[str] = frozenset()
     ledger: Ledger | None = None
+    day_changes: dict[str, tuple[int, int]] = field(default_factory=dict)
 
 
 def _run_git(root: Path, args: list[str]) -> tuple[int, str, str]:
@@ -128,10 +129,50 @@ def git_blob_text(root: Path, sha: str, path: str) -> str | None:
         code, out, _ = _run_git_bytes(root, ["show", f"{sha}:{path}"])
         if code != 0:
             return None
+    return _blob_text(out)
+
+
+def _blob_text(out: bytes) -> str | None:
+    """Blob bytes as text, or None when still encrypted or binary."""
     if out.startswith(_GIT_CRYPT_MAGIC) or b"\x00" in out[:8000]:
         return None
     text, _is_utf8 = decode_repo_bytes(out)
     return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _git_blob_texts(root: Path, specs: list[str]) -> dict[str, str | None]:
+    """``{"<rev>:<path>": text}`` for many blobs through one ``cat-file --batch``.
+
+    Read through the repository's filters, as :func:`git_blob_text` reads one.
+    A blob git cannot find, or that is not text, maps to None.
+    """
+    unique = list(dict.fromkeys(spec for spec in specs if "\n" not in spec))
+    if not unique:
+        return {}
+    try:
+        result = subprocess.run(
+            ["git", "cat-file", "--batch", "--filters"], cwd=root, check=False,
+            input=("\n".join(unique) + "\n").encode("utf-8"), capture_output=True,
+        )
+    except OSError:
+        return {}
+    if result.returncode != 0:
+        return {spec: git_blob_text(root, *spec.split(":", 1)) for spec in unique}
+    out, pos, texts = result.stdout, 0, {}
+    for spec in unique:
+        newline = out.find(b"\n", pos)
+        if newline < 0:
+            break
+        header = out[pos:newline].split()
+        pos = newline + 1
+        # "<oid> blob <size>", or "<spec> missing" when there is no such blob.
+        if len(header) != 3 or not header[2].isdigit():
+            texts[spec] = None
+            continue
+        size = int(header[2])
+        texts[spec] = _blob_text(out[pos:pos + size])
+        pos += size + 1
+    return texts
 
 
 def is_git_repo(root: Path) -> bool:
@@ -203,29 +244,39 @@ def _parse_git_log(out: str) -> list[CommitInfo]:
 
 def commit_scene_paths(root: Path, cfg: Config, sha: str) -> list[str] | None:
     """The scene files that existed at *sha*, or None when git cannot say."""
-    manuscript_dir = resolve_manuscript_dir(root, cfg.manuscript_subdir)
-    at_root = manuscript_dir.resolve() == root.resolve()
-    manuscript_prefix = "" if at_root else cfg.manuscript_subdir + "/"
     code, out, _ = _run_git(root, [
         "ls-tree", "-r", "--name-only", sha, "--", manuscript_pathspec(root, cfg),
     ])
     if code != 0:
         return None
 
+    is_scene_path = _scene_path_filter(root, cfg)
+    return [p for p in out.splitlines() if is_scene_path(p)]
+
+
+def _scene_path_filter(root: Path, cfg: Config):
+    """A test for repo-relative paths that can hold a scene.
+
+    Mirrors iter_scene_paths: a scene sits in the manuscript or in a chapter
+    folder; no README, no tool directories.
+    """
+    manuscript_dir = resolve_manuscript_dir(root, cfg.manuscript_subdir)
+    at_root = manuscript_dir.resolve() == root.resolve()
+    manuscript_prefix = "" if at_root else cfg.manuscript_subdir + "/"
     strip_parts = 0 if at_root else len(Path(manuscript_prefix.rstrip("/")).parts)
-    # Mirrors iter_scene_paths: a scene sits in the manuscript or in a chapter
-    # folder; no README, no tool directories.
-    return [
-        p for p in out.splitlines()
-        if p.endswith(".md")
-        and len(Path(p).parts) - strip_parts <= 2
-        and Path(p).name.lower() != "readme.md"
-        and not Path(p).name.startswith(".")
-        and p.startswith(manuscript_prefix)
-        and not any(
-            part.startswith(".") or part in CONTEXT_SKIP_DIRS for part in Path(p).parts[:-1]
+
+    def is_scene_path(p: str) -> bool:
+        return (
+            p.endswith(".md")
+            and len(Path(p).parts) - strip_parts <= 2
+            and Path(p).name.lower() != "readme.md"
+            and not Path(p).name.startswith(".")
+            and p.startswith(manuscript_prefix)
+            and not any(
+                part.startswith(".") or part in CONTEXT_SKIP_DIRS for part in Path(p).parts[:-1]
+            )
         )
-    ]
+    return is_scene_path
 
 
 def stats_for_commit(root: Path, sha: str, cfg: Config) -> HistoryRow:
@@ -548,6 +599,18 @@ def working_copy_delta(root: Path, cfg: Config,
     else:
         ledger = None
 
+    day_changes: dict[str, tuple[int, int]] = {}
+    for day_key, entry in read_day_ledgers(root).items():
+        if not isinstance(entry, dict):
+            continue
+        rows = entry.get("rows")
+        if not isinstance(rows, list):
+            continue
+        day_changes[day_key] = (
+            sum(int(r.get("written", 0)) for r in rows if isinstance(r, dict)),
+            sum(int(r.get("cut", 0)) for r in rows if isinstance(r, dict)),
+        )
+
     return WorkingCopyDelta(
         words_added_today=current_total - baseline,
         scenes_touched_today=len(touched),
@@ -555,6 +618,7 @@ def working_copy_delta(root: Path, cfg: Config,
         day_totals={d: entry["total"] for d, entry in log.items()},
         worked_days=frozenset(saved_days | {d for d, entry in log.items() if entry["worked"]}),
         ledger=ledger,
+        day_changes=day_changes,
     )
 
 
@@ -814,3 +878,346 @@ def what_changed(root: Path, cfg: Config, *, source: str = "record",
     label = "The last 7 days" if span == 7 else "The last 30 days"
     return {"source": "record", "period": period, "title": label, "basis": how, "notes": notes,
             "rows": shape(combine_rows(groups)), "by_day": list(reversed(by_day))}
+
+
+#: :func:`_git_word_churn_before` results, by repository, HEAD and query. Commit
+#: history moves only on a commit, so a save does not re-read it.
+_CHURN_CACHE: dict[tuple[str, str, str, str, int],
+                   tuple[tuple[tuple[str, str, int, int], ...], dict[str, str]]] = {}
+_CHURN_LOCK = threading.Lock()
+
+
+def _git_word_churn_before(
+    root: Path,
+    cfg: Config,
+    *,
+    before_day: str = "",
+    max_commits: int = 250,
+) -> tuple[list[tuple[str, str, int, int]], dict[str, str]]:
+    """Words written and cut per commit and scene, from git history.
+
+    Returns ``([(day_iso, path, written, cut), ...], rename_alias)`` where
+    *rename_alias* maps older paths to their newest known path. Each changed
+    scene is compared as prose, without frontmatter or TODO/NOTE comments, as
+    the daily record compares it, so both sources count the same words. The
+    first commit is where the manuscript's history starts, not a day of
+    writing, so it is left out.
+    """
+    if not is_git_repo(root):
+        return [], {}
+    code, out, _ = _run_git(root, ["rev-parse", "--verify", "-q", "HEAD"])
+    head = out.strip() if code == 0 else ""
+    if not head:
+        return [], {}
+    pathspec = manuscript_pathspec(root, cfg)
+    key = (str(root.resolve()), head, before_day, pathspec, max_commits)
+    with _CHURN_LOCK:
+        hit = _CHURN_CACHE.get(key)
+    if hit is None:
+        events, aliases = _read_git_word_churn(
+            root, cfg, pathspec, before_day=before_day, max_commits=max_commits)
+        hit = (tuple(events), aliases)
+        with _CHURN_LOCK:
+            if len(_CHURN_CACHE) >= 8:
+                _CHURN_CACHE.clear()
+            _CHURN_CACHE[key] = hit
+    return list(hit[0]), dict(hit[1])
+
+
+def _read_git_word_churn(
+    root: Path,
+    cfg: Config,
+    pathspec: str,
+    *,
+    before_day: str,
+    max_commits: int,
+) -> tuple[list[tuple[str, str, int, int]], dict[str, str]]:
+    from .scenes import _is_scene, extract_scene_text, split_frontmatter
+
+    args = [
+        "-c", "core.quotePath=false", "log", "--first-parent", "-n", str(max_commits),
+        "--name-status", "-M", "--no-color", "--date=short", "--format=__PV__ %H %cd %P",
+    ]
+    if before_day:
+        args.append(f"--before={before_day}T00:00:00")
+    args.extend(["--", pathspec])
+    code, out, _ = _run_git(root, args)
+    if code != 0 or not out:
+        return [], {}
+
+    is_scene_path = _scene_path_filter(root, cfg)
+    # (day, status, old spec, new spec, path the words belong to)
+    changes: list[tuple[str, str, str, str, str]] = []
+    rename_alias: dict[str, str] = {}
+    day = sha = parent = ""
+    for line in out.splitlines():
+        if line.startswith("__PV__ "):
+            parts = line.split()
+            sha, day = parts[1], parts[2]
+            parent = parts[3] if len(parts) > 3 else ""
+            continue
+        fields = line.split("\t")
+        if not parent or len(fields) < 2 or not fields[0]:
+            continue  # the first commit, or not a name-status line
+        status = fields[0][0]
+        if status in "RC" and len(fields) >= 3:
+            old_path, new_path = fields[1], fields[2]
+        else:
+            old_path = new_path = fields[1]
+        if not (is_scene_path(new_path) or is_scene_path(old_path)):
+            continue
+        if status == "R":
+            # Newest first: a later rename of the same path wins.
+            rename_alias.setdefault(old_path, new_path)
+        if status in "MR":
+            changes.append((day, status, f"{parent}:{old_path}", f"{sha}:{new_path}", new_path))
+        elif status in "AC":
+            changes.append((day, status, "", f"{sha}:{new_path}", new_path))
+        elif status == "D":
+            changes.append((day, status, f"{parent}:{old_path}", "", old_path))
+
+    texts = _git_blob_texts(root, [spec for change in changes for spec in change[2:4] if spec])
+
+    def prose_at(spec: str) -> str | None:
+        text = texts.get(spec) if spec else None
+        if text is None:
+            return None
+        fm, body = split_frontmatter(text)
+        return prose_only(extract_scene_text(body)) if _is_scene(fm) else None
+
+    events: list[tuple[str, str, int, int]] = []
+    for day, _status, old_spec, new_spec, path in changes:
+        old, new = prose_at(old_spec), prose_at(new_spec)
+        if old is None and new is None:
+            continue
+        written, cut = word_changes(old or "", new or "")
+        if written or cut:
+            events.append((day, path, written, cut))
+    return events, rename_alias
+
+
+def revision_heatmap_data(
+    root: Path,
+    cfg: Config,
+    scenes: list[SceneStats],
+    *,
+    today: date | None = None,
+    weeks: int = 12,
+) -> dict[str, object]:
+    """Read-only per-chapter weekly churn and per-scene revision metrics for Analysis."""
+    today_d = today or date.today()
+    today_iso = today_d.isoformat()
+    manuscript_prefix = cfg.manuscript_subdir + "/"
+
+    def clean_path(posix_path: str) -> str:
+        return posix_path[len(manuscript_prefix):] if posix_path.startswith(manuscript_prefix) else posix_path
+
+    live_by_posix = {s.path.as_posix(): s for s in scenes}
+    chapter_order: list[str] = []
+    chapter_scenes: dict[str, list[SceneStats]] = {}
+    folder_to_chapter: dict[str, str] = {}
+    for s in scenes:
+        if s.chapter not in chapter_scenes:
+            chapter_order.append(s.chapter)
+            chapter_scenes[s.chapter] = []
+        chapter_scenes[s.chapter].append(s)
+        folder_to_chapter.setdefault(Path(s.path.as_posix()).parent.name, s.chapter)
+
+    ledgers = read_day_ledgers(root)
+    closed_days = sorted(d for d in ledgers if d < today_iso and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d))
+    record_since = closed_days[0] if closed_days else ""
+
+    events: list[tuple[str, str, int, int, str]] = []
+    rename_alias: dict[str, str] = {}
+
+    # 1. Closed days from Proseview's daily ledgers (newest-first alias walk).
+    for day in reversed(closed_days):
+        entry = ledgers.get(day) or {}
+        rows = entry.get("rows") if isinstance(entry, dict) else None
+        if not isinstance(rows, list):
+            continue
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            path = str(r.get("path") or "")
+            old_path = str(r.get("old_path") or "")
+            if r.get("status") == "renamed" and old_path and path:
+                rename_alias[old_path] = path
+            w = max(0, int(r.get("written", 0)))
+            c = max(0, int(r.get("cut", 0)))
+            if path and (w or c):
+                events.append((day, path, w, c, "record"))
+
+    # 2. Live today delta (read-only: compare current prose against previous day or HEAD).
+    current_prose = {s.path.as_posix(): prose_only(s.text) for s in scenes}
+    previous_day = read_day_text(root, DAY_TEXT_PREV_PATH)
+    live_ledger: Ledger | None = None
+    if previous_day is not None and previous_day[0] < today_iso:
+        live_ledger = build_ledger(previous_day[1], current_prose,
+                                   baseline_date=previous_day[0], baseline_kind="day")
+    elif is_git_repo(root):
+        code, sha_out, _ = _run_git(root, ["rev-list", "-1", "HEAD"])
+        head_sha = sha_out.strip() if code == 0 else ""
+        if head_sha:
+            code_diff, dirty_out, _ = _run_git(root, [
+                "diff", "--no-renames", "--name-only", head_sha, "--", manuscript_pathspec(root, cfg),
+            ])
+            if code_diff == 0 and dirty_out.strip():
+                live_ledger = build_ledger(_commit_prose(root, cfg, head_sha, current_prose),
+                                           current_prose, baseline_date=today_iso, baseline_kind="commit")
+    if live_ledger is not None:
+        if not record_since:
+            record_since = today_iso
+        for r in live_ledger.rows:
+            if r.status == "renamed" and r.old_path and r.path:
+                rename_alias[r.old_path] = r.path
+            if r.written or r.cut:
+                events.append((today_iso, r.path, r.written, r.cut, "record"))
+
+    # 3. Git commit history before Proseview's daily record started.
+    git_events, git_aliases = _git_word_churn_before(
+        root, cfg, before_day=closed_days[0] if closed_days else "",
+    )
+    has_commits_before = bool(git_events)
+    for old_p, new_p in git_aliases.items():
+        rename_alias.setdefault(old_p, new_p)
+    for day_iso, path, w, c in git_events:
+        events.append((day_iso, path, w, c, "git"))
+
+    def _resolve_path(path: str) -> str:
+        seen: set[str] = set()
+        cur = path
+        while cur in rename_alias and cur not in seen:
+            seen.add(cur)
+            cur = rename_alias[cur]
+        return cur
+
+    # Build 12-week calendar bins and 7-day daily bins ending today_d.
+    num_weeks = max(1, int(weeks))
+    start_d = today_d - timedelta(days=7 * num_weeks - 1)
+    week_bins = []
+    for i in range(num_weeks):
+        ws = start_d + timedelta(days=7 * i)
+        we = ws + timedelta(days=6)
+        week_bins.append({
+            "start": ws.isoformat(),
+            "end": we.isoformat(),
+            "label": _short_day(ws.isoformat()),
+        })
+
+    day_start_7 = today_d - timedelta(days=6)
+    day_bins_7 = [
+        {"date": (day_start_7 + timedelta(days=i)).isoformat(),
+         "label": _short_day((day_start_7 + timedelta(days=i)).isoformat())}
+        for i in range(7)
+    ]
+
+    cutoffs = {
+        "7": (today_d - timedelta(days=6)).isoformat(),
+        "30": (today_d - timedelta(days=29)).isoformat(),
+        "90": (today_d - timedelta(days=89)).isoformat(),
+        "all": "",
+    }
+    scene_ranges: dict[str, dict[str, list[object]]] = {
+        p: {k: [0, 0, set()] for k in cutoffs} for p in live_by_posix
+    }
+    scene_daily: dict[str, dict[str, list[int]]] = {p: {} for p in live_by_posix}
+    scene_daily_src: dict[str, dict[str, set[str]]] = {p: {} for p in live_by_posix}
+    chapter_weeks: dict[str, list[list[int]]] = {
+        ch: [[0, 0] for _ in range(num_weeks)] for ch in chapter_order
+    }
+    chapter_days_7: dict[str, list[list[int]]] = {
+        ch: [[0, 0] for _ in range(7)] for ch in chapter_order
+    }
+    since_date = ""
+
+    for day_iso, raw_path, w, c, src in events:
+        if not since_date or day_iso < since_date:
+            since_date = day_iso
+        resolved = _resolve_path(raw_path)
+        ch_name: str | None = None
+        if resolved in live_by_posix:
+            for r_key, cutoff_iso in cutoffs.items():
+                if not cutoff_iso or day_iso >= cutoff_iso:
+                    bucket = scene_ranges[resolved][r_key]
+                    bucket[0] = int(bucket[0]) + w
+                    bucket[1] = int(bucket[1]) + c
+                    bucket[2].add(day_iso)  # type: ignore[union-attr]
+            if w or c:
+                day_entry = scene_daily[resolved].setdefault(day_iso, [0, 0])
+                day_entry[0] += w
+                day_entry[1] += c
+                scene_daily_src[resolved].setdefault(day_iso, set()).add(src)
+            ch_name = live_by_posix[resolved].chapter
+        else:
+            folder = Path(resolved).parent.name
+            ch_name = folder_to_chapter.get(folder)
+
+        if ch_name and ch_name in chapter_weeks:
+            try:
+                day_d = date.fromisoformat(day_iso)
+            except ValueError:
+                continue
+            w_idx = (day_d - start_d).days // 7
+            if 0 <= w_idx < num_weeks:
+                chapter_weeks[ch_name][w_idx][0] += w
+                chapter_weeks[ch_name][w_idx][1] += c
+            d7_idx = (day_d - day_start_7).days
+            if 0 <= d7_idx < 7:
+                chapter_days_7[ch_name][d7_idx][0] += w
+                chapter_days_7[ch_name][d7_idx][1] += c
+
+    chapters_payload = []
+    has_data = False
+    for ch_name in chapter_order:
+        sc_rows = []
+        for s in chapter_scenes[ch_name]:
+            pos = s.path.as_posix()
+            ranges_out: dict[str, list[int]] = {}
+            for r_key, bucket in scene_ranges[pos].items():
+                ranges_out[r_key] = [int(bucket[0]), int(bucket[1]), len(bucket[2])]  # type: ignore[arg-type]
+            w, c, days_count = ranges_out["all"]
+            churn = w + c
+            if churn > 0 or days_count > 0:
+                has_data = True
+            sc_rows.append({
+                "path": clean_path(pos),
+                "title": s.title,
+                "words": s.words,
+                "written": w,
+                "cut": c,
+                "churn": churn,
+                "days": days_count,
+                "rework": round(churn / s.words, 2) if s.words > 0 else 0.0,
+                "ranges": ranges_out,
+                "sessions": [
+                    [
+                        d,
+                        pair[0],
+                        pair[1],
+                        "mixed" if len(scene_daily_src[pos].get(d, ())) > 1
+                        else next(iter(scene_daily_src[pos].get(d, ("record",)))),
+                    ]
+                    for d, pair in sorted(scene_daily[pos].items())
+                ],
+            })
+        short_label = re.sub(r"^Chapter\s+", "Ch ", ch_name)
+        chapters_payload.append({
+            "id": ch_name,
+            "label": short_label,
+            "title": ch_name,
+            "weeks": chapter_weeks[ch_name],
+            "days_7": chapter_days_7[ch_name],
+            "scenes": sc_rows,
+        })
+
+    return {
+        "has_data": has_data,
+        "since_date": since_date,
+        "today": today_iso,
+        "record_since": record_since,
+        "has_commits_before": has_commits_before,
+        "weeks": week_bins,
+        "days_7": day_bins_7,
+        "chapters": chapters_payload,
+    }

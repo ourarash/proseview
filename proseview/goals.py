@@ -12,7 +12,7 @@ a :class:`Goals` back. That keeps the live banner cheap on a warm cache.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from .config import Config
@@ -35,6 +35,8 @@ class Goals:
     #: ``(date, total, net, since)`` for each day in the last week with a
     #: known total; *net* is measured from *since*, the day before it that has one.
     recent_days: tuple[tuple[str, int, int, str], ...] = ()
+    #: Daily writing activity and historic streak runs for the Writing rhythm chart.
+    rhythm: dict[str, object] = field(default_factory=dict)
 
 
 def compute_goals(history: list[HistoryRow], cfg: Config,
@@ -68,6 +70,7 @@ def compute_goals(history: list[HistoryRow], cfg: Config,
         baseline_date=delta.baseline_date,
         ledger=delta.ledger,
         recent_days=recent_days(history, delta),
+        rhythm=writing_rhythm(history, delta, daily_target=cfg.daily_target),
     )
 
 
@@ -123,7 +126,9 @@ def rolling_velocity(history: list[HistoryRow], delta: WorkingCopyDelta,
 
 
 def writing_day_streak(history: list[HistoryRow],
-                       delta: WorkingCopyDelta) -> int:
+                       delta: WorkingCopyDelta,
+                       *,
+                       today: date | None = None) -> int:
     """Consecutive calendar days ending today (or yesterday) on which the
     manuscript changed.
 
@@ -134,19 +139,194 @@ def writing_day_streak(history: list[HistoryRow],
     walk stops at the first gap.
     """
     positive_days = _positive_delta_days(history) | set(delta.worked_days)
-    today = date.today()
+    today_d = today or date.today()
     streak = 0
     if (delta.words_added_today > 0 or delta.scenes_touched_today > 0
-            or today.isoformat() in delta.worked_days):
+            or today_d.isoformat() in delta.worked_days):
         streak += 1
     # Walk back from yesterday. Today in committed history is rare (most
     # writers aren't committing mid-session), so yesterday is the right
     # starting point regardless of whether the working tree has adds.
-    check = today - timedelta(days=1)
+    check = today_d - timedelta(days=1)
     while check.isoformat() in positive_days:
         streak += 1
         check -= timedelta(days=1)
     return streak
+
+
+def _valid_iso_day(value: str) -> date | None:
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def writing_rhythm(
+    history: list[HistoryRow],
+    delta: WorkingCopyDelta,
+    *,
+    daily_target: int = 0,
+    today: date | None = None,
+    max_days: int = 400,
+) -> dict[str, object]:
+    """Daily written/cut activity and historic streak runs for the Overview bar chart."""
+    today_d = today or date.today()
+    today_iso = today_d.isoformat()
+    yesterday_iso = (today_d - timedelta(days=1)).isoformat()
+
+    commit_totals = _last_total_by_day(history)
+    positive_commit_days = _positive_delta_days(history)
+    worked_days = {d for d in delta.worked_days if d <= today_iso and _valid_iso_day(d) is not None}
+
+    by_day_total = {d: t for d, t in commit_totals.items() if d <= today_iso and _valid_iso_day(d) is not None}
+    for d, total in delta.day_totals.items():
+        if d <= today_iso and _valid_iso_day(d) is not None:
+            by_day_total[d] = total
+
+    # The first known total is a baseline, not a day's writing: measured from
+    # zero it would chart the whole manuscript as written that day.
+    fallback_wc: dict[str, tuple[int, int]] = {}
+    prev_total: int | None = None
+    for d in sorted(by_day_total):
+        net = 0 if prev_total is None else by_day_total[d] - prev_total
+        fallback_wc[d] = (max(0, net), max(0, -net))
+        prev_total = by_day_total[d]
+    baseline_day = min(by_day_total) if by_day_total else ""
+
+    day_changes = {
+        d: (max(0, int(pair[0])), max(0, int(pair[1])))
+        for d, pair in delta.day_changes.items()
+        if d < today_iso and _valid_iso_day(d) is not None
+    }
+
+    active_set: set[str] = {d for d in (positive_commit_days | worked_days) if d <= today_iso and _valid_iso_day(d) is not None}
+    for d, (written, cut) in day_changes.items():
+        if written > 0 or cut > 0:
+            active_set.add(d)
+
+    today_active = (
+        delta.words_added_today > 0
+        or delta.scenes_touched_today > 0
+        or today_iso in worked_days
+        or (delta.ledger is not None and (delta.ledger.written > 0 or delta.ledger.cut > 0))
+    )
+    if today_active:
+        active_set.add(today_iso)
+    else:
+        active_set.discard(today_iso)
+
+    def _counts_for(day_iso: str) -> tuple[int, int]:
+        if day_iso == today_iso:
+            if delta.ledger is not None:
+                return max(0, delta.ledger.written), max(0, delta.ledger.cut)
+            return max(0, delta.words_added_today), max(0, -delta.words_added_today)
+        if day_iso in day_changes:
+            return day_changes[day_iso]
+        return fallback_wc.get(day_iso, (0, 0))
+
+    def _revision_only(day_iso: str, written: int) -> bool:
+        # The baseline day's words are unknown, not zero: it was no revision day.
+        unknown = day_iso == baseline_day and day_iso != today_iso and day_iso not in day_changes
+        return written == 0 and not unknown
+
+    # Build chronological streak runs across all known active days.
+    streaks: list[dict[str, object]] = []
+    streak_info_by_day: dict[str, tuple[int, int]] = {}
+    sorted_active = sorted(active_set)
+    run_days: list[str] = []
+
+    def _flush_run(days_in_run: list[str]) -> None:
+        if not days_in_run:
+            return
+        written_sum = 0
+        cut_sum = 0
+        rev_days = 0
+        length = len(days_in_run)
+        for idx, iso in enumerate(days_in_run, start=1):
+            w, c = _counts_for(iso)
+            written_sum += w
+            cut_sum += c
+            if _revision_only(iso, w):
+                rev_days += 1
+            streak_info_by_day[iso] = (length, idx)
+        streaks.append({
+            "start": days_in_run[0],
+            "end": days_in_run[-1],
+            "days": length,
+            "written": written_sum,
+            "cut": cut_sum,
+            "revision_days": rev_days,
+            "current": days_in_run[-1] in (today_iso, yesterday_iso),
+        })
+
+    prev_d: date | None = None
+    for iso in sorted_active:
+        cur_d = _valid_iso_day(iso)
+        if cur_d is None:
+            continue
+        if prev_d is None or cur_d == prev_d + timedelta(days=1):
+            run_days.append(iso)
+        else:
+            _flush_run(run_days)
+            run_days = [iso]
+        prev_d = cur_d
+    _flush_run(run_days)
+
+    current_streak = writing_day_streak(history, delta, today=today_d)
+    longest_streak = max((int(s["days"]) for s in streaks), default=0)
+
+    known_dates = active_set | set(by_day_total) | set(day_changes)
+    days_list: list[dict[str, object]] = []
+    if known_dates:
+        earliest_d = min(_valid_iso_day(d) for d in known_dates if _valid_iso_day(d) is not None)
+        floor_d = today_d - timedelta(days=max(1, max_days) - 1)
+        min_span_d = today_d - timedelta(days=13)
+        start_d = max(min(earliest_d, min_span_d), floor_d)
+        cursor = start_d
+        while cursor <= today_d:
+            iso = cursor.isoformat()
+            is_active = iso in active_set
+            w, c = _counts_for(iso) if (is_active or iso in by_day_total or iso in day_changes) else (0, 0)
+            s_len, s_pos = streak_info_by_day.get(iso, (0, 0))
+            if iso == today_iso:
+                src = "record" if (
+                    delta.ledger is not None
+                    or iso in delta.worked_days
+                    or iso in delta.day_totals
+                    or iso not in commit_totals
+                ) else "git"
+            elif iso in day_changes or iso in delta.day_totals or iso in worked_days:
+                src = "record"
+            elif iso in commit_totals:
+                src = "git"
+            else:
+                src = "record"
+            days_list.append({
+                "date": iso,
+                "written": w,
+                "cut": c,
+                "active": is_active,
+                "revision_only": is_active and _revision_only(iso, w),
+                "streak": s_len,
+                "streak_day": s_pos,
+                "source": src,
+            })
+            cursor += timedelta(days=1)
+
+    ledger_days = sorted(day_changes)
+    record_since = ledger_days[0] if ledger_days else (today_iso if delta.ledger is not None else "")
+    has_commits_before = bool(commit_totals and (not record_since or min(commit_totals) < record_since))
+
+    return {
+        "daily_target": max(0, int(daily_target)),
+        "current_streak": current_streak,
+        "longest_streak": longest_streak,
+        "active_days": len(active_set),
+        "record_since": record_since,
+        "has_commits_before": has_commits_before,
+        "days": days_list,
+        "streaks": streaks,
+    }
 
 
 def _last_total_by_day(history: list[HistoryRow]) -> dict[str, int]:

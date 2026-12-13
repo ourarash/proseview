@@ -519,6 +519,77 @@
                 </figure>
             </div>
 
+            <section id="revisionHeatmapCard" class="card revision-heatmap-card" aria-labelledby="revisionHeatmapTitle">
+                <div class="card-header revision-hm-header">
+                    <div>
+                        <h2 class="card-title" id="revisionHeatmapTitle">Where you&rsquo;ve revised the most<span class="info-tip" tabindex="0" role="img" aria-label="Measured from Proseview&#x27;s daily record and git commits before it. Churn is words written plus words cut; Rework divides churn by the scene&#x27;s current word count; Days counts separate days or commits that touched the scene." data-tip="Measured from Proseview&#x27;s daily record and git commits before it. Churn is words written plus words cut; Rework divides churn by the scene&#x27;s current word count; Days counts separate days or commits that touched the scene.">i</span></h2>
+                        <p id="revisionHeatmapSubtitle" class="section-note" style="margin-top: 4px; margin-bottom: 0; line-height: 1.4;">Every scene shaded by revision churn, and which scenes were reworked most.</p>
+                    </div>
+                    <div class="progress-rhythm-controls">
+                        <div class="scene-view-switch" role="group" aria-label="Heatmap layout">
+                            <button type="button" class="scene-view-btn" id="hmViewTimeBtn" onclick="setRevisionHeatmapView('time')" aria-pressed="false">Chapters &times; Weeks</button>
+                            <button type="button" class="scene-view-btn is-active" id="hmViewSceneBtn" onclick="setRevisionHeatmapView('scene')" aria-pressed="true">By scene</button>
+                        </div>
+                        <label class="sr-only" for="revisionHeatmapRange">Revision time range</label>
+                        <select id="revisionHeatmapRange" class="issue-filter" onchange="setRevisionHeatmapRange(this.value)">
+                            <option value="7">Last 7 days</option>
+                            <option value="30">Last 30 days</option>
+                            <option value="90">Last 90 days</option>
+                            <option value="all" selected>All history</option>
+                        </select>
+                    </div>
+                </div>
+                <p id="revisionHeatmapEmpty" class="story-empty" hidden>No revision history yet. Once Proseview records a day of edits or the book has git commits, your most revised chapters and scenes will appear here.</p>
+                <div id="revisionHeatmapBody">
+                    <div class="revision-hm-toolbar">
+                        <span id="revisionHeatmapHint" class="revision-hm-hint">Click a chapter to filter the scenes below</span>
+                        <div class="revision-hm-legend" aria-hidden="true">
+                            <span>Less</span>
+                            <span class="hm-swatch hm-swatch-0"></span>
+                            <span class="hm-swatch hm-swatch-1"></span>
+                            <span class="hm-swatch hm-swatch-2"></span>
+                            <span class="hm-swatch hm-swatch-3"></span>
+                            <span>More</span>
+                        </div>
+                    </div>
+                    <div id="revisionHeatmapGrid" class="revision-hm-grid"></div>
+                    <p id="revisionHeatmapReadout" class="revision-hm-readout"></p>
+                    <div id="revisionSceneChartPanel" class="revision-scene-chart-panel" hidden>
+                        <div class="revision-scene-chart-head">
+                            <div class="revision-scene-chart-title-wrap">
+                                <strong id="revisionSceneChartTitle" class="revision-scene-chart-title"></strong>
+                                <span id="revisionSceneChartMeta" class="section-note revision-scene-chart-meta"></span>
+                            </div>
+                            <div class="revision-scene-chart-actions">
+                                <button type="button" id="revisionSceneOpenBtn" class="revision-scene-open-btn">Open scene &rarr;</button>
+                                <button type="button" id="revisionSceneCloseBtn" class="revision-clear-btn" onclick="clearRevisionHeatmapScene()" aria-label="Close scene chart">&times;</button>
+                            </div>
+                        </div>
+                        <figure class="chart-figure" aria-labelledby="revisionSceneChartTitle">
+                            <div class="chart-frame revision-scene-chart-frame"><canvas id="revisionSceneChart" aria-hidden="true"></canvas></div>
+                            <div class="chart-data"></div>
+                        </figure>
+                    </div>
+                    <div class="revision-ranked-section">
+                        <div class="revision-ranked-head">
+                            <div class="revision-ranked-title-row">
+                                <h3 id="revisionRankedTitle" class="revision-ranked-title">Most massaged scenes</h3>
+                                <button type="button" id="revisionClearChapterBtn" class="revision-clear-btn" onclick="clearRevisionHeatmapChapter()" hidden>All chapters &times;</button>
+                            </div>
+                            <div class="revision-ranked-controls">
+                                <div class="scene-view-switch" role="group" aria-label="Rank scenes by">
+                                    <button type="button" class="scene-view-btn is-active" id="hmMetricChurnBtn" onclick="setRevisionHeatmapMetric('churn')" aria-pressed="true">Churn</button>
+                                    <button type="button" class="scene-view-btn" id="hmMetricRatioBtn" onclick="setRevisionHeatmapMetric('ratio')" aria-pressed="false">Rework &times;</button>
+                                    <button type="button" class="scene-view-btn" id="hmMetricDaysBtn" onclick="setRevisionHeatmapMetric('days')" aria-pressed="false">Days</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="revisionRankedBars" class="revision-ranked-bars"></div>
+                    </div>
+                    <p id="revisionHeatmapNote" class="progress-rhythm-note"></p>
+                </div>
+            </section>
+
             <div class="dashboard-grid" style="grid-template-columns: 1fr;">
                 <figure class="card chart-figure" aria-labelledby="presenceChartTitle"><div class="card-header"><h2 class="card-title" id="presenceChartTitle">Characters by chapter<span class="info-tip" tabindex="0" role="img" aria-label="A character is in a scene when the scene&#x27;s characters: or pov: frontmatter names them. A scene without a characters: list falls back to whether the name appears in its prose. Use it to spot a character who drops out for a stretch." data-tip="A character is in a scene when the scene&#x27;s characters: or pov: frontmatter names them. A scene without a characters: list falls back to whether the name appears in its prose. Use it to spot a character who drops out for a stretch.">i</span></h2><p class="section-note" style="margin-top: 4px; margin-bottom: 0; line-height: 1.4;">How many scenes in each chapter each character is in.</p></div><div class="chart-frame"><canvas id="presenceChart" aria-hidden="true"></canvas></div><div class="chart-data"></div></figure>
             </div>
@@ -1233,6 +1304,7 @@
         const presenceChartData = {{ presence_chart_json | safe }};
         const locationChartData = {{ location_chart_json | safe }};
         const coOccurChartData = {{ cooccur_chart_json | safe }};
+        const writingRhythmData = {{ writing_rhythm_json | default('{}') | safe }};
     </script>
     <script id="proseview-app">
 {{ app_js | safe }}

@@ -3148,6 +3148,14 @@
             display: block;
         }
 
+        /* Near the left edge, open inward instead of crossing under the sidebar. */
+        .progress-stat:first-child .info-tip::after,
+        .progress-rhythm-title .info-tip::after,
+        .card-title .info-tip:not(.info-tip-end)::after {
+            left: -6px;
+            transform: none;
+        }
+
         /* Near the right edge the bubble opens to the left. */
         .progress-stat:nth-last-child(-n+2) .info-tip::after,
         .info-tip.info-tip-end::after {
@@ -15857,6 +15865,104 @@
             font-weight: 650;
         }
 
+        .progress-rhythm {
+            margin-top: 20px;
+            padding-top: 18px;
+            border-top: 1px solid var(--border);
+        }
+
+        .progress-rhythm-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 16px;
+            margin-bottom: 14px;
+        }
+
+        .progress-rhythm-section-title {
+            margin: 0;
+            font-size: 13px;
+            line-height: 1.3;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .progress-rhythm-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+            gap: 18px 24px;
+            align-items: start;
+        }
+
+        .progress-rhythm-panel {
+            min-width: 0;
+        }
+
+        .progress-rhythm-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px 12px;
+            margin-bottom: 10px;
+        }
+
+        .progress-rhythm-heading {
+            min-width: 0;
+        }
+
+        .progress-rhythm-title {
+            margin: 0;
+            font-size: 13px;
+            line-height: 1.3;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .progress-rhythm-summary {
+            margin: 3px 0 0;
+            font-size: 12px;
+            line-height: 1.4;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .progress-rhythm-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .progress-rhythm-frame {
+            height: 195px;
+        }
+
+        .progress-rhythm-note {
+            margin: 10px 0 0;
+            color: var(--text-muted);
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        @media (max-width: 1180px) {
+            html:not([data-sidebar="closed"]) .progress-rhythm-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .progress-rhythm-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .progress-rhythm-frame {
+                height: 180px;
+            }
+        }
+
         /* The scenes changed last, by title. */
         .recent-list {
             margin: 0;
@@ -15923,6 +16029,382 @@
 
         .recent-all .recent-file-link {
             font-size: 13px;
+        }
+
+        /* Analysis: manuscript revision heatmap + ranked scenes. */
+        .revision-hm-header {
+            flex-wrap: wrap;
+            gap: 10px 16px;
+        }
+
+        .revision-hm-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 16px;
+            margin-bottom: 10px;
+        }
+
+        .revision-hm-hint {
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        .revision-hm-legend {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            color: var(--text-muted);
+            font-size: 11px;
+        }
+
+        .hm-swatch {
+            display: inline-block;
+            width: 11px;
+            height: 11px;
+            border-radius: 2px;
+            border: 1px solid var(--border);
+        }
+
+        .hm-swatch-0 { background: var(--surface-muted); }
+        .hm-swatch-1 { background: rgba(46, 148, 86, 0.28); border-color: rgba(46, 148, 86, 0.55); }
+        .hm-swatch-2 { background: rgba(46, 148, 86, 0.52); border-color: rgba(46, 148, 86, 0.65); }
+        .hm-swatch-3 { background: rgba(46, 148, 86, 0.8); border-color: rgba(46, 148, 86, 0.85); }
+
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .hm-swatch-1 {
+            background: rgba(63, 166, 108, 0.28);
+            border-color: rgba(63, 166, 108, 0.55);
+        }
+
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .hm-swatch-2 {
+            background: rgba(63, 166, 108, 0.52);
+            border-color: rgba(63, 166, 108, 0.65);
+        }
+
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .hm-swatch-3 {
+            background: rgba(63, 166, 108, 0.8);
+            border-color: rgba(63, 166, 108, 0.85);
+        }
+
+        .revision-hm-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            overflow-x: auto;
+            padding-bottom: 2px;
+        }
+
+        .revision-hm-week-row {
+            display: grid;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .revision-hm-week-row.is-dim,
+        .revision-hm-scene-row.is-dim {
+            opacity: 0.36;
+        }
+
+        .revision-hm-week-label {
+            color: var(--text-muted);
+            font-size: 11px;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .revision-hm-ch-btn {
+            padding: 0;
+            border: 0;
+            background: none;
+            color: var(--text-muted);
+            font: inherit;
+            font-size: 12px;
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+        }
+
+        .revision-hm-ch-btn:hover,
+        .revision-hm-ch-btn.is-selected {
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .revision-hm-cell {
+            height: 18px;
+            padding: 0;
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            background: var(--surface-muted);
+            cursor: pointer;
+            transition: transform 100ms ease, outline-color 100ms ease;
+        }
+
+        .revision-hm-cell:hover,
+        .revision-hm-cell:focus-visible,
+        .revision-hm-tile:hover,
+        .revision-hm-tile:focus-visible {
+            outline: 1.5px solid var(--text-main);
+            outline-offset: 1px;
+        }
+
+        .revision-hm-scene-row {
+            display: grid;
+            grid-template-columns: 74px minmax(0, 1fr);
+            align-items: start;
+            gap: 8px;
+        }
+
+        .revision-hm-scene-tiles {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 5px;
+        }
+
+        .revision-hm-tile {
+            min-width: 0;
+            height: 24px;
+            padding: 0 7px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--surface-muted);
+            color: var(--text-main);
+            font: inherit;
+            font-size: 11px;
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+        }
+
+        .revision-hm-tile.is-selected {
+            outline: 1.5px solid var(--text-main);
+            outline-offset: 1px;
+            font-weight: 600;
+        }
+
+        .revision-hm-readout {
+            margin: 8px 0 0;
+            min-height: 18px;
+            color: var(--text-main);
+            font-size: 12px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .revision-scene-chart-panel {
+            margin-top: 12px;
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface-muted);
+        }
+
+        .revision-scene-chart-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 16px;
+            margin-bottom: 8px;
+        }
+
+        .revision-scene-chart-title-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 4px 10px;
+            min-width: 0;
+        }
+
+        .revision-scene-chart-title {
+            font-size: 13px;
+            font-weight: 650;
+            color: var(--text-main);
+        }
+
+        .revision-scene-chart-meta {
+            margin: 0;
+            font-size: 12px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .revision-scene-chart-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .revision-scene-open-btn {
+            padding: 3px 9px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--surface-card);
+            color: var(--text-main);
+            font: inherit;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .revision-scene-open-btn:hover {
+            border-color: var(--border-strong);
+            color: var(--primary);
+        }
+
+        .revision-scene-chart-frame {
+            height: 165px;
+        }
+
+        .revision-ranked-section {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+        }
+
+        .revision-ranked-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 16px;
+            margin-bottom: 10px;
+        }
+
+        .revision-ranked-title-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .revision-ranked-title {
+            margin: 0;
+            font-size: 13px;
+            font-weight: 650;
+            color: var(--text-main);
+        }
+
+        .revision-clear-btn {
+            padding: 2px 8px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: transparent;
+            color: var(--text-muted);
+            font: inherit;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .revision-clear-btn:hover {
+            color: var(--text-main);
+            border-color: var(--border-strong);
+        }
+
+        .revision-ranked-bars {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .revision-ranked-item {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .revision-ranked-row {
+            display: grid;
+            grid-template-columns: minmax(140px, 210px) minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 4px 6px;
+            border: 0;
+            border-radius: 5px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .revision-ranked-row:hover,
+        .revision-ranked-row.is-selected {
+            background: var(--surface-muted);
+        }
+
+        .revision-ranked-row.is-selected .revision-ranked-name {
+            font-weight: 650;
+        }
+
+        .revision-ranked-open-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border: 1px solid transparent;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+
+        .revision-ranked-open-btn:hover,
+        .revision-ranked-open-btn:focus-visible {
+            color: var(--text-main);
+            background: var(--surface-muted);
+            border-color: var(--border);
+            outline: none;
+        }
+
+        .revision-ranked-name {
+            color: var(--text-main);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .revision-ranked-name.is-top {
+            font-weight: 650;
+        }
+
+        .revision-ranked-track {
+            display: flex;
+            align-items: center;
+            height: 12px;
+            width: 100%;
+            border-radius: 3px;
+            background: var(--surface-muted);
+            overflow: hidden;
+        }
+
+        .revision-ranked-bar-add,
+        .revision-ranked-bar-cut {
+            display: block;
+            height: 100%;
+            border: 1px solid transparent;
+        }
+
+        .revision-ranked-stat {
+            color: var(--text-muted);
+            font-size: 12px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 640px) {
+            .revision-ranked-row {
+                grid-template-columns: 1fr;
+                gap: 4px;
+            }
         }
 
         /* The scene list: a title and a word count, tags only when they say

@@ -101,6 +101,47 @@
                 }
             } else if (id === 'coOccurChart') {
                 if (datasets[0]) datasets[0].backgroundColor = palette.secondary;
+            } else if (id === 'writingRhythmChart' || id === 'writingStreaksChart' || id === 'revisionSceneChart') {
+                const dataObj = cfg.data || {};
+                const flags = dataObj._rhythmFlags || [];
+                const isDark = getComputedStyle(document.documentElement).colorScheme === 'dark';
+                const addColor = isDark ? '#3fa66c' : '#2e9456';
+                const cutColor = palette.danger;
+                if (id !== 'writingStreaksChart' && opts.scales && opts.scales.y) {
+                    opts.scales.y.grid.color = function(context) {
+                        return context.tick && context.tick.value === 0
+                            ? chartColorAlpha(palette.text, 0.55) : palette.grid;
+                    };
+                    opts.scales.y.grid.lineWidth = function(context) {
+                        return context.tick && context.tick.value === 0 ? 1.5 : 1;
+                    };
+                }
+                dataObj._gitDividerColor = chartColorAlpha(palette.text, 0.24);
+                dataObj._gitLabelColor = chartColorAlpha(palette.text, 0.62);
+                dataObj._gitIconColor = chartColorAlpha(palette.text, isDark ? 0.68 : 0.62);
+                dataObj._gitTintColor = chartColorAlpha(palette.text, isDark ? 0.035 : 0.03);
+                if (datasets[0]) {
+                    datasets[0].backgroundColor = flags.length
+                        ? flags.map(isCur => chartColorAlpha(addColor, isCur ? 0.62 : 0.38))
+                        : chartColorAlpha(addColor, 0.45);
+                    datasets[0].borderColor = flags.length
+                        ? flags.map(isCur => chartColorAlpha(addColor, isCur ? 0.86 : 0.7))
+                        : chartColorAlpha(addColor, 0.72);
+                    datasets[0].borderWidth = 1;
+                }
+                if (datasets[1]) {
+                    datasets[1].backgroundColor = chartColorAlpha(cutColor, 0.42);
+                    datasets[1].borderColor = chartColorAlpha(cutColor, 0.78);
+                    datasets[1].borderWidth = 1;
+                }
+                const ann = ((plugins.annotation || {}).annotations || {});
+                if (ann.goal) {
+                    ann.goal.borderColor = chartColorAlpha(palette.text, 0.32);
+                    if (ann.goal.label) {
+                        ann.goal.label.color = palette.text;
+                        ann.goal.label.backgroundColor = palette.tooltipBg;
+                    }
+                }
             } else if (id === 'lexicalScatterChart' || id === 'lexicalScatterExpandedChart') {
                 if (datasets[0]) {
                     const pts = datasets[0].data || [];
@@ -162,6 +203,7 @@
 
         function updateChartsForTheme() {
             Object.values(chartRefs).forEach(chart => applyThemeToChart(chart));
+            if (typeof renderRevisionHeatmap === 'function') renderRevisionHeatmap();
         }
 
         function syncThemeToggle() {

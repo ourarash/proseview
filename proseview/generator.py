@@ -38,7 +38,7 @@ from .highlights import (
     sentence_buckets,
     sentence_lengths,
 )
-from .history import HistoryRow, load_history, working_copy_delta
+from .history import HistoryRow, load_history, revision_heatmap_data, working_copy_delta
 from .lexical import (
     FILTER_VERBS,
     build_content_stopwords,
@@ -261,6 +261,68 @@ def _render_progress_card(
         'title="Words written and cut, scene by scene">What changed</button>'
         if goals is not None else ""
     )
+    rhythm_html = ""
+    rhythm = goals.rhythm if goals is not None else None
+    if isinstance(rhythm, dict) and rhythm.get("active_days"):
+        cur_s = int(rhythm.get("current_streak") or 0)
+        best_s = int(rhythm.get("longest_streak") or 0)
+        act_d = int(rhythm.get("active_days") or 0)
+        streak_runs = rhythm.get("streaks")
+        run_count = len(streak_runs) if isinstance(streak_runs, list) else 0
+        daily_tip = (
+            "Words added appear above zero; words removed appear below. "
+            "The daily goal measures net growth: added minus removed. "
+            "Revision days still keep your streak."
+        )
+        streaks_tip = (
+            "Every consecutive streak of writing or revision days across the book, "
+            "ordered chronologically."
+        )
+        daily_summary = f"{act_d} active {'day' if act_d == 1 else 'days'}"
+        streaks_summary = (
+            f"Current {cur_s} {'day' if cur_s == 1 else 'days'} &middot; "
+            f"Longest {best_s} {'day' if best_s == 1 else 'days'} &middot; "
+            f"{run_count} {'streak' if run_count == 1 else 'streaks'}"
+        )
+        rhythm_html = (
+            '<div class="progress-rhythm">'
+            '<div class="progress-rhythm-top">'
+            '<h3 id="writingRhythmSectionTitle" class="progress-rhythm-section-title">Writing rhythm</h3>'
+            '<div class="progress-rhythm-controls">'
+            '<label class="sr-only" for="writingRhythmRange">Time range</label>'
+            '<select id="writingRhythmRange" class="issue-filter" onchange="setWritingRhythmRange(this.value)">'
+            '<option value="7">Last 7 days</option>'
+            '<option value="30">Last 30 days</option>'
+            '<option value="90" selected>Last 90 days</option>'
+            '<option value="all">All history</option>'
+            '</select>'
+            '</div>'
+            '</div>'
+            '<div class="progress-rhythm-grid">'
+            '<figure class="progress-rhythm-panel chart-figure" aria-labelledby="writingRhythmTitle">'
+            '<div class="progress-rhythm-head">'
+            '<div class="progress-rhythm-heading">'
+            f'<h4 id="writingRhythmTitle" class="progress-rhythm-title">Daily writing{info_tip(daily_tip)}</h4>'
+            f'<p id="writingRhythmSummary" class="section-note progress-rhythm-summary">{daily_summary}</p>'
+            '</div>'
+            '</div>'
+            '<div class="chart-frame progress-rhythm-frame"><canvas id="writingRhythmChart" aria-hidden="true"></canvas></div>'
+            '<div class="chart-data"></div>'
+            '</figure>'
+            '<figure class="progress-rhythm-panel chart-figure" aria-labelledby="writingStreaksTitle">'
+            '<div class="progress-rhythm-head">'
+            '<div class="progress-rhythm-heading">'
+            f'<h4 id="writingStreaksTitle" class="progress-rhythm-title">Historic streaks{info_tip(streaks_tip)}</h4>'
+            f'<p id="writingStreaksSummary" class="section-note progress-rhythm-summary">{streaks_summary}</p>'
+            '</div>'
+            '</div>'
+            '<div class="chart-frame progress-rhythm-frame"><canvas id="writingStreaksChart" aria-hidden="true"></canvas><p id="writingStreaksEmpty" class="story-empty chart-empty" hidden>No streaks in this window yet.</p></div>'
+            '<div class="chart-data"></div>'
+            '</figure>'
+            '</div>'
+            '<p id="writingRhythmNote" class="progress-rhythm-note"></p>'
+            '</div>'
+        )
     return f"""<section class="card progress-card" aria-labelledby="progressTitle">
         <div class="progress-head">
             <h2 id="progressTitle" class="card-title">Progress</h2>{ledger_btn}
@@ -270,6 +332,7 @@ def _render_progress_card(
         <div class="progress-bar" role="progressbar" aria-label="Book goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{min(100, round(percent))}"><span style="width:{min(100, percent):.1f}%"></span></div>
         <p class="progress-caption">{percent:.0f}% of your goal &middot; {scene_count:,} {'scene' if scene_count == 1 else 'scenes'} &middot; about {reading} to read</p>
         {'<div class="progress-stats">' + "".join(stats) + "</div>" if stats else ""}
+        {rhythm_html}
     </section>"""
 
 
@@ -455,7 +518,8 @@ def build_dashboard(
             total_words=sum(s.words for s in scenes),
             chapter_count=len({s.chapter for s in scenes}),
         )
-        if history or delta.words_added_today else None
+        if (history or delta.words_added_today or delta.worked_days
+                or delta.day_totals or delta.day_changes) else None
     )
     tree_nodes = build_tree(root, cfg)
     sidebar_nodes = build_sidebar_tree(root, cfg)
@@ -1019,6 +1083,7 @@ def build_analysis_payload(root: Path, cfg: Config | None = None) -> dict[str, o
                 for scene in lowest_scenes
             ],
         },
+        "revisionHeatmap": revision_heatmap_data(root, cfg, scenes),
     }
 
 
@@ -1189,6 +1254,7 @@ def render_html_report(
                 "datasets": [{"label": "Shared Scenes", "data": [count for _, count in top_pairs]}],
             }
         ),
+        "writing_rhythm_json": _js_json(goals.rhythm if goals is not None else {}),
         "skills_json": _js_json(_load_skills(root, cfg.skills_dir)),
         "story_json": _js_json(story_model_payload),
         "label_catalog": story_model_payload["label_catalog"],

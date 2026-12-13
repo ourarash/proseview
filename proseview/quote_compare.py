@@ -96,6 +96,42 @@ def _map_live_span(saved: str, live: str, span: tuple[int, int]) -> tuple[int, i
     return boundary(span[0], False), boundary(span[1], True)
 
 
+def _blank_line_anchor(saved: str, rows: list[dict], line: int | None, end_line: int | None,
+                       kind: str, live: str | None = None, live_line_offset: int = 0) -> tuple[dict, str] | None:
+    """Anchor a blank body-line citation onto an adjacent block without guessing."""
+    if not line or not rows or kind == "cut":
+        return None
+    end = end_line or line
+    if line < 1 or end < line:
+        return None
+    if live is None:
+        _, body = split_frontmatter(saved)
+        frontmatter_lines = saved[:len(saved) - len(body)].count("\n")
+        raw_lines = saved.splitlines()
+        offset, min_line = 0, frontmatter_lines + 1
+    else:
+        raw_lines = live.splitlines()
+        offset, min_line = live_line_offset, live_line_offset + 1
+    max_line = offset + len(raw_lines)
+    if line < min_line or end > max_line:
+        return None
+    if any(raw_lines[n - offset - 1].strip() for n in range(line, end + 1)):
+        return None
+    prev_row = max((row for row in rows if row["end_line"] < line), key=lambda row: row["end_line"], default=None)
+    next_row = min((row for row in rows if row["line"] > end), key=lambda row: row["line"], default=None)
+    if prev_row is not None and any(raw_lines[n - offset - 1].strip() for n in range(max(min_line, prev_row["end_line"] + 1), line)):
+        prev_row = None
+    if next_row is not None and any(raw_lines[n - offset - 1].strip() for n in range(end + 1, min(max_line + 1, next_row["line"]))):
+        next_row = None
+    if kind == "insert-before" and next_row is not None:
+        return next_row, "insert-before"
+    if prev_row is not None:
+        return prev_row, "insert-after"
+    if next_row is not None:
+        return next_row, "insert-before"
+    return None
+
+
 def compare_passage(saved: str, quote: str, *, original: str = "", line: int | None = None,
                     end_line: int | None = None, live: str | None = None,
                     live_line_offset: int = 0, kind: str = "replace", prefer_line: bool = False) -> dict:
@@ -112,7 +148,11 @@ def compare_passage(saved: str, quote: str, *, original: str = "", line: int | N
     if span is None:
         selected = [row for row in rows if line and row["line"] <= (end_line or line) and row["end_line"] >= line]
         if not selected:
-            raise ValueError("Could not locate this passage in the current document. Open the source to check its citation.")
+            anchor = None if original or not quote.strip() else _blank_line_anchor(
+                saved, rows, line, end_line, kind, live=live, live_line_offset=live_line_offset)
+            if anchor is None:
+                raise ValueError("Could not locate this passage in the current document. Open the source to check its citation.")
+            selected, kind = [anchor[0]], anchor[1]
         candidate = "\n\n".join(row["text"] for row in selected)
         if original and difflib.SequenceMatcher(None, _normal(original)[0], _normal(candidate)[0], autojunk=False).ratio() < .55:
             raise ValueError("The cited passage has changed and its original text could not be located. Open the source to check it.")
@@ -141,6 +181,6 @@ def compare_passage(saved: str, quote: str, *, original: str = "", line: int | N
     # The modal keeps the source file's line numbers, rather than restarting at 1.
     patch = re.sub(r"^@@ -(\d+)(,\d+)? \+(\d+)(,\d+)? @@", lambda m:
                    f"@@ -{int(m[1]) + first - 1}{m[2] or ''} +{int(m[3]) + first - 1}{m[4] or ''} @@", patch, flags=re.M)
-    return {"before": source, "after": replacement, "line": first, "end_line": last,
+    return {"before": source, "after": replacement, "line": first, "end_line": last, "operation": kind,
             "matches": [_normal(part.strip())[0] for part in re.split(r"\n\s*\n", source)]
                        == [_normal(part.strip())[0] for part in re.split(r"\n\s*\n", replacement)], "patch": patch}

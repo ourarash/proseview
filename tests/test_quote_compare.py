@@ -68,3 +68,20 @@ def test_insertions_keep_the_existing_passage_and_cuts_remove_it():
     assert '-He waited.' in result['patch']
     already = SCENE + '\nShe listened.\n'
     assert compare_passage(already, 'She listened.', original='He waited.', line=9, kind='insert-after')['matches']
+
+
+def test_blank_line_between_paragraphs_resolves_as_adjacent_insertion():
+    result = compare_passage(SCENE, 'She listened.', line=8, prefer_line=True)
+    assert result['before'] == 'The room was quiet. She kept the key. The door stayed shut.'
+    assert result['after'] == 'The room was quiet. She kept the key. The door stayed shut.\n\nShe listened.'
+    assert result['line'] == 7
+    assert result['operation'] == 'insert-after'
+    assert not result['matches']
+    with pytest.raises(ValueError, match='Could not locate'):
+        compare_passage(SCENE, 'She listened.', line=2, prefer_line=True)
+    scene_break = '---\ntitle: Opening\n---\n\n# Opening\n\nFirst beat.\n\n---\n\nSecond beat.\n'
+    after_break = compare_passage(scene_break, 'Inserted beat.', line=10, prefer_line=True)
+    assert after_break['before'] == 'Second beat.'
+    assert after_break['operation'] == 'insert-before'
+    with pytest.raises(ValueError, match='Could not locate'):
+        compare_passage(scene_break, 'Inserted beat.', line=9, prefer_line=True)

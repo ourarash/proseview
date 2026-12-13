@@ -19,7 +19,9 @@ function editSelectionStore(scope) {
     if (!_editSelectionStores.has(scope)) {
         var saved = {};
         try { saved = JSON.parse(localStorage.getItem(editSelectionStorageKey(scope)) || '{}'); } catch (error) {}
-        _editSelectionStores.set(scope, {records: saved.records || {}, notes: saved.notes || {}, next: saved.next || 1,
+        var records = saved.records || {};
+        Object.values(records).forEach(function(row) { if (row && row.sourceError) delete row.sourceError; });
+        _editSelectionStores.set(scope, {records: records, notes: saved.notes || {}, next: saved.next || 1,
             prepared: saved.prepared || null, pending: saved.pending || {}, open: false});
     }
     return _editSelectionStores.get(scope);
@@ -27,7 +29,7 @@ function editSelectionStore(scope) {
 function editSelectionSave(scope) {
     var store = editSelectionStore(scope);
     try { localStorage.setItem(editSelectionStorageKey(scope), JSON.stringify({records: store.records, notes: store.notes, next: store.next,
-        prepared: store.prepared, pending: store.pending}, function(key, value) { return key === 'verifying' ? undefined : value; })); } catch (error) {}
+        prepared: store.prepared, pending: store.pending}, function(key, value) { return (key === 'verifying' || key === 'sourceError') ? undefined : value; })); } catch (error) {}
 }
 function editSelectionHash(text) {
     var a = 2166136261, b = 5381;
@@ -299,6 +301,7 @@ function editSelectionRegisterMessage(parent, context) {
             var row = register(signature, {path: path, targetKind: targetKind, line: Number(quote.dataset.targetLine) || null,
                 endLine: Number(quote.dataset.targetEndLine) || null, before: before, after: after, kind: kind, sourceReady: !standalone});
             if (row.before) quote._discussCompareOriginal = row.before;
+            if (row.sourceReady && row.kind) quote._discussCompareKind = row.kind;
             quotes.push({quote: quote, key: row.key});
         });
         if (!keys.length) {
@@ -322,6 +325,7 @@ function editSelectionRegisterMessage(parent, context) {
                         var row = register(signature, {path: path, targetKind: targetKind, line: line,
                             endLine: Number(quote.dataset.targetEndLine) || null, before: '', after: proposed, kind: kind, sourceReady: false});
                         if (row.before) quote._discussCompareOriginal = row.before;
+                        if (row.sourceReady && row.kind) quote._discussCompareKind = row.kind;
                         quotes.push({quote: quote, key: row.key});
                         return;
                     }
@@ -391,6 +395,7 @@ function editSelectionPaintWidget(widget) {
     if (selected && rows.some(function(row) { return row.sourceReady === false; })) widget.text.textContent = 'Reading source…';
     if (error) widget.text.textContent = 'Check source';
     widget.label.title = error ? error.sourceError : '';
+    widget.text.title = error ? error.sourceError : '';
     widget.label.classList.toggle('is-edit-applied', applied);
     widget.quote.classList.toggle('is-item-selected', selected);
     widget.quotes.forEach(function(entry) { entry.quote.classList.toggle('is-edit-selected', selected); });
@@ -407,8 +412,16 @@ function editSelectionResolveSource(scope, row) {
         live_document: discussLiveDocumentFor(target)}).then(function(result) {
         if (result.unavailable || !result.before) throw new Error(result.unavailable || 'Could not read the cited passage.');
         row.before = result.before; row.sourceReady = true;
+        if (result.operation) row.kind = result.operation;
+        if (result.line) row.line = result.line;
+        if (result.end_line) row.endLine = result.end_line;
         _editSelectionWidgets.forEach(function(widget) {
-            if (widget.scope === scope) widget.quotes.forEach(function(entry) { if (entry.key === row.key) entry.quote._discussCompareOriginal = row.before; });
+            if (widget.scope === scope) widget.quotes.forEach(function(entry) {
+                if (entry.key === row.key) {
+                    entry.quote._discussCompareOriginal = row.before;
+                    if (result.operation) entry.quote._discussCompareKind = result.operation;
+                }
+            });
         });
     }).catch(function(error) {
         row.sourceError = error.message;

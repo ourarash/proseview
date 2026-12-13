@@ -381,3 +381,41 @@ def test_checking_items_does_not_clobber_existing_draft_and_offers_add_to_draft(
     add_btn.click()
     expect(pane.locator('#groupInput')).to_have_value('Keep the quiet tone.\n\nApply item 1.')
     expect(add_btn).to_be_hidden()
+
+
+def test_blank_line_citation_resolves_as_insertion_and_remains_selectable(page, server):
+    lines = (server.root / 'manuscript' / SCENE_REL).read_text().splitlines()
+    blank_line = next(
+        i for i in range(2, len(lines))
+        if not lines[i - 1].strip() and OPENED_SENTENCE in lines[i - 2]
+    )
+    inserted = 'She checked the hallway before turning the handle.'
+    markdown = (
+        '### 2. Optional: restore the hallway beat\n\n'
+        f'If you want it back, it fits between lines {blank_line - 1} and {blank_line + 1}:\n\n'
+        f'[Line {blank_line}](manuscript/{SCENE_REL}#L{blank_line})\n\n'
+        f'> {inserted}'
+    )
+    server.post_json('/api/discuss/group-history', {'action': 'save', 'session': {
+        'id': 'blank-line-selection', 'scene': SCENE_REL, 'title': 'Blank line citation',
+        'turns': [{'role': 'critic', 'seat': 1, 'agent': 'codex', 'text': markdown}]}})
+    open_scene(page, server, SCENE_REL)
+    page.evaluate("showScenePanelTab('group')")
+    pane = page.locator('#sceneGroupPane')
+    checkbox = pane.get_by_role('checkbox', name='Select item 2:', exact=False)
+    checkbox.check()
+    expect(checkbox).to_be_checked()
+    expect(pane.locator('#groupInput')).to_have_value('Apply item 2.')
+    pane.locator('.edit-selection-count').click()
+    review = pane.locator('.edit-selection-review')
+    expect(review).to_contain_text('Anchor')
+    expect(review.locator('p em')).to_contain_text(OPENED_SENTENCE)
+    review.get_by_role('button', name='Compare passage', exact=True).click()
+    overlay = page.locator('#discussDiffModalOverlay')
+    expect(overlay.locator('#discussDiffModalContent')).to_contain_text(inserted)
+    assert overlay.locator('del.diff-delete').count() == 0
+    page.keyboard.press('Escape')
+    page.reload()
+    page.wait_for_function('() => !!window._PM')
+    page.evaluate("showScenePanelTab('group')")
+    expect(checkbox).to_be_checked()

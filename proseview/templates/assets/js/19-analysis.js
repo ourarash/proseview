@@ -14,17 +14,37 @@
             if (currentTab === 'analysis') buildAnalysisTab();
         }
 
-        function setAnalysisStatus(text) {
+        function setAnalysisStatus(text, loading) {
             const el = document.getElementById('analysisStatus');
             if (!el) return;
-            el.textContent = text || '';
-            el.hidden = !text;
+            el.replaceChildren();
+            if (!text) {
+                el.hidden = true;
+                return;
+            }
+            if (loading) {
+                const label = document.createElement('span');
+                label.className = 'analysis-loading-label';
+                label.textContent = text;
+                const sk = document.createElement('div');
+                sk.className = 'reentry-skeleton analysis-skeleton';
+                sk.setAttribute('aria-hidden', 'true');
+                ['is-title', '', '', 'is-short'].forEach(function(cls) {
+                    const line = document.createElement('span');
+                    if (cls) line.className = cls;
+                    sk.appendChild(line);
+                });
+                el.append(label, sk);
+            } else {
+                el.textContent = text;
+            }
+            el.hidden = false;
         }
 
         function buildAnalysisTab() {
             if (_analysisLoaded || _analysisLoading) return;
             _analysisLoading = true;
-            setAnalysisStatus('Analysing the manuscript\u2026');
+            setAnalysisStatus('Analysing the manuscript\u2026', true);
 
             // Without a deadline a stalled request leaves the tab saying
             // "Analysing…" forever, which is indistinguishable from working.

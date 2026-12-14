@@ -775,6 +775,7 @@ def test_progress_card_renders_writing_rhythm_chart_and_payload():
         'id="writingStreaksChart"',
         'id="writingRhythmRange"',
         '<option value="7">Last 7 days</option>',
+        '<option value="30" selected>Last 30 days</option>',
         "Current 1 day &middot; Longest 2 days &middot; 2 streaks",
         "chartRefs.writingRhythmChart = makeChart(",
         "chartRefs.writingStreaksChart = makeChart(",

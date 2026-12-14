@@ -1399,7 +1399,12 @@
                 // someone else changed the file underneath us.
                 if (meta[p] && data.mtime) meta[p].mtime = data.mtime;
                 if (meta[p] && data.revision) meta[p].revision = data.revision;
-                if (meta[p] && _pmView) meta[p].words = _countDocWords(_pmView.state.doc);
+                var prevWords = (meta[p] && typeof meta[p].words === 'number') ? meta[p].words : _pmEditStartWords;
+                var nextWords = _pmView ? _countDocWords(_pmView.state.doc) : prevWords;
+                if (meta[p] && _pmView) meta[p].words = nextWords;
+                if (nextWords !== prevWords) _dashboardStale = true;
+                var netAdded = Math.max(0, nextWords - _pmEditStartWords);
+                if (netAdded > 0) _pmSessionAddedWords = Math.max(_pmSessionAddedWords, netAdded);
                 contents[p] = markdown;
                 var liveMarkdown = serializeSceneEditorMarkdown();
                 if (liveMarkdown !== markdown) {
@@ -1416,7 +1421,10 @@
                 if (typeof loadSceneBeatMap === 'function' && paths[curIdx]) {
                     loadSceneBeatMap(paths[curIdx]);
                 }
+                var shouldOfferHook = _pmSessionAddedWords >= 200 && !_pmHookDismissed[p]
+                    && !window.PROSEVIEW_STATIC && !_sceneTailHasNote(_pmView && _pmView.state.doc);
                 if (exitEditMode !== false) cancelSceneEdit();
+                if (shouldOfferHook) showSceneHookNudge(p);
                 if (typeof onSaved === 'function') onSaved();
             }).catch(function(err) {
                 _pmSaveInFlight = false;
@@ -1814,3 +1822,143 @@
                 if (lit) light(lit, true);
             });
         })();
+
+        // Re-entry helpers: jump straight into edit mode at the breadcrumb or tail,
+        // carry a picked spark into the scene view, and offer a gentle hook note
+        // after substantial sessions.
+        var _pmSessionAddedWords = 0;
+        var _pmHookDismissed = {};
+        window._pickedReentrySpark = window._pickedReentrySpark || null;
+
+        function _sceneTailHasNote(doc) {
+            if (!doc) return false;
+            var total = doc.content.size;
+            var tailStart = Math.max(0, total - 900);
+            var found = false;
+            doc.nodesBetween(tailStart, total, function(node) {
+                if (found) return false;
+                if (node.type && node.type.name === 'annotation') {
+                    var raw = String((node.attrs && node.attrs.raw) || '');
+                    if (/<!--\s*NOTE(?:\[\w+\])?\s*:/i.test(raw)) {
+                        found = true;
+                        return false;
+                    }
+                }
+            });
+            return found;
+        }
+
+        function _placeCaretForReentry(focusBreadcrumb) {
+            if (!_pmView || !window._PM) return;
+            var PM = window._PM;
+            var doc = _pmView.state.doc;
+            var targetPos = doc.content.size;
+            if (focusBreadcrumb) {
+                var lastAnnotEnd = -1;
+                doc.descendants(function(node, pos) {
+                    if (node.type && node.type.name === 'annotation') {
+                        lastAnnotEnd = pos + node.nodeSize;
+                    }
+                });
+                if (lastAnnotEnd >= 0) targetPos = lastAnnotEnd;
+            }
+            var clamped = Math.max(0, Math.min(targetPos, doc.content.size));
+            var sel = PM.TextSelection.near(doc.resolve(clamped), -1);
+            var tr = _pmView.state.tr.setSelection(sel).scrollIntoView();
+            _pmView.dispatch(tr);
+            _pmView.focus();
+        }
+
+        window.openSceneAndEdit = function(scenePath, opts) {
+            opts = opts || {};
+            if (!scenePath) return false;
+            if (!openSceneModal(scenePath)) return false;
+            _pmSessionAddedWords = 0;
+            var sparkBanner = document.getElementById('sceneReentrySparkBanner');
+            var sparkText = document.getElementById('sceneReentrySparkText');
+            if (sparkBanner && sparkText) {
+                var sp = window._pickedReentrySpark;
+                if (sp && sp.text && (!sp.scenePath || sp.scenePath === scenePath)) {
+                    sparkText.textContent = (sp.label ? sp.label + ': ' : 'Next beat: ') + sp.text;
+                    sparkBanner.hidden = false;
+                } else {
+                    sparkBanner.hidden = true;
+                }
+            }
+            var canEdit = !window.PROSEVIEW_STATIC || !!window.PROSEVIEW_STATIC_EDITS;
+            if (!canEdit) return true;
+            window.setTimeout(function() {
+                if (paths[curIdx] !== scenePath) return;
+                if (!_pmEditMode && typeof toggleSceneEdit === 'function') {
+                    toggleSceneEdit();
+                }
+                _placeCaretForReentry(!!opts.focusBreadcrumb);
+            }, 30);
+            return true;
+        };
+
+        window.dismissSceneSparkBanner = function() {
+            var el = document.getElementById('sceneReentrySparkBanner');
+            if (el) el.hidden = true;
+            window._pickedReentrySpark = null;
+        };
+
+        function showSceneHookNudge(scenePath) {
+            var nudge = document.getElementById('sceneHookNudge');
+            var input = document.getElementById('sceneHookInput');
+            if (!nudge || !input) return;
+            nudge.dataset.scenePath = scenePath || '';
+            input.value = '';
+            nudge.hidden = false;
+        }
+
+        window.dismissSceneHookNudge = function() {
+            var nudge = document.getElementById('sceneHookNudge');
+            if (!nudge) return;
+            var p = nudge.dataset.scenePath || paths[curIdx];
+            if (p) _pmHookDismissed[p] = true;
+            nudge.hidden = true;
+        };
+
+        window.submitSceneHookNote = function() {
+            var nudge = document.getElementById('sceneHookNudge');
+            var input = document.getElementById('sceneHookInput');
+            if (!nudge || !input) return;
+            var note = String(input.value || '').replace(/-->/g, '--').trim();
+            var p = nudge.dataset.scenePath || paths[curIdx];
+            if (!note || !p || !meta[p]) {
+                dismissSceneHookNudge();
+                return;
+            }
+            var raw = String(contents[p] || '').replace(/\s+$/, '');
+            var nextMarkdown = (raw ? raw + '\n\n' : '') + '<!-- NOTE: ' + note + ' -->\n';
+            fetch('/save-scene', {
+                method: 'POST',
+                headers: pvHeaders(),
+                body: JSON.stringify({
+                    abs_path: meta[p].abs_path,
+                    content: nextMarkdown,
+                    open_mtime: meta[p].mtime,
+                    frontmatter: null,
+                    overwrite: false
+                })
+            }).then(function(r) { return r.json(); }).then(function(data) {
+                if (!data || !data.ok) return;
+                if (data.mtime) {
+                    meta[p].mtime = data.mtime;
+                    _pmOpenMtime = data.mtime;
+                }
+                contents[p] = nextMarkdown;
+                _dashboardStale = true;
+                _pmHookDismissed[p] = true;
+                nudge.hidden = true;
+                if (paths[curIdx] === p && !_pmEditMode && typeof mountProseView === 'function') {
+                    mountProseView(p);
+                }
+                if (typeof sidebarShowToast === 'function') {
+                    sidebarShowToast('Added NOTE for your next session.');
+                }
+            }).catch(function() {
+                dismissSceneHookNudge();
+            });
+        };

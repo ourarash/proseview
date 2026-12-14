@@ -54,6 +54,7 @@ def hover_day(page, index, dataset=0):
 def test_daily_writing_shows_removed_words_below_zero_and_truthful_hover(page,shared_server,width):
     page.set_viewport_size(dict(width=width,height=1100))
     open_rhythm(page,shared_server)
+    expect(page.locator('#writingRhythmRange')).to_have_value('30')
     geometry=page.evaluate('''() => {
         const chart=Chart.getChart('writingRhythmChart');
         return {zero:chart.scales.y.getPixelForValue(0),
@@ -113,3 +114,19 @@ def test_scene_activity_uses_the_same_signed_bars_and_hover_after_theme_change(p
     assert result['addedY'] < result['zero'] < result['removedY']
     assert result['removed']=='Removed: 800' and result['net']=='Net: −800'
     assert result['zeroWidth']>1
+
+
+def test_rhythm_toggle_switches_between_daily_and_streaks(page, shared_server):
+    open_rhythm(page, shared_server)
+    expect(page.locator('#writingRhythmPanelDaily')).to_be_visible()
+    expect(page.locator('#writingRhythmPanelStreaks')).to_be_hidden()
+
+    page.locator('#rhythmViewStreaksBtn').click()
+    expect(page.locator('#writingRhythmPanelDaily')).to_be_hidden()
+    expect(page.locator('#writingRhythmPanelStreaks')).to_be_visible()
+    assert page.evaluate("Chart.getChart('writingStreaksChart').data.datasets[0].data") == [3]
+
+    page.locator('#rhythmViewDailyBtn').click()
+    expect(page.locator('#writingRhythmPanelDaily')).to_be_visible()
+    expect(page.locator('#writingRhythmPanelStreaks')).to_be_hidden()
+    assert page.evaluate("!!Chart.getChart('writingRhythmChart')") is True

@@ -29,7 +29,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from .callouts import GITHUB_TYPES, screen_colours, screen_css
 from .config import GENRE_LABELS, Config, lexical_bands
 from .editor import build_url as _editor_url, label as _editor_label
-from .goals import Goals, compute_goals
+from .goals import Goals, compute_goals, days_since_last_active
 from .highlights import (
     PASS_NAMES,
     SENTENCE_BUCKETS,
@@ -47,6 +47,16 @@ from .lexical import (
     prose_only,
     text_dialogue_spans,
     top_repeated_content_words,
+)
+from .reentry import (
+    _clean_scene_path,
+    extract_closing_excerpt,
+    extract_last_breadcrumb,
+    format_chapter_label,
+    get_cached_reentry_state,
+    scene_job_line,
+    select_hero_scene,
+    select_quick_todo_scene,
 )
 from .repo import (
     build_repository_tree, build_sidebar_tree, build_tree, lists_whole_folder, read_repo_text, recent_changes,
@@ -167,100 +177,8 @@ def _stat(label: str, tip: str, value: str, sub: str = "") -> str:
     )
 
 
-def _render_progress_card(
-    goals: Goals | None,
-    cfg: Config,
-    *,
-    total_words: int,
-    scene_count: int,
-) -> str:
-    """The Overview's one summary: words against the goal, then today, pace
-    and finish in a single row. Every figure carries an "i" saying what it
-    measures. Without git history the row keeps only what needs none.
-    """
-    target = cfg.target_words
-    daily = cfg.daily_target
-    percent = (total_words / target * 100) if target else 0.0
-    words_left = max(0, target - total_words)
-    minutes = math.ceil(total_words / 250)
-    reading = f"{minutes // 60}h {minutes % 60}m" if minutes >= 60 else f"{minutes}m"
-    total_tip = (
-        "Words of prose in your scenes. Frontmatter, headings and TODO or NOTE comments "
-        "don't count."
-    )
-
-    stats: list[str] = []
-    today_label = "Today"
-    opener = "record"
-    if goals is not None:
-        yesterday = (date.today() - timedelta(days=1)).isoformat()
-        kind = goals.ledger.baseline_kind if goals.ledger is not None else "commit"
-        since = _short_date(goals.baseline_date) if goals.baseline_date else ""
-        # Say what the number is measured against: Proseview's own record of
-        # yesterday, an older day it saw, or (before it has a record) a commit.
-        if kind == "commit" and since:
-            today_label = f"Since {since} (last commit)"
-            opener = "git"
-            today_tip = (
-                f"Net words since your last commit, on {since}: written minus cut. Proseview "
-                "has no copy of your book from before today yet; from tomorrow this counts today alone."
-            )
-        elif goals.baseline_date and goals.baseline_date < yesterday:
-            today_label = f"Since {since}"
-            today_tip = (
-                f"Net words since {since}, the last day Proseview saw your book: written minus cut. "
-                "It wasn't running in between, so those days are counted together."
-            )
-        else:
-            today_tip = "Net words today: written minus cut, against Proseview's copy from the end of yesterday."
-        today_value = _signed(goals.words_added_today)
-        today_tip += " Click the number to see what was written and cut, scene by scene."
-        today_value = (
-            f'<button type="button" class="banner-ledger-btn" onclick="openLedger(\'{opener}\')" '
-            f'title="What was written and cut">{today_value}</button>'
-        )
-        stats.append(_stat(today_label, today_tip, today_value))
-        stats.append(_stat(
-            "Words a day",
-            "Words added per day over the last 7 days, net of cuts, so a week of revision "
-            "reads negative. \u201cWhat changed\u201d shows what was written and cut.",
-            _signed(round(goals.rolling_velocity)),
-            f"last 7 days &middot; goal {daily:,}",
-        ))
-        stats.append(_stat(
-            "Writing streak",
-            "Days in a row, up to today or yesterday, on which a scene was saved or committed.",
-            f"{goals.streak_days} {'day' if goals.streak_days == 1 else 'days'}",
-        ))
-        stats.append(_stat(
-            "Scenes changed today",
-            "Scenes whose file was saved today, plus scenes in today's commits.",
-            f"{goals.scenes_touched_today}",
-        ))
-        stats.append(_stat(
-            "Words per chapter",
-            f"Your words divided by your {goals.head_chapter_count} chapters. The goal spreads "
-            f"the book goal of {target:,} evenly over them.",
-            f"{goals.per_chapter_current:,}",
-            f"goal {goals.per_chapter_target:,}",
-        ))
-    if words_left == 0 and target:
-        stats.append(_stat("Book goal", f"The manuscript has reached your goal of {target:,} words.", "Reached"))
-    elif daily:
-        days = math.ceil(words_left / daily)
-        stats.append(_stat(
-            "To finish",
-            f"{words_left:,} words to go, at your daily goal of {daily:,} words. "
-            "This is a plan, not a forecast. Change the goals in Settings.",
-            f"{days:,} {'day' if days == 1 else 'days'}",
-            f"at {daily:,} a day",
-        ))
-
-    ledger_btn = (
-        f'<button type="button" class="ledger-open-btn" onclick="openLedger(\'{opener}\')" '
-        'title="Words written and cut, scene by scene">What changed</button>'
-        if goals is not None else ""
-    )
+def _writing_rhythm_html(goals: Goals | None) -> str:
+    """The Writing rhythm charts: daily writing and historic streaks."""
     rhythm_html = ""
     rhythm = goals.rhythm if goals is not None else None
     if isinstance(rhythm, dict) and rhythm.get("active_days"):
@@ -289,17 +207,21 @@ def _render_progress_card(
             '<div class="progress-rhythm-top">'
             '<h3 id="writingRhythmSectionTitle" class="progress-rhythm-section-title">Writing rhythm</h3>'
             '<div class="progress-rhythm-controls">'
+            '<div class="scene-view-switch" role="group" aria-label="Writing rhythm chart">'
+            '<button type="button" class="scene-view-btn active" id="rhythmViewDailyBtn" onclick="setWritingRhythmView(\'daily\')" aria-pressed="true">Daily</button>'
+            '<button type="button" class="scene-view-btn" id="rhythmViewStreaksBtn" onclick="setWritingRhythmView(\'streaks\')" aria-pressed="false">Streaks</button>'
+            '</div>'
             '<label class="sr-only" for="writingRhythmRange">Time range</label>'
             '<select id="writingRhythmRange" class="issue-filter" onchange="setWritingRhythmRange(this.value)">'
             '<option value="7">Last 7 days</option>'
-            '<option value="30">Last 30 days</option>'
-            '<option value="90" selected>Last 90 days</option>'
+            '<option value="30" selected>Last 30 days</option>'
+            '<option value="90">Last 90 days</option>'
             '<option value="all">All history</option>'
             '</select>'
             '</div>'
             '</div>'
-            '<div class="progress-rhythm-grid">'
-            '<figure class="progress-rhythm-panel chart-figure" aria-labelledby="writingRhythmTitle">'
+            '<div class="progress-rhythm-stage">'
+            '<figure id="writingRhythmPanelDaily" class="progress-rhythm-panel chart-figure" aria-labelledby="writingRhythmTitle">'
             '<div class="progress-rhythm-head">'
             '<div class="progress-rhythm-heading">'
             f'<h4 id="writingRhythmTitle" class="progress-rhythm-title">Daily writing{info_tip(daily_tip)}</h4>'
@@ -309,7 +231,7 @@ def _render_progress_card(
             '<div class="chart-frame progress-rhythm-frame"><canvas id="writingRhythmChart" aria-hidden="true"></canvas></div>'
             '<div class="chart-data"></div>'
             '</figure>'
-            '<figure class="progress-rhythm-panel chart-figure" aria-labelledby="writingStreaksTitle">'
+            '<figure id="writingRhythmPanelStreaks" class="progress-rhythm-panel chart-figure" aria-labelledby="writingStreaksTitle" hidden>'
             '<div class="progress-rhythm-head">'
             '<div class="progress-rhythm-heading">'
             f'<h4 id="writingStreaksTitle" class="progress-rhythm-title">Historic streaks{info_tip(streaks_tip)}</h4>'
@@ -323,6 +245,156 @@ def _render_progress_card(
             '<p id="writingRhythmNote" class="progress-rhythm-note"></p>'
             '</div>'
         )
+    return rhythm_html
+
+
+def _render_rhythm_card(goals: Goals | None) -> str:
+    """Kept for callers that render Writing rhythm standalone; Overview embeds it in Progress."""
+    inner = _writing_rhythm_html(goals)
+    if not inner:
+        return ""
+    return f'<section id="writingRhythmCard" class="card rhythm-card" aria-labelledby="writingRhythmSectionTitle">{inner}</section>'
+
+
+def _render_recent_files_card(entries: list[dict[str, object]]) -> str:
+    """Every file changed in the last 7 days, folded inside Progress."""
+    rows: list[str] = []
+    for entry in entries[:20]:
+        path = str(entry["path"])
+        if entry.get("is_scene") and entry.get("scene_path"):
+            data_attr = f'data-scene-path="{_html_esc(str(entry["scene_path"]))}"'
+            onclick = "openSceneModal(this.dataset.scenePath)"
+        else:
+            data_attr = f'data-repo-path="{_html_esc(path)}"'
+            onclick = "previewRepoFile(this.dataset.repoPath)"
+        when = _recent_when(str(entry.get("modified_at") or ""))
+        tag = (
+            '<span class="recent-uncommitted" title="Changed since your last commit">not committed</span>'
+            if entry.get("uncommitted") else ""
+        )
+        rows.append(
+            '<li class="recent-row">'
+            f'<button type="button" class="recent-file-link" {data_attr} onclick="{onclick}" '
+            f'title="Open {_html_esc(path)}">{_html_esc(path)}</button>'
+            f'<span class="recent-meta">{tag}<span class="recent-when">{_html_esc(when)}</span></span></li>'
+        )
+    if not rows:
+        return ""
+    return (
+        '<div class="progress-recent-files" aria-label="Recently changed files">'
+        f'<details class="recent-all"><summary>Files changed in the last 7 days ({len(rows)})</summary>'
+        f'<ul class="recent-list">{"".join(rows)}</ul></details>'
+        "</div>"
+    )
+
+
+def _render_progress_card(
+    goals: Goals | None,
+    cfg: Config,
+    *,
+    total_words: int,
+    scene_count: int,
+    include_rhythm: bool = True,
+    recent_files_html: str = "",
+) -> str:
+    """The Overview's one summary: words against the goal, then today, pace
+    and finish in a single row. Every figure carries an "i" saying what it
+    measures. Without git history the row keeps only what needs none.
+    """
+    target = cfg.target_words
+    daily = cfg.daily_target
+    percent = (total_words / target * 100) if target else 0.0
+    words_left = max(0, target - total_words)
+    minutes = math.ceil(total_words / 250)
+    reading = f"{minutes // 60}h {minutes % 60}m" if minutes >= 60 else f"{minutes}m"
+    total_tip = (
+        "Words of prose in your scenes. Frontmatter, headings and TODO or NOTE comments "
+        "don't count."
+    )
+
+    stats: list[str] = []
+    today_label = "Today"
+    opener = "record"
+    if goals is not None:
+        # After two or more days away, leave out the figures that only read
+        # as zeros; the re-entry card above says welcome back instead.
+        days_away, _last_active_iso = days_since_last_active(goals.rhythm)
+        returning = (
+            days_away is not None
+            and days_away >= 2
+            and goals.streak_days == 0
+            and goals.scenes_touched_today == 0
+        )
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        kind = goals.ledger.baseline_kind if goals.ledger is not None else "commit"
+        since = _short_date(goals.baseline_date) if goals.baseline_date else ""
+        # Say what the number is measured against: Proseview's own record of
+        # yesterday, an older day it saw, or (before it has a record) a commit.
+        if kind == "commit" and since:
+            today_label = f"Since {since} (last commit)"
+            opener = "git"
+            today_tip = (
+                f"Net words since your last commit, on {since}: written minus cut. Proseview "
+                "has no copy of your book from before today yet; from tomorrow this counts today alone."
+            )
+        elif goals.baseline_date and goals.baseline_date < yesterday:
+            today_label = f"Since {since}"
+            today_tip = (
+                f"Net words since {since}, the last day Proseview saw your book: written minus cut. "
+                "It wasn't running in between, so those days are counted together."
+            )
+        else:
+            today_tip = "Net words today: written minus cut, against Proseview's copy from the end of yesterday."
+        today_value = _signed(goals.words_added_today)
+        today_tip += " Click the number to see what was written and cut, scene by scene."
+        today_value = (
+            f'<button type="button" class="banner-ledger-btn" onclick="openLedger(\'{opener}\')" '
+            f'title="What was written and cut">{today_value}</button>'
+        )
+        stats.append(_stat(today_label, today_tip, today_value))
+        if not returning:
+            stats.append(_stat(
+                "Words a day",
+                "Words added per day over the last 7 days, net of cuts, so a week of revision "
+                "reads negative. \u201cWhat changed\u201d shows what was written and cut.",
+                _signed(round(goals.rolling_velocity)),
+                f"last 7 days &middot; goal {daily:,}",
+            ))
+            stats.append(_stat(
+                "Writing streak",
+                "Days in a row, up to today or yesterday, on which a scene was saved or committed.",
+                f"{goals.streak_days} {'day' if goals.streak_days == 1 else 'days'}",
+            ))
+            stats.append(_stat(
+                "Scenes changed today",
+                "Scenes whose file was saved today, plus scenes in today's commits.",
+                f"{goals.scenes_touched_today}",
+            ))
+        stats.append(_stat(
+            "Words per chapter",
+            f"Your words divided by your {goals.head_chapter_count} chapters. The goal spreads "
+            f"the book goal of {target:,} evenly over them.",
+            f"{goals.per_chapter_current:,}",
+            f"goal {goals.per_chapter_target:,}",
+        ))
+    if words_left == 0 and target:
+        stats.append(_stat("Book goal", f"The manuscript has reached your goal of {target:,} words.", "Reached"))
+    elif daily:
+        days = math.ceil(words_left / daily)
+        stats.append(_stat(
+            "To finish",
+            f"{words_left:,} words to go, at your daily goal of {daily:,} words. "
+            "This is a plan, not a forecast. Change the goals in Settings.",
+            f"{days:,} {'day' if days == 1 else 'days'}",
+            f"at {daily:,} a day",
+        ))
+
+    ledger_btn = (
+        f'<button type="button" class="ledger-open-btn" onclick="openLedger(\'{opener}\')" '
+        'title="Words written and cut, scene by scene">What changed</button>'
+        if goals is not None else ""
+    )
+    rhythm_html = _writing_rhythm_html(goals) if include_rhythm else ""
     return f"""<section class="card progress-card" aria-labelledby="progressTitle">
         <div class="progress-head">
             <h2 id="progressTitle" class="card-title">Progress</h2>{ledger_btn}
@@ -333,6 +405,7 @@ def _render_progress_card(
         <p class="progress-caption">{percent:.0f}% of your goal &middot; {scene_count:,} {'scene' if scene_count == 1 else 'scenes'} &middot; about {reading} to read</p>
         {'<div class="progress-stats">' + "".join(stats) + "</div>" if stats else ""}
         {rhythm_html}
+        {recent_files_html}
     </section>"""
 
 
@@ -419,17 +492,142 @@ def _recent_when(iso: str) -> str:
     return moment.strftime("%b ") + str(moment.day)
 
 
+_ICON_SPARK = (
+    '<svg class="reentry-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" '
+    'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg>'
+)
+_ICON_NOTE = (
+    '<svg class="reentry-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" '
+    'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M4 4h16v11l-5 5H4z"/><path d="M15 20v-5h5"/><path d="M8 9h8M8 13h5"/></svg>'
+)
+_ICON_CLOCK = (
+    '<svg class="reentry-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" '
+    'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+)
+
+
+def _render_reentry_brief_html(brief: dict[str, object]) -> str:
+    """The re-entry brief panel: where the story stands, where to start, and
+    next-beat ideas the writer can carry into the editor."""
+    where = str(brief.get("where_you_are") or "").strip()
+    start_here = str(brief.get("start_here") or "").strip()
+    sparks = brief.get("sparks") if isinstance(brief.get("sparks"), list) else []
+    push = brief.get("grounded_push") if isinstance(brief.get("grounded_push"), dict) else None
+
+    blocks: list[str] = []
+    if where:
+        blocks.append(
+            '<div class="reentry-brief-block reentry-brief-where">'
+            '<h4 class="reentry-brief-label">Where you are</h4>'
+            f"<p>{_html_esc(where)}</p>"
+            "</div>"
+        )
+    if start_here:
+        blocks.append(
+            '<div class="reentry-brief-block reentry-start-here">'
+            '<h4 class="reentry-brief-label">Start here</h4>'
+            f"<p>{_html_esc(start_here)}</p>"
+            "</div>"
+        )
+    spark_buttons: list[str] = []
+    for idx, item in enumerate(sparks[:3]):
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("label") or f"Option {idx + 1}").strip()
+        text = str(item.get("text") or "").strip()
+        if not text:
+            continue
+        spark_buttons.append(
+            '<button type="button" class="reentry-spark-btn" aria-pressed="false" '
+            f'data-spark-label="{_html_esc(label)}" data-spark-text="{_html_esc(text)}" '
+            'onclick="pickReentrySpark(this)">'
+            f'<span class="reentry-spark-tag">{_html_esc(label)}</span>'
+            f'<span class="reentry-spark-text">{_html_esc(text)}</span>'
+            '<span class="reentry-spark-check" aria-hidden="true"></span>'
+            "</button>"
+        )
+    if spark_buttons:
+        blocks.append(
+            '<div class="reentry-brief-block reentry-brief-ideas">'
+            '<h4 class="reentry-brief-label">Ideas for what happens next</h4>'
+            '<p class="reentry-spark-hint">Pick one to keep it above the page while you write.</p>'
+            f'<div class="reentry-sparks-list">{"".join(spark_buttons)}</div>'
+            "</div>"
+        )
+    if push:
+        kind = str(push.get("type") or "")
+        note = str(push.get("note") or "").strip()
+        quote = str(push.get("quote") or "").strip()
+        chapter = str(push.get("chapter") or "").strip()
+        title = str(push.get("scene_title") or "").strip()
+        push_body = ""
+        if kind == "own_line" and quote:
+            loc = " &middot; ".join(p for p in (_html_esc(chapter), _html_esc(title)) if p)
+            push_body = (
+                f'<p class="reentry-push-quote">&ldquo;{_html_esc(quote)}&rdquo;</p>'
+                f'<p class="reentry-push-note">{_html_esc(note)}'
+                + (f' <span class="reentry-push-loc">You wrote this in {loc}.</span>' if loc else "")
+                + "</p>"
+            )
+        elif note:
+            push_body = f'<p class="reentry-push-note">{_html_esc(note)}</p>'
+        if push_body:
+            blocks.append(
+                '<div class="reentry-push-line">'
+                f'<div class="reentry-push-body">{push_body}</div>'
+                '<button type="button" class="reentry-icon-btn" '
+                'onclick="dismissReentryPush(this)" aria-label="Dismiss" title="Dismiss">&times;</button>'
+                "</div>"
+            )
+
+    return (
+        '<div class="reentry-brief-head">'
+        f'<span class="reentry-brief-kicker">{_ICON_SPARK}Your re-entry brief</span>'
+        '<span class="reentry-brief-meta">From your last pages and notes</span>'
+        "</div>"
+        + "".join(blocks)
+    )
+
+
+def _only_repeats_title(chapter_label: str, title: str) -> bool:
+    """True when a chapter label is just the scene's title with a number, as
+    in a one-scene chapter named after it ("VII. A Mad Tea-Party")."""
+    bare = re.sub(r"^\s*[ivxlcdm\d]+[.:)]\s*", "", chapter_label or "", flags=re.IGNORECASE)
+    return bool(bare) and bare.casefold() == (title or "").strip().casefold()
+
+
+def _days_between_iso(iso: str) -> int | None:
+    try:
+        moment = datetime.fromisoformat(iso)
+    except ValueError:
+        return None
+    return max(0, (datetime.now(moment.tzinfo).date() - moment.date()).days)
+
+
 def _render_recent_changes_card(
     entries: list[dict[str, object]],
     git_available: bool,
     cfg: Config,
     titles: dict[str, str] | None = None,
+    *,
+    scenes: list[SceneStats] | None = None,
+    display_scenes: list[SceneStats] | None = None,
+    root: Path | None = None,
+    days_away: int | None = None,
 ) -> str:
-    """"Pick up where you left off": the last few scenes, by title, and every
-    recently changed file folded away under them."""
+    """"Pick up where you left off": story-first hero card for the most recently
+    worked scene, with every recently changed file folded away underneath.
+
+    *days_away* is how long since the last writing day (see
+    ``goals.days_since_last_active``); two or more turns the card's greeting
+    into a welcome back.
+    """
     del git_available
     titles = titles or {}
-    if not entries:
+    if not entries and not scenes:
         return ""
 
     def when_html(entry: dict[str, object]) -> str:
@@ -440,15 +638,138 @@ def _render_recent_changes_card(
         )
         return f'<span class="recent-meta">{tag}<span class="recent-when">{_html_esc(when)}</span></span>'
 
+    if scenes:
+        ordered = list(display_scenes) if display_scenes else list(scenes)
+        hero, modified_at = (
+            select_hero_scene(scenes, entries, root, cfg, display_scenes=ordered)
+            if root is not None
+            else (ordered[-1], "")
+        )
+        if hero is not None:
+            hero_rel = _clean_scene_path(hero.path, cfg)
+            fm = hero.frontmatter if isinstance(hero.frontmatter, dict) else {}
+
+            # Chapter label, unless it only repeats the scene's own title
+            # (a one-scene chapter named after it): then the folder's number.
+            chapter_label = format_chapter_label(hero.chapter)
+            if _only_repeats_title(chapter_label, hero.title):
+                chapter_label = format_chapter_label(hero.path.parent.name)
+            pov = str(fm.get("pov") or "").strip()
+            loc = str(hero.location or "").strip()
+            eyebrow_parts = [
+                p for p in (
+                    chapter_label,
+                    f"{pov}’s point of view" if pov else "",
+                    loc if loc and loc != hero.path.parent.name else "",
+                ) if p
+            ]
+            eyebrow_html = "".join(
+                f'<span class="reentry-eyebrow-part">{_html_esc(part)}</span>' for part in eyebrow_parts
+            )
+
+            away = days_away if days_away is not None else (_days_between_iso(modified_at) if modified_at else None)
+            returning = away is not None and away >= 2
+            when_text = _recent_when(modified_at) if modified_at else ""
+            when_html_badge = ""
+            if when_text:
+                ago = f" &middot; {away} days ago" if returning else ""
+                when_html_badge = (
+                    f'<span class="reentry-when">{_ICON_CLOCK}Last wrote {_html_esc(when_text)}{ago}</span>'
+                )
+            greeting = '<p class="reentry-greeting">Welcome back</p>' if returning else ""
+
+            excerpt = extract_closing_excerpt(hero)
+            excerpt_html = (
+                '<figure class="reentry-page">'
+                f'<blockquote class="reentry-excerpt">{_html_esc(excerpt)}'
+                '<span class="reentry-caret" aria-hidden="true"></span></blockquote>'
+                '<figcaption class="sr-only">The last lines of the scene, where you stopped.</figcaption>'
+                "</figure>"
+                if excerpt else
+                '<p class="reentry-empty-page">This scene is still a blank page. A first line is all it needs.</p>'
+            )
+
+            crumb = extract_last_breadcrumb(hero)
+            crumb_in_tail = False
+            crumb_html = ""
+            if crumb is not None:
+                kind, crumb_text, crumb_in_tail = crumb
+                label = "Your note" if kind == "NOTE" else "Your TODO"
+                crumb_html = (
+                    '<div class="reentry-breadcrumb">'
+                    f"{_ICON_NOTE}"
+                    f'<span class="reentry-breadcrumb-label">{label}</span>'
+                    f'<span class="reentry-breadcrumb-text">{_html_esc(crumb_text)}</span>'
+                    "</div>"
+                )
+
+            quick = select_quick_todo_scene(ordered, cfg, exclude_path=hero_rel)
+            quick_html = ""
+            if quick is not None:
+                q_chapter = "" if _only_repeats_title(str(quick["chapter"]), str(quick["title"])) else str(quick["chapter"])
+                q_name = " · ".join(p for p in (q_chapter, str(quick["title"])) if p)
+                n_todo = int(quick["todo_count"])
+                q_meta = (
+                    f"{n_todo} TODO" if n_todo == 1 else f"{n_todo} TODOs"
+                ) if n_todo else f"{int(quick['words']):,} words"
+                quick_html = (
+                    '<p class="reentry-quick-door">Not this scene today? Try a quick one: '
+                    '<button type="button" class="reentry-quick-link" '
+                    f'data-scene-path="{_html_esc(str(quick["scene_path"]))}" '
+                    'onclick="openSceneAndEdit(this.dataset.scenePath, {focusBreadcrumb: true})">'
+                    f'{_html_esc(q_name)}</button> <span class="reentry-quick-meta">({_html_esc(q_meta)})</span></p>'
+                )
+
+            brief_state = (
+                get_cached_reentry_state(root, hero_rel, ordered, cfg)
+                if root is not None else {"has_brief": False, "brief": None}
+            )
+            has_brief = bool(brief_state.get("has_brief") and isinstance(brief_state.get("brief"), dict))
+            brief_inner = _render_reentry_brief_html(brief_state["brief"]) if has_brief else ""
+            brief_hidden = "" if has_brief else " hidden"
+            focus_crumb = "true" if crumb_in_tail else "false"
+
+            return (
+                f'<section id="reentryCard" class="card recent-card reentry-card{" is-returning" if returning else ""}" '
+                f'data-hero-scene="{_html_esc(hero_rel)}" '
+                f'data-has-brief="{"true" if has_brief else "false"}" '
+                f'data-days-away="{away if away is not None else ""}" '
+                'aria-labelledby="recentTitle">'
+                '<div class="reentry-head">'
+                f'<div class="reentry-head-text">{greeting}'
+                '<h2 id="recentTitle" class="card-title">Pick up where you left off</h2></div>'
+                f"{when_html_badge}"
+                "</div>"
+                '<div class="reentry-main">'
+                + (f'<p class="reentry-eyebrow">{eyebrow_html}</p>' if eyebrow_html else "")
+                + f'<h3 class="reentry-scene-title">{_html_esc(hero.title)}</h3>'
+                + excerpt_html
+                + crumb_html
+                + '<div class="reentry-actions">'
+                + '<button type="button" class="primary-button reentry-continue-btn" '
+                + f'data-scene-path="{_html_esc(hero_rel)}" '
+                + f'onclick="openSceneAndEdit(this.dataset.scenePath, {{focusBreadcrumb: {focus_crumb}}})">'
+                + 'Continue writing<span class="reentry-arrow" aria-hidden="true">&rarr;</span></button>'
+                + '<button type="button" id="reentryCatchupBtn" class="reentry-catchup-btn" '
+                + f'data-scene-path="{_html_esc(hero_rel)}" '
+                + f'onclick="requestReentryBrief(this.dataset.scenePath)" hidden>{_ICON_SPARK}Catch me up</button>'
+                + "</div>"
+                + quick_html
+                + "</div>"
+                + '<div id="reentryWriter" class="reentry-writer" aria-live="polite" hidden></div>'
+                + "</section>"
+                + f'<aside id="reentryBriefBox" class="card reentry-brief-box reentry-brief-tray" aria-label="Re-entry brief" aria-live="polite"{brief_hidden}>'
+                + brief_inner
+                + "</aside>"
+            )
+
     scene_rows: list[str] = []
     for entry in entries:
         scene_path = str(entry.get("scene_path") or "")
         if not (entry.get("is_scene") and scene_path):
             continue
         title = titles.get(scene_path) or Path(scene_path).stem
-        folder = Path(scene_path).parent.name
-        number = re.fullmatch(r"(?:ch(?:apter)?[-_ ]?)?0*(\d+)", folder, re.IGNORECASE)
-        chapter = f"Chapter {number.group(1)}" if number else folder
+        chapter = format_chapter_label(Path(scene_path).parent.name)
         scene_rows.append(
             '<li class="recent-row">'
             f'<button type="button" class="recent-scene-link" data-scene-path="{_html_esc(scene_path)}" '
@@ -459,21 +780,6 @@ def _render_recent_changes_card(
         if len(scene_rows) == 5:
             break
 
-    file_rows: list[str] = []
-    for entry in entries[:20]:
-        path = str(entry["path"])
-        if entry.get("is_scene") and entry.get("scene_path"):
-            data_attr = f'data-scene-path="{_html_esc(str(entry["scene_path"]))}"'
-            onclick = "openSceneModal(this.dataset.scenePath)"
-        else:
-            data_attr = f'data-repo-path="{_html_esc(path)}"'
-            onclick = "previewRepoFile(this.dataset.repoPath)"
-        file_rows.append(
-            '<li class="recent-row">'
-            f'<button type="button" class="recent-file-link" {data_attr} onclick="{onclick}" '
-            f'title="Open {_html_esc(path)}">{_html_esc(path)}</button>{when_html(entry)}</li>'
-        )
-
     scenes_html = (
         f'<ul class="recent-list">{"".join(scene_rows)}</ul>' if scene_rows
         else '<p class="section-note">No scene has changed this week.</p>'
@@ -482,8 +788,6 @@ def _render_recent_changes_card(
         '<section class="card recent-card" aria-labelledby="recentTitle">'
         '<div class="card-header"><h2 id="recentTitle" class="card-title">Pick up where you left off</h2></div>'
         f"{scenes_html}"
-        '<details class="recent-all"><summary>Every file changed in the last 7 days '
-        f'({len(file_rows)})</summary><ul class="recent-list">{"".join(file_rows)}</ul></details>'
         "</section>"
     )
 
@@ -1123,11 +1427,28 @@ def render_html_report(
          else s.path.as_posix()): s.title
         for s in scenes
     }
-    recent_card = _render_recent_changes_card(recent_entries, bool(recent_git), cfg, scene_titles)
+    recent_card_raw = _render_recent_changes_card(
+        recent_entries,
+        bool(recent_git),
+        cfg,
+        scene_titles,
+        scenes=scenes,
+        display_scenes=display_scenes,
+        root=root,
+        days_away=days_since_last_active(goals.rhythm)[0] if goals is not None else None,
+    )
+    reentry_brief_tray = ""
+    recent_card = recent_card_raw
+    tray_marker = '<aside id="reentryBriefBox"'
+    if tray_marker in recent_card_raw:
+        recent_card, tray_part = recent_card_raw.split(tray_marker, 1)
+        reentry_brief_tray = tray_marker + tray_part
+    reentry_writer_card = ""
     if static_snapshot:
         # What the author touched this week, and what they have not
         # committed, is not something a reader of a published copy acts on.
         recent_card = ""
+        reentry_brief_tray = ""
 
     total_words = sum(s.words for s in scenes)
 
@@ -1190,7 +1511,13 @@ def render_html_report(
     if static_snapshot and goals is not None:
         # Which scenes the author cut today is not for a published copy.
         goals = dataclasses.replace(goals, ledger=None)
-    progress_card = _render_progress_card(goals, cfg, total_words=total_words, scene_count=len(scenes))
+    recent_files_html = "" if static_snapshot else _render_recent_files_card(recent_entries)
+    progress_card = _render_progress_card(
+        goals, cfg, total_words=total_words, scene_count=len(scenes),
+        include_rhythm=True, recent_files_html=recent_files_html,
+    )
+    rhythm_card = ""
+    recent_files_card = ""
 
     table_body = _scene_table_body(display_scenes, root, cfg, editor_label, analysis=False)
     # The typical ranges the page judges Variety and MTLD by, and where each
@@ -1205,6 +1532,10 @@ def render_html_report(
         "scene_count": len(scenes),
         "progress_card": progress_card,
         "recent_changes_card": recent_card,
+        "reentry_brief_tray": reentry_brief_tray,
+        "reentry_writer_card": reentry_writer_card,
+        "rhythm_card": rhythm_card,
+        "recent_files_card": recent_files_card,
         "table_body": table_body,
         "editor_label": editor_label,
         "contents_json": _js_json(scene_content_map),

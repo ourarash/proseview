@@ -70,7 +70,7 @@
         "name": "craft_coyne"
       },
       {
-        "description": "Find weak links between a scene’s disruption, rising trouble, choice, and consequences.",
+        "description": "Find weak links between a scene\u2019s disruption, rising trouble, choice, and consequences.",
         "name": "craft_coyne"
       }
     ],
@@ -154,7 +154,7 @@
     ],
     "frontmatter": [
       {
-        "description": "Check desire, antagonism, the Gap, value turn, and propulsion—with line-cited fixes and replacements.",
+        "description": "Check desire, antagonism, the Gap, value turn, and propulsion\u2014with line-cited fixes and replacements.",
         "name": "craft_mckee"
       },
       {
@@ -210,7 +210,7 @@
     ],
     "frontmatter": [
       {
-        "description": "Add unspoken tension, physical micro-business, and emotional resonance in 2–3 key beats.",
+        "description": "Add unspoken tension, physical micro-business, and emotional resonance in 2\u20133 key beats.",
         "name": "deepen_and_layer"
       }
     ],
@@ -279,6 +279,20 @@
     ],
     "agents/openai.yaml": [
       "e76d45388e7aa1e15cc058e78cf0d525e0136dd06b204dab501d7b39b19c7f2e"
+    ]
+  },
+  "reentry": {
+    "SKILL.md": [
+      "7d8844fce973a7f5586de554ed822d44d8d64ce767c929b697655a5eab8e9ac0"
+    ],
+    "frontmatter": [
+      {
+        "name": "reentry",
+        "description": "\"Short story-state brief and contrasting next beats so a returning writer can resume immediately.\""
+      }
+    ],
+    "agents/openai.yaml": [
+      "bbf6356de00d9f310c60c9d063b525918276cabc3e27e5bee8daa200401abdc4"
     ]
   },
   "rephrase": {

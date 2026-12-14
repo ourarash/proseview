@@ -154,6 +154,39 @@ def writing_day_streak(history: list[HistoryRow],
     return streak
 
 
+def days_since_last_active(
+    rhythm: dict[str, object] | None,
+    *,
+    today: date | None = None,
+) -> tuple[int | None, str]:
+    """Return ``(days_away, last_active_iso)`` from the last active day in *rhythm*.
+
+    Uses ``rhythm["days"]`` rather than ``baseline_date`` so read-only visits
+    do not mask a multi-day writing break. Returns ``(None, "")`` when no
+    active writing or revision day is recorded.
+    """
+    if not isinstance(rhythm, dict):
+        return None, ""
+    days = rhythm.get("days")
+    if not isinstance(days, list):
+        return None, ""
+    today_d = today or date.today()
+    today_iso = today_d.isoformat()
+    last_iso = ""
+    for entry in days:
+        if not isinstance(entry, dict) or not entry.get("active"):
+            continue
+        iso = str(entry.get("date") or "")
+        if iso and iso <= today_iso and _valid_iso_day(iso) is not None and iso > last_iso:
+            last_iso = iso
+    if not last_iso:
+        return None, ""
+    parsed = _valid_iso_day(last_iso)
+    if parsed is None:
+        return None, ""
+    return max(0, (today_d - parsed).days), last_iso
+
+
 def _valid_iso_day(value: str) -> date | None:
     try:
         return date.fromisoformat(value)

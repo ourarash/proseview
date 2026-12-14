@@ -9574,3 +9574,56 @@ def test_selection_chip_holds_highlight_from_mousedown_until_mouseup(
     assert page.evaluate("CSS.highlights.has('proseview-selection-hover')") is True
     page.mouse.up()
     assert page.evaluate("CSS.highlights.has('proseview-selection-hover')") is False
+
+
+def test_reentry_card_continue_writing_opens_edit_mode(
+    page: Page, server: ProseviewServer
+):
+    open_dashboard(page, server)
+
+    card = page.locator("#reentryCard")
+    expect(card).to_be_visible()
+    expect(card.locator(".reentry-excerpt")).to_be_visible()
+    hero_path = card.get_attribute("data-hero-scene")
+    assert hero_path
+
+    # Cold cache check never fires an unsolicited agent call on startup.
+    reentry_state = page.evaluate(
+        "async (p) => (await fetch('/api/reentry?path=' + encodeURIComponent(p))).json()",
+        hero_path,
+    )
+    assert reentry_state["ok"] is True
+    assert reentry_state["has_brief"] is False
+
+    # One click on Continue writing opens the hero scene straight into edit mode.
+    card.locator(".reentry-continue-btn").click()
+    page.wait_for_selector("#sceneModal", state="visible")
+    page.wait_for_function("() => window._pmEditMode === true")
+    expect(page.locator("#sceneEditBar")).to_be_visible()
+    assert page.evaluate("() => paths[curIdx]") == hero_path
+
+
+def test_reentry_hook_nudge_writes_note_after_200_words(
+    page: Page, server: ProseviewServer
+):
+    open_dashboard(page, server)
+
+    page.locator("#reentryCard .reentry-continue-btn").click()
+    page.wait_for_selector("#sceneModal", state="visible")
+    page.wait_for_function("() => window._pmEditMode === true")
+
+    # Add 205 words so Proposal F triggers after save.
+    page.keyboard.insert_text(" harbor" * 205)
+    page.wait_for_function("() => document.querySelector('.scene-edit-save').disabled === false")
+    page.locator(".scene-edit-save").click()
+
+    nudge = page.locator("#sceneHookNudge")
+    expect(nudge).to_be_visible()
+    page.fill("#sceneHookInput", "Check the customs manifest")
+    nudge.locator(".scene-hook-btn.is-primary").click()
+    expect(nudge).to_be_hidden()
+
+    # Closing back to Overview reloads and surfaces the newly written NOTE breadcrumb.
+    page.locator("#sceneModal .modal-close").click()
+    page.wait_for_selector("#reentryCard .reentry-breadcrumb", state="visible")
+    expect(page.locator("#reentryCard .reentry-breadcrumb")).to_contain_text("Check the customs manifest")

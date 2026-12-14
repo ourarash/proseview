@@ -72,9 +72,11 @@ from .scenes import (
     _extract_scene_label,
     collect_scene_stats,
     extract_scene_text,
+    filter_scenes,
     iter_scene_paths,
     replace_frontmatter,
     resolve_manuscript_dir,
+    sort_scenes,
     split_frontmatter,
     update_frontmatter_scalar,
 )
@@ -3001,6 +3003,54 @@ class _Handler(BaseHTTPRequestHandler):
             status = get_beatmap_generation_status(Path(self.repo_root), rel)
             self._send_json({"ok": True, "status": status})
             return
+        if discuss_path == "/api/reentry/writer/image":
+            # Serves only portraits already cached by /api/reentry/writer; it
+            # never reaches the network itself.
+            from .writers import writer_image_path
+            name = parse_qs(urlparse(self.path).query).get("file", [""])[0]
+            img_path = writer_image_path(Path(self.repo_root), name)
+            if img_path is None:
+                self.send_response(404)
+                self.end_headers()
+                return
+            data = img_path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png" if img_path.suffix == ".png" else "image/jpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'")
+            self.send_header("Cache-Control", "private, max-age=86400")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if self.path.startswith("/api/reentry?"):
+            try:
+                query = parse_qs(urlparse(self.path).query)
+                rel = query.get("path", [""])[0]
+                if not rel:
+                    self._send_json({"ok": False, "error": "missing path"}, 400)
+                    return
+                root = Path(self.repo_root)
+                cfg = Config.load(root)
+                scenes = sort_scenes(
+                    filter_scenes(collect_scene_stats(root, cfg.manuscript_subdir, lexical=False), "all", cfg),
+                    "path",
+                    False,
+                )
+                from .reentry import get_cached_reentry_state
+                from .generator import _render_reentry_brief_html
+                res = get_cached_reentry_state(root, rel, scenes, cfg)
+                agents = self.discuss_manager.agents() if getattr(self, "discuss_manager", None) else []
+                available = [a["id"] for a in agents if a.get("available")]
+                res["agent_available"] = bool(available)
+                default_agent = cfg.discuss.agent if cfg.discuss.agent in available else (available[0] if available else "")
+                res["default_agent"] = default_agent
+                if res.get("has_brief") and isinstance(res.get("brief"), dict):
+                    res["brief_html"] = _render_reentry_brief_html(res["brief"])
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
         if self.path.startswith("/api/scene/beatmap?"):
             try:
                 query = parse_qs(urlparse(self.path).query)
@@ -3372,6 +3422,86 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_json(res)
             except FileNotFoundError as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 404)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+        if path == "/api/reentry/writer":
+            # "From another writer's desk": the browser asks only once the
+            # writer has turned it on. The lookup sends Wikipedia an author's
+            # name and nothing from the book.
+            try:
+                body = self._read_json_limited()
+                rel = str(body.get("path") or "").strip()
+                if not rel:
+                    self._send_json({"ok": False, "error": "missing path"}, 400)
+                    return
+                try:
+                    days_away = max(0, min(int(body.get("days_away")), 3650))
+                except (TypeError, ValueError):
+                    days_away = None
+                exclude = {
+                    str(t).replace(" ", "_")[:120]
+                    for t in (body.get("exclude") or [])[:40]
+                    if isinstance(t, str)
+                }
+                root = Path(self.repo_root)
+                cfg = Config.load(root)
+                scenes = sort_scenes(
+                    filter_scenes(collect_scene_stats(root, cfg.manuscript_subdir, lexical=False), "all", cfg),
+                    "path",
+                    False,
+                )
+                from .reentry import _clean_scene_path, get_cached_reentry_state
+                from .writers import build_writer_card, mood_for
+                hero = next((s for s in scenes if _clean_scene_path(s.path, cfg) == rel), None)
+                state = get_cached_reentry_state(root, rel, scenes, cfg) if hero is not None else {}
+                brief = state.get("brief") if isinstance(state.get("brief"), dict) else {}
+                mood = mood_for(days_away, hero.status if hero else "", hero.words if hero else 0)
+                card = build_writer_card(
+                    root,
+                    mood=mood,
+                    days_away=days_away,
+                    suggestion=brief.get("kindred_writer"),
+                    exclude=exclude,
+                )
+                self._send_json({"ok": card is not None, "card": card})
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+        if path == "/api/reentry/generate":
+            try:
+                body = self._read_json_limited()
+                rel = str(body.get("path") or body.get("scene_path") or "").strip()
+                if not rel:
+                    self._send_json({"ok": False, "error": "missing path"}, 400)
+                    return
+                if body.get("background") and getattr(self, "privacy", None) and self.privacy.state().get("locked"):
+                    self._send_json({"ok": False, "skipped": True, "reason": "privacy_locked"})
+                    return
+                root = Path(self.repo_root)
+                cfg = Config.load(root)
+                dm = getattr(self, "discuss_manager", None)
+                agent = str(body.get("agent") or "").strip().lower()
+                if not agent and dm is not None:
+                    agents = dm.agents()
+                    available = [a["id"] for a in agents if a.get("available")]
+                    agent = cfg.discuss.agent if cfg.discuss.agent in available else (available[0] if available else "")
+                model = str(body.get("model") or "").strip()
+                from .reentry import generate_reentry_brief
+                from .generator import _render_reentry_brief_html
+                res = generate_reentry_brief(
+                    root,
+                    rel,
+                    agent=agent,
+                    model=model,
+                    discuss_manager=dm,
+                    cfg=cfg,
+                )
+                if isinstance(res.get("brief"), dict):
+                    res["brief_html"] = _render_reentry_brief_html(res["brief"])
+                self._send_json(res)
+            except FileNotFoundError:
+                self._send_json({"ok": False, "error": "scene not found"}, 404)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 500)
             return

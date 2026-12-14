@@ -133,6 +133,10 @@
                 return false;
             }
             saveActiveScrollPosition();
+            var hookNudge = document.getElementById('sceneHookNudge');
+            if (hookNudge) hookNudge.hidden = true;
+            var sparkBanner = document.getElementById('sceneReentrySparkBanner');
+            if (sparkBanner) sparkBanner.hidden = true;
             curIdx = paths.indexOf(p);
             hls = _loadHighlightPrefs();
             updateModal();
@@ -841,6 +845,10 @@
                 _pmView = null;
             }
             _pmEditMode = false;
+            var hookNudge = document.getElementById('sceneHookNudge');
+            if (hookNudge) hookNudge.hidden = true;
+            var sparkBanner = document.getElementById('sceneReentrySparkBanner');
+            if (sparkBanner) sparkBanner.hidden = true;
             var editBar = document.getElementById('sceneEditBar');
             if (editBar) editBar.hidden = true;
             if (window._resetEditBarPosition) window._resetEditBarPosition();

@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import io
 import json
+import subprocess
 import sys
 import threading
 import time
@@ -575,6 +576,43 @@ def test_file_lock_non_blocking_contends_across_threads(tmp_path: Path) -> None:
         assert got2 is False
     release.set()
     t.join(timeout=2.0)
+
+
+def test_background_build_reports_progress_without_blocking(tmp_path: Path) -> None:
+    # Keep a lock regression from hanging the rest of the test process.
+    script = """
+import sys
+import threading
+from pathlib import Path
+from proseview import reading_room as rr
+
+state_dir = Path(sys.argv[1])
+started = threading.Event()
+finish = threading.Event()
+
+def build(**kwargs):
+    kwargs['progress']('Curating two candidates')
+    started.set()
+    assert finish.wait(3)
+
+rr.build_issue = build
+assert rr.start_background_build(state_dir=state_dir, agent='', trigger='refresh')
+assert started.wait(1)
+worker = rr._ACTIVE_BUILDS[state_dir.resolve()]
+try:
+    payload = rr.get_issue_state(state_dir=state_dir)
+    assert payload['building'] is True
+    assert payload['build_progress'] == 'Curating two candidates'
+finally:
+    finish.set()
+    worker.join(1)
+assert not worker.is_alive()
+assert state_dir.resolve() not in rr._ACTIVE_BUILD_PROGRESS
+"""
+    subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path)],
+        capture_output=True, text=True, check=True, timeout=8,
+    )
 
 
 def test_cli_build_compare_and_cached_feeds_no_network(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

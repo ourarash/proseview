@@ -98,6 +98,7 @@ _IMAGE_FILENAME_RE = re.compile(r"^[a-f0-9]{16,64}\.(?:jpg|png|webp)$")
 
 _ACTIVE_BUILDS_GUARD = threading.Lock()
 _ACTIVE_BUILDS: dict[Path, threading.Thread] = {}
+_ACTIVE_BUILD_PROGRESS: dict[Path, str] = {}
 
 KIND_WINDOWS_DAYS: dict[str, int] = {
     "news": 3,
@@ -4156,6 +4157,12 @@ def start_background_build(
         else:
             chosen, _ = resolve_curator_agent(settings["curator"], available_agents=available_agents)
 
+        def _record_progress(msg: str) -> None:
+            with _ACTIVE_BUILDS_GUARD:
+                _ACTIVE_BUILD_PROGRESS[key] = str(msg or "")
+
+        _ACTIVE_BUILD_PROGRESS[key] = f"Fetching {len(SOURCES)} sources…"
+
         def _worker() -> None:
             try:
                 build_issue(
@@ -4163,6 +4170,7 @@ def start_background_build(
                     agent=chosen,
                     no_agent=not bool(chosen),
                     include_companions=include_companions,
+                    progress=_record_progress,
                 )
             except Exception:
                 pass
@@ -4170,6 +4178,7 @@ def start_background_build(
                 with _ACTIVE_BUILDS_GUARD:
                     if _ACTIVE_BUILDS.get(key) is threading.current_thread():
                         _ACTIVE_BUILDS.pop(key, None)
+                        _ACTIVE_BUILD_PROGRESS.pop(key, None)
 
         thread = threading.Thread(target=_worker, name="proseview-reading-room-build", daemon=True)
         _ACTIVE_BUILDS[key] = thread
@@ -4297,11 +4306,24 @@ def get_issue_state(
     else:
         capable_discuss = True
 
+    with _ACTIVE_BUILDS_GUARD:
+        build_progress = _ACTIVE_BUILD_PROGRESS.get(store_dir.resolve(), "") if building else ""
+
+    meta_feeds = _read_json(store_dir / "feeds.json", {})
+    last_build_meta = _parse_dt(meta_feeds.get("last_build_at")) if isinstance(meta_feeds, dict) else None
+    refresh_retry_after_s = 0
+    if last_build_meta is not None:
+        elapsed_meta = (now_utc - last_build_meta).total_seconds()
+        if 0.0 <= elapsed_meta < REFRESH_COOLDOWN_SECONDS:
+            refresh_retry_after_s = max(1, int(REFRESH_COOLDOWN_SECONDS - elapsed_meta))
+
     return {
         "ok": True,
         "enabled": True,
         "locked": locked,
         "building": building,
+        "build_progress": build_progress,
+        "refresh_retry_after_s": refresh_retry_after_s,
         "date": req_date.isoformat(),
         "today": today.isoformat(),
         "past_dates": past_dates,

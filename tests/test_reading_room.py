@@ -1636,6 +1636,21 @@ def test_phase4_saved_items_per_source_settings_and_forums(tmp_path: Path) -> No
     assert served["lead"]["id"] == "rr:lh"
     assert served["picks"] == []
 
+    # Verify deal detector ignores general "literary agency" announcements while matching real book deals.
+    assert rr._select_agent_deal(
+        [{"id": "d1", "url": "https://example.com/ag", "title": "New Literary Agency Opens", "summary": "A boutique literary agency launched in London."}],
+        used_ids=set(),
+        used_urls=set(),
+        now_dt=NOW,
+    ) is None
+    matched_deal = rr._select_agent_deal(
+        [{"id": "d2", "url": "https://example.com/deal", "title": "Debut Novel Sells in Six-Figure Auction", "summary": "World English rights closed yesterday."}],
+        used_ids=set(),
+        used_urls=set(),
+        now_dt=NOW,
+    )
+    assert matched_deal is not None and matched_deal["id"] == "d2"
+
     # Forums degrade gracefully on HTTP 403/429 while keeping valid sibling forum posts
     forum_rss = f"""<?xml version="1.0" encoding="UTF-8"?>
     <rss version="2.0"><channel><title>r/PubTips</title>

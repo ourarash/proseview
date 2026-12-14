@@ -188,8 +188,9 @@ _ROUNDUP_RE = re.compile(
 )
 
 _PUBLISHING_DEAL_RE = re.compile(
-    r"\b(?:six[- ]figure|pre[- ]?empt|auction|world\s+rights|north\s+american\s+rights|"
-    r"sold\s+(?:to|at)\s+auction|book\s+deal|literary\s+agency|represented\s+by)\b",
+    r"\b(?:six[- ]figure|seven[- ]figure|pre[- ]?empt(?:ed)?|at\s+auction|"
+    r"sold\s+(?:to|at)\s+auction|world\s+(?:english\s+)?rights|north\s+american\s+rights|"
+    r"(?:two|three)[- ]book\s+deal|book\s+deal|acquired\s+(?:world|north\s+american|uk|translation)\s+rights)\b",
     re.IGNORECASE,
 )
 

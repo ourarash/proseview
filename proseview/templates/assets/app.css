@@ -24579,6 +24579,21 @@
         .rr-forums-card {
             margin-top: 4px;
         }
+        .rr-forums-links {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .rr-whynot-head-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .settings-rr-model-input {
+            width: 200px;
+            text-align: left;
+            font-size: 13px;
+        }
         .rr-forum-title {
             margin: 2px 0 4px;
             font-size: 14px;

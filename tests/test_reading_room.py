@@ -791,25 +791,29 @@ def test_issue_state_background_build_refresh_limit_privacy_and_settings(monkeyp
     state_dir = tmp_path / "rr"
     today = datetime.now().astimezone().date()
 
-    # Settings toggle persists cleanly in app state (including independent Curator preference).
+    # Settings toggle persists cleanly in app state (including independent Curator preference and optional model).
     assert rr.load_settings(state_dir) == {
         "enabled": True,
         "curator": "auto",
+        "curator_model": "",
         "ai_publishing": True,
         "literary_agents": [],
         "disabled_sources": [],
         "forums_enabled": False,
     }
-    updated = rr.save_settings({"ai_publishing": False, "curator": "off"}, state_dir=state_dir)
+    updated = rr.save_settings({"ai_publishing": False, "curator": "off", "curator_model": "claude-sonnet-4-5"}, state_dir=state_dir)
     assert updated == {
         "enabled": True,
         "curator": "off",
+        "curator_model": "claude-sonnet-4-5",
         "ai_publishing": False,
         "literary_agents": [],
         "disabled_sources": [],
         "forums_enabled": False,
     }
-    rr.save_settings({"curator": "auto"}, state_dir=state_dir)
+    with pytest.raises(ValueError, match="model"):
+        rr.save_settings({"curator_model": "bad model!"}, state_dir=state_dir)
+    rr.save_settings({"curator": "auto", "curator_model": ""}, state_dir=state_dir)
     assert rr.resolve_curator_agent("auto", available_agents=["codex", "claude", "agy"]) == ("claude", "")
     assert rr.resolve_curator_agent("off", available_agents=["claude"])[0] == ""
     assert rr.resolve_curator_agent("codex", available_agents=["codex", "claude"])[0] == ""

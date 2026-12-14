@@ -1524,6 +1524,7 @@ def run_isolated_curator_claude(
     prompt: str,
     *,
     curator_dir: Path,
+    model: str = "",
     timeout_s: float = CURATOR_TIMEOUT_S,
 ) -> dict[str, Any]:
     """Run Claude in an empty directory with tools, MCP, and project settings disabled."""
@@ -1571,33 +1572,34 @@ def run_isolated_curator_claude(
     client.start()
     thread_id = ""
     try:
-        started = client.request(
-            "thread/start",
-            {
-                "cwd": str(curator_dir),
-                "approvalPolicy": "never",
-                "ephemeral": True,
-                "tools": [],
-                "settingSources": [],
-                "mcpServers": {},
-                "systemPrompt": CURATOR_DEVELOPER_INSTRUCTIONS,
-            },
-        )
+        thread_params: dict[str, Any] = {
+            "cwd": str(curator_dir),
+            "approvalPolicy": "never",
+            "ephemeral": True,
+            "tools": [],
+            "settingSources": [],
+            "mcpServers": {},
+            "systemPrompt": CURATOR_DEVELOPER_INSTRUCTIONS,
+        }
+        clean_model = normalize_curator_model(model) if model else ""
+        if clean_model:
+            thread_params["model"] = clean_model
+        started = client.request("thread/start", thread_params)
         thread = started.get("thread") if isinstance(started.get("thread"), dict) else {}
         thread_id = str(thread.get("id") or "")
         if not thread_id:
             raise RuntimeError("Curator thread did not return a thread id")
-        client.request(
-            "turn/start",
-            {
-                "threadId": thread_id,
-                "cwd": str(curator_dir),
-                "input": [{"type": "text", "text": prompt}],
-                "outputSchema": CURATOR_OUTPUT_SCHEMA,
-                "approvalPolicy": "never",
-                "mayWrite": False,
-            },
-        )
+        turn_params: dict[str, Any] = {
+            "threadId": thread_id,
+            "cwd": str(curator_dir),
+            "input": [{"type": "text", "text": prompt}],
+            "outputSchema": CURATOR_OUTPUT_SCHEMA,
+            "approvalPolicy": "never",
+            "mayWrite": False,
+        }
+        if clean_model:
+            turn_params["model"] = clean_model
+        client.request("turn/start", turn_params)
         if not holder.done.wait(timeout=timeout_s):
             raise TimeoutError("Curator timed out")
         if holder.error:
@@ -3032,14 +3034,32 @@ def load_settings(state_dir: Path | None = None) -> dict[str, Any]:
                 disabled_sources.append(clean_sid)
     curator_raw = str(raw.get("curator") or "auto").strip().lower()
     curator = curator_raw if curator_raw in CURATOR_OPTIONS else "auto"
+    try:
+        curator_model = normalize_curator_model(raw.get("curator_model") or "")
+    except ValueError:
+        curator_model = ""
     return {
         "enabled": bool(raw.get("enabled", True)),
         "curator": curator,
+        "curator_model": curator_model,
         "ai_publishing": bool(raw.get("ai_publishing", True)),
         "literary_agents": agents,
         "disabled_sources": disabled_sources,
         "forums_enabled": bool(raw.get("forums_enabled", False)),
     }
+
+
+_CURATOR_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$")
+
+
+def normalize_curator_model(value: Any) -> str:
+    """Validate optional Curator model identifier (empty means agent default)."""
+    s = str(value or "").strip()
+    if not s:
+        return ""
+    if not _CURATOR_MODEL_RE.match(s):
+        raise ValueError("Invalid curator model name; use letters, numbers, or ._-:/ only (max 120 chars).")
+    return s
 
 
 def normalize_curator_setting(value: Any) -> str:
@@ -3074,6 +3094,10 @@ def save_settings(updates: dict[str, Any], state_dir: Path | None = None) -> dic
         validated_curator: str | None = normalize_curator_setting(updates["curator"])
     else:
         validated_curator = None
+    if "curator_model" in updates:
+        validated_model: str | None = normalize_curator_model(updates["curator_model"])
+    else:
+        validated_model = None
     if "literary_agents" in updates:
         validated_agents = normalize_literary_agents(updates["literary_agents"])
     else:
@@ -3087,6 +3111,8 @@ def save_settings(updates: dict[str, Any], state_dir: Path | None = None) -> dic
         current = load_settings(store_dir)
         if validated_curator is not None:
             current["curator"] = validated_curator
+        if validated_model is not None:
+            current["curator_model"] = validated_model
         if "enabled" in updates:
             current["enabled"] = bool(updates["enabled"])
         if "ai_publishing" in updates:
@@ -3800,7 +3826,9 @@ def build_issue(
     state_dir: Path | None = None,
     issue_date: date | None = None,
     agent: str = "claude",
+    curator_model: str = "",
     no_agent: bool = False,
+    fallback_reason_hint: str = "",
     compare: bool = False,
     cached_feeds: bool = False,
     include_companions: bool = False,
@@ -3859,7 +3887,8 @@ def build_issue(
 
         curator_issue: dict[str, Any] | None = None
         curator_writer_title = ""
-        fallback_reason = ""
+        fallback_reason = str(fallback_reason_hint or "")
+        effective_model = normalize_curator_model(curator_model or settings.get("curator_model") or "")
         by_id = {str(c["id"]): c for c in candidates}
         excluded_writers = _prior_writer_titles(store_dir, before_date=target_date)
 
@@ -3876,7 +3905,11 @@ def build_issue(
                     if curator_runner is not None:
                         raw_curator = curator_runner(prompt, store_dir / "curator")
                     elif chosen_agent == "claude":
-                        raw_curator = run_isolated_curator_claude(prompt, curator_dir=store_dir / "curator")
+                        raw_curator = run_isolated_curator_claude(
+                            prompt,
+                            curator_dir=store_dir / "curator",
+                            model=effective_model,
+                        )
                     else:  # pragma: no cover - gated above
                         raise RuntimeError(cap_reason)
                     grounded = ground_curator_output(raw_curator, by_id)
@@ -3902,6 +3935,7 @@ def build_issue(
             "built_at": now_utc.isoformat(),
             "mode": primary["mode"],
             "agent": "" if no_agent else (agent or "claude").strip().lower(),
+            "curator_model": effective_model if primary["mode"] == "curator" else "",
             "fallback_reason": primary.get("fallback_reason", ""),
             "sources_ok": fetch_res["sources_ok"],
             "sources_total": fetch_res["sources_total"],
@@ -4151,11 +4185,14 @@ def start_background_build(
 
         settings = load_settings(store_dir)
         explicit_agent = (agent or "").strip().lower() if agent is not None else ""
+        curator_model = str(settings.get("curator_model") or "")
         if agent is not None:
-            capable, _ = curator_client_capabilities(explicit_agent) if explicit_agent else (False, "")
+            capable, why = curator_client_capabilities(explicit_agent) if explicit_agent else (False, "")
             chosen = explicit_agent if capable else ""
+            fallback_hint = "" if capable else why
         else:
-            chosen, _ = resolve_curator_agent(settings["curator"], available_agents=available_agents)
+            chosen, why = resolve_curator_agent(settings["curator"], available_agents=available_agents)
+            fallback_hint = "" if (chosen or settings["curator"] == "off") else why
 
         def _record_progress(msg: str) -> None:
             with _ACTIVE_BUILDS_GUARD:
@@ -4168,7 +4205,9 @@ def start_background_build(
                 build_issue(
                     state_dir=store_dir,
                     agent=chosen,
+                    curator_model=curator_model,
                     no_agent=not bool(chosen),
+                    fallback_reason_hint=fallback_hint,
                     include_companions=include_companions,
                     progress=_record_progress,
                 )
@@ -4324,6 +4363,7 @@ def get_issue_state(
         "building": building,
         "build_progress": build_progress,
         "refresh_retry_after_s": refresh_retry_after_s,
+        "forums_enabled": bool(settings.get("forums_enabled", False)),
         "date": req_date.isoformat(),
         "today": today.isoformat(),
         "past_dates": past_dates,

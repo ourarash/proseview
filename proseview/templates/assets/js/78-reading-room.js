@@ -1266,12 +1266,23 @@
         var h2 = _rrEl('h2', '', 'Why not today?');
         h2.id = 'rrWhyNotTitle';
         head.appendChild(h2);
+        var headRight = _rrEl('div', 'rr-whynot-head-actions');
+        if (!window.PROSEVIEW_STATIC && typeof openReadingRoomSettings === 'function') {
+            var setBtn = _rrEl('button', 'reentry-text-btn rr-whynot-settings-btn', 'Curator settings →');
+            setBtn.type = 'button';
+            setBtn.addEventListener('click', function() {
+                dlg.close();
+                openReadingRoomSettings();
+            });
+            headRight.appendChild(setBtn);
+        }
         var close = _rrEl('button', 'ledger-close', '×');
         close.id = 'rrWhyNotClose';
         close.type = 'button';
         close.setAttribute('aria-label', 'Close');
         close.addEventListener('click', function() { dlg.close(); });
-        head.appendChild(close);
+        headRight.appendChild(close);
+        head.appendChild(headRight);
         dlg.appendChild(head);
 
         var body = _rrEl('div', 'rr-whynot-body');
@@ -1393,14 +1404,30 @@
         return sec;
     }
 
-    function _rrRenderForums(forumsData) {
+    function _rrRenderForums(forumsData, settingsForumsEnabled) {
         var block = forumsData && typeof forumsData === 'object' ? forumsData : {};
-        if (!block.enabled) return null;
+        var isEnabled = !!(block.enabled || settingsForumsEnabled);
+        if (!isEnabled) return null;
         var posts = Array.isArray(block.posts) ? block.posts : [];
+        var errors = block.errors && typeof block.errors === 'object' ? block.errors : {};
+        var errKeys = Object.keys(errors);
         var sec = _rrEl('section', 'card rr-forums-card');
-        sec.appendChild(_rrEl('p', 'rr-section-eyebrow', 'Writing forums'));
+        var head = _rrEl('div', 'rr-companion-head');
+        head.appendChild(_rrEl('p', 'rr-section-eyebrow', 'Writing forums'));
+        var links = _rrEl('div', 'rr-forums-links');
+        links.appendChild(_rrLink('r/writing ↗', 'https://www.reddit.com/r/writing/', 'rr-otd-link'));
+        links.appendChild(_rrLink('r/PubTips ↗', 'https://www.reddit.com/r/PubTips/', 'rr-otd-link'));
+        head.appendChild(links);
+        sec.appendChild(head);
         if (!posts.length) {
-            sec.appendChild(_rrEl('p', 'rr-empty-note', 'No public forum threads available right now.'));
+            if (errKeys.length) {
+                var errDetail = errKeys.map(function(k) { return k.replace('reddit_', 'r/') + ': ' + errors[k]; }).join(', ');
+                sec.appendChild(_rrEl('p', 'rr-empty-note', 'Reddit blocked or rate-limited RSS fetches (' + errDetail + '). Open r/writing or r/PubTips directly above.'));
+            } else if (!block.enabled && settingsForumsEnabled) {
+                sec.appendChild(_rrEl('p', 'rr-empty-note', 'Enabled in Settings — will fetch on next Refresh (note: Reddit frequently rate-limits public RSS with HTTP 429).'));
+            } else {
+                sec.appendChild(_rrEl('p', 'rr-empty-note', 'No recent public forum threads available right now.'));
+            }
             return sec;
         }
         var ul = _rrEl('ul', 'rr-agents-list');
@@ -1489,19 +1516,31 @@
 
         var right = _rrEl('div', 'rr-masthead-controls');
         var bylineBits = [];
+        var bylineTip = '';
         if (data.building) {
             bylineBits.push(data.build_progress || 'Building today’s issue…');
         } else if (data.built_at) {
             if (issue && issue.mode === 'curator') {
-                bylineBits.push('Curated by ' + _rrCapWord(issue.agent || 'Claude'));
+                var agentName = _rrCapWord(issue.agent || 'Claude');
+                var modelSuffix = issue.curator_model ? (' (' + issue.curator_model + ')') : '';
+                bylineBits.push('Curated by ' + agentName + modelSuffix);
             } else if (issue) {
-                bylineBits.push('Picked by rules');
+                if (issue.fallback_reason) {
+                    var shortReason = String(issue.fallback_reason).split('(')[0].replace(/\.$/, '').trim();
+                    if (shortReason.length > 52) shortReason = shortReason.slice(0, 49).trim() + '…';
+                    bylineBits.push(shortReason + ' · picked by rules');
+                    bylineTip = String(issue.fallback_reason);
+                } else {
+                    bylineBits.push('Picked by rules');
+                }
             }
             var builtClock = _rrFormatBuiltTime(data.built_at);
             if (builtClock) bylineBits.push(builtClock);
             bylineBits.push(String(data.sources_ok || 0) + ' of ' + String(data.sources_total || 0) + ' sources');
         }
-        right.appendChild(_rrEl('span', 'rr-masthead-status', bylineBits.join(' · ')));
+        var statusSpan = _rrEl('span', 'rr-masthead-status', bylineBits.join(' · '));
+        if (bylineTip) statusSpan.title = bylineTip;
+        right.appendChild(statusSpan);
 
         if (isHistorical) {
             var todayBtn = _rrEl('button', 'reentry-text-btn rr-today-btn', 'Today');
@@ -1694,7 +1733,7 @@
             }
         }
 
-        var forumsCard = _rrRenderForums(issue && issue.forums);
+        var forumsCard = _rrRenderForums(issue && issue.forums, !!data.forums_enabled);
         if (forumsCard) mainCol.appendChild(forumsCard);
 
         var craftSlot = _rrEl('section', 'card rr-craft-card');
@@ -1901,6 +1940,8 @@
 
     function _rrSyncCuratorControl(data, off) {
         var curEl = document.getElementById('settingsReadingRoomCurator');
+        var modEl = document.getElementById('settingsReadingRoomCuratorModel');
+        var modBtn = document.getElementById('settingsReadingRoomCuratorModelSave');
         var curNote = document.getElementById('settingsReadingRoomCuratorStatus');
         if (!curEl || !data) return;
         curEl.disabled = !!off;
@@ -1914,16 +1955,49 @@
             });
         }
         curEl.value = data.curator || 'auto';
+        if (modEl) {
+            if (document.activeElement !== modEl) {
+                modEl.value = String(data.curator_model || '');
+            }
+            modEl.disabled = !!off || curEl.value === 'off';
+        }
+        if (modBtn) modBtn.disabled = !!off || curEl.value === 'off';
         if (curNote) {
             if (data.curator === 'off') {
                 curNote.textContent = 'Using deterministic rules only.';
             } else if (data.resolved_curator) {
-                curNote.textContent = 'Using ' + data.resolved_curator + ' (isolated, tools off).';
+                var mLabel = data.curator_model ? (' [' + data.curator_model + ']') : '';
+                curNote.textContent = 'Using ' + data.resolved_curator + mLabel + ' (isolated, tools off).';
             } else {
                 curNote.textContent = data.curator_reason || 'Falling back to rules until a tools-off curator is available.';
             }
         }
     }
+
+    window.saveReadingRoomCuratorModel = function() {
+        var modEl = document.getElementById('settingsReadingRoomCuratorModel');
+        var curNote = document.getElementById('settingsReadingRoomCuratorStatus');
+        if (!modEl) return;
+        fetch('/api/reading-room/settings', {
+            method: 'POST',
+            headers: pvHeaders(),
+            body: JSON.stringify({ curator_model: String(modEl.value || '').trim() }),
+        })
+            .then(function(r) {
+                return r.json().catch(function() { return {}; }).then(function(data) {
+                    return { ok: r.ok, data: data };
+                });
+            })
+            .then(function(res) {
+                if (!res.ok || !res.data || !res.data.ok) {
+                    if (curNote) curNote.textContent = (res.data && res.data.error) ? res.data.error : 'Invalid curator model.';
+                    return;
+                }
+                modEl.value = String(res.data.curator_model || '');
+                _rrSyncCuratorControl(res.data, res.data.enabled === false);
+            })
+            .catch(function() {});
+    };
 
     var _rrSettingsLoaded = false;
 

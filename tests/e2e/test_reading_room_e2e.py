@@ -333,6 +333,7 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     whynot_text = page.locator("#rrWhyNotDialog").inner_text()
     assert "Cut" in whynot_text
     assert "Good, but not in today’s issue" in whynot_text
+    assert page.locator("#rrWhyNotDialog .rr-whynot-settings-btn").count() == 1
     assert "Ten Bestsellers You Missed This Fall" in whynot_text
     assert "On Quiet Paragraphs in Winter Fiction" in whynot_text
     page.locator("#rrWhyNotClose").click()
@@ -367,11 +368,18 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     assert page.locator("#settingsReadingRoomForums").count() == 1
     assert page.locator("#settingsReadingRoomCurator").count() == 1
     assert page.locator("#settingsReadingRoomCurator").input_value() == "auto"
+    assert page.locator("#settingsReadingRoomCuratorModel").count() == 1
     page.locator("#settingsReadingRoomCurator").select_option("off")
     page.wait_for_function("() => (document.querySelector('#settingsReadingRoomCuratorStatus')?.textContent || '').includes('rules only')")
     page.locator("#settingsReadingRoomCurator").select_option("auto")
+    page.locator("#settingsReadingRoomCuratorModel").fill("claude-sonnet-4-5")
+    page.locator("#settingsReadingRoomCuratorModelSave").click()
+    page.wait_for_function("() => (document.querySelector('#settingsReadingRoomCuratorStatus')?.textContent || '').includes('claude-sonnet-4-5')")
+    page.locator("label:has(#settingsReadingRoomForums)").click()
     page.locator("#settingsDialog [aria-label='Close settings']").click()
     page.set_viewport_size({"width": 1280, "height": 860})
+    page.wait_for_selector(".rr-forums-card")
+    assert "r/writing" in page.locator(".rr-forums-card").inner_text()
     page.wait_for_timeout(50)
 
     # Phase 4: Subscriber pick has NO "Read here" button; open-access lead opens In-app Reader modal.

@@ -389,12 +389,8 @@ def build_reentry_prompt(
     todos_lines = [f"- TODO: {t['text']}" for t in hero_scene.todos if isinstance(t, dict) and t.get("text")]
     annotations = "\n".join(notes_lines + todos_lines) or "(none)"
 
-    from .writers import WRITERS
-
-    starter = ", ".join(f"{w.name} ({w.title})" for w in WRITERS)
     return (
         f"{skill_instructions}\n\n"
-        f"Starter list of writers for kindred_writer (name and Wikipedia title): {starter}\n\n"
         f"Hero scene path: {hero_rel}\n"
         f"Hero scene title: {hero_scene.title}\n"
         f"Frontmatter:\n{fm_summary}\n\n"
@@ -413,13 +409,6 @@ def build_reentry_prompt(
         '    "quote": "Exact verbatim sentence from the hero scene above",\n'
         '    "scene_path": "' + hero_rel + '",\n'
         '    "note": "Brief grounded encouragement"\n'
-        "  },\n"
-        '  "kindred_writer": {\n'
-        '    "name": "A real, widely known novelist, poet or playwright",\n'
-        '    "wikipedia_title": "Their exact English Wikipedia article title",\n'
-        '    "why": "One sentence on why their writing life speaks to this moment",\n'
-        '    "habit": "How they worked: a routine, ritual or odd working condition, naming a place, book or year as their Wikipedia article states it",\n'
-        '    "life": "A surprising detail of their life away from the desk (a job, detour or setback), naming a place, person or year as their Wikipedia article states it"\n'
         "  }\n"
         "}\n"
     )
@@ -447,24 +436,7 @@ def _normalize_brief_payload(
         "start_here": start_here,
         "sparks": sparks,
         "grounded_push": push,
-        "kindred_writer": _normalize_kindred_writer(parsed.get("kindred_writer")),
     }
-
-
-def _normalize_kindred_writer(value: Any) -> dict[str, str] | None:
-    """The agent's suggested writer, trimmed. Its fact is checked against
-    Wikipedia only when the card is shown (see ``writers.build_writer_card``)."""
-    if not isinstance(value, dict):
-        return None
-    out = {
-        key: " ".join(str(value.get(key) or "").split())[:limit]
-        for key, limit in (("name", 80), ("wikipedia_title", 120), ("why", 240), ("habit", 320), ("life", 320))
-    }
-    if not out["habit"] and value.get("fact"):
-        out["habit"] = " ".join(str(value["fact"]).split())[:320]
-    if not (out["name"] or out["wikipedia_title"]):
-        return None
-    return out
 
 
 def _parse_reentry_json(raw_text: str, agent: str = "agent") -> dict[str, Any]:

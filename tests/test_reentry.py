@@ -249,18 +249,15 @@ def test_reentry_card_welcomes_back_after_a_break(tmp_path: Path):
     away = _render_recent_changes_card([], True, cfg, scenes=scenes, display_scenes=scenes, root=tmp_path, days_away=6)
     assert "Welcome back" in away
     assert "6 days ago" in away
-    assert 'data-days-away="6"' in away
-    assert 'id="reentryWriter"' in away
+    assert 'id="reentryWriter"' not in away
     here = _render_recent_changes_card([], True, cfg, scenes=scenes, display_scenes=scenes, root=tmp_path, days_away=0)
     assert "Welcome back" not in here
 
     dash = build_dashboard(tmp_path, cfg)
     assert 'class="overview-desk-row"' in dash
     assert dash.index('id="progressTitle"') < dash.index('id="reentryCard"')
-    assert 'id="reentryWriter"' in dash
+    assert 'id="reentryWriter"' not in dash
     assert 'id="reentryBriefBox"' in dash
-    # Writer companion sits inside the primary reentryCard below Pick up where you left off.
-    assert dash.index('id="reentryCard"') < dash.index('id="reentryWriter"') < dash.index("</section>", dash.index('id="reentryCard"'))
 
 
 def test_hero_scene_prefers_newer_file_over_newer_commit(tmp_path: Path):
@@ -284,20 +281,3 @@ def test_hero_scene_prefers_newer_file_over_newer_commit(tmp_path: Path):
     scenes = sort_scenes(filter_scenes(collect_scene_stats(tmp_path, cfg.manuscript_subdir), "all", cfg), "path", False)
     hero, _ = select_hero_scene(scenes, [], tmp_path, cfg, display_scenes=scenes)
     assert hero is not None and hero.title == "Second"
-
-
-def test_brief_keeps_a_trimmed_kindred_writer():
-    from proseview.reentry import _normalize_kindred_writer
-
-    assert _normalize_kindred_writer(None) is None
-    assert _normalize_kindred_writer({"why": "no name"}) is None
-    got = _normalize_kindred_writer({
-        "name": "  Toni   Morrison ",
-        "wikipedia_title": "Toni_Morrison",
-        "why": "x" * 500,
-        "fact": "She wrote The Bluest Eye while working as an editor.",
-    })
-    assert got["name"] == "Toni Morrison"
-    assert len(got["why"]) == 240
-    # An older brief's single "fact" becomes the habit line.
-    assert got["habit"].startswith("She wrote The Bluest Eye")

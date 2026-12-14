@@ -1752,6 +1752,10 @@
                 openSettings();
                 return;
             }
+            const targetBtn = document.querySelector('.app-toolbar button[data-tab="' + name + '"]');
+            if (name === 'reading-room' && (window.PROSEVIEW_STATIC || (targetBtn && targetBtn.hidden))) {
+                name = 'overview';
+            }
             saveActiveScrollPosition();
             if (_dashboardStale) {
                 history.replaceState(history.state, '', '#/tab/' + name);
@@ -1777,6 +1781,7 @@
             if (name === 'analysis') buildAnalysisTab();
             if (name === 'timeline') buildTimelineTab();
             if (name === 'tasks') buildTasksTab();
+            if (name === 'reading-room' && typeof buildReadingRoomTab === 'function') buildReadingRoomTab();
             routeToHash('/tab/' + name, true);
             restoreActiveScrollPosition();
         }
@@ -2086,24 +2091,8 @@
         }
 
         // Re-entry card: hydrate the cached brief (or offer Catch me up when
-        // an agent is available), let the writer carry a next-beat idea into
-        // the editor, and show "From another writer's desk" once turned on.
-        var REENTRY_WRITER_PREF = 'pv.reentry.writer';       // 'on' | 'off'
-        var REENTRY_WRITER_SEEN = 'pv.reentry.writer.seen';  // recent titles
-        var _reentryWriterHidden = false;                    // until page refresh
-
-        function _reentryStore() {
-            try { return window.localStorage; } catch (e) { return null; }
-        }
-        function _reentryGet(key) {
-            var s = _reentryStore();
-            try { return s ? s.getItem(key) : null; } catch (e) { return null; }
-        }
-        function _reentrySet(key, value) {
-            var s = _reentryStore();
-            try { if (s) { if (value === null) s.removeItem(key); else s.setItem(key, value); } } catch (e) {}
-        }
-        try { window.sessionStorage.removeItem('pv.reentry.writer.hidden'); } catch (e) {}
+        // an agent is available) and let the writer carry a next-beat idea
+        // into the editor.
         function _reentryEl(tag, cls, text) {
             var el = document.createElement(tag);
             if (cls) el.className = cls;
@@ -2128,9 +2117,6 @@
             if (!card || window.PROSEVIEW_STATIC) return;
             var hero = card.dataset.heroScene || '';
             if (!hero) return;
-            // Render the writer skeleton immediately in parallel instead of
-            // waiting for /api/reentry's agent probe to finish first.
-            renderReentryWriter();
 
             var catchupBtn = document.getElementById('reentryCatchupBtn');
             var actions = card.querySelector('.reentry-actions');
@@ -2179,7 +2165,6 @@
                         throw new Error((data && data.error) || 'Could not prepare the brief.');
                     }
                     _showReentryBrief(data.brief_html);
-                    if (_reentryGet(REENTRY_WRITER_PREF) === 'on') renderReentryWriter({ refresh: true });
                 })
                 .catch(function(err) {
                     briefBox.hidden = true;
@@ -2219,183 +2204,3 @@
             var line = btn && btn.closest ? btn.closest('.reentry-push-line') : null;
             if (line) line.remove();
         };
-
-        // ── From another writer's desk ─────────────────────────────────
-        function _writerHead(titleText, subText, actions) {
-            var head = _reentryEl('div', 'reentry-writer-head');
-            var text = _reentryEl('div', 'reentry-writer-head-text');
-            text.appendChild(_reentryEl('h3', 'reentry-writer-title', titleText));
-            if (subText) text.appendChild(_reentryEl('p', 'reentry-writer-reason', subText));
-            head.appendChild(text);
-            if (actions && actions.length) {
-                var box = _reentryEl('div', 'reentry-writer-actions');
-                actions.forEach(function(a) { box.appendChild(a); });
-                head.appendChild(box);
-            }
-            return head;
-        }
-
-        function _writerIconButton(label, symbol, onClick) {
-            var b = _reentryEl('button', 'reentry-icon-btn', symbol);
-            b.type = 'button';
-            b.setAttribute('aria-label', label);
-            b.title = label;
-            b.addEventListener('click', onClick);
-            return b;
-        }
-
-        function _renderWriterInvite(box) {
-            box.innerHTML = '';
-            box.classList.add('is-invite');
-            box.appendChild(_writerHead(
-                'From another writer’s desk',
-                'Each time you come back, meet a writer: a portrait and one true story about their writing life. ' +
-                'Proseview looks them up on Wikipedia and sends nothing but the author’s name.'
-            ));
-            var actions = _reentryEl('div', 'reentry-writer-invite-actions');
-            var yes = _reentryEl('button', 'reentry-catchup-btn', 'Show me a writer');
-            yes.type = 'button';
-            yes.addEventListener('click', function() {
-                _reentrySet(REENTRY_WRITER_PREF, 'on');
-                renderReentryWriter({ refresh: true });
-            });
-            var no = _reentryEl('button', 'reentry-text-btn', 'Not now');
-            no.type = 'button';
-            no.addEventListener('click', function() {
-                _reentrySet(REENTRY_WRITER_PREF, 'off');
-                box.hidden = true;
-                if (typeof sidebarShowToast === 'function') {
-                    sidebarShowToast('Writers are off. Turn them back on in Settings › Appearance.');
-                }
-            });
-            actions.appendChild(yes);
-            actions.appendChild(no);
-            box.appendChild(actions);
-            box.hidden = false;
-        }
-
-        function _renderWriterSkeleton(box) {
-            box.innerHTML = '';
-            box.classList.remove('is-invite');
-            box.appendChild(_writerHead('From another writer’s desk', 'Finding a writer for today…'));
-            var body = _reentryEl('div', 'reentry-writer-body');
-            body.setAttribute('aria-hidden', 'true');
-            body.appendChild(_reentryEl('div', 'reentry-writer-portrait is-placeholder'));
-            var sk = _reentryEl('div', 'reentry-skeleton');
-            sk.appendChild(_reentryEl('span', 'is-title'));
-            for (var i = 0; i < 4; i++) sk.appendChild(_reentryEl('span', i === 3 ? 'is-short' : ''));
-            body.appendChild(sk);
-            box.appendChild(body);
-            box.hidden = false;
-        }
-
-        function _renderWriterCard(box, card) {
-            box.innerHTML = '';
-            box.classList.remove('is-invite');
-            var another = _writerIconButton('Show another writer', '↻', function() {
-                renderReentryWriter({ refresh: true, skip: card.title });
-            });
-            var close = _writerIconButton('Hide for now', '×', function() {
-                _reentryWriterHidden = true;
-                box.hidden = true;
-            });
-            box.appendChild(_writerHead('From another writer’s desk', card.reason || '', [another, close]));
-
-            var body = _reentryEl('div', 'reentry-writer-body');
-            if (card.image && card.image.url) {
-                var img = document.createElement('img');
-                img.className = 'reentry-writer-portrait is-loading';
-                img.width = 84;
-                img.height = 104;
-                img.src = card.image.url;
-                img.alt = 'Portrait of ' + card.name;
-                img.loading = 'lazy';
-                img.decoding = 'async';
-                img.addEventListener('load', function() { img.classList.remove('is-loading'); });
-                img.addEventListener('error', function() { img.classList.remove('is-loading'); });
-                body.appendChild(img);
-            } else {
-                var initials = String(card.name || '?').split(/\s+/).filter(Boolean)
-                    .map(function(w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase();
-                var mono = _reentryEl('div', 'reentry-writer-portrait is-monogram', initials);
-                mono.setAttribute('aria-hidden', 'true');
-                body.appendChild(mono);
-            }
-            var text = _reentryEl('div', 'reentry-writer-text');
-            var nameLine = _reentryEl('p', 'reentry-writer-name', card.name);
-            if (card.description) nameLine.appendChild(_reentryEl('span', 'reentry-writer-desc', card.description));
-            text.appendChild(nameLine);
-            var facts = Array.isArray(card.facts) ? card.facts : [];
-            var list = _reentryEl('dl', 'reentry-writer-facts');
-            facts.forEach(function(f) {
-                if (!f || !f.text) return;
-                var row = _reentryEl('div', 'reentry-writer-fact');
-                if (f.label) row.appendChild(_reentryEl('dt', '', f.label));
-                row.appendChild(_reentryEl('dd', 'reentry-writer-story', f.text));
-                list.appendChild(row);
-            });
-            text.appendChild(list);
-            if (card.why) text.appendChild(_reentryEl('p', 'reentry-writer-why', card.why));
-
-            var credit = _reentryEl('p', 'reentry-writer-credit');
-            var bits = [];
-            if (card.image && (card.image.credit || card.image.license)) {
-                bits.push('Photo: ' + [card.image.credit, card.image.license].filter(Boolean).join(', '));
-            }
-            if (bits.length) credit.appendChild(document.createTextNode(bits.join('') + ' · '));
-            if (card.page_url) {
-                var a = _reentryEl('a', '', 'Read more on Wikipedia');
-                a.href = card.page_url;
-                a.target = '_blank';
-                a.rel = 'noopener noreferrer';
-                credit.appendChild(a);
-            }
-            text.appendChild(credit);
-            body.appendChild(text);
-            box.appendChild(body);
-            box.hidden = false;
-        }
-
-        function renderReentryWriter(opts) {
-            opts = opts || {};
-            var reentry = document.getElementById('reentryCard');
-            var box = document.getElementById('reentryWriter');
-            if (!reentry || !box || window.PROSEVIEW_STATIC) return;
-            var pref = _reentryGet(REENTRY_WRITER_PREF);
-            if (pref === 'off') { box.hidden = true; return; }
-            if (pref !== 'on') { _renderWriterInvite(box); return; }
-            if (!opts.refresh && _reentryWriterHidden) { box.hidden = true; return; }
-            _reentryWriterHidden = false;
-
-            var seen = [];
-            try { seen = JSON.parse(_reentryGet(REENTRY_WRITER_SEEN) || '[]') || []; } catch (e) { seen = []; }
-            var exclude = seen.slice(-8);
-            if (opts.skip) exclude.push(String(opts.skip).replace(/ /g, '_'));
-            _renderWriterSkeleton(box);
-            fetch('/api/reentry/writer', {
-                method: 'POST',
-                headers: pvHeaders(),
-                body: JSON.stringify({
-                    path: reentry.dataset.heroScene || '',
-                    days_away: reentry.dataset.daysAway === '' ? null : Number(reentry.dataset.daysAway),
-                    exclude: exclude
-                })
-            })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (!data || !data.ok || !data.card) { box.hidden = true; return; }
-                    var key = String(data.card.title || '').replace(/ /g, '_');
-                    if (key && seen.indexOf(key) === -1) {
-                        seen.push(key);
-                        _reentrySet(REENTRY_WRITER_SEEN, JSON.stringify(seen.slice(-12)));
-                    }
-                    _renderWriterCard(box, data.card);
-                })
-                .catch(function() { box.hidden = true; });
-        }
-        window.renderReentryWriter = renderReentryWriter;
-        window.setReentryWriterEnabled = function(on) {
-            _reentrySet(REENTRY_WRITER_PREF, on ? 'on' : 'off');
-            renderReentryWriter({ refresh: !!on });
-        };
-        window.reentryWriterEnabled = function() { return _reentryGet(REENTRY_WRITER_PREF) === 'on'; };

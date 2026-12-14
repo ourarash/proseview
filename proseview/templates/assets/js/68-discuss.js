@@ -11,6 +11,7 @@
         var _discussClaudeLogin = '';
         var _discussDocumentKey = '';
         var _discussDraftDocument = null;
+        var _discussReadingRoomItem = null;
         var _discussEventSource = null;
         var _discussAttachments = [];
         var _discussSelection = '';
@@ -397,6 +398,7 @@
                     (UTILITY_TAB_IDS[row.id] || []).forEach(function(id) {
                         var el = document.getElementById(id);
                         if (!el) return;
+                        el.dataset.toolsOff = row.tools_off ? 'true' : 'false';
                         el.classList.toggle('utility-tab-unavailable', !row.available);
                         if (!row.available && row.reason) el.title = row.label + ' is unavailable — ' + row.reason;
                     });
@@ -425,8 +427,21 @@
             return discussDraftKey(null, agent) + ':include-current-document';
         }
 
+        function discussFallbackDocument() {
+            if (_discussDockDocument) return _discussDockDocument;
+            var card = document.getElementById('reentryCard');
+            var hero = card && card.dataset ? String(card.dataset.heroScene || '').trim() : '';
+            if (hero) return {kind: 'scene', path: hero};
+            if (Array.isArray(paths) && paths.length && paths[0]) return {kind: 'scene', path: paths[0]};
+            return null;
+        }
+
         function discussTurnDocument() {
-            return _discussDraftDocument || discussDocument() || _discussDockDocument;
+            var panel = document.getElementById('discussPanel');
+            if (_discussReadingRoomItem && panel && panel.dataset.readingRoomScope === 'true') {
+                return { kind: 'reading-room', path: String(_discussReadingRoomItem.id || 'rr:item') };
+            }
+            return _discussDraftDocument || discussDocument() || discussFallbackDocument();
         }
 
         function discussTaskDocument(target) {
@@ -460,7 +475,8 @@
             var draft = _discussCraftState.active ? _discussCraftState.chatDraft : input.value;
             var key = discussDraftKey(null, _discussAgent);
             if (!_discussSelection && !_discussPendingAction
-                && !_discussRepositoryAction && !_discussIncludeCurrentDocument) {
+                && !_discussRepositoryAction && !_discussIncludeCurrentDocument
+                && !(_discussDraftDocument && _discussDraftDocument.kind === 'reading-room')) {
                 _discussDraftDocument = null;
             }
             try {
@@ -618,7 +634,7 @@
             closeDiscussModelPicker();
             closeDiscussPromptContextPicker();
             if (typeof closeDiscussSendMenu === 'function') closeDiscussSendMenu();
-            var doc = options.document || discussDocument() || _discussDockDocument;
+            var doc = options.document || discussDocument() || discussFallbackDocument();
             if (!doc) {
                 if (trigger && typeof sidebarShowToast === 'function') {
                     sidebarShowToast('Open a scene or supported text file before starting a discussion.', true);
@@ -668,17 +684,39 @@
             _discussLastLogSignature = '';
             document.body.classList.add('discuss-open');
             try { sessionStorage.setItem('proseview-panel-open', 'true'); } catch(e) {}
-            renderDiscussContext();
             renderDiscussTaskMode();
             setDiscussConnection('Restoring conversation', '');
             var key = discussDocumentKey(doc);
             _discussDocumentKey = key;
+            panel.dataset.docKey = key;
+            if (doc.kind === 'reading-room') {
+                _discussReadingRoomItem = options.readingRoomItem || _discussReadingRoomItem || {
+                    id: doc.path,
+                    title: options.title || 'Reading Room item',
+                };
+                panel.dataset.readingRoomScope = 'true';
+            } else {
+                _discussReadingRoomItem = null;
+                delete panel.dataset.readingRoomScope;
+            }
             var input = document.getElementById('discussInput');
             resetChatHistoryCursor(_discussAgent);
             _restoreDiscussAgentLocal();
             _discussPreservedDraft = restoreDiscussDraft(doc, _discussAgent);
-            input.value = requestedAutoRun ? '' : (options.prefill || _discussPreservedDraft);
-            if (requestedSelection || requestedAction) {
+            if (requestedAutoRun) {
+                input.value = '';
+            } else if (options.prefill) {
+                if (options.prefillMode === 'append' && _discussPreservedDraft) {
+                    input.value = _discussPreservedDraft.indexOf(options.prefill) >= 0
+                        ? _discussPreservedDraft
+                        : _discussPreservedDraft.replace(/\s+$/, '') + '\n\n' + options.prefill;
+                } else {
+                    input.value = options.prefill;
+                }
+            } else {
+                input.value = _discussPreservedDraft;
+            }
+            if (requestedSelection || requestedAction || options.document) {
                 _discussDraftDocument = Object.assign({}, doc);
                 // A passage is judged in its scene: the whole file goes along
                 // with it unless the writer removes it.
@@ -1088,9 +1126,17 @@
         function toggleScenePanel(trigger) {
             const panel = document.getElementById('discussPanel');
             if (panel && !panel.hidden) { closeScenePanel(); return; }
-            // Every tab is scene-scoped, so there is nothing to open over the
-            // dashboard.
-            if (!_sceneScopedViewIsOpen()) return;
+            if (!_sceneScopedViewIsOpen()) {
+                var fallbackDoc = discussFallbackDocument();
+                if (!fallbackDoc) {
+                    if (trigger && typeof sidebarShowToast === 'function') {
+                        sidebarShowToast('Open a scene or supported text file before starting a discussion.', true);
+                    }
+                    return;
+                }
+                showDiscussAgentTab(_discussAgent, trigger);
+                return;
+            }
             const tab = _readScenePanelTab();
             // One call, not two: openDiscuss opens a conversation on the
             // server, and doing it twice queued a second thread/read behind the
@@ -1099,11 +1145,19 @@
             else showScenePanelTab(tab);
         }
 
+        window.toggleDashboardDiscuss = function(trigger) {
+            const panel = document.getElementById('discussPanel');
+            if (panel && !panel.hidden) { closeScenePanel(); return; }
+            showDiscussAgentTab(_discussAgent, trigger);
+        };
+
         function closeScenePanel() {
             const panel = document.getElementById('discussPanel');
             var wasOpen = panel && !panel.hidden;
 
             if (wasOpen) closeDiscuss();
+            if (panel) delete panel.dataset.readingRoomScope;
+            _discussReadingRoomItem = null;
             
             if (wasOpen) {
                 try { sessionStorage.setItem('proseview-panel-open', 'false'); } catch(e) {}
@@ -9217,7 +9271,7 @@ function loadDiscussDiffMode(mode) {
 
         function loadDiscussPromptContextPreview() {
             var doc = discussTurnDocument();
-            if (!_discussConversationId || !doc) {
+            if (!_discussConversationId || !doc || doc.kind === 'reading-room') {
                 _discussPromptContextPreview = null;
                 _discussPromptContextPreviewLoading = false;
                 if (_discussPromptContextOpen) renderDiscussPromptContextPicker();
@@ -9441,6 +9495,15 @@ function loadDiscussDiffMode(mode) {
             var context = document.getElementById('discussContext'); context.replaceChildren();
             var seesSlot = document.getElementById('discussSees'); seesSlot.replaceChildren();
             var doc = discussTurnDocument();
+            if (doc && doc.kind === 'reading-room') {
+                var rrTitle = (_discussReadingRoomItem && _discussReadingRoomItem.title)
+                    ? String(_discussReadingRoomItem.title).slice(0, 64)
+                    : doc.path;
+                var rrChip = elementWith('discuss-chip discuss-chip-current rr-discuss-scope-chip', 'Reading Room · No book access · ' + rrTitle);
+                rrChip.title = 'Isolated tools-off discussion with no access to your book or files';
+                context.appendChild(rrChip);
+                return;
+            }
             if (doc && _discussPendingAction && _discussIncludeCurrentDocument) {
                 // A selection action judges the passage in its scene, so the
                 // whole file goes along with it unless the writer removes it.
@@ -10927,32 +10990,33 @@ function loadDiscussDiffMode(mode) {
             var sentSelectionRange = _discussSelectionRange;
             var fullQuestion = _discussWithSelection(selectedRequest.text);
             editSelectionQueue(selectedScope, requestId, selectedRequest.edits);
+            var isReadingRoomDoc = turnDocument.kind === 'reading-room';
             discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/questions', {
                 client_request_id: requestId,
                 question: fullQuestion,
                 document: turnDocument,
-                selection: _discussSelection,
-                selection_range: _discussSelectionRange,
+                selection: isReadingRoomDoc ? '' : _discussSelection,
+                selection_range: isReadingRoomDoc ? null : _discussSelectionRange,
                 // Unsaved edits are not on disk for the agent to read.
-                live_document: _discussLiveDocument || discussLiveDocumentFor(turnDocument),
-                attachments: discussMentionsIn(authored).concat(_discussAttachments.filter(function(item) {
+                live_document: isReadingRoomDoc ? null : (_discussLiveDocument || discussLiveDocumentFor(turnDocument)),
+                attachments: isReadingRoomDoc ? [] : discussMentionsIn(authored).concat(_discussAttachments.filter(function(item) {
                     return authored.indexOf('@' + item.path) < 0;
                 })),
-                include_current_document: _discussIncludeCurrentDocument,
-                prompt_context: _normalizePromptContext(discussPromptContextState()),
+                include_current_document: isReadingRoomDoc ? false : _discussIncludeCurrentDocument,
+                prompt_context: isReadingRoomDoc ? { reading_room_item: _discussReadingRoomItem } : _normalizePromptContext(discussPromptContextState()),
                 immediate: immediate,
                 // A $skill typed in the question is the skill the turn runs.
-                skill: _discussSelectedSkill || (function() {
+                skill: isReadingRoomDoc ? null : (_discussSelectedSkill || (function() {
                     var named = discussSkillsIn(authored)[0];
                     return named ? {name: named.name, path: named.path} : null;
-                })()
+                })())
             }).then(function(data) {
                 editSelectionAccepted(selectedScope, requestId);
                 _discussAttachments = [];
                 rememberDiscussInstruction(authored);
                 recordChatMessageHistory(_discussAgent, authored);
                 input.value = '';
-                if (_discussSelection === sentSelection && _discussSelectionRange === sentSelectionRange) {
+                if (!isReadingRoomDoc && _discussSelection === sentSelection && _discussSelectionRange === sentSelectionRange) {
                     if (_discussSelection) clearDiscussSelection();
                     _discussIncludeCurrentDocument = false;
                     _discussDraftDocument = null;
@@ -12053,3 +12117,40 @@ function loadDiscussDiffMode(mode) {
                 else setWidth(currentWidth());
             });
         })();
+
+        function readingRoomToolsOffAgent() {
+            for (var i = 0; i < DISCUSS_AGENTS.length; i++) {
+                var id = DISCUSS_AGENTS[i];
+                var info = _discussAgentAvailability[id];
+                if (info && info.available && info.tools_off) return id;
+            }
+            return '';
+        }
+
+        function openReadingRoomDiscuss(itemPayload, trigger) {
+            if (!itemPayload || window.PROSEVIEW_STATIC) return;
+            var launch = function() {
+                var agent = readingRoomToolsOffAgent();
+                if (!agent) {
+                    if (typeof sidebarShowToast === 'function') {
+                        sidebarShowToast('Reading Room discussions require an agent with tools off (Claude).', true);
+                    }
+                    return;
+                }
+                _discussAgent = agent;
+                _applyDiscussAgentLabels();
+                var title = String(itemPayload.title || itemPayload.name || 'this item').trim();
+                var itemId = String(itemPayload.id || 'rr:item').trim();
+                openDiscuss(trigger, {
+                    document: { kind: 'reading-room', path: itemId },
+                    readingRoomItem: itemPayload,
+                    prefill: 'Let’s discuss “' + title.slice(0, 120) + '”: ',
+                    prefillMode: 'replace',
+                });
+            };
+            if (!Object.keys(_discussAgentAvailability || {}).length) {
+                loadDiscussAgentAvailability().then(launch);
+            } else {
+                launch();
+            }
+        }

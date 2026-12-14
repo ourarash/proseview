@@ -169,8 +169,7 @@ function openSettings() {
     const dialog = document.getElementById('settingsDialog');
     if (!dialog || dialog.open) return;
     _showVarietyInfo();
-    const writerToggle = document.getElementById('settingsReentryWriter');
-    if (writerToggle && typeof reentryWriterEnabled === 'function') writerToggle.checked = reentryWriterEnabled();
+    if (typeof syncReadingRoomSettings === 'function') syncReadingRoomSettings();
     if (typeof syncLabelColorMode === 'function') syncLabelColorMode();
     if (typeof renderSettingsLabelColors === 'function') renderSettingsLabelColors();
     dialog.showModal();

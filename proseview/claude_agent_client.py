@@ -929,8 +929,9 @@ class ClaudeAgentClient:
         async def can_use_tool(tool: str, tool_input: dict[str, Any], context: Any):
             return await self._permission_prompt(session, tool, tool_input)
 
+        effective_cwd = str(params.get("cwd") or session.thread_params.get("cwd") or self.cwd)
         options: dict[str, Any] = {
-            "cwd": self.cwd,
+            "cwd": effective_cwd,
             # Claude here is Claude as the Claude Code extension runs it: the
             # writer's settings (user, project, local) with their permission
             # rules, CLAUDE.md, skills and MCP servers, all its own tools, and
@@ -950,10 +951,17 @@ class ClaudeAgentClient:
         instructions = params.get("developerInstructions") or session.thread_params.get(
             "developerInstructions"
         )
-        system_prompt: dict[str, Any] = {"type": "preset", "preset": "claude_code"}
-        if instructions:
-            system_prompt["append"] = str(instructions)
-        options["system_prompt"] = system_prompt
+        custom_system = params.get("systemPrompt") or session.thread_params.get("systemPrompt")
+        if isinstance(custom_system, str) and custom_system.strip():
+            system_prompt: Any = custom_system.strip()
+            if instructions:
+                system_prompt = f"{system_prompt}\n\n{instructions}"
+            options["system_prompt"] = system_prompt
+        else:
+            system_prompt_dict: dict[str, Any] = {"type": "preset", "preset": "claude_code"}
+            if instructions:
+                system_prompt_dict["append"] = str(instructions)
+            options["system_prompt"] = system_prompt_dict
         schema = params.get("outputSchema")
         if schema:
             options["output_format"] = {"type": "json_schema", "schema": schema}
@@ -964,21 +972,29 @@ class ClaudeAgentClient:
             options["resume"] = (session.session_id or session.thread_id) if session.forked else session.thread_id
         else:
             options["session_id"] = session.thread_id
-        # Ephemeral requests (/btw side questions and highlight suggestions):
-        # keep session transcripts ephemeral (`no-session-persistence`) and only
-        # strip write tools when allowWrite is not set.
-        if session.thread_params.get("ephemeral"):
-            raw_tools = [str(t) for t in session.thread_params.get("tools") or []]
-            allow_write = bool(session.thread_params.get("allowWrite"))
+        # Explicit isolation controls (used by both ephemeral turns like /btw
+        # or suggestions and non-ephemeral Reading Room chats): enforce
+        # allowlists, setting sources, and strict MCP config whenever supplied.
+        is_ephemeral = bool(session.thread_params.get("ephemeral"))
+        explicit_tools = params.get("tools") if "tools" in params else session.thread_params.get("tools")
+        explicit_sources = params.get("settingSources") if "settingSources" in params else session.thread_params.get("settingSources")
+        explicit_mcp = params.get("mcpServers") if "mcpServers" in params else session.thread_params.get("mcpServers")
+        if is_ephemeral or explicit_tools is not None:
+            raw_tools = [str(t) for t in (explicit_tools or [])]
+            allow_write = bool(session.thread_params.get("allowWrite") if is_ephemeral else params.get("mayWrite", session.may_write))
             tools = raw_tools if allow_write else [t for t in raw_tools if t not in WRITE_TOOLS]
             options["tools"] = tools
             options["allowed_tools"] = list(tools)
-            options["max_turns"] = 12 if tools else 3
-            sources = session.thread_params.get("settingSources")
-            if isinstance(sources, list):
-                options["setting_sources"] = [str(x) for x in sources]
-            extra_args: dict[str, Any] = {"no-session-persistence": None, "strict-mcp-config": None}
-            options["mcp_servers"] = dict(session.thread_params.get("mcpServers") or {})
+            if is_ephemeral:
+                options["max_turns"] = 12 if tools else 3
+        if isinstance(explicit_sources, list):
+            options["setting_sources"] = [str(x) for x in explicit_sources]
+        if is_ephemeral or isinstance(explicit_mcp, dict):
+            extra_args = dict(options.get("extra_args") or {})
+            if is_ephemeral:
+                extra_args["no-session-persistence"] = None
+            extra_args["strict-mcp-config"] = None
+            options["mcp_servers"] = dict(explicit_mcp or {})
             options["extra_args"] = extra_args
         if self._options_factory is not None:
             return self._options_factory(hooks={"PreToolUse": [pre_tool_use]}, **options)
@@ -1374,6 +1390,10 @@ class ClaudeAgentClient:
         """
         tool = str(input_data.get("tool_name") or "")
         tool_input = input_data.get("tool_input") or {}
+        explicit_tools = session.thread_params.get("tools")
+        if isinstance(explicit_tools, list) and not session.thread_params.get("ephemeral"):
+            if tool not in explicit_tools:
+                return self._hook_decision("deny", "Tools are turned off for this Reading Room conversation.")
         if tool in WRITE_TOOLS:
             if not session.may_write:
                 return self._hook_decision("deny", "This is a reading pass; it does not change files.")
@@ -1385,6 +1405,11 @@ class ClaudeAgentClient:
         """Claude would ask here; the writer answers in the panel."""
         if tool in INTERNAL_TOOLS:
             return {"behavior": "allow"}
+        explicit_tools = session.thread_params.get("tools")
+        if isinstance(explicit_tools, list) and not session.thread_params.get("ephemeral"):
+            if tool in explicit_tools:
+                return {"behavior": "allow"}
+            return {"behavior": "deny", "message": "Tools are turned off for this Reading Room conversation."}
         # A one-off request has no panel to ask in: the tools it was given
         # are allowed, and nothing else.
         if session.thread_params.get("ephemeral"):

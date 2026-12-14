@@ -414,6 +414,49 @@ def _build_parser() -> argparse.ArgumentParser:
     update_p.add_argument("--option", action="append")
     update_p.add_argument("--client-id", default=None)
 
+    reading_room_p = sub.add_parser(
+        "reading-room", help="Build and inspect daily Reading Room literary issues.",
+        description="Build a Reading Room issue from literary feeds without starting the server.",
+    )
+    rr_sub = reading_room_p.add_subparsers(dest="reading_room_cmd", required=True)
+    rr_build = rr_sub.add_parser(
+        "build",
+        help="Build an issue and write JSON plus a plain-text summary.",
+        description=(
+            "Fetch literary RSS/Atom feeds (or reuse saved caches with --cached-feeds) "
+            "and build a daily Reading Room issue."
+        ),
+    )
+    rr_build.add_argument(
+        "--out", type=Path, default=None,
+        help="Folder to write <date>.json and <date>.txt (in addition to app-state cache).",
+    )
+    rr_build.add_argument(
+        "--state-dir", type=Path, default=None,
+        help="Optional override for Reading Room app-state directory (caches and issues).",
+    )
+    rr_agent_group = rr_build.add_mutually_exclusive_group()
+    rr_agent_group.add_argument(
+        "--agent", default="",
+        help="Curator agent to use (default for Phase 0: claude, the client with tools-off isolation).",
+    )
+    rr_agent_group.add_argument(
+        "--no-agent", action="store_true", default=False,
+        help="Run deterministic rules only without invoking an agent.",
+    )
+    rr_build.add_argument(
+        "--compare", action="store_true", default=False,
+        help="Build both curator (default: claude) and rule selections side by side.",
+    )
+    rr_build.add_argument(
+        "--cached-feeds", action="store_true", default=False,
+        help="Skip HTTP feed fetches and rebuild from saved feed caches (--no-agent makes zero network calls).",
+    )
+    rr_build.add_argument(
+        "--date", default="",
+        help="Override target issue date (YYYY-MM-DD, default: today).",
+    )
+
     # Top-level flags so ``proseview --root X`` (no subcommand) keeps
     # working as a synonym for ``proseview serve --root X``.
     _add_serve_args(parser)
@@ -799,8 +842,59 @@ def privacy_password(args: argparse.Namespace) -> int:
     return 0
 
 
+def reading_room_action(args: argparse.Namespace) -> int:
+    from datetime import date as date_cls
+
+    from .reading_room import build_issue, format_issue_summary, reading_room_dir
+
+    if args.reading_room_cmd != "build":
+        raise SystemExit(f"Unknown reading-room subcommand: {args.reading_room_cmd}")
+
+    target_date = None
+    if getattr(args, "date", ""):
+        try:
+            target_date = date_cls.fromisoformat(str(args.date).strip())
+        except ValueError as exc:
+            raise SystemExit(f"Invalid --date {args.date!r}; expected YYYY-MM-DD") from exc
+
+    no_agent = bool(getattr(args, "no_agent", False))
+    compare = bool(getattr(args, "compare", False))
+    if no_agent and compare:
+        raise SystemExit("--compare requires an agent and cannot be combined with --no-agent")
+
+    agent = str(getattr(args, "agent", "") or "").strip() or ("claude" if not no_agent else "")
+    issue = build_issue(
+        state_dir=getattr(args, "state_dir", None),
+        issue_date=target_date,
+        agent=agent,
+        no_agent=no_agent,
+        compare=compare,
+        cached_feeds=bool(getattr(args, "cached_feeds", False)),
+        progress=lambda msg: sys.stderr.write(f"[reading-room] {msg}\n") or sys.stderr.flush(),
+    )
+    summary_text = format_issue_summary(issue)
+    store_dir = reading_room_dir(getattr(args, "state_dir", None))
+    state_json = store_dir / "issues" / f"{issue['date']}.json"
+
+    out_dir = getattr(args, "out", None)
+    written: list[Path] = [state_json]
+    if out_dir is not None:
+        out_path = Path(out_dir).expanduser().resolve()
+        out_path.mkdir(parents=True, exist_ok=True)
+        suffix = "-compare" if compare else ""
+        json_out = out_path / f"{issue['date']}{suffix}.json"
+        txt_out = out_path / f"{issue['date']}{suffix}.txt"
+        json_out.write_text(json.dumps(issue, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        txt_out.write_text(summary_text, encoding="utf-8")
+        written = [json_out, txt_out]
+
+    sys.stdout.write(summary_text)
+    sys.stdout.write("\nWrote: " + ", ".join(str(p) for p in written) + "\n")
+    return 0
+
+
 _SUBCOMMANDS = ("serve", "open", "new", "init", "roster", "export", "snapshot",
-                "privacy-password", "propose", "proposal")
+                "privacy-password", "propose", "proposal", "reading-room")
 
 
 def _book_shorthand(argv: list[str]) -> list[str]:
@@ -875,6 +969,8 @@ def main(argv: list[str] | None = None) -> int:
         return create_proposal(args)
     if args.cmd == "proposal":
         return proposal_action(args)
+    if args.cmd == "reading-room":
+        return reading_room_action(args)
 
     # Default: serve.
     if args.interval <= 0:

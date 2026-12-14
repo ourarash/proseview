@@ -1,4 +1,4 @@
-"""From another writer's desk: picking, Wikipedia lookups and fact checks.
+"""Writer of the day: picking, Wikipedia lookups and fact checks.
 
 No test reaches the network: every fetch goes through a fake.
 """
@@ -116,7 +116,7 @@ def test_card_uses_agent_fact_only_when_it_checks_out(tmp_path: Path):
     assert [f["label"] for f in good["facts"]] == ["At the desk", "Off the page"]
     assert "The Bluest Eye" in good["facts"][0]["text"]
     assert good["why"] == "She wrote around a day job."
-    assert good["image"]["url"].startswith("/api/reentry/writer/image?file=")
+    assert good["image"]["url"].startswith("/api/reading-room/writer-image?file=")
 
     made_up = W.build_writer_card(
         tmp_path / "c", mood="comeback", days_away=8, fetch=_fake_fetch(),

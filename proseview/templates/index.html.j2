@@ -387,6 +387,9 @@
             <button data-tab="analysis" onclick="showTab('analysis')">Analysis</button>
             <button data-tab="timeline" onclick="showTab('timeline')">Timeline</button>
             <button data-tab="tasks" onclick="showTab('tasks')">Tasks</button>
+            {% if not static_snapshot %}
+            <button id="navReadingRoomTab" data-tab="reading-room" onclick="showTab('reading-room')"{% if not reading_room_enabled %} hidden{% endif %}>Reading Room</button>
+            {% endif %}
         </nav>
         <div class="toolbar-actions">
             <button id="sidebarOpenBtn" class="sidebar-open-btn" onclick="setSidebarOpen(true)" title="Show the files of your book" aria-label="Files"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path></svg><span>Files</span></button>
@@ -405,6 +408,9 @@
             </div>
             <button id="bookOpenBtn" class="theme-toggle book-open-btn" type="button" onclick="openBookView()" aria-label="Read the book" title="Read the whole manuscript from start to finish, as one continuous text"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"></path></svg><span class="theme-toggle-label">Read the book</span></button>
             <button id="exportOpenBtn" class="theme-toggle export-open-btn" type="button" onclick="openExportDialog()" aria-haspopup="dialog" aria-label="Export" title="Export the book as an e-book"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 19h14"></path></svg><span class="theme-toggle-label">Export</span></button>
+            {% if not static_snapshot %}
+            <button id="dashboardAgentBtn" class="theme-toggle dashboard-agent-btn" type="button" onclick="toggleDashboardDiscuss(this)" aria-label="Agent sidebar" title="Show or hide the agent panel"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M15 4v16"></path></svg><span class="theme-toggle-label">Agent</span></button>
+            {% endif %}
             <button type="button" id="settingsOpenBtn" class="theme-toggle settings-open-btn" onclick="openSettings()" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="Settings" title="Settings"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
         </div>
         </div>
@@ -637,6 +643,12 @@
         <div id="notesTabContent"></div>
         </section>
     </div>
+
+    {% if not static_snapshot %}
+    <div id="tab-reading-room" class="tab-panel"{% if not reading_room_enabled %} hidden{% endif %}>
+        <div id="readingRoomContent" class="reading-room-shell"></div>
+    </div>
+    {% endif %}
 
     <dialog id="ledgerDialog" class="ledger-dialog" aria-labelledby="ledgerTitle">
         <div class="ledger-head">
@@ -960,12 +972,39 @@
                     <div id="settingsLabelPaletteList" class="settings-label-palette-list"></div>
                 </div>
                 {% endif %}
+                {% if not static_snapshot %}
                 <div class="settings-row">
-                    <span class="settings-label">Writers on Overview<span class="info-tip" tabindex="0" role="img" aria-label="When you come back to your book, show a writer&rsquo;s portrait and one true story about their writing life on Overview. Proseview looks them up on Wikipedia, sending only the author&rsquo;s name. Saved in this browser, not in your book." data-tip="When you come back to your book, show a writer&rsquo;s portrait and one true story about their writing life on Overview. Proseview looks them up on Wikipedia, sending only the author&rsquo;s name. Saved in this browser, not in your book.">i</span></span>
-                    <span class="settings-field">
-                        <label class="export-switch"><input type="checkbox" id="settingsReentryWriter" role="switch" onchange="setReentryWriterEnabled(this.checked)"><span class="export-switch-track" aria-hidden="true"></span>From another writer&rsquo;s desk</label>
+                    <span class="settings-label">Reading Room<span class="info-tip" tabindex="0" role="img" aria-label="Show the Reading Room tab: a daily curated issue of literary news, essays, craft techniques, and a writer of the day. Nothing is fetched until you open the tab, and nothing from your book leaves your computer. Stored in app state across all books." data-tip="Show the Reading Room tab: a daily curated issue of literary news, essays, craft techniques, and a writer of the day. Nothing is fetched until you open the tab, and nothing from your book leaves your computer. Stored in app state across all books.">i</span></span>
+                    <span class="settings-field settings-reading-room-toggles">
+                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomEnabled" role="switch" checked onchange="setReadingRoomSetting('enabled', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>Show Reading Room tab</label>
+                        <div class="settings-rr-agents-wrap">
+                            <label for="settingsReadingRoomCurator" class="settings-rr-agents-label">Curator</label>
+                            <select id="settingsReadingRoomCurator" class="settings-select" onchange="setReadingRoomSetting('curator', this.value)">
+                                <option value="auto">Auto (Claude -> Codex -> Agy -> Rules)</option>
+                                <option value="claude">Claude</option>
+                                <option value="codex">Codex</option>
+                                <option value="agy">Agy</option>
+                                <option value="off">Off (Rules only)</option>
+                            </select>
+                            <p id="settingsReadingRoomCuratorStatus" class="settings-unit settings-rr-agents-status" aria-live="polite"></p>
+                        </div>
+                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomAi" role="switch" checked onchange="setReadingRoomSetting('ai_publishing', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>AI &amp; publishing items</label>
+                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomForums" role="switch" onchange="setReadingRoomSetting('forums_enabled', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>Writing forums strip (r/writing, r/PubTips)</label>
+                        <div class="settings-rr-agents-wrap">
+                            <label for="settingsReadingRoomAgents" class="settings-rr-agents-label">Literary agents I follow <span class="settings-unit">(Bluesky handles, max 20)</span></label>
+                            <div class="settings-rr-agents-row">
+                                <input type="text" id="settingsReadingRoomAgents" class="settings-input settings-rr-agents-input" placeholder="e.g. agent.bsky.social, other.bsky.social">
+                                <button type="button" id="settingsReadingRoomAgentsSave" class="reentry-text-btn" onclick="saveReadingRoomAgents()">Save</button>
+                            </div>
+                            <p id="settingsReadingRoomAgentsStatus" class="settings-unit settings-rr-agents-status" aria-live="polite"></p>
+                        </div>
+                        <div class="settings-rr-sources-wrap">
+                            <span class="settings-rr-agents-label">Feed sources</span>
+                            <div id="settingsReadingRoomSources" class="settings-rr-sources"></div>
+                        </div>
                     </span>
                 </div>
+                {% endif %}
             </div>
             <div id="settingsPanelSuggestions" role="tabpanel" aria-labelledby="settingsTabSuggestions" hidden>
                 <p class="settings-note">What Suggest on a highlight asks Codex, Claude, or Agy, what they can see and use, and the model they use. Model, tools and MCP servers are kept on this computer; files and prompts are saved in your book's <code>.proseview.yaml</code>.</p>

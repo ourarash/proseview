@@ -1,8 +1,7 @@
-"""Another writer's desk: a portrait and one true story about a writer's life.
+"""Writer of the day: a portrait and two true stories about a writer's life.
 
-Shown on the Overview's re-entry card when the writer turns it on. The agent's
-re-entry brief may suggest a writer; without one, Proseview picks from a
-starter list of classic and contemporary authors that suits the moment.
+Shown in the Reading Room. A caller may pass a suggested writer; without one,
+Proseview picks from a starter list of classic and contemporary authors.
 
 Nothing here is shown on trust:
 
@@ -13,9 +12,9 @@ Nothing here is shown on trust:
   numbers appear in the writer's Wikipedia article; one that does not check
   out is dropped, not guessed.
 
-Fetches happen only when the browser asks for a card, which it does only once
-the writer has turned the feature on. They send nothing but the author's name.
-Results are cached under ``.proseview/reentry/writers`` for 30 days.
+Fetches happen only while the Reading Room builds its issue, and send nothing
+but the author's name. Results are cached (the Reading Room passes its own
+cache folder) for 30 days.
 """
 
 from __future__ import annotations
@@ -289,13 +288,19 @@ def _first_sentences(text: str, limit: int = 2) -> str:
     return " ".join(parts[:limit]).strip()
 
 
-def fetch_writer_profile(repo_root: Path, title: str, *, fetch: Fetcher = _http_get) -> dict[str, Any] | None:
+def fetch_writer_profile(
+    repo_root: Path,
+    title: str,
+    *,
+    fetch: Fetcher = _http_get,
+    cache_dir: Path | None = None,
+) -> dict[str, Any] | None:
     """Wikipedia summary, article text and Commons portrait for *title*, cached.
 
     Returns ``None`` when the page is missing, is not about a writer, or the
     network is unavailable and nothing is cached.
     """
-    cache_dir = writers_cache_dir(repo_root)
+    cache_dir = cache_dir if cache_dir is not None else writers_cache_dir(repo_root)
     slug = _slug(title)
     meta_path = cache_dir / f"{slug}.json"
     try:
@@ -387,11 +392,12 @@ def fetch_writer_profile(repo_root: Path, title: str, *, fetch: Fetcher = _http_
     return profile
 
 
-def writer_image_path(repo_root: Path, file_name: str) -> Path | None:
+def writer_image_path(repo_root: Path, file_name: str, *, cache_dir: Path | None = None) -> Path | None:
     """The cached portrait called *file_name*, refusing anything outside the cache."""
     if not re.fullmatch(r"[a-z0-9-]+\.(?:jpg|png)", file_name or ""):
         return None
-    path = writers_cache_dir(repo_root) / file_name
+    base = cache_dir if cache_dir is not None else writers_cache_dir(repo_root)
+    path = base / file_name
     return path if path.is_file() else None
 
 
@@ -407,6 +413,8 @@ def build_writer_card(
     exclude: set[str] | frozenset[str] = frozenset(),
     seed: str | None = None,
     fetch: Fetcher = _http_get,
+    cache_dir: Path | None = None,
+    image_route: str = "/api/reading-room/writer-image",
 ) -> dict[str, Any] | None:
     """The card to show: the agent's suggestion when it checks out, else a starter-list pick."""
     candidates: list[tuple[str, str, tuple[str, str], str]] = []  # (title, name, (habit, life), why)
@@ -429,7 +437,7 @@ def build_writer_card(
         candidates.append((pick.title, pick.name, pick.facts, ""))
 
     for title, name, pair, why in candidates:
-        profile = fetch_writer_profile(repo_root, title, fetch=fetch)
+        profile = fetch_writer_profile(repo_root, title, fetch=fetch, cache_dir=cache_dir)
         if not profile:
             continue
         article = profile.get("article") or ""
@@ -455,7 +463,7 @@ def build_writer_card(
             "reason": reason_for(mood, days_away),
             "page_url": profile.get("page_url") or "",
             "image": {
-                "url": f"/api/reentry/writer/image?file={image['file']}",
+                "url": f"{image_route}?file={image['file']}",
                 "credit": image.get("credit") or "",
                 "license": image.get("license") or "",
                 "source_page": image.get("source_page") or "",

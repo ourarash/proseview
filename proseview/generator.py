@@ -733,7 +733,6 @@ def _render_recent_changes_card(
                 f'<section id="reentryCard" class="card recent-card reentry-card{" is-returning" if returning else ""}" '
                 f'data-hero-scene="{_html_esc(hero_rel)}" '
                 f'data-has-brief="{"true" if has_brief else "false"}" '
-                f'data-days-away="{away if away is not None else ""}" '
                 'aria-labelledby="recentTitle">'
                 '<div class="reentry-head">'
                 f'<div class="reentry-head-text">{greeting}'
@@ -756,7 +755,6 @@ def _render_recent_changes_card(
                 + "</div>"
                 + quick_html
                 + "</div>"
-                + '<div id="reentryWriter" class="reentry-writer" aria-live="polite" hidden></div>'
                 + "</section>"
                 + f'<aside id="reentryBriefBox" class="card reentry-brief-box reentry-brief-tray" aria-label="Re-entry brief" aria-live="polite"{brief_hidden}>'
                 + brief_inner
@@ -1524,12 +1522,15 @@ def render_html_report(
     # comes from; Settings shows and edits the same values.
     bands = lexical_bands(cfg, root)
 
+    from .reading_room import load_settings as load_reading_room_settings
+    rr_enabled = bool(not static_snapshot and load_reading_room_settings().get("enabled", True))
     story_model_payload = story_payload(scenes, cfg)
 
     context = {
         "app_css": _load_app_css(),
         "app_js": _load_app_js(),
         "scene_count": len(scenes),
+        "reading_room_enabled": rr_enabled,
         "progress_card": progress_card,
         "recent_changes_card": recent_card,
         "reentry_brief_tray": reentry_brief_tray,

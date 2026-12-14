@@ -3003,12 +3003,34 @@ class _Handler(BaseHTTPRequestHandler):
             status = get_beatmap_generation_status(Path(self.repo_root), rel)
             self._send_json({"ok": True, "status": status})
             return
-        if discuss_path == "/api/reentry/writer/image":
-            # Serves only portraits already cached by /api/reentry/writer; it
-            # never reaches the network itself.
+        if discuss_path == "/api/reading-room/image":
+            from .reading_room import cached_image_path, reading_room_dir
+            name = parse_qs(urlparse(self.path).query).get("file", [""])[0]
+            img_path = cached_image_path(reading_room_dir(), name)
+            if img_path is None:
+                self.send_response(404)
+                self.end_headers()
+                return
+            mime = {
+                ".jpg": "image/jpeg",
+                ".png": "image/png",
+                ".webp": "image/webp",
+            }.get(img_path.suffix.lower(), "application/octet-stream")
+            data = img_path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'")
+            self.send_header("Cache-Control", "private, max-age=86400")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if discuss_path == "/api/reading-room/writer-image":
+            from .reading_room import reading_room_dir
             from .writers import writer_image_path
             name = parse_qs(urlparse(self.path).query).get("file", [""])[0]
-            img_path = writer_image_path(Path(self.repo_root), name)
+            img_path = writer_image_path(Path(self.repo_root), name, cache_dir=reading_room_dir() / "writers")
             if img_path is None:
                 self.send_response(404)
                 self.end_headers()
@@ -3022,6 +3044,71 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "private, max-age=86400")
             self.end_headers()
             self.wfile.write(data)
+            return
+        if discuss_path == "/api/reading-room/issue":
+            try:
+                from .reading_room import get_issue_state
+                from .reentry import _clean_scene_path, select_hero_scene
+                query = parse_qs(urlparse(self.path).query)
+                req_date = query.get("date", [""])[0]
+                root = Path(self.repo_root)
+                cfg = Config.load(root)
+                privacy_locked = bool(getattr(self, "privacy", None) and self.privacy.state().get("locked"))
+                dm = getattr(self, "discuss_manager", None)
+                agents = dm.agents() if dm is not None else []
+                available = [a["id"] for a in agents if a.get("available")] if dm is not None else None
+                hero_path = ""
+                try:
+                    scenes = sort_scenes(
+                        filter_scenes(collect_scene_stats(root, cfg.manuscript_subdir, lexical=False), "all", cfg),
+                        "path",
+                        False,
+                    )
+                    if scenes:
+                        hero, _ = select_hero_scene(scenes, [], root, cfg, display_scenes=scenes)
+                        if hero is not None:
+                            hero_path = _clean_scene_path(hero.path, cfg)
+                except Exception:
+                    hero_path = ""
+                payload = get_issue_state(
+                    date_str=req_date,
+                    locked=privacy_locked,
+                    static=False,
+                    available_agents=available,
+                )
+                payload["hero_scene"] = hero_path
+                payload["can_discuss"] = bool(available and hero_path and not privacy_locked)
+                payload["tools_off_discuss"] = bool(any(a.get("available") and a.get("tools_off") for a in agents) and not privacy_locked)
+                self._send_json(payload)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+        if discuss_path == "/api/reading-room/settings":
+            try:
+                from .reading_room import settings_payload
+                dm = getattr(self, "discuss_manager", None)
+                available = [a["id"] for a in dm.agents() if a.get("available")] if dm is not None else None
+                self._send_json({"ok": True, **settings_payload(available_agents=available)})
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+        if discuss_path == "/api/reading-room/saved":
+            try:
+                from .reading_room import load_saved_items
+                items = load_saved_items()
+                self._send_json({"ok": True, "items": items, "saved_ids": [str(r["id"]) for r in items]})
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+        if discuss_path == "/api/reading-room/article":
+            try:
+                from .reading_room import fetch_reading_room_article
+                item_id = parse_qs(urlparse(self.path).query).get("id", [""])[0]
+                privacy_locked = bool(getattr(self, "privacy", None) and self.privacy.state().get("locked"))
+                status_code, payload = fetch_reading_room_article(item_id, locked=privacy_locked, cache_only=True)
+                self._send_json(payload, status_code)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
             return
         if self.path.startswith("/api/reentry?"):
             try:
@@ -3425,46 +3512,51 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 500)
             return
-        if path == "/api/reentry/writer":
-            # "From another writer's desk": the browser asks only once the
-            # writer has turned it on. The lookup sends Wikipedia an author's
-            # name and nothing from the book.
+        if path == "/api/reading-room/refresh":
             try:
+                from .reading_room import request_refresh
+                privacy_locked = bool(getattr(self, "privacy", None) and self.privacy.state().get("locked"))
+                dm = getattr(self, "discuss_manager", None)
+                available = [a["id"] for a in dm.agents() if a.get("available")] if dm is not None else None
+                status_code, payload = request_refresh(locked=privacy_locked, static=False, available_agents=available)
+                self._send_json(payload, status_code)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+        if path == "/api/reading-room/settings":
+            try:
+                from .reading_room import save_settings, settings_payload
                 body = self._read_json_limited()
-                rel = str(body.get("path") or "").strip()
-                if not rel:
-                    self._send_json({"ok": False, "error": "missing path"}, 400)
-                    return
-                try:
-                    days_away = max(0, min(int(body.get("days_away")), 3650))
-                except (TypeError, ValueError):
-                    days_away = None
-                exclude = {
-                    str(t).replace(" ", "_")[:120]
-                    for t in (body.get("exclude") or [])[:40]
-                    if isinstance(t, str)
-                }
-                root = Path(self.repo_root)
-                cfg = Config.load(root)
-                scenes = sort_scenes(
-                    filter_scenes(collect_scene_stats(root, cfg.manuscript_subdir, lexical=False), "all", cfg),
-                    "path",
-                    False,
-                )
-                from .reentry import _clean_scene_path, get_cached_reentry_state
-                from .writers import build_writer_card, mood_for
-                hero = next((s for s in scenes if _clean_scene_path(s.path, cfg) == rel), None)
-                state = get_cached_reentry_state(root, rel, scenes, cfg) if hero is not None else {}
-                brief = state.get("brief") if isinstance(state.get("brief"), dict) else {}
-                mood = mood_for(days_away, hero.status if hero else "", hero.words if hero else 0)
-                card = build_writer_card(
-                    root,
-                    mood=mood,
-                    days_away=days_away,
-                    suggestion=brief.get("kindred_writer"),
-                    exclude=exclude,
-                )
-                self._send_json({"ok": card is not None, "card": card})
+                save_settings(body if isinstance(body, dict) else {})
+                dm = getattr(self, "discuss_manager", None)
+                available = [a["id"] for a in dm.agents() if a.get("available")] if dm is not None else None
+                self._send_json({"ok": True, **settings_payload(available_agents=available)})
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+        if path == "/api/reading-room/article":
+            try:
+                from .reading_room import fetch_reading_room_article
+                body = self._read_json_limited()
+                item_id = str((body or {}).get("id") or "").strip() if isinstance(body, dict) else ""
+                privacy_locked = bool(getattr(self, "privacy", None) and self.privacy.state().get("locked"))
+                status_code, payload = fetch_reading_room_article(item_id, locked=privacy_locked, cache_only=False)
+                self._send_json(payload, status_code)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+        if path == "/api/reading-room/saved":
+            try:
+                from .reading_room import toggle_saved_item
+                body = self._read_json_limited()
+                item_id = str((body or {}).get("id") or "").strip() if isinstance(body, dict) else ""
+                want = body.get("saved") if isinstance(body, dict) and "saved" in body else None
+                res = toggle_saved_item(item_id, save=want)
+                self._send_json(res)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 500)
             return

@@ -825,12 +825,16 @@
             <div class="settings-tabs" role="tablist" aria-label="Settings sections">
                 <button type="button" role="tab" id="settingsTabGeneral" class="settings-tab" aria-selected="true" aria-controls="settingsPanelGeneral" onclick="selectSettingsTab('general')">General</button>
                 <button type="button" role="tab" id="settingsTabAppearance" class="settings-tab" aria-selected="false" aria-controls="settingsPanelAppearance" tabindex="-1" onclick="selectSettingsTab('appearance')">Appearance</button>
+                {% if not static_snapshot %}
+                <button type="button" role="tab" id="settingsTabReadingroom" class="settings-tab" aria-selected="false" aria-controls="settingsPanelReadingroom" tabindex="-1" onclick="selectSettingsTab('readingroom')">Reading Room</button>
+                {% endif %}
                 <button type="button" role="tab" id="settingsTabSuggestions" class="settings-tab" aria-selected="false" aria-controls="settingsPanelSuggestions" tabindex="-1" onclick="selectSettingsTab('suggestions')">Suggestions</button>
                 <button type="button" role="tab" id="settingsTabGroup" class="settings-tab" aria-selected="false" aria-controls="settingsPanelGroup" tabindex="-1" onclick="selectSettingsTab('group')">Group</button>
                 <button type="button" role="tab" id="settingsTabBeatmap" class="settings-tab" aria-selected="false" aria-controls="settingsPanelBeatmap" tabindex="-1" onclick="selectSettingsTab('beatmap')">Beat Map</button>
                 <button type="button" role="tab" id="settingsTabSceneimage" class="settings-tab" aria-selected="false" aria-controls="settingsPanelSceneimage" tabindex="-1" onclick="selectSettingsTab('sceneimage')">Scene Image</button>
                 <button type="button" role="tab" id="settingsTabDiscuss" class="settings-tab" aria-selected="false" aria-controls="settingsPanelDiscuss" tabindex="-1" onclick="selectSettingsTab('discuss')">Discuss</button>
             </div>
+            <div class="settings-body">
             <div id="settingsPanelGeneral" role="tabpanel" aria-labelledby="settingsTabGeneral">
             {% if not config_exists %}
             <p id="settingsEmptyBanner" class="settings-note">Proseview is using its default settings. Saving creates a <code>.proseview.yaml</code> file in your book's folder.</p>
@@ -972,13 +976,20 @@
                     <div id="settingsLabelPaletteList" class="settings-label-palette-list"></div>
                 </div>
                 {% endif %}
-                {% if not static_snapshot %}
+            </div>
+            {% if not static_snapshot %}
+            <div id="settingsPanelReadingroom" role="tabpanel" aria-labelledby="settingsTabReadingroom" hidden>
+                <p class="settings-note">A daily curated reading room of literary essays, craft techniques, and writers. Nothing is fetched until you open the tab, nothing from your book leaves your computer, and preferences are stored in app state across all books.</p>
                 <div class="settings-row">
-                    <span class="settings-label">Reading Room<span class="info-tip" tabindex="0" role="img" aria-label="Show the Reading Room tab: a daily curated issue of literary news, essays, craft techniques, and a writer of the day. Nothing is fetched until you open the tab, and nothing from your book leaves your computer. Stored in app state across all books." data-tip="Show the Reading Room tab: a daily curated issue of literary news, essays, craft techniques, and a writer of the day. Nothing is fetched until you open the tab, and nothing from your book leaves your computer. Stored in app state across all books.">i</span></span>
-                    <span class="settings-field settings-reading-room-toggles">
+                    <span class="settings-label">Tab visibility</span>
+                    <span class="settings-field">
                         <label class="export-switch"><input type="checkbox" id="settingsReadingRoomEnabled" role="switch" checked onchange="setReadingRoomSetting('enabled', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>Show Reading Room tab</label>
-                        <div class="settings-rr-agents-wrap">
-                            <label for="settingsReadingRoomCurator" class="settings-rr-agents-label">Curator</label>
+                    </span>
+                </div>
+                <div class="settings-row">
+                    <label for="settingsReadingRoomCurator" class="settings-label">Curator</label>
+                    <span class="settings-field settings-reading-room-toggles">
+                        <div class="settings-rr-agents-row">
                             <select id="settingsReadingRoomCurator" class="settings-select" onchange="setReadingRoomSetting('curator', this.value)">
                                 <option value="auto">Auto (Claude -> Codex -> Agy -> Rules)</option>
                                 <option value="claude">Claude</option>
@@ -986,26 +997,38 @@
                                 <option value="agy">Agy</option>
                                 <option value="off">Off (Rules only)</option>
                             </select>
-                            <p id="settingsReadingRoomCuratorStatus" class="settings-unit settings-rr-agents-status" aria-live="polite"></p>
+                            <input type="text" id="settingsReadingRoomCuratorModel" class="settings-input settings-rr-model-input" placeholder="Optional model (e.g. claude-sonnet-4-5)" aria-label="Optional curator model">
+                            <button type="button" id="settingsReadingRoomCuratorModelSave" class="reentry-text-btn" onclick="saveReadingRoomCuratorModel()">Save</button>
                         </div>
-                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomAi" role="switch" checked onchange="setReadingRoomSetting('ai_publishing', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>AI &amp; publishing items</label>
-                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomForums" role="switch" onchange="setReadingRoomSetting('forums_enabled', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>Writing forums strip (r/writing, r/PubTips)</label>
-                        <div class="settings-rr-agents-wrap">
-                            <label for="settingsReadingRoomAgents" class="settings-rr-agents-label">Literary agents I follow <span class="settings-unit">(Bluesky handles, max 20)</span></label>
-                            <div class="settings-rr-agents-row">
-                                <input type="text" id="settingsReadingRoomAgents" class="settings-input settings-rr-agents-input" placeholder="e.g. agent.bsky.social, other.bsky.social">
-                                <button type="button" id="settingsReadingRoomAgentsSave" class="reentry-text-btn" onclick="saveReadingRoomAgents()">Save</button>
-                            </div>
-                            <p id="settingsReadingRoomAgentsStatus" class="settings-unit settings-rr-agents-status" aria-live="polite"></p>
-                        </div>
-                        <div class="settings-rr-sources-wrap">
-                            <span class="settings-rr-agents-label">Feed sources</span>
-                            <div id="settingsReadingRoomSources" class="settings-rr-sources"></div>
-                        </div>
+                        <p id="settingsReadingRoomCuratorStatus" class="settings-unit settings-rr-agents-status" aria-live="polite"></p>
                     </span>
                 </div>
-                {% endif %}
+                <div class="settings-row">
+                    <span class="settings-label">Sections</span>
+                    <span class="settings-field settings-reading-room-toggles">
+                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomAi" role="switch" checked onchange="setReadingRoomSetting('ai_publishing', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>AI &amp; publishing items</label>
+                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomForums" role="switch" onchange="setReadingRoomSetting('forums_enabled', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>Writing forums strip (r/writing, r/PubTips)</label>
+                    </span>
+                </div>
+                <div class="settings-row">
+                    <label for="settingsReadingRoomAgents" class="settings-label">Literary agents<span class="settings-hint">Bluesky handles (max 20) shown in the Reading Room sidebar.</span></label>
+                    <span class="settings-field settings-reading-room-toggles">
+                        <div class="settings-rr-agents-row">
+                            <input type="text" id="settingsReadingRoomAgents" class="settings-input settings-rr-agents-input" placeholder="e.g. agent.bsky.social, other.bsky.social">
+                            <button type="button" id="settingsReadingRoomAgentsSave" class="reentry-text-btn" onclick="saveReadingRoomAgents()">Save</button>
+                        </div>
+                        <div id="settingsReadingRoomAgentsChips" class="settings-rr-chips" aria-label="Followed agent handles"></div>
+                        <p id="settingsReadingRoomAgentsStatus" class="settings-unit settings-rr-agents-status" aria-live="polite"></p>
+                    </span>
+                </div>
+                <div class="settings-row">
+                    <span class="settings-label">Feed sources</span>
+                    <span class="settings-field settings-reading-room-toggles">
+                        <div id="settingsReadingRoomSources" class="settings-rr-sources"></div>
+                    </span>
+                </div>
             </div>
+            {% endif %}
             <div id="settingsPanelSuggestions" role="tabpanel" aria-labelledby="settingsTabSuggestions" hidden>
                 <p class="settings-note">What Suggest on a highlight asks Codex, Claude, or Agy, what they can see and use, and the model they use. Model, tools and MCP servers are kept on this computer; files and prompts are saved in your book's <code>.proseview.yaml</code>.</p>
                 <div id="suggestionSettingsBody" class="suggestion-settings-body"><p class="settings-unit">Loading…</p></div>
@@ -1025,6 +1048,7 @@
             <div id="settingsPanelDiscuss" role="tabpanel" aria-labelledby="settingsTabDiscuss" hidden>
                 <p class="settings-note">What Codex, Claude, or Agy receives in Discuss and Craft reviews: metadata toggles, developer instructions, and built-in skill prompts saved in your book's <code>.proseview.yaml</code>.</p>
                 <div id="discussSettingsBody" class="suggestion-settings-body"><p class="settings-unit">Loading…</p></div>
+            </div>
             </div>
         </section>
     </dialog>

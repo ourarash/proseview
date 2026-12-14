@@ -247,6 +247,9 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     assert page.locator(".rr-ai-badge").text_content() == "AI & publishing"
     assert "Literary Hub" in page.locator(".rr-also-in").inner_text()
     assert page.locator(".rr-writer-quote-card .rr-quote-text").inner_text().startswith("“Positive obsession")
+    assert "curated by" in page.locator(".rr-masthead-status").inner_text().lower()
+    # Expand compact "Why it works & examples from famous books" disclosure before asserting inner quotes.
+    page.locator(".rr-craft-more-summary").click()
     assert page.locator(".rr-craft-card .rr-quote-block").count() >= 2
     assert "Octavia E. Butler" in page.locator(".rr-writer-quote-card").inner_text()
     assert "1847" in page.locator(".rr-otd-card").inner_text()
@@ -269,6 +272,22 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     link = page.locator(".rr-craft-card .rr-famous-link").first
     assert "Read complete passage" in link.inner_text()
     assert "standardebooks.org/" in (link.get_attribute("href") or "")
+    # Magazine layout places side column beside main column, and buttons remain compact (< 25).
+    assert page.locator(".rr-magazine-layout .rr-main-col").count() == 1
+    assert page.locator(".rr-magazine-layout .rr-side-col").count() == 1
+    assert page.locator("#readingRoomContent .rr-action-btn").count() <= 10
+    assert page.locator("#readingRoomContent button:visible").count() <= 25
+
+    # Check 1024px toolbar layout has zero overlap between #navReadingRoomTab and #sidebarOpenBtn.
+    page.set_viewport_size({"width": 1024, "height": 768})
+    overlap = page.evaluate("""() => {
+        const rr = document.getElementById('navReadingRoomTab')?.getBoundingClientRect();
+        const fl = document.getElementById('sidebarOpenBtn')?.getBoundingClientRect();
+        if (!rr || !fl) return true;
+        return !(rr.right <= fl.left || rr.left >= fl.right || rr.bottom <= fl.top || rr.top >= fl.bottom);
+    }""")
+    assert overlap is False
+    page.set_viewport_size({"width": 1280, "height": 860})
 
     # Past issues strip switches to yesterday's issue without starting a build, and Today switches back.
     assert page.locator(".rr-past-pill").count() >= 2
@@ -320,16 +339,30 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     page.wait_for_timeout(50)
     assert not page.locator("#rrWhyNotDialog").evaluate("el => el.open")
 
-    # Settings modal allows configuring Literary agents (rejecting IPs with 400 error, saving valid handles)
+    # Settings modal uses dedicated Reading Room tab, stays bounded within 85vh, and scrolls internally.
+    page.set_viewport_size({"width": 1024, "height": 768})
     page.locator("#settingsOpenBtn").click()
     page.wait_for_selector("#settingsDialog[open]")
-    page.locator("#settingsTabAppearance").click()
+    dlg_metrics = page.evaluate("""() => {
+        const dlg = document.getElementById('settingsDialog');
+        const body = dlg.querySelector('.settings-body');
+        return {
+            h: dlg.getBoundingClientRect().height,
+            vh: window.innerHeight,
+            overscroll: getComputedStyle(body).overscrollBehaviorY,
+        };
+    }""")
+    assert dlg_metrics["h"] <= dlg_metrics["vh"] * 0.86
+    assert dlg_metrics["overscroll"] == "contain"
+    page.locator("#settingsTabReadingroom").click()
     page.locator("#settingsReadingRoomAgents").fill("127.0.0.1")
     page.locator("#settingsReadingRoomAgentsSave").click()
     page.wait_for_function("() => (document.querySelector('#settingsReadingRoomAgentsStatus')?.textContent || '').includes('IP addresses')")
     page.locator("#settingsReadingRoomAgents").fill("@freshagent.bsky.social, second.example.com")
     page.locator("#settingsReadingRoomAgentsSave").click()
     page.wait_for_function("() => (document.querySelector('#settingsReadingRoomAgentsStatus')?.textContent || '').includes('Saved (2 handles)')")
+    assert page.locator("#settingsReadingRoomAgentsChips .settings-rr-chip").count() == 2
+    assert page.locator(".settings-rr-source-group").count() >= 3
     assert page.locator("#settingsReadingRoomSources input[type='checkbox']").count() >= 10
     assert page.locator("#settingsReadingRoomForums").count() == 1
     assert page.locator("#settingsReadingRoomCurator").count() == 1
@@ -338,6 +371,7 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     page.wait_for_function("() => (document.querySelector('#settingsReadingRoomCuratorStatus')?.textContent || '').includes('rules only')")
     page.locator("#settingsReadingRoomCurator").select_option("auto")
     page.locator("#settingsDialog [aria-label='Close settings']").click()
+    page.set_viewport_size({"width": 1280, "height": 860})
     page.wait_for_timeout(50)
 
     # Phase 4: Subscriber pick has NO "Read here" button; open-access lead opens In-app Reader modal.

@@ -264,8 +264,8 @@
             });
         }
 
-        // Settings has seven tabs: General, Appearance, Suggestions, Group, Beat Map, Scene Image, and Discuss.
-        var SETTINGS_TABS = ['general', 'appearance', 'suggestions', 'group', 'beatmap', 'sceneimage', 'discuss'];
+        // Settings has eight tabs: General, Appearance, Reading Room, Suggestions, Group, Beat Map, Scene Image, and Discuss.
+        var SETTINGS_TABS = ['general', 'appearance', 'readingroom', 'suggestions', 'group', 'beatmap', 'sceneimage', 'discuss'];
 
         function selectSettingsTab(name) {
             SETTINGS_TABS.forEach(function(tab) {
@@ -280,11 +280,21 @@
                 if (panel) panel.hidden = !on;
             });
             if (name === 'appearance' && typeof renderSettingsLabelColors === 'function') renderSettingsLabelColors();
+            if (name === 'readingroom' && typeof syncReadingRoomSettings === 'function') syncReadingRoomSettings();
             if (name === 'suggestions' && !_sg) loadSuggestionSettings();
             if (name === 'group' && !_rm) loadGroupSettings();
             if (name === 'beatmap' && typeof loadBeatMapSettings === 'function' && !_bmSettings) loadBeatMapSettings();
             if (name === 'sceneimage' && typeof loadSceneImageSettings === 'function' && !_siSettings) loadSceneImageSettings();
             if (name === 'discuss' && !_ds) loadDiscussSettings();
+        }
+
+        function openReadingRoomSettings() {
+            var dlg = document.getElementById('settingsDialog');
+            if (dlg && dlg.parentElement !== document.body) document.body.appendChild(dlg);
+            if (typeof openSettings === 'function') openSettings();
+            selectSettingsTab('readingroom');
+            var tab = document.getElementById('settingsTabReadingroom');
+            if (tab) tab.focus({preventScroll: true});
         }
 
         // Opens Settings directly on the Appearance tab (color theme, label colors, and labels).

@@ -5683,10 +5683,9 @@
             opacity: 0.55;
         }
 
-        /* A scene tab over the dashboard: still in its place, nothing to open. */
+        /* A scene tab has nothing to show when no scene is open, so hide it cleanly. */
         .utility-tab:disabled {
-            opacity: 0.4;
-            cursor: default;
+            display: none;
         }
 
         .discuss-empty-state {

@@ -975,6 +975,7 @@
                     const el = document.getElementById(id);
                     if (!el) return;
                     el.disabled = !enabled;
+                    el.hidden = !enabled;
                     if (enabled) el.removeAttribute('aria-disabled');
                     else el.setAttribute('aria-disabled', 'true');
                 });

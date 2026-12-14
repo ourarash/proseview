@@ -7723,17 +7723,18 @@ def test_leaving_a_scene_keeps_the_dock_open(page: Page, shared_server: Prosevie
     page.click("#sceneModal .scene-back-btn")
     page.wait_for_selector("#sceneModal", state="hidden")
 
-    # Nothing moves: same panel, same size, same tab, same strip.
+    # Nothing moves: same panel, same size, same tab; disabled scene tabs stay hidden.
     assert page.locator("#discussPanel").is_visible()
     assert page.locator("#discussPanel").bounding_box() == panel_box
-    assert page.locator(".utility-tabs").bounding_box() == tabs_box
     assert page.get_attribute("#utilityTabAnalysis", "aria-selected") == "true"
-    # The scene tabs grey out; the agent tabs still work.
+    # Disabled scene tabs are hidden; the agent tabs stay visible and enabled.
     for tab in ("#utilityTabAnalysis", "#utilityTabHistory", "#utilityTabGroup", "#utilityTabBeats"):
         assert page.locator(tab).is_disabled(), tab
+        assert page.locator(tab).is_hidden(), tab
         assert page.get_attribute(tab, "aria-disabled") == "true", tab
     for tab in ("#utilityTabCodex", "#utilityTabClaude", "#utilityTabAgy"):
         assert page.locator(tab).is_enabled(), tab
+        assert page.locator(tab).is_visible(), tab
     # The old scene's numbers are not left behind.
     assert page.locator("#sceneAnalysisPane").is_hidden()
     assert page.locator("#scenePanelAway").inner_text() == "Open a scene to see its analysis."

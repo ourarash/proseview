@@ -248,6 +248,8 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     assert "Literary Hub" in page.locator(".rr-also-in").inner_text()
     assert page.locator(".rr-writer-quote-card .rr-quote-text").inner_text().startswith("“Positive obsession")
     assert "curated by" in page.locator(".rr-masthead-status").inner_text().lower()
+    assert page.locator(".rr-unread-dot").count() == 0
+    assert "Refresh in " in page.locator(".rr-refresh-btn").inner_text()
     # Expand compact "Why it works & examples from famous books" disclosure before asserting inner quotes.
     page.locator(".rr-craft-more-summary").click()
     assert page.locator(".rr-craft-card .rr-quote-block").count() >= 2
@@ -278,15 +280,19 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     assert page.locator("#readingRoomContent .rr-action-btn").count() <= 10
     assert page.locator("#readingRoomContent button:visible").count() <= 25
 
-    # Check 1024px toolbar layout has zero overlap between #navReadingRoomTab and #sidebarOpenBtn.
+    # Check 1024px toolbar layout has zero overlap and lead card stacks image above text.
     page.set_viewport_size({"width": 1024, "height": 768})
-    overlap = page.evaluate("""() => {
+    layout_1024 = page.evaluate("""() => {
         const rr = document.getElementById('navReadingRoomTab')?.getBoundingClientRect();
         const fl = document.getElementById('sidebarOpenBtn')?.getBoundingClientRect();
-        if (!rr || !fl) return true;
-        return !(rr.right <= fl.left || rr.left >= fl.right || rr.bottom <= fl.top || rr.top >= fl.bottom);
+        const img = document.querySelector('.rr-lead-card .rr-media')?.getBoundingClientRect();
+        const body = document.querySelector('.rr-lead-card .rr-card-body')?.getBoundingClientRect();
+        const overlap = (!rr || !fl) ? true : !(rr.right <= fl.left || rr.left >= fl.right || rr.bottom <= fl.top || rr.top >= fl.bottom);
+        const stacked = !!img && !!body && img.bottom <= body.top + 2;
+        return { overlap, stacked };
     }""")
-    assert overlap is False
+    assert layout_1024["overlap"] is False
+    assert layout_1024["stacked"] is True
     page.set_viewport_size({"width": 1280, "height": 860})
 
     # Past issues strip switches to yesterday's issue without starting a build, and Today switches back.
@@ -365,6 +371,15 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     assert page.locator("#settingsReadingRoomAgentsChips .settings-rr-chip").count() == 2
     assert page.locator(".settings-rr-source-group").count() >= 3
     assert page.locator("#settingsReadingRoomSources input[type='checkbox']").count() >= 10
+    sources_scroll = page.evaluate("""() => {
+        const el = document.getElementById('settingsReadingRoomSources');
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        return { overflowY: cs.overflowY, scrollH: el.scrollHeight, clientH: el.clientHeight };
+    }""")
+    assert sources_scroll is not None
+    assert sources_scroll["overflowY"] not in ("auto", "scroll")
+    assert sources_scroll["scrollH"] <= sources_scroll["clientH"] + 2
     assert page.locator("#settingsReadingRoomForums").count() == 1
     assert page.locator("#settingsReadingRoomCurator").count() == 1
     assert page.locator("#settingsReadingRoomCurator").input_value() == "auto"
@@ -376,10 +391,33 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     page.locator("#settingsReadingRoomCuratorModelSave").click()
     page.wait_for_function("() => (document.querySelector('#settingsReadingRoomCuratorStatus')?.textContent || '').includes('claude-sonnet-4-5')")
     page.locator("label:has(#settingsReadingRoomForums)").click()
+    # Removing chips via × updates saved handles cleanly.
+    page.locator("#settingsReadingRoomAgentsChips .settings-rr-chip-rm").first.click()
+    page.wait_for_function("() => (document.querySelector('#settingsReadingRoomAgentsStatus')?.textContent || '').includes('Saved (1 handles)')")
+    page.locator("#settingsReadingRoomAgentsChips .settings-rr-chip-rm").first.click()
+    page.wait_for_function("() => (document.querySelector('#settingsReadingRoomAgentsStatus')?.textContent || '').includes('Saved (0 handles)')")
     page.locator("#settingsDialog [aria-label='Close settings']").click()
     page.set_viewport_size({"width": 1280, "height": 860})
     page.wait_for_selector(".rr-forums-card")
     assert "r/writing" in page.locator(".rr-forums-card").inner_text()
+    # When handles & posts are both empty but a deal is present, the Bluesky hint still appears.
+    def _no_posts_with_deal(route):
+        resp = route.fetch()
+        payload = json.loads(resp.text())
+        if isinstance(payload.get("issue"), dict):
+            payload["issue"]["literary_agents"] = {
+                "handles": [],
+                "posts": [],
+                "deal": {"title": "Indie Deal", "source": "Publishers Weekly", "url": "https://example.com/deal"},
+            }
+        route.fulfill(response=resp, body=json.dumps(payload), headers={**resp.headers, "content-type": "application/json"})
+    page.route("**/api/reading-room/issue*", _no_posts_with_deal)
+    page.locator(".rr-past-pill").first.click()
+    page.wait_for_function("() => (document.querySelector('.rr-agents-card')?.innerText || '').includes('Indie Deal')")
+    agents_empty_text = page.locator(".rr-agents-card").inner_text()
+    assert "Follow literary agents on Bluesky" in agents_empty_text
+    assert "Indie Deal" in agents_empty_text
+    page.unroute("**/api/reading-room/issue*", _no_posts_with_deal)
     page.wait_for_timeout(50)
 
     # Phase 4: Subscriber pick has NO "Read here" button; open-access lead opens In-app Reader modal.

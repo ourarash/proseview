@@ -24090,6 +24090,14 @@
             height: 20px;
             width: 60%;
         }
+        @media (max-width: 1120px) {
+            .rr-lead-card {
+                grid-template-columns: 1fr;
+            }
+            .rr-media.is-lead {
+                max-height: 240px;
+            }
+        }
         @media (max-width: 960px) {
             .rr-magazine-layout {
                 grid-template-columns: 1fr;
@@ -24099,14 +24107,10 @@
             }
         }
         @media (max-width: 720px) {
-            .rr-lead-card,
             .rr-picks-grid,
             .rr-compare-grid,
             .rr-companion-grid {
                 grid-template-columns: 1fr;
-            }
-            .rr-media.is-lead {
-                max-height: 210px;
             }
         }
 

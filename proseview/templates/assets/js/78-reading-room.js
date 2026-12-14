@@ -248,9 +248,6 @@
         if (card.kind) row.appendChild(_rrEl('span', 'rr-badge rr-kind-badge', card.kind));
         if (card.subscriber) row.appendChild(_rrEl('span', 'rr-badge rr-sub-badge', 'Subscriber'));
         if (card.ai_publishing) row.appendChild(_rrEl('span', 'rr-badge rr-ai-badge', 'AI & publishing'));
-        if (!compact && card.id && !_rrReadIds[String(card.id)]) {
-            row.appendChild(_rrEl('span', 'rr-unread-dot', ''));
-        }
         return row;
     }
 
@@ -1371,7 +1368,9 @@
             sec.appendChild(dealBox);
         }
 
-        if (posts.length) {
+        if (!posts.length && !handles.length) {
+            sec.appendChild(_rrEl('p', 'rr-empty-note', 'Follow literary agents on Bluesky in Settings › Reading Room to see their recent posts here.'));
+        } else if (posts.length) {
             var list = _rrEl('ul', 'rr-agents-list');
             posts.forEach(function(post) {
                 if (!post || !post.text) return;
@@ -1396,8 +1395,6 @@
                 list.appendChild(li);
             });
             sec.appendChild(list);
-        } else if (!handles.length && !deal) {
-            sec.appendChild(_rrEl('p', 'rr-empty-note', 'Follow literary agents on Bluesky in Settings › Reading Room to see their recent posts here.'));
         } else if (!deal && handles.length) {
             sec.appendChild(_rrEl('p', 'rr-empty-note', 'No new Bluesky posts from your followed agents in the last 3 days.'));
         }
@@ -1575,7 +1572,7 @@
                 : (cdMin ? ('Refreshed recently — next refresh in ' + cdMin + ' min') : 'Refresh Reading Room');
             refreshBtn.disabled = !!data.building;
             if (cdMin && !data.building) {
-                refreshBtn.appendChild(_rrEl('span', 'rr-refresh-cd', cdMin + 'm'));
+                refreshBtn.appendChild(_rrEl('span', 'rr-refresh-cd', 'Refresh in ' + cdMin + ' min'));
             }
             refreshBtn.addEventListener('click', function() { _rrRequestRefresh(refreshBtn); });
             right.appendChild(refreshBtn);

@@ -2658,11 +2658,24 @@ _WIKIQUOTE_AUTHOR_SOURCE_RE = re.compile(
 )
 
 
+_WIKIQUOTE_WORK_QUOTED_RE = re.compile(r'^(?:["“\']{1,2}.+["”\']{1,2}|.*["“][^"”]{3,}["”])')
+_WIKIQUOTE_NARRATOR_PRONOUN_RE = re.compile(
+    r"\b(?:I(?:['’](?:m|d|ve|ll))?|[Mm]e|[Mm]y|[Mm]ine|"
+    r"[Hh]e(?:['’]s)?|[Hh]is|[Hh]im|[Ss]he(?:['’]s)?|[Hh]er|[Hh]ers|"
+    r"[Tt]hey(?:['’](?:re|ve|ll|d))?|[Tt]hem|[Tt]heir|"
+    r"[Ww]e(?:['’](?:re|ve|ll|d))?|[Oo]ur|[Oo]urs|us)\b"
+)
+
+
 def _wikiquote_heading_is_work(heading: str) -> bool:
     raw = str(heading or "").strip()
     if not raw or _WIKIQUOTE_AUTHOR_SOURCE_RE.search(raw):
         return False
-    return bool("''" in raw or re.search(r"\b(?:novel|short\s+story|novella|collection)\b", raw, re.IGNORECASE))
+    return bool(
+        "''" in raw
+        or _WIKIQUOTE_WORK_QUOTED_RE.match(raw)
+        or re.search(r"\b(?:novel|short\s+story|novella|collection)\b", raw, re.IGNORECASE)
+    )
 
 
 def parse_wikiquote_quotes(wikitext: str) -> list[dict[str, str]]:
@@ -2751,7 +2764,15 @@ def fetch_wikiquote_quote(
     if not quotes:
         return None
     author_quotes = [q for q in quotes if q.get("speaker_kind") != "work"]
-    pool = author_quotes if author_quotes else quotes
+    if author_quotes:
+        pool = author_quotes
+    else:
+        pool = [
+            q for q in quotes
+            if not _WIKIQUOTE_NARRATOR_PRONOUN_RE.search(q["text"]) and not q["text"].rstrip().endswith("?")
+        ]
+    if not pool:
+        return None
     shuffled = list(pool)
     random.Random(f"{issue_date.isoformat()}:{norm}").shuffle(shuffled)
     chosen = shuffled[0]

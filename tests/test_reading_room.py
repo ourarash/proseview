@@ -693,6 +693,35 @@ def test_wikiquote_parser_on_this_day_and_craft_rotation(tmp_path: Path) -> None
     assert any("If there is a book that you want to read" in t for t in texts)
     assert all("Disputed" not in t and "Spoken dialogue" not in t for t in texts)
     assert parsed[0]["source"] == "Beloved (1987)"
+    assert parsed[0]["speaker_kind"] == "work"
+    assert parsed[1]["speaker_kind"] == "author"
+
+    # Prefers author interview quotes over novel lines, even when novels appear first.
+    author_pick = rr.fetch_wikiquote_quote(
+        "Toni Morrison",
+        issue_date=date(2026, 12, 14),
+        fetcher=lambda _url: json.dumps({"parse": {"wikitext": {"*": wikitext}}}).encode("utf-8"),
+    )
+    assert author_pick is not None
+    assert "If there is a book that you want to read" in author_pick["text"]
+
+    # Double-quoted short story sources are treated as works, and narrator/question lines are excluded.
+    narrator_only_wikitext = """
+== Quotes ==
+=== ''The Elephant Vanishes'' ===
+* But I didn't understand then that a person can, just by living, damage another human being beyond repair.
+** "Man-Eating Cats"
+* The world would be a pretty dull place if everyone were sensible and rational all the time, right?
+** "Man-Eating Cats"
+* She remembered the afternoon train leaving through the winter rain without saying a word.
+"""
+    narrator_parsed = rr.parse_wikiquote_quotes(narrator_only_wikitext)
+    assert all(q["speaker_kind"] == "work" for q in narrator_parsed)
+    assert rr.fetch_wikiquote_quote(
+        "Haruki Murakami",
+        issue_date=date(2026, 12, 14),
+        fetcher=lambda _url: json.dumps({"parse": {"wikitext": {"*": narrator_only_wikitext}}}).encode("utf-8"),
+    ) is None
 
     # On This Day filters out actors/non-literary primary roles, balances event/birth/death, and caches portraits.
     otd = rr.filter_on_this_day({

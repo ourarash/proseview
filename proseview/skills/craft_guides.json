@@ -27,7 +27,27 @@
           "title": "A quiet objective",
           "text": "At her father’s door, June rehearses the apology she came to make. When he opens it, she asks about his tomatoes instead.",
           "why": "Her wish to apologize still shapes the scene. Avoiding the subject creates tension because we understand what she cannot yet bring herself to do."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "The Great Gatsby",
+            "author": "F. Scott Fitzgerald",
+            "subtitle": "Chapter V — Waiting for Daisy at Nick’s cottage",
+            "scene": "Minutes before Daisy arrives after five years apart, Gatsby tries to look casual against Nick’s mantelpiece—and nearly breaks an old stopped clock.",
+            "quote": "Luckily the clock took this moment to tilt dangerously at the pressure of his head, whereupon he turned and caught it with trembling fingers, and set it back in place.",
+            "how": "Fitzgerald externalizes Gatsby’s consuming desire—not through an abstract speech, but through physical nerves around a broken timepiece while he waits to reclaim the past.",
+            "url": "https://standardebooks.org/ebooks/f-scott-fitzgerald/the-great-gatsby/text/chapter-5"
+          },
+          {
+            "book": "Jane Eyre",
+            "author": "Charlotte Brontë",
+            "subtitle": "Chapter XII — Walking the battlements of Thornfield",
+            "scene": "Alone above the quiet house while Adèle sleeps and Mrs. Fairfax works below, Jane climbs to the attic leads and looks out toward the horizon.",
+            "quote": "I climbed the three staircases, raised the trapdoor of the attic, and having reached the leads, looked out afar over sequestered field and hill, and along dim skyline—that then I longed for a power of vision which might overpass that limit; which might reach the busy world, towns, regions full of life I had heard of but never seen",
+            "how": "An unspoken craving for experience and wider agency charges a quiet domestic tour with urgency long before Rochester rides up the road.",
+            "url": "https://standardebooks.org/ebooks/charlotte-bronte/jane-eyre/text/chapter-12"
+          }
+        ]
       },
       {
         "id": "pushback",
@@ -46,7 +66,18 @@
           "title": "Resistance within one person",
           "text": "Imani wants to read the letter, but opening it would break the last promise she made to her sister. She carries it unopened through the afternoon.",
           "why": "No one needs to block her physically. Her competing loyalties make an ordinary action difficult."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Pride and Prejudice",
+            "author": "Jane Austen",
+            "subtitle": "Chapter XXXIV — Darcy’s first proposal at Hunsford",
+            "scene": "Darcy bursts out with an ardent declaration of love—framed around how hard he tried to resist Elizabeth’s inferior family—and meets her quiet fury.",
+            "quote": "But I cannot—I have never desired your good opinion, and you have certainly bestowed it most unwillingly. I am sorry to have occasioned pain to anyone.",
+            "how": "Elizabeth refuses the premise of Darcy’s condescension with icy formality, turning what he expected to be a triumphant proposal into an acute humiliation.",
+            "url": "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/text/chapter-34"
+          }
+        ]
       },
       {
         "id": "tactics",
@@ -65,7 +96,18 @@
           "title": "A softer change of approach",
           "text": "Nora corrects her mother’s memory of the trip twice. On the third attempt, she stops correcting and asks what her mother misses about the house.",
           "why": "The change from proving a fact to asking a question moves the conversation without raising its volume."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "A Tale of Two Cities",
+            "author": "Charles Dickens",
+            "subtitle": "Book III, Chapter XIII — Switching places in the Conciergerie",
+            "scene": "Entering Charles Darnay’s death-row cell with a smuggling plan, Sydney Carton wastes zero breath debating philosophy when Darnay refuses to escape.",
+            "quote": "You have no time to ask me why I bring it, or what it means; I have no time to tell you. You must comply with it—take off those boots you wear, and draw on these of mine.",
+            "how": "When persuasion will fail, Carton pivots immediately to brisk physical commands—boots, coat, dictated letter—forcing motion before Darnay can mount a refusal.",
+            "url": "https://standardebooks.org/ebooks/charles-dickens/a-tale-of-two-cities/text/chapter-3-13"
+          }
+        ]
       },
       {
         "id": "subtext",
@@ -84,7 +126,18 @@
           "title": "Shared knowledge can carry the meaning",
           "text": "At the hearing, Daniel says, “Your father would have understood.” Eva closes the folder. “My father is not signing this.”",
           "why": "Her reply answers more than the literal claim. A reference to the father has become an attempt to influence her, and she refuses it without explaining the whole relationship."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "The Sun Also Rises",
+            "author": "Ernest Hemingway",
+            "subtitle": "Chapter VII — Jake and Brett alone in his Paris flat",
+            "scene": "Brett sends the Count downstairs for champagne, kisses Jake lightly on the forehead, and the two circle the impossibility of ever being together.",
+            "quote": "“Oh, Brett, I love you so much.”\n“Darling,” she said. Then: “Do you want me to send him away?”\n“No. He’s nice.”",
+            "how": "Jake’s confession hangs over a sudden practical pivot to sending the Count away; declining the offer (“No. He’s nice.”) carries all the resignation neither can bear to name directly.",
+            "url": "https://standardebooks.org/ebooks/ernest-hemingway/the-sun-also-rises/text/chapter-7"
+          }
+        ]
       },
       {
         "id": "shift",
@@ -103,7 +156,18 @@
           "title": "A change the characters do not announce",
           "text": "At breakfast, Amir hides the hospital envelope beneath his plate. By the end, he slides it across to his daughter and lets her read.",
           "why": "The conversation can stay calm. Moving from concealment to shared knowledge changes their relationship and what they can do together."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "The Awakening",
+            "author": "Kate Chopin",
+            "subtitle": "Chapter VI — An inner threshold at Grand Isle",
+            "scene": "Walking down to the Gulf behind Robert, Edna catches herself torn between duty and impulse for the first time.",
+            "quote": "A certain light was beginning to dawn dimly within her—the light which, showing the way, forbids it.",
+            "how": "Even before any public rupture with her marriage, the scene’s interior value shifts from sleepy conformity to waking self-division.",
+            "url": "https://standardebooks.org/ebooks/kate-chopin/the-awakening/text/chapter-6"
+          }
+        ]
       }
     ],
     "bestFor": "A conversation circles the same subject, a character seems to drift, or the scene feels removable even though the prose is good.",
@@ -153,7 +217,18 @@
           "title": "A belief can be partly reasonable",
           "text": "Theo keeps a second copy of the application because the office lost his first one. Later, he treats a friend’s harmless mistake as proof that nobody can be trusted.",
           "why": "The first action has a sound practical reason. The second may show a belief spreading beyond the evidence; that distinction makes the character more specific."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Emma",
+            "author": "Jane Austen",
+            "subtitle": "Chapter XLIII — The Box Hill picnic",
+            "scene": "Bored and flattered by Frank Churchill, Emma proposes everyone tell her what they are thinking—ignoring Mr. Knightley’s quiet warning.",
+            "quote": "“Is Miss Woodhouse sure that she would like to hear what we are all thinking of?”\n“Oh! no, no”—cried Emma, laughing as carelessly as she could—“Upon no account in the world. It is the very last thing I would stand the brunt of just now. Let me hear anything rather than what you are all thinking of. I will not say quite all. There are one or two, perhaps, (glancing at Mr. Weston and Harriet,) whose thoughts I might not be afraid of knowing.”",
+            "how": "Emma’s assumption that her wit immunizes her from reproach blinds her both to Knightley’s check and to how cruel her next remark to Miss Bates will land.",
+            "url": "https://standardebooks.org/ebooks/jane-austen/emma/text/chapter-43"
+          }
+        ]
       },
       {
         "id": "sore_spot",
@@ -172,7 +247,18 @@
           "title": "The same event, different meaning",
           "text": "A canceled visit gives one sister time to rest. The other has already set a third place at the table and cannot bring herself to clear it.",
           "why": "The cancellation is the same. Their different responses reveal what each had been hoping for."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Great Expectations",
+            "author": "Charles Dickens",
+            "subtitle": "Chapter VIII — First game of beggar-my-neighbour at Satis House",
+            "scene": "Playing cards in Miss Havisham’s candlelit dressing room, young Pip makes a vernacular slip and Estella strikes at his class origins.",
+            "quote": "“He calls the knaves Jacks, this boy!” said Estella with disdain, before our first game was out. “And what coarse hands he has! And what thick boots!”",
+            "how": "Estella’s three barbs bruise a brand-new wound in Pip—shame over Joe’s forge—that drives his longing to become a gentleman for the rest of the novel.",
+            "url": "https://standardebooks.org/ebooks/charles-dickens/great-expectations/text/chapter-8"
+          }
+        ]
       },
       {
         "id": "only_them",
@@ -191,7 +277,18 @@
           "title": "A careful choice can reveal character",
           "text": "After years of covering her brother’s debts, Liv refuses a new loan but offers to sit with him while he calls the landlord.",
           "why": "Her choice protects a boundary while preserving the relationship. It can show change without turning her into a different person."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Crime and Punishment",
+            "author": "Fyodor Dostoevsky",
+            "subtitle": "Part I, Chapter I — Seven hundred and thirty paces",
+            "scene": "Stepping out into July heat on his way to test the route to the pawnbroker’s flat, Raskolnikov realizes his dark fantasy has quietly hardened into a plan.",
+            "quote": "He had not far to go; he knew indeed how many steps it was from the gate of his lodging house: exactly seven hundred and thirty. He had counted them once when he had been lost in dreams.",
+            "how": "Counting the exact paces proves this choice belongs uniquely to Raskolnikov’s feverish, hyper-rationalizing mind long before he crosses the threshold.",
+            "url": "https://standardebooks.org/ebooks/fyodor-dostoevsky/crime-and-punishment/constance-garnett/text/chapter-1-1"
+          }
+        ]
       },
       {
         "id": "cost",
@@ -210,7 +307,18 @@
           "title": "A small opening toward change",
           "text": "Ben nearly deletes the offer of help. Instead, he asks whether Tuesday would work, then leaves the message on his screen.",
           "why": "He has not solved his difficulty accepting help. One modest action gives the reader evidence that another response is becoming possible."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "The Adventures of Huckleberry Finn",
+            "author": "Mark Twain",
+            "subtitle": "Chapter XXXI — Tearing up the letter on the raft",
+            "scene": "After writing Miss Watson where Jim is hidden, Huck stares at the paper, weighs hell against betraying his friend, and makes an agonizing vow.",
+            "quote": "It was a close place. I took it up, and held it in my hand. I was a-trembling, because I’d got to decide, forever, betwixt two things, and I knowed it. I studied a minute, sort of holding my breath, and then says to myself:\n“All right, then, I’ll go to hell”—and tore it up.",
+            "how": "Because Huck genuinely believes he is damning his soul, tearing the page carries unbearable personal stakes rather than easy heroism.",
+            "url": "https://standardebooks.org/ebooks/mark-twain/the-adventures-of-huckleberry-finn/text/chapter-31"
+          }
+        ]
       },
       {
         "id": "handoff",
@@ -229,7 +337,18 @@
           "title": "A setback can reinforce the old approach",
           "text": "After an honest request for help is mocked, Nikhil decides to hide the problem from his partner. The next scene begins with the lie he has chosen to tell.",
           "why": "The experience has not taught him a healthy lesson. It still drives the next action through his particular interpretation of what happened."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Frankenstein",
+            "author": "Mary Shelley",
+            "subtitle": "Chapter V — A dreary night of November",
+            "scene": "After two years of obsessive labor, Victor finally brings his creature to life—and immediately recoils in terror from what looks back at him.",
+            "quote": "I had desired it with an ardour that far exceeded moderation; but now that I had finished, the beauty of the dream vanished, and breathless horror and disgust filled my heart.",
+            "how": "Fulfilling his goal in one beat flips instantly into abandonment and flight, launching the chase that propels every remaining chapter.",
+            "url": "https://standardebooks.org/ebooks/mary-shelley/frankenstein/text/chapter-5"
+          }
+        ]
       }
     ],
     "bestFor": "The plot is moving, but a reaction feels generic, emotionally distant, or arranged mainly to reach the next event.",
@@ -278,7 +397,18 @@
           "title": "Complications in a quiet scene",
           "text": "A daughter asks her father to move closer. He agrees, provided his brother can come too. She has been avoiding that brother for ten years.",
           "why": "The agreement introduces a new condition. The conversation has developed into a harder problem without an argument or a new physical threat."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Treasure Island",
+            "author": "Robert Louis Stevenson",
+            "subtitle": "Chapter XI — What I heard in the apple barrel",
+            "scene": "Hiding inside an empty barrel on deck while fetching fruit, Jim overhears Long John Silver calmly planning a mutiny—then someone orders a crewmate straight toward his hiding spot.",
+            "quote": "“Only one thing I claim—I claim Trelawney. I’ll wring his calf’s head off his body with these hands. Dick!” he added, breaking off, “you must jump up, like a sweet lad, and get me an apple, to wet my pipe like.”",
+            "how": "Stevenson stacks two turning points into one beat: lethal exposition plus the immediate physical threat of being discovered inside the barrel.",
+            "url": "https://standardebooks.org/ebooks/robert-louis-stevenson/treasure-island/text/chapter-11"
+          }
+        ]
       },
       {
         "id": "crisis",
@@ -297,7 +427,18 @@
           "title": "Two things worth protecting",
           "text": "A teacher can correct a student’s false accusation in front of the class, or wait and protect the student from public embarrassment while the rumor spreads.",
           "why": "The choice puts fairness and care under pressure. Its significance comes from the teacher’s responsibilities, not from physical danger."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Wuthering Heights",
+            "author": "Emily Brontë",
+            "subtitle": "Chapter IX — Catherine confesses in the kitchen",
+            "scene": "Unaware Heathcliff is listening behind the settle, Catherine explains to Nelly why she loves Heathcliff with her whole being yet has accepted Edgar Linton.",
+            "quote": "It would degrade me to marry Heathcliff now; so he shall never know how I love him: and that, not because he’s handsome, Nelly, but because he’s more myself than I am. Whatever our souls are made of, his and mine are the same; and Linton’s is as different as a moonbeam from lightning, or frost from fire.",
+            "how": "A true crisis forces a character between two irreconcilable goods—social survival versus soul kinship—where either answer breaks something vital.",
+            "url": "https://standardebooks.org/ebooks/emily-bronte/wuthering-heights/text/chapter-9"
+          }
+        ]
       },
       {
         "id": "climax",
@@ -316,7 +457,18 @@
           "title": "Refusal can be decisive",
           "text": "Offered a promotion if she signs the false report, Ada leaves the signature line blank and places her office key beside it.",
           "why": "She refuses the demand and accepts a consequence. The action resolves the immediate choice even though her larger problem remains."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Anna Karenina",
+            "author": "Leo Tolstoy",
+            "subtitle": "Part I, Chapter XXIX — The blizzard train to Petersburg",
+            "scene": "Riding home in a rattling sleeper after the Moscow ball, Anna forces herself to confront the truth behind the nervous exhilaration Vronsky left in her.",
+            "quote": "“What does it mean? Am I afraid to look it straight in the face? Why, what is it? Can it be that between me and this officer boy there exist, or can exist, any other relations than such as are common with every acquaintance?”",
+            "how": "Tolstoy stages an internal climax: stepping off the train in the storm marks the irreversible moment Anna stops pretending nothing happened.",
+            "url": "https://standardebooks.org/ebooks/leo-tolstoy/anna-karenina/constance-garnett/text/chapter-1-29"
+          }
+        ]
       },
       {
         "id": "polarity",
@@ -335,7 +487,18 @@
           "title": "Good becoming better",
           "text": "A musician gets the audition she hoped for. At the end of the call, she learns that her former teacher will accompany her.",
           "why": "The news deepens an already positive development by changing what support she can expect. The particular value and its importance still need to be clear."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Mrs Dalloway",
+            "author": "Virginia Woolf",
+            "subtitle": "Morning in Westminster — Stepping out for flowers",
+            "scene": "Stepping out onto a bright June morning in London, Clarissa feels both the rush of youthful joy at Bourton and a dark presentiment hovering underneath.",
+            "quote": "How fresh, how calm, stiller than this of course, the air was in the early morning; like the flap of a wave; the kiss of a wave; chill and sharp and yet (for a girl of eighteen as she then was) solemn, feeling as she did, standing there at the open window, that something awful was about to happen",
+            "how": "Within one breathless sentence, Woolf lets bright sensory life and looming dread press against each other, giving an ordinary errand dramatic charge.",
+            "url": "https://standardebooks.org/ebooks/virginia-woolf/mrs-dalloway/text/single-page"
+          }
+        ]
       },
       {
         "id": "genre",
@@ -354,7 +517,18 @@
           "title": "A quiet scene can serve a love story",
           "text": "While packing, two former partners discover that each has kept the other’s unreadable shopping lists. For the first time that evening, they laugh at the same thing.",
           "why": "The scene can briefly change the possibility of connection. Its value comes from the developing relationship, without needing a clue, a chase, or a threat."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "The Hound of the Baskervilles",
+            "author": "Arthur Conan Doyle",
+            "subtitle": "Chapter I — Reconstructing Dr. Mortimer’s stick",
+            "scene": "Over breakfast at Baker Street before meeting their client, Sherlock Holmes tests Watson’s deduction on a forgotten walking stick.",
+            "quote": "“But, tell me, Watson, what do you make of our visitor’s stick? Since we have been so unfortunate as to miss him and have no notion of his errand, this accidental souvenir becomes of importance. Let me hear you reconstruct the man by an examination of it.”",
+            "how": "Within five lines, Doyle fulfills the detective promise—an everyday clue becomes a puzzle game inviting the reader to inspect every scratch alongside Holmes.",
+            "url": "https://standardebooks.org/ebooks/arthur-conan-doyle/the-hound-of-the-baskervilles/text/chapter-1"
+          }
+        ]
       }
     ],
     "bestFor": "A chapter has several incidents but little development, obstacles feel repetitive, or an important choice seems to happen without enough preparation.",
@@ -403,7 +577,18 @@
           "title": "A calm pursuit can still meet resistance",
           "text": "At dinner, Tess tries to ask whether her mother plans to sell the house. Each time she mentions the garden, her mother offers her more food and asks about work.",
           "why": "The conversation can remain polite. Tess’s attempt and her mother’s redirection give the reader a developing exchange to follow."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Moby-Dick",
+            "author": "Herman Melville",
+            "subtitle": "Chapter XXXVI — Nailing the gold doubloon to the mast",
+            "scene": "Summoning the Pequod’s crew to the quarter-deck, Ahab pins a sixteen-dollar gold piece to the mainmast to bind the men to his private vengeance.",
+            "quote": "Whosoever of ye raises me a white-headed whale with a wrinkled brow and a crooked jaw; whosoever of ye raises me that white-headed whale, with three holes punctured in his starboard fluke—look ye, whosoever of ye raises me that same white whale, he shall have this gold ounce, my boys!",
+            "how": "Every detail nails down concrete conflict: one stubborn captain openly hijacking a commercial whaling voyage toward an obsessive target over Starbuck’s objection.",
+            "url": "https://standardebooks.org/ebooks/herman-melville/moby-dick/text/chapter-36"
+          }
+        ]
       },
       {
         "id": "exposition",
@@ -422,7 +607,18 @@
           "title": "Curiosity can do the work",
           "text": "At the museum, a visitor notices that one face has been scratched out of the family portrait. The guide’s account of the family feud now answers a question the reader shares.",
           "why": "The scene can remain still. The damaged portrait gives the history a purpose at the moment it is told."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Dracula",
+            "author": "Bram Stoker",
+            "subtitle": "Chapter II — Jonathan Harker’s shaving glass",
+            "scene": "Shaving by the castle window at dawn, Jonathan hears Count Dracula’s voice right behind his shoulder yet sees an empty room in the mirror.",
+            "quote": "Suddenly I felt a hand on my shoulder, and heard the Count’s voice saying to me, “Good morning.” I started, for it amazed me that I had not seen him, since the reflection of the glass covered the whole room behind me.",
+            "how": "Instead of explaining vampire lore in a lecture, Stoker delivers it as a live shock—a razor slip, blood on the chin, and a shattered mirror.",
+            "url": "https://standardebooks.org/ebooks/bram-stoker/dracula/text/chapter-2"
+          }
+        ]
       },
       {
         "id": "emotion",
@@ -441,7 +637,18 @@
           "title": "A modest change can be enough",
           "text": "Two estranged friends begin by discussing the weather. Before leaving, one asks whether the other still takes her tea without milk.",
           "why": "The remembered preference creates a small opening toward care. It can change the scene without a confession or reconciliation."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Madame Bovary",
+            "author": "Gustave Flaubert",
+            "subtitle": "Part II, Chapter VIII — The agricultural fair at Yonville",
+            "scene": "Seated above the town square while loudspeakers bellow livestock prizes below, Rodolphe presses Emma’s hand and murmurs romantic vows.",
+            "quote": "“Manures!”\n“And I shall remain tonight, tomorrow, all other days, all my life!”\n“To Monsieur Caron of Argueil, a gold medal!”\n“For I have never in the society of any other person found so complete a charm.”",
+            "how": "Cross-cutting Rodolphe’s intoxicating seduction with prizes for manure lets the reader feel Emma’s yearning while seeing its comic-tragic irony at once.",
+            "url": "https://standardebooks.org/ebooks/gustave-flaubert/madame-bovary/eleanor-marx-aveling/text/chapter-2-8"
+          }
+        ]
       },
       {
         "id": "empathy",
@@ -460,7 +667,18 @@
           "title": "Stillness with a clear stake",
           "text": "During the hearing, Mara keeps her hand off the empty chair beside her. Each time the door opens, she looks up before she can stop herself.",
           "why": "We can understand her hope that someone will come. She does not need to interrupt the hearing to become worth following."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Little Women",
+            "author": "Louisa May Alcott",
+            "subtitle": "Chapter I — Playing Pilgrims by the fireside",
+            "scene": "Knitting army socks in the parlor twilight before Christmas, the four March sisters grumble openly about what poverty has taken from them.",
+            "quote": "“Christmas won’t be Christmas without any presents,” grumbled Jo, lying on the rug.\n“It’s so dreadful to be poor!” sighed Meg, looking down at her old dress.",
+            "how": "Alcott earns instant empathy not through saintly virtue, but by letting the girls gripe selfishly—making their warmth and mutual loyalty feel earned minutes later.",
+            "url": "https://standardebooks.org/ebooks/louisa-may-alcott/little-women/text/chapter-1"
+          }
+        ]
       },
       {
         "id": "hook",
@@ -479,7 +697,18 @@
           "title": "Quiet closure can carry us onward",
           "text": "After the funeral, Mina washes the two cups and puts only one back on the shelf.",
           "why": "The image completes an emotional movement and leaves us with its consequence. A threatening phone call would change the kind of ending this scene needs."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "The Time Machine",
+            "author": "H. G. Wells",
+            "subtitle": "Chapter V — Returning to the White Sphinx by moonlight",
+            "scene": "Walking back across the silver lawn at nightfall toward the pedestal where he left his Time Machine, the Time Traveller notices a sickening absence.",
+            "quote": "There was the tangle of rhododendron bushes, black in the pale light, and there was the little lawn. I looked at the lawn again. A queer doubt chilled my complacency. ‘No,’ said I stoutly to myself, ‘that was not the lawn.’",
+            "how": "Ending the beat on denial (“that was not the lawn”) springs the trapdoor open: his only ticket home has vanished, and the next chapter must begin.",
+            "url": "https://standardebooks.org/ebooks/h-g-wells/the-time-machine/text/chapter-5"
+          }
+        ]
       }
     ],
     "bestFor": "A scene contains necessary information but feels dutiful, its stakes are hard to grasp, or its ending continues after the important moment has passed.",
@@ -528,7 +757,18 @@
           "title": "A direct answer can be the honest one",
           "text": "Asked about the missing money, the exhausted treasurer names the amount before anyone accuses her. She has spent the night waiting for someone to ask.",
           "why": "The confession follows an established state of mind. Adding three pages of denial could make the scene less believable."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Anna Karenina",
+            "author": "Leo Tolstoy",
+            "subtitle": "Part I, Chapter XVIII — First meeting at the Moscow station",
+            "scene": "Stepping aside at a railway carriage door in winter steam, Vronsky catches a stranger’s glance that says more than her polite society manners mean to admit.",
+            "quote": "It was as though her nature were so brimming over with something that against her will it showed itself now in the flash of her eyes, and now in her smile. Deliberately she shrouded the light in her eyes, but it shone against her will in the faintly perceptible smile.",
+            "how": "Tolstoy trusts human contradiction: Anna tries to compose her face, yet the unguarded vitality flashing beneath it gives the encounter unmistakable psychological honesty.",
+            "url": "https://standardebooks.org/ebooks/leo-tolstoy/anna-karenina/constance-garnett/text/chapter-1-18"
+          }
+        ]
       },
       {
         "id": "adverbs",
@@ -547,7 +787,18 @@
           "title": "Different answers reveal different concerns",
           "text": "Asked whether the move went well, one sister says, “The piano fits.” The other says, “The neighbors have already complained.”",
           "why": "The replies distinguish the sisters by what each considers important. Neither needs a conspicuous verbal quirk to have a voice of her own."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "The Red Badge of Courage",
+            "author": "Stephen Crane",
+            "subtitle": "Chapter IX — Watching Jim Conklin die beside the road",
+            "scene": "After his friend collapses in the grass at the end of his frenzied death-dance, Henry Fleming glares back toward the battle and lifts a trembling fist.",
+            "quote": "The youth turned, with sudden, livid rage, toward the battlefield. He shook his fist. He seemed about to deliver a philippic.\n“Hell—”\nThe red sun was pasted in the sky like a wafer.",
+            "how": "No adverb tells us how bitterly Henry cursed; cutting the speech off after one syllable beside an indifferent wafer-red sun hits far harder.",
+            "url": "https://standardebooks.org/ebooks/stephen-crane/the-red-badge-of-courage/text/chapter-9"
+          }
+        ]
       },
       {
         "id": "description",
@@ -566,7 +817,18 @@
           "title": "Less description can give the reader more",
           "text": "The guest bedroom has a made bed and a suitcase still on its stand. The daughter notices that her father’s slippers are missing.",
           "why": "The missing familiar object matters to this viewpoint. Describing the wallpaper, curtains, and every drawer might bury the detail that carries the scene."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "The Age of Innocence",
+            "author": "Edith Wharton",
+            "subtitle": "Chapter XXI — Newport archery lawn above the sea",
+            "scene": "Before May Welland steps up to shoot, Wharton paints the summer house and striped verandah in three crisp, exact visual strokes.",
+            "quote": "The turf was hemmed with an edge of scarlet geranium and coleus, and cast-iron vases painted in chocolate colour, standing at intervals along the winding path that led to the sea, looped their garlands of petunia and ivy geranium above the neatly raked gravel.",
+            "how": "Chocolate-painted iron vases and neatly raked gravel place the reader inside Gilded Age wealth without bogging down in a catalog.",
+            "url": "https://standardebooks.org/ebooks/edith-wharton/the-age-of-innocence/text/chapter-21"
+          }
+        ]
       },
       {
         "id": "backstory",
@@ -585,7 +847,18 @@
           "title": "A memory can move the scene",
           "text": "Before signing the sale papers, a woman remembers her mother teaching her to measure height against the kitchen door. She asks for one more day.",
           "why": "The memory changes her decision. Cutting it for speed would remove part of the scene’s cause and effect."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "A Room with a View",
+            "author": "E. M. Forster",
+            "subtitle": "Chapter IV — Beside the Arno after witnessing a stabbing",
+            "scene": "Minutes after fainting over bloodied postcards in a Florentine square, Lucy forces airy tourist small-talk as George Emerson retrieves what fell.",
+            "quote": "He returned, and she talked of the murder. Oddly enough, it was an easy topic. She spoke of the Italian character; she became almost garrulous over the incident that had made her faint five minutes before.",
+            "how": "Forster never pauses for a flashback about Lucy’s sheltered upbringing; her brittle chattiness after trauma reveals it right in the present walk.",
+            "url": "https://standardebooks.org/ebooks/e-m-forster/a-room-with-a-view/text/chapter-4"
+          }
+        ]
       },
       {
         "id": "clean_prose",
@@ -604,7 +877,18 @@
           "title": "Keep the image; cut its explanation",
           "text": "“Her spare key still hung beside his, a small silver accusation.” Adding “It reminded him that he felt guilty” may explain what the image already gives us.",
           "why": "The useful cut is the repeated explanation. The metaphor can stay if it belongs to this narrator."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Dubliners",
+            "author": "James Joyce",
+            "subtitle": "“The Dead” — Snow falling across Ireland",
+            "scene": "After Gretta falls asleep beside him, Gabriel stands alone at the hotel window watching winter snow cover city streets and country churchyards alike.",
+            "quote": "His soul swooned slowly as he heard the snow falling faintly through the universe and faintly falling, like the descent of their last end, upon all the living and the dead.",
+            "how": "Almost every word is plain English Saxon diction, yet repeating “falling faintly… faintly falling” carries immense emotional weight with zero clutter.",
+            "url": "https://standardebooks.org/ebooks/james-joyce/dubliners/text/the-dead"
+          }
+        ]
       }
     ],
     "bestFor": "Dialogue feels forced, explanations repeat what the scene already shows, or you want to tighten a passage without flattening its voice.",
@@ -653,7 +937,18 @@
           "title": "Summary can be a small assignment too",
           "text": "Write five rough sentences about the week the sisters stopped calling each other. Choose one sentence afterward that you want to explore.",
           "why": "You can begin with summary and discover a moment worth developing. The method does not require every first attempt to unfold in real time."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "To the Lighthouse",
+            "author": "Virginia Woolf",
+            "subtitle": "Part I, Chapter I — Cutting pictures at the drawing-room window",
+            "scene": "Six-year-old James sits on the floor cutting pictures out of a mail-order catalogue while his mother knits nearby.",
+            "quote": "The wheelbarrow, the lawnmower, the sound of poplar trees, leaves whitening before rain, rooks cawing, brooms knocking, dresses rustling—all these were so coloured and distinguished in his mind that he had already his private code, his secret language, though he appeared the image of stark and uncompromising severity, with his high forehead and his fierce blue eyes, impeccably candid and pure, frowning slightly at the sight of human frailty, so that his mother, watching him guide his scissors neatly round the refrigerator, imagined him all red and ermine on the Bench or directing a stern and momentous enterprise in some crisis of public affairs.",
+            "how": "Anchoring an epic family rift inside tiny domestic details—a catalogue picture, a six-year-old’s weather hope, one flat contradiction—lets the scene breathe immediately.",
+            "url": "https://standardebooks.org/ebooks/virginia-woolf/to-the-lighthouse/text/chapter-1-1"
+          }
+        ]
       },
       {
         "id": "moment",
@@ -672,7 +967,18 @@
           "title": "Write the ordinary version first",
           "text": "Put down “She did not want him to go” if that is what you know. In a later pass, decide whether the thought, a gesture, or dialogue carries it best.",
           "why": "Naming the feeling plainly can be a discovery step. You do not have to find its final expression before moving forward."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "Middlemarch",
+            "author": "George Eliot",
+            "subtitle": "Chapter I — Dividing their mother’s jewels",
+            "scene": "Puritan-minded Dorothea insists on refusing all worldly ornaments beside her sister—until sunlight catches an emerald ring in the box.",
+            "quote": "“It is strange how deeply colors seem to penetrate one, like scent. I suppose that is the reason why gems are used as spiritual emblems in the Revelation of St. John. They look like fragments of heaven. I think that emerald is more beautiful than any of them.”",
+            "how": "Eliot stays inside one crooked, unpolished human moment—a pious girl rationalizing why she wants the green stone after all—making her unforgettable at page one.",
+            "url": "https://standardebooks.org/ebooks/george-eliot/middlemarch/text/chapter-1"
+          }
+        ]
       },
       {
         "id": "voice",
@@ -691,7 +997,18 @@
           "title": "A contradiction can start a scene",
           "text": "“I’m glad you came,” she says, while moving the second chair away from the table. Write what happens when the visitor notices.",
           "why": "You have a concrete interaction to explore. You can discover the reason for the contradiction while drafting."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "The Adventures of Huckleberry Finn",
+            "author": "Mark Twain",
+            "subtitle": "Chapter I — Setting the record straight on Tom Sawyer",
+            "scene": "On the very first line of the novel, fourteen-year-old Huck sizes up his own author and decides how much truth you’re going to hear.",
+            "quote": "You don’t know about me without you have read a book by the name of The Adventures of Tom Sawyer; but that ain’t no matter. That book was made by Mr. Mark Twain, and he told the truth, mainly.",
+            "how": "Twain drops polite prose on syllable one: letting Huck speak straight in his own wry, unvarnished cadence makes the reader lean in to listen.",
+            "url": "https://standardebooks.org/ebooks/mark-twain/the-adventures-of-huckleberry-finn/text/chapter-1"
+          }
+        ]
       },
       {
         "id": "character",
@@ -710,7 +1027,18 @@
           "title": "An ordinary question can open a person up",
           "text": "Ask the character why they arrived an hour early. Write three possible answers without choosing the correct one yet.",
           "why": "One answer may reveal a practical habit, another an anxious hope, and another a secret. Exploring them gives the writer material to choose from without a premature diagnosis."
-        }
+        },
+        "famousExamples": [
+          {
+            "book": "The Picture of Dorian Gray",
+            "author": "Oscar Wilde",
+            "subtitle": "Chapter II — Lord Henry in Basil Hallward’s garden",
+            "scene": "Stepping out between studio sessions to talk beside the lilac bushes, Lord Henry watches innocent Dorian respond to the idea of fleeting beauty.",
+            "quote": "Because you have the most marvellous youth, and youth is the one thing worth having.",
+            "how": "Curiosity turns the whole novel: Lord Henry wonders what will happen if he plants one intoxicating half-truth in a malleable boy—and watches the pupil transform.",
+            "url": "https://standardebooks.org/ebooks/oscar-wilde/the-picture-of-dorian-gray/text/chapter-2"
+          }
+        ]
       }
     ],
     "bestFor": "You feel stuck, keep revising the opening, or cannot decide how to approach an unfinished passage.",

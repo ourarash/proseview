@@ -14,7 +14,7 @@
 
 Proseview is a local web app that turns a folder of Markdown scenes into a writing studio in your browser. You read, edit, revise, and publish in clean book typography while your files stay plain `.md` on disk—compatible with Obsidian, VS Code, Vim, and Git. Everything runs locally on your machine with no account, database, or telemetry; AI is optional and stays off until you ask.
 
-![The Proseview dashboard with the file sidebar open on chapter one's scenes: a Progress card with the words against the goal, today's words, words a day, the writing streak, words per chapter and days to finish, above the scene list](https://raw.githubusercontent.com/ourarash/proseview/main/docs/images/dashboard.png)
+![The Proseview dashboard with the file sidebar open on chapter one's scenes: a Progress card with the words against the goal, words a day, the writing streak, days to finish and a writing rhythm chart, beside Pick up where you left off showing the closing lines of the last scene worked on](https://raw.githubusercontent.com/ourarash/proseview/main/docs/images/dashboard.png)
 
 > **Try it first:** Browse [*Alice's Adventures in Wonderland*](https://ourarash.github.io/proseview/demo/#/scene/ch01%2F01-down-the-rabbit-hole.md) in the live demo—edit scenes in place, toggle all 13 local prose checks, and explore storylines with nothing to install.
 
@@ -52,6 +52,7 @@ Full novel features (chapters, progress, timeline, export) read from `manuscript
 - **Scene labels & colors:** Tag scenes in frontmatter (`label:`) or from the reading view, customize colors in **Settings → Appearance**, and see them across Overview, Sidebar, continuous reading, and Timeline.
 - **Instant search, find and replace:** `Cmd/Ctrl+K` searches titles, metadata, notes, and prose across your whole project; `Cmd/Ctrl+Shift+H` renames a character or fixes a spelling across every scene (and notes, if you like), with each match listed to keep or skip, backups, and one-click undo.
 - **Read aloud & typewriter scrolling:** The speaker button in the scene toolbar reads the scene in your computer's own voices, sentence by sentence, with the sentence being read marked in the prose. Typewriter scrolling (**Aa** menu) keeps the line you type at one height on screen.
+- **Pick up where you left off:** After a break, Overview opens on the last scene you worked on, with its closing lines, your latest TODO or NOTE, and its goal and conflict. **Continue writing** drops you into edit mode at that spot, and **Catch me up** asks your agent for a short brief and ideas for the next beat.
 - **Privacy screen:** `Cmd/Ctrl+J J` covers the window with a decoy spreadsheet, manually or after an idle timeout ([optional password →](docs/configuration.md#privacy-screen-password)).
 
 ![Typing a new closing line into a scene and saving it with Cmd/Ctrl+S, with the word count updating](https://raw.githubusercontent.com/ourarash/proseview/main/docs/images/demo-writing.gif)
@@ -60,7 +61,7 @@ Full novel features (chapters, progress, timeline, export) read from `manuscript
 - **13 local prose checks (no AI):** Quiet inline underlines for sticky sentences, echoes, repeated words and openings, passive voice, filter verbs, crutch words, dialogue tags, POV slips, and more.
 - **Vocabulary richness (MATTR & MTLD):** Tracks lexical variety against genre ranges ([what the numbers mean →](docs/analytics.md)).
 - **Timeline, storylines & characters:** Compare chapter proportions, parallel storyline lanes, reading order vs. story chronology, and character co-occurrence across chapters.
-- **Progress & revision history:** Track word-count goals, daily pace, streaks, running word totals per scene, word deltas by period or Git commit, and diff/restore automatic file backups.
+- **Progress, writing rhythm & revision history:** Track word-count goals, daily pace, streaks, and running word totals per scene. Writing rhythm charts your daily words, streaks, a chapter heatmap, and words added and cut (from Proseview's daily record and your Git history), and every scene keeps word deltas by period or commit and automatic backups you can diff and restore.
 
 ![The Analysis panel open beside a scene, with four highlight passes switched on from their rows and the matching words marked in the prose](https://raw.githubusercontent.com/ourarash/proseview/main/docs/images/demo-highlights.gif)
 
@@ -76,6 +77,11 @@ Proseview has no model of its own and needs no API keys—it connects to the loc
 ![A scene illustration: choosing the Woodcut & Engraving style, Codex drawing Alice at the rabbit-hole, and Insert into scene placing the picture above the chapter's opening](https://raw.githubusercontent.com/ourarash/proseview/main/docs/images/demo-illustration.gif)
 
 ![The Group tab: three AI agents on Codex, Claude, and Antigravity debating whether a passage in the opening scene should stay](https://raw.githubusercontent.com/ourarash/proseview/main/docs/images/demo-room.gif)
+
+### Reading Room
+A new tab with one small literary issue a day, the same for every book: a lead story and picks from literary magazines and book news (each with a reason to read it), a craft technique of the day with a flat and a working example and passages from famous books, a writer and quote of the day, and what happened on this day in literature. Articles open in a clean reader, can be saved for later, and can be discussed with your agent without touching your manuscript. When an agent is connected it acts as the curator and explains its picks; without one, the issue is picked by simple rules. You can also follow literary agents on Bluesky and public writing forums (off by default) under **Settings → Reading Room**. Your book's text never leaves your machine for it, and nothing is fetched until you open the tab.
+
+![The Reading Room: today's issue curated by Claude, the lead story opened in the reader, the craft technique of the day with a flat and a working example, and the writer and quote of the day](https://raw.githubusercontent.com/ourarash/proseview/main/docs/images/demo-reading-room.gif)
 
 ### Publish
 - **Print-ready PDF, EPUB3 & Word (`.docx`):** Typeset paperbacks via Typst (bundled—no Pandoc, LaTeX, or Calibre to install) in trim sizes from 5×8 to 6×9 in or A5 with interactive facing-page preview, store-ready EPUB3, and submission-ready `.docx` ([export guide →](docs/export.md)).
@@ -161,10 +167,11 @@ Access is limited to your private Tailscale network—no extra accounts, passwor
 | `proseview roster` | Suggest character names found in the manuscript |
 | `proseview privacy-password` | Set or change the privacy screen password |
 | `proseview init` | Create a starter `.proseview.yaml` |
+| `proseview reading-room build` | Build today's Reading Room issue without starting the server |
 | `proseview --remote` | Also open Proseview on your phone over Tailscale |
 
 ### Open as a desktop app
-In Chrome or Edge, click the install icon in the address bar to open `http://localhost:7842` in its own Dock/taskbar window (start `proseview` first).
+In Chrome or Edge, click the install icon in the address bar to open `http://localhost:7842` in its own Dock/taskbar window (start `proseview` first). The app window has back and reload buttons in its title bar, and opens several Proseview tabs in one window where Chrome supports tabbed apps (ChromeOS, or desktop Chrome with `chrome://flags/#enable-desktop-pwas-tab-strip` on).
 
 </details>
 

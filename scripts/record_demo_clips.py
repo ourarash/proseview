@@ -24,7 +24,10 @@ SCRATCH = Path(__file__).resolve().parents[1] / "docs" / "_clips"
 #: Make one by opening that scene in a copy of the demo book, choosing the
 #: Beats tab and Generate Beat Map, then copy .proseview/beatmaps/ here.
 BEATMAPS = SCRATCH / "beatmaps"
-THEME = "graphite-dark"
+#: DEMO_THEME=graphite-light records the light versions the landing page shows
+#: in light mode (written as <name>-light.*).
+THEME = os.environ.get("DEMO_THEME", "graphite-dark")
+SUFFIX = "-light" if THEME.endswith("-light") else ""
 #: The Claude model the agents clip asks, independent of local Claude settings.
 CLIP_CLAUDE_MODEL = "opus"
 VIEWPORT = {"width": 1280, "height": 760}
@@ -97,11 +100,12 @@ def book_with_history() -> Path:
     return root
 
 
-def start_server(port: int, root: Path | None = None):
+def start_server(port: int, root: Path | None = None, env: dict | None = None):
     proc = subprocess.Popen(
         [sys.executable, "-m", "proseview", "--root", str(root or BOOK),
          "--no-open", "--port", str(port)],
-        cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True,
+        env={**os.environ, **(env or {})},
     )
     base = f"http://localhost:{port}"
     for _ in range(400):
@@ -124,7 +128,7 @@ def record(name: str, flow, port: int = 7860) -> Path:
     # Against a throwaway copy, never the committed fixture: the writing clip
     # saves a line to disk, and a demo must not edit the repository it ships in.
     root = book_with_history()
-    proc, base = start_server(port, root)
+    proc, base = start_server(port, root, env=reading_room_state(root.parent))
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
@@ -147,6 +151,24 @@ def record(name: str, flow, port: int = 7860) -> Path:
     webm = next(out.glob("*.webm"))
     print(f"  {name}: {webm.stat().st_size // 1024} KB")
     return webm
+
+
+#: Today's Reading Room issue, curated beforehand so the clip need not wait:
+#:   .venv/bin/python -m proseview reading-room build --agent claude \
+#:       --state-dir docs/_clips/reading-room-state
+READING_ROOM_STATE = SCRATCH / "reading-room-state"
+
+
+def reading_room_state(tmp: Path) -> dict:
+    """A Reading Room state folder of its own, so a clip never shows this
+    machine's saved articles, followed literary agents or settings. Claude
+    curates; a prepared issue in READING_ROOM_STATE is used when there is one."""
+    store = tmp / "state" / "proseview" / "reading-room"
+    if READING_ROOM_STATE.is_dir():
+        shutil.copytree(READING_ROOM_STATE, store)
+    store.mkdir(parents=True, exist_ok=True)
+    (store / "settings.json").write_text(json.dumps({"curator": "claude"}), encoding="utf-8")
+    return {"XDG_STATE_HOME": str(tmp / "state")}
 
 
 def open_scene(page, base, rel):
@@ -605,6 +627,51 @@ def flow_phone(page, base, docs):
     beat(page, 2200)
 
 
+#: Times in the Reading Room clip, in seconds from the start of the recording.
+READING_ROOM_MARKS: dict[str, float] = {}
+
+
+def flow_reading_room(page, base, docs):
+    """The Reading Room: today's issue being built and curated, the lead story
+    in the reader, the craft technique of the day and the writer of the day."""
+    page.goto(base, wait_until="load")
+    page.wait_for_selector("#tab-overview", state="visible")
+    beat(page, 1200)
+    page.click("#navReadingRoomTab")
+    READING_ROOM_MARKS["open"] = time.monotonic() - ROOM_MARKS["start"]
+    # A fresh state folder: the day's issue is fetched and curated now.
+    page.wait_for_selector(".rr-lead-card", timeout=900_000)
+    # Rules pick a first issue at once; wait for the curator's to replace it.
+    page.wait_for_function(
+        "() => /Curated by/.test(document.querySelector('.rr-masthead-status')?.textContent || '')",
+        timeout=900_000,
+    )
+    READING_ROOM_MARKS["done"] = time.monotonic() - ROOM_MARKS["start"]
+    beat(page, 2600)
+    lead = page.locator(".rr-lead-card")
+    lead.locator(".rr-read-btn").first.click()
+    page.wait_for_selector(".rr-reader-dialog .rr-reader-para", timeout=60_000)
+    beat(page, 2200)
+    page.mouse.move(640, 450)
+    for _ in range(3):
+        page.mouse.wheel(0, 260)
+        beat(page, 700)
+    beat(page, 900)
+    page.keyboard.press("Escape")
+    beat(page, 1000)
+    for _ in range(4):
+        page.mouse.wheel(0, 420)
+        beat(page, 550)
+    craft = page.locator(".rr-craft-card")
+    craft.scroll_into_view_if_needed()
+    page.evaluate("() => document.querySelector('.rr-craft-card').scrollIntoView({block: 'start', behavior: 'smooth'})")
+    beat(page, 3200)
+    page.locator(".rr-another-btn").first.click()
+    beat(page, 3000)
+    page.evaluate("() => document.querySelector('.rr-writer-quote-card').scrollIntoView({block: 'start', behavior: 'smooth'})")
+    beat(page, 3600)
+
+
 #: Times in the illustration clip, in seconds from the start of the recording.
 ILLUSTRATION_MARKS: dict[str, float] = {}
 
@@ -620,9 +687,10 @@ FLOWS = {
     "demo-review": flow_review,
     "demo-illustration": flow_illustration,
     "demo-phone": flow_phone,
+    "demo-reading-room": flow_reading_room,
 }
 #: Clips that need a signed-in agent, left out of a plain run.
-AGENT_CLIPS = {"demo-agents", "demo-room", "demo-review", "demo-illustration"}
+AGENT_CLIPS = {"demo-agents", "demo-room", "demo-review", "demo-illustration", "demo-reading-room"}
 
 
 def speed_up(webm: Path, start: float, end: float, factor: int = 12,
@@ -642,6 +710,21 @@ def speed_up(webm: Path, start: float, end: float, factor: int = 12,
     subprocess.run(["ffmpeg", "-y", "-i", str(webm), "-filter_complex", graph, "-map", "[v]",
                     "-an", str(out)], check=True, capture_output=True)
     return out
+
+
+def to_web(webm: Path, dest: Path, name: str) -> None:
+    """The landing page's <video> sources: VP9 WebM and H.264 MP4, 25 fps."""
+    common = ["-an", "-r", "25", "-pix_fmt", "yuv420p"]
+    subprocess.run(["ffmpeg", "-y", "-i", str(webm), *common, "-c:v", "libvpx-vp9", "-b:v", "0",
+                    "-crf", "40", "-row-mt", "1", str(dest / f"{name}.webm")], check=True, capture_output=True)
+    subprocess.run(["ffmpeg", "-y", "-i", str(webm), *common, "-c:v", "libx264", "-crf", "28",
+                    "-preset", "slow", "-movflags", "+faststart", str(dest / f"{name}.mp4")],
+                   check=True, capture_output=True)
+    print(f"  -> {name}.webm / {name}.mp4")
+
+
+#: Clips the landing page plays as <video>, written as WebM and MP4 too.
+WEB_CLIPS = {"demo-reading-room"}
 
 
 def to_gif(webm: Path, out: Path, fps: int = 8, width: int = 780) -> Path:
@@ -693,8 +776,17 @@ def main(argv: list[str]) -> int:
         if name == "demo-illustration" and "done" in ILLUSTRATION_MARKS:
             # Codex takes about a minute to draw; show only that it is working.
             webm = speed_up(webm, ILLUSTRATION_MARKS["send"] + 2.5, ILLUSTRATION_MARKS["done"] - 1, factor=20)
+        if name == "demo-reading-room" and "done" in READING_ROOM_MARKS:
+            # Fetching and curating the issue takes minutes; show only that it is working.
+            webm = speed_up(webm, READING_ROOM_MARKS["open"] + 3, READING_ROOM_MARKS["done"] - 1, factor=60)
+        if name in WEB_CLIPS:
+            to_web(webm, dest, name + SUFFIX)
+        if SUFFIX:
+            continue  # The README GIFs are the dark versions.
         if name in PHONE_CLIPS:
             to_gif(webm, dest / f"{name}.gif", fps=6, width=360)
+        elif name == "demo-reading-room":
+            to_gif(webm, dest / f"{name}.gif", fps=5)
         else:
             to_gif(webm, dest / f"{name}.gif")
     return 0

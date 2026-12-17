@@ -3,6 +3,35 @@
 Notable changes in each Proseview release. When a version is tagged, its
 section here becomes the release notes on GitHub.
 
+## Unreleased
+
+### Added
+
+- **Reading Room.** A new tab with one small literary issue a day: a lead
+  story and picks from literary magazines and book news, a craft technique of
+  the day with flat and working examples and passages from famous books, a
+  writer and quote of the day, and On this day in literature. Articles open in
+  a reader, can be saved, and can be discussed with an agent that never sees
+  the manuscript. A connected agent curates the issue and explains its picks;
+  without one, simple rules pick it. Follow literary agents on Bluesky and
+  public writing forums (off by default) under **Settings → Reading Room**.
+  `proseview reading-room build` builds an issue from the command line.
+- **Pick up where you left off.** After a break, Overview opens on the last
+  scene you worked on, with its closing lines, your latest TODO or NOTE, and
+  its goal and conflict. **Continue writing** opens it in edit mode, and
+  **Catch me up** asks your agent for a brief and ideas for the next beat.
+- **Writing rhythm.** Daily words, streaks, a chapter heatmap, and words added
+  and cut, from Proseview's daily record and your Git history.
+- **Find and replace across the book** (`Cmd/Ctrl+Shift+H`), with each match
+  listed to keep or skip, backups, and one-click undo.
+- **Read aloud and typewriter scrolling.**
+- **Scene story fields** can be edited from Overview's Cards view.
+- **Word variety** can be inspected scene by scene.
+- **Native app window.** The installed desktop app has back and reload
+  buttons in its title bar, a title bar that follows the theme, tab titles
+  that name the open view, and opens links in new tabs (Cmd/Ctrl-click or
+  middle-click) in one window where Chrome supports tabbed apps.
+
 ## 0.6.0 — 2026-11-27
 
 ### Added

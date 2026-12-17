@@ -45,11 +45,13 @@ LANDING_IMAGES = (
     "demo-agents.webm", "demo-agents-light.webm",
     "demo-illustration.webm", "demo-illustration-light.webm",
     "demo-phone.webm", "demo-phone-light.webm",
+    "demo-reading-room.webm", "demo-reading-room-light.webm",
     "demo-room.mp4", "demo-room-light.mp4",
     "demo-review.mp4", "demo-review-light.mp4",
     "demo-agents.mp4", "demo-agents-light.mp4",
     "demo-illustration.mp4", "demo-illustration-light.mp4",
     "demo-phone.mp4", "demo-phone-light.mp4",
+    "demo-reading-room.mp4", "demo-reading-room-light.mp4",
 )
 
 

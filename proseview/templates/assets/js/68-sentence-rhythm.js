@@ -125,10 +125,14 @@
             var bars = _rhythmEl('div', 'rhythm-bars');
             // Long scenes get thinner bars, never a scrollbar.
             bars.style.gap = sentences.length > 150 ? '0' : sentences.length > 70 ? '1px' : '2px';
+            // Below a pixel a bar, flex sizes round up and add up to more
+            // than the pane; a share of its width rounds down.
+            var share = sentences.length > 150 ? (100 / sentences.length) + '%' : '';
             sentences.forEach(function(s, i) {
                 var cls = 'rhythm-bar' + (s.words > RHYTHM_LONG ? ' is-long' : '') + (s.dialogue ? ' is-dialogue' : '')
                     + (s.paragraphStart && i ? ' is-paragraph' : '');
                 var bar = _rhythmEl('span', cls);
+                if (share) { bar.style.flex = '0 1 auto'; bar.style.width = share; }
                 bar.style.height = Math.max(2, Math.round(Math.min(s.words, cap) / cap * height)) + 'px';
                 var preview = s.text.split(/\s+/).slice(0, 8).join(' ');
                 bar.title = (s.text.split(/\s+/).length > 8 ? preview + '…' : preview) + ' — '

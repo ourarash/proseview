@@ -32,3 +32,10 @@ def test_an_embedded_picture_is_found_in_the_vault_and_anything_else_dropped(tmp
 def test_code_and_plain_markdown_are_left_alone():
     assert plain_obsidian("Use `[[x]]` here.\n```\n[[y]] ==z==\n```\n") == "Use `[[x]]` here.\n```\n[[y]] ==z==\n```\n"
     assert plain_obsidian("Nothing to see.") == "Nothing to see."
+
+
+def test_comments_are_notes_to_self_and_stay_out_of_the_book():
+    text = "She left %%fix: too fast%% at dawn.\n\n%%\nCut this scene?\n```\nx\n```\n%%\n\nNext.\n"
+    assert plain_obsidian(text) == "She left  at dawn.\n\n\nNext.\n"
+    # A stray %% in prose is not a comment that hides the rest of the book.
+    assert plain_obsidian("Up 50%% today.\nMore.") == "Up 50%% today.\nMore."

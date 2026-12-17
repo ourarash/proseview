@@ -137,7 +137,9 @@ function updateBackupStats() {
                 }
             }
         })
-        .catch(err => console.error("Stats fetch error", err));
+        // A page reload (saving .proseview.yaml reloads) cancels the request;
+        // the size is shown again the next time Settings opens.
+        .catch(err => console.warn("Stats fetch error", err));
 }
 
 function clearAllBackups() {
@@ -201,6 +203,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // whether it was open before any handler ran.
     const dialog = document.getElementById('settingsDialog');
     let themeListWasOpen = false;
+    let backdropDownOutside = false;
+    const isOutsideDialog = (clientX, clientY) => {
+        const r = dialog.getBoundingClientRect();
+        return clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom;
+    };
     if (dialog) {
         dialog.addEventListener('keydown', function(event) {
             if (event.key === 'Escape') {
@@ -210,6 +217,16 @@ document.addEventListener('DOMContentLoaded', () => {
         dialog.addEventListener('cancel', function(event) {
             if (themeListWasOpen) event.preventDefault();
             themeListWasOpen = false;
+        });
+        dialog.addEventListener('mousedown', function(event) {
+            backdropDownOutside = event.target === dialog && isOutsideDialog(event.clientX, event.clientY);
+        });
+        dialog.addEventListener('click', function(event) {
+            const wasOutside = backdropDownOutside;
+            backdropDownOutside = false;
+            if (!wasOutside || event.target !== dialog) return;
+            if (event.clientX === 0 && event.clientY === 0) return;
+            if (isOutsideDialog(event.clientX, event.clientY)) closeSettings();
         });
     }
 });

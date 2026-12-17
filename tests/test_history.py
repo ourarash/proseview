@@ -418,7 +418,16 @@ def test_revision_heatmap_data_combines_ledgers_and_git_commits(tiny_book: Path)
     ch2 = tiny_book / "manuscript" / "ch02"
     ch2.mkdir(parents=True, exist_ok=True)
     (ch2 / "01-turn.md").write_text("---\ntitle: The Turn\n---\n\nTen words in this scene right here for testing.\n", encoding="utf-8")
-    env = dict(os.environ, GIT_AUTHOR_DATE=f"{iso(10)}T12:00:00", GIT_COMMITTER_DATE=f"{iso(10)}T12:00:00")
+    env = dict(
+        os.environ,
+        GIT_AUTHOR_DATE=f"{iso(10)}T12:00:00",
+        GIT_COMMITTER_DATE=f"{iso(10)}T12:00:00",
+        # CI runners have no git identity configured.
+        GIT_AUTHOR_NAME="Test",
+        GIT_AUTHOR_EMAIL="test@example.com",
+        GIT_COMMITTER_NAME="Test",
+        GIT_COMMITTER_EMAIL="test@example.com",
+    )
     subprocess.run(["git", "add", "."], cwd=tiny_book, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", "Add chapter 2"], cwd=tiny_book, env=env, check=True, capture_output=True)
 

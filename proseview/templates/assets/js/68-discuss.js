@@ -710,6 +710,9 @@
                     input.value = _discussPreservedDraft.indexOf(options.prefill) >= 0
                         ? _discussPreservedDraft
                         : _discussPreservedDraft.replace(/\s+$/, '') + '\n\n' + options.prefill;
+                } else if (options.prefillMode === 'if-empty' && _discussPreservedDraft.trim()) {
+                    // A starter line never replaces what the writer left unsent.
+                    input.value = _discussPreservedDraft;
                 } else {
                     input.value = options.prefill;
                 }
@@ -772,6 +775,7 @@
                     runDiscussScenePass(requestedScenePass);
                     input.focus();
                 }
+                else if (options.reentryBrief) _runReentryBriefInOpenConversation(options.reentryBrief);
                 else if (options.sendInstruction) chooseDiscussInstruction(options.sendInstruction);
                 else input.focus();
             }).catch(function(error) {
@@ -6244,6 +6248,17 @@
                         ctx.lastLocalTarget = ctx.lastQuoteTarget = ctx.lastCompareQuote = null;
                     }
                     node = document.createElement('li');
+                    if (token.task) {
+                        // marked drops the "[ ]" / "[x]" from the item's text,
+                        // so without a box a done task reads as an open one.
+                        var box = document.createElement('input');
+                        box.type = 'checkbox';
+                        box.disabled = true;
+                        box.checked = !!token.checked;
+                        node.className = 'task-list-item';
+                        node.appendChild(box);
+                        node.appendChild(document.createTextNode(' '));
+                    }
                 }
                 else if (token.type === 'link') {
                     let localTarget = resolveProsviewFileReference(token.href || '');
@@ -6746,7 +6761,6 @@
         var _discussTurnPhrase = '';
         var _discussTurnDoneUntil = 0;
         var _discussAgentState = {};
-        var _discussBaseTitle = '';
 
         function discussFormatDuration(ms) {
             var total = Math.max(0, Math.round((ms || 0) / 1000));
@@ -7253,16 +7267,19 @@
             DISCUSS_AGENTS.forEach(function(agent) {
                 _markDiscussAgentTab(agent, _discussAgentState[agent] || '');
             });
-            if (!_discussBaseTitle) _discussBaseTitle = privacyRealTitle();
+            syncViewTitle();
+        }
+
+        // Put before the view's title (86-new-tab-links.js) while an agent
+        // needs you or is working and you are elsewhere.
+        function discussTitlePrefix() {
             var panel = document.getElementById('discussPanel');
             var away = !panel || panel.hidden || !document.hasFocus();
             var waiting = DISCUSS_AGENTS.filter(function(a) { return _discussAgentState[a] === 'attention'; });
             var working = DISCUSS_AGENTS.filter(function(a) { return _discussAgentState[a] === 'busy'; });
-            var prefix = '';
-            if (away && waiting.length) prefix = '· ' + discussAgentLabel(waiting[0]) + ' needs you — ';
-            else if (away && working.length) prefix = '· ' + discussAgentLabel(working[0]) + ' working — ';
-            var next = prefix + _discussBaseTitle;
-            if (document.title !== next) document.title = next;
+            if (away && waiting.length) return '· ' + discussAgentLabel(waiting[0]) + ' needs you — ';
+            if (away && working.length) return '· ' + discussAgentLabel(working[0]) + ' working — ';
+            return '';
         }
 
         var _discussReviewedTurn = '';
@@ -12127,6 +12144,370 @@ function loadDiscussDiffMode(mode) {
             return '';
         }
 
+        function _runReentryBriefInOpenConversation(briefOpts) {
+            if (!briefOpts || !_discussConversationId) return;
+            var prep = (discussChatHasMessages() && !discussChatIsBusy())
+                ? discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/new', {})
+                    .then(function(res) {
+                        if (res && res.snapshot) resetDiscussForNewConversation(res.snapshot, false);
+                    })
+                : Promise.resolve();
+            prep.then(function() {
+                var wantModel = String(briefOpts.model || '');
+                var wantEffort = wantModel ? String(briefOpts.effort || '') : '';
+                var cur = discussModelSelection();
+                if (wantModel === cur.model && wantEffort === cur.effort) return;
+                return discussApi(
+                    '/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/model',
+                    {model: wantModel, effort: wantEffort}
+                ).then(function(data) {
+                    if (_discussSnapshot) _discussSnapshot.model = (data && data.model) || {model: wantModel, effort: wantEffort};
+                    renderDiscussModelChip();
+                });
+            }).then(function() {
+                _discussIncludeCurrentDocument = true;
+                var pc = discussPromptContextState();
+                pc.adjacent = true;
+                pc.frontmatter = true;
+                renderDiscussContext();
+                chooseDiscussInstruction(briefOpts.prompt);
+            }).catch(function(error) {
+                renderDiscussError((error && error.message) || 'Could not start the brief.');
+            });
+        }
+
+        window.createScopedModelPicker = function(opts) {
+            opts = opts || {};
+            var storageKey = String(opts.storageKey || 'proseview-craft-prefs');
+            var footSaved = String(opts.footNoteSaved || 'Saved for this launcher.');
+            var footPrefix = String(opts.footNoteDefaultPrefix || 'Uses ');
+            var agentsList = [];
+            var defaultAgent = '';
+            var isOpen = false;
+            var modelNote = '';
+            var prefs = (function() {
+                try {
+                    var parsed = JSON.parse(localStorage.getItem(storageKey) || '{}');
+                    return {
+                        agent: typeof parsed.agent === 'string' ? parsed.agent : '',
+                        models: (parsed.models && typeof parsed.models === 'object') ? parsed.models : {}
+                    };
+                } catch (e) {
+                    return { agent: '', models: {} };
+                }
+            })();
+
+            function savePrefs() {
+                try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch (e) {}
+            }
+
+            function el(tag, cls, text) {
+                var node = document.createElement(tag);
+                if (cls) node.className = cls;
+                if (text !== undefined && text !== null && text !== '') node.textContent = String(text);
+                return node;
+            }
+
+            function activeAgent() {
+                var avail = agentsList.filter(function(a) { return a.available; }).map(function(a) { return a.id; });
+                if (prefs.agent && avail.indexOf(prefs.agent) >= 0) return prefs.agent;
+                if (defaultAgent && avail.indexOf(defaultAgent) >= 0) return defaultAgent;
+                if (avail.length) return avail[0];
+                return prefs.agent || defaultAgent || _discussAgent || 'codex';
+            }
+
+            function modelSelection(agentId) {
+                var a = agentId || activeAgent();
+                var entry = prefs.models[a] || {};
+                return { model: entry.model || '', effort: entry.effort || '' };
+            }
+
+            function agentLabel(agentId) {
+                var hit = agentsList.find(function(a) { return a.id === agentId; });
+                return (hit && hit.label) ? hit.label : discussAgentLabel(agentId);
+            }
+
+            function catalogFor(agentId) {
+                var a = agentId || activeAgent();
+                return _discussModelCatalogs[a] || null;
+            }
+
+            function loadCatalog(agentId) {
+                var a = agentId || activeAgent();
+                if (catalogFor(a)) {
+                    renderChip();
+                    if (isOpen) renderPicker();
+                    return Promise.resolve(catalogFor(a));
+                }
+                return discussApi('/api/discuss/models', { agent: a }).then(function(data) {
+                    var cat = (data && data.ok && data.catalog) ? data.catalog : null;
+                    _discussModelCatalogs[a] = cat;
+                    if (a === activeAgent()) {
+                        renderChip();
+                        if (isOpen) renderPicker();
+                    }
+                    return cat;
+                }).catch(function() { return null; });
+            }
+
+            var wrap = el('span', 'reentry-catchup-wrap' + (opts.wrapClassName ? (' ' + opts.wrapClassName) : ''));
+            var chip = el('button', 'reentry-catchup-chip' + (opts.chipClassName ? (' ' + opts.chipClassName) : ''));
+            chip.type = 'button';
+            chip.setAttribute('aria-haspopup', 'dialog');
+            chip.setAttribute('aria-expanded', 'false');
+            var agentSpan = el('span', 'discuss-model-name');
+            var sep1 = el('span', 'discuss-model-sep', '\u00B7');
+            sep1.setAttribute('aria-hidden', 'true');
+            var modelSpan = el('span', 'discuss-model-name', 'Default');
+            var effSep = el('span', 'discuss-model-sep', '\u00B7');
+            effSep.setAttribute('aria-hidden', 'true');
+            effSep.hidden = true;
+            var effSpan = el('span', 'discuss-model-effort');
+            effSpan.hidden = true;
+            var caret = el('span', 'discuss-model-caret', '\u25BE');
+            caret.setAttribute('aria-hidden', 'true');
+            chip.appendChild(agentSpan);
+            chip.appendChild(sep1);
+            chip.appendChild(modelSpan);
+            chip.appendChild(effSep);
+            chip.appendChild(effSpan);
+            chip.appendChild(caret);
+
+            var picker = el('div', 'discuss-model-picker reentry-model-picker' + (opts.pickerClassName ? (' ' + opts.pickerClassName) : ''));
+            if (opts.pickerId) picker.id = opts.pickerId;
+            picker.setAttribute('role', 'dialog');
+            picker.setAttribute('aria-label', String(opts.pickerAriaLabel || 'Choose agent, model, and effort'));
+            picker.hidden = true;
+
+            var agentRow = el('div', 'reentry-picker-agent-head');
+            agentRow.appendChild(el('strong', '', 'Agent'));
+            var agentSwitch = el('div', 'scene-view-switch');
+            agentSwitch.setAttribute('role', 'group');
+            agentSwitch.setAttribute('aria-label', 'Agent');
+            agentRow.appendChild(agentSwitch);
+
+            var list = el('div', 'discuss-model-list');
+            list.setAttribute('role', 'radiogroup');
+            list.setAttribute('aria-label', 'Model');
+            var effHead = el('div', 'discuss-model-effort-head');
+            effHead.appendChild(el('strong', '', 'Reasoning effort'));
+            var effDesc = el('span');
+            effHead.appendChild(effDesc);
+            var efforts = el('div', 'discuss-model-efforts');
+            efforts.setAttribute('role', 'group');
+            efforts.setAttribute('aria-label', 'Reasoning effort');
+            var foot = el('p', 'discuss-model-foot');
+
+            picker.appendChild(agentRow);
+            picker.appendChild(list);
+            picker.appendChild(effHead);
+            picker.appendChild(efforts);
+            picker.appendChild(foot);
+            wrap.appendChild(chip);
+            wrap.appendChild(picker);
+
+            function renderAgentSwitch() {
+                agentSwitch.replaceChildren();
+                var cur = activeAgent();
+                var roster = agentsList.length ? agentsList : DISCUSS_AGENTS.map(function(id) {
+                    return { id: id, label: discussAgentLabel(id), available: _discussAgentAvailability[id] !== false };
+                });
+                roster.forEach(function(info) {
+                    var btn = el('button', 'scene-view-btn' + (info.id === cur ? ' is-active' : ''), info.label || discussAgentLabel(info.id));
+                    btn.type = 'button';
+                    btn.dataset.scopedAgent = info.id;
+                    btn.disabled = !info.available;
+                    btn.setAttribute('aria-pressed', info.id === cur ? 'true' : 'false');
+                    btn.title = info.available ? (info.label || info.id) : ((info.label || info.id) + ' is not configured');
+                    btn.addEventListener('click', function() {
+                        if (!info.available) return;
+                        prefs.agent = info.id;
+                        modelNote = '';
+                        savePrefs();
+                        renderChip();
+                        renderPicker();
+                        loadCatalog(info.id);
+                    });
+                    agentSwitch.appendChild(btn);
+                });
+            }
+
+            function renderChip() {
+                var agent = activeAgent();
+                agentSpan.textContent = agentLabel(agent);
+                var catalog = catalogFor(agent);
+                var sel = modelSelection(agent);
+                var fallback = (catalog && catalog.default) || {};
+                var row = catalog ? discussModelRow(catalog, sel.model) : null;
+                var mLabel = sel.model
+                    ? ((row && row.label) || sel.model)
+                    : (fallback.label || fallback.model || 'Default');
+                var effort = sel.effort || (sel.model ? ((row && row.default_effort) || '') : (fallback.effort || ''));
+                modelSpan.textContent = mLabel;
+                chip.dataset.inherited = (!sel.model && !sel.effort) ? 'true' : 'false';
+                effSpan.textContent = effort;
+                effSpan.hidden = !effort;
+                effSep.hidden = !effort;
+                chip.setAttribute('aria-label',
+                    'Craft agent settings: ' + agentLabel(agent) + ', ' + mLabel +
+                    (effort ? ', ' + effort + ' effort' : '') + '. Change');
+                renderAgentSwitch();
+            }
+
+            function chooseModel(modelId) {
+                var agent = activeAgent();
+                var catalog = catalogFor(agent);
+                if (!catalog) return;
+                if (!modelId) {
+                    prefs.models[agent] = { model: '', effort: '' };
+                    modelNote = '';
+                    savePrefs();
+                    renderChip();
+                    renderPicker();
+                    return;
+                }
+                var cur = modelSelection(agent);
+                var ladder = discussModelEfforts(catalog, modelId);
+                var effort = cur.effort || (catalog.default && catalog.default.effort) || '';
+                var supported = ladder.some(function(entry) { return entry.id === effort; });
+                var note = '';
+                if (!effort) {
+                    effort = '';
+                } else if (!supported) {
+                    var wanted = effort;
+                    effort = ladder.length ? ladder[ladder.length - 1].id : '';
+                    var row = discussModelRow(catalog, modelId);
+                    note = wanted + ' is not available on ' + ((row && row.label) || modelId) + (effort ? ' \u2014 using ' + effort + '.' : '.');
+                }
+                prefs.models[agent] = { model: modelId, effort: effort };
+                modelNote = note;
+                savePrefs();
+                renderChip();
+                renderPicker();
+            }
+
+            function chooseEffort(effortId) {
+                var agent = activeAgent();
+                var cur = modelSelection(agent);
+                if (!cur.model) return;
+                prefs.models[agent] = { model: cur.model, effort: effortId };
+                modelNote = '';
+                savePrefs();
+                renderChip();
+                renderPicker();
+            }
+
+            function renderPicker() {
+                var agent = activeAgent();
+                var catalog = catalogFor(agent);
+                renderAgentSwitch();
+                if (!catalog || typeof renderChatModelOptions !== 'function') {
+                    list.replaceChildren(el('p', 'discuss-model-foot', 'Loading models for ' + agentLabel(agent) + '\u2026'));
+                    efforts.replaceChildren();
+                    effDesc.textContent = '';
+                    foot.textContent = '';
+                    return;
+                }
+                var sel = modelSelection(agent);
+                renderChatModelOptions({
+                    catalog: catalog,
+                    selection: sel,
+                    agentLabel: agentLabel(agent),
+                    list: list,
+                    efforts: efforts,
+                    description: effDesc,
+                    foot: foot,
+                    chooseModel: chooseModel,
+                    chooseEffort: chooseEffort,
+                    note: modelNote,
+                    footNote: sel.model ? footSaved : (footPrefix + agentLabel(agent) + '\u2019s own configuration.')
+                });
+            }
+
+            function close(closeOpts) {
+                if (!isOpen) return;
+                isOpen = false;
+                modelNote = '';
+                picker.hidden = true;
+                chip.setAttribute('aria-expanded', 'false');
+                if (closeOpts && closeOpts.focus && !chip.hidden && !chip.disabled) chip.focus();
+            }
+
+            chip.addEventListener('click', function(ev) {
+                ev.stopPropagation();
+                if (isOpen) {
+                    close();
+                    return;
+                }
+                modelNote = '';
+                isOpen = true;
+                picker.hidden = false;
+                chip.setAttribute('aria-expanded', 'true');
+                renderPicker();
+                loadCatalog(activeAgent());
+            });
+
+            function onDocDown(ev) {
+                if (!isOpen) return;
+                if (ev.target && wrap.contains(ev.target)) return;
+                close();
+            }
+
+            function onDocKey(ev) {
+                if (!isOpen || ev.key !== 'Escape') return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                close({ focus: true });
+            }
+
+            document.addEventListener('mousedown', onDocDown);
+            document.addEventListener('keydown', onDocKey);
+
+            return {
+                wrap: wrap,
+                chip: chip,
+                picker: picker,
+                setAgents: function(nextAgents, nextDefault) {
+                    if (Array.isArray(nextAgents) && nextAgents.length) agentsList = nextAgents;
+                    if (nextDefault) defaultAgent = String(nextDefault);
+                    renderChip();
+                },
+                getSelection: function() {
+                    var a = activeAgent();
+                    var sel = modelSelection(a);
+                    return { agent: a, model: sel.model, effort: sel.effort };
+                },
+                close: close,
+                destroy: function() {
+                    document.removeEventListener('mousedown', onDocDown);
+                    document.removeEventListener('keydown', onDocKey);
+                }
+            };
+        };
+
+        window.openReentryBriefInChat = function(trigger, opts) {
+            opts = opts || {};
+            if (!opts.scenePath || window.PROSEVIEW_STATIC) return;
+            var targetAgent = DISCUSS_AGENTS.indexOf(opts.agent) >= 0 ? opts.agent : _discussAgent;
+            if (_discussAgent !== targetAgent) {
+                _saveDiscussAgentLocal();
+                _discussSkillsLoaded = false;
+                _discussSkillsLoading = null;
+                _discussSkills = [];
+                _discussAgent = targetAgent;
+                try { localStorage.setItem(DISCUSS_AGENT_KEY, targetAgent); } catch (e) {}
+                _applyDiscussAgentLabels();
+            }
+            openDiscuss(trigger, {
+                document: {kind: 'scene', path: opts.scenePath},
+                reentryBrief: {
+                    prompt: opts.prompt || 'Catch me up on this scene.',
+                    model: opts.model || '',
+                    effort: opts.effort || ''
+                }
+            });
+        };
+
         function openReadingRoomDiscuss(itemPayload, trigger) {
             if (!itemPayload || window.PROSEVIEW_STATIC) return;
             var launch = function() {
@@ -12145,7 +12526,7 @@ function loadDiscussDiffMode(mode) {
                     document: { kind: 'reading-room', path: itemId },
                     readingRoomItem: itemPayload,
                     prefill: 'Let’s discuss “' + title.slice(0, 120) + '”: ',
-                    prefillMode: 'replace',
+                    prefillMode: 'if-empty',
                 });
             };
             if (!Object.keys(_discussAgentAvailability || {}).length) {

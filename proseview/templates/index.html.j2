@@ -98,16 +98,18 @@
     {#- Lets Chrome and Edge install the dashboard as its own app (proseview/templates/app). #}
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" href="app-icon-192.png">
-    <meta name="theme-color" content="#f4f5f5">
+    <meta name="theme-color" content="#e3e6e7">
     <script>
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-        // The installed app's title bar takes this colour; keep it on the
-        // page background of whichever theme is showing.
+        // The installed app's title bar and tab strip take this colour. Each
+        // theme's --bg-titlebar sits clearly off its page background, so the
+        // active tab in Chrome's tabbed mode stands out.
         document.addEventListener('DOMContentLoaded', () => {
             const root = document.documentElement;
             const meta = document.querySelector('meta[name="theme-color"]');
             const sync = () => {
-                const bg = getComputedStyle(root).getPropertyValue('--bg-app').trim();
+                const bg = getComputedStyle(root).getPropertyValue('--bg-titlebar').trim()
+                    || getComputedStyle(root).getPropertyValue('--bg-app').trim();
                 if (bg) meta.setAttribute('content', bg);
             };
             sync();
@@ -456,14 +458,14 @@
             <div class="card-header"><h2 id="sceneListTitle" class="card-title">Scenes<span class="info-tip" tabindex="0" role="img" aria-label="Switch between Table view and Cards view (which shows each scene's POV, place, and Goal / Conflict / Outcome from YAML frontmatter). Use the filter to find scenes with TODOs, short stub drafts under 200 words, or scenes missing Goal/Conflict." data-tip="Switch between Table view and Cards view (which shows each scene's POV, place, and Goal / Conflict / Outcome from YAML frontmatter). Use the filter to find scenes with TODOs, short stub drafts under 200 words, or scenes missing Goal/Conflict.">i</span></h2>
             <div class="scene-list-controls">
             <div class="scene-view-switch" role="group" aria-label="Scene list view">
-                <button type="button" class="scene-view-btn active" id="sceneViewTableBtn" data-scene-view="table" onclick="setOverviewSceneView('table')" aria-pressed="true" data-tip="Table view: compare word count, dialogue %, sentence length, and status across all scenes.">Table</button>
+                <button type="button" class="scene-view-btn is-active" id="sceneViewTableBtn" data-scene-view="table" onclick="setOverviewSceneView('table')" aria-pressed="true" data-tip="Table view: compare word count, dialogue %, sentence length, and status across all scenes.">Table</button>
                 <button type="button" class="scene-view-btn" id="sceneViewCardsBtn" data-scene-view="cards" onclick="setOverviewSceneView('cards')" aria-pressed="false" data-tip="Cards view: see each scene's POV, place, and Goal / Conflict / Outcome from YAML frontmatter.">Cards</button>
             </div>
             <label class="sr-only" for="issueFilter">Show</label>
             <select id="issueFilter" class="issue-filter" onchange="applyIssueFilter()" title="Filter scenes by TODOs, notes, short stub drafts (< 200 words), missing Goal/Conflict in frontmatter, status, or label">
                 <option value="all">All scenes</option><option value="todos">With TODOs</option><option value="notes">With notes</option><option value="stubs" title="Scenes with fewer than 200 words of prose that still need drafting">Short drafts / stubs (&lt; 200 words)</option><option value="missing-beats" title="Scenes without goal: or conflict: set in their YAML frontmatter">Missing Goal or Conflict in frontmatter</option><option disabled>──────</option><option value="status-draft">Draft</option><option value="status-revision">In revision</option><option value="status-done">Done</option><option value="status-unknown">No status</option>{% if label_catalog %}<option disabled>──────</option>{% for entry in label_catalog %}<option value="label:{{ entry.label }}">Label: {{ entry.label }} ({{ entry.count }})</option>{% endfor %}<option value="label:__none__">No label</option>{% endif %}
             </select></div></div>
-            <table id="sceneTable"><thead><tr><th aria-sort="none"><button type="button" class="table-sort-button" onclick="sortTable(0)" aria-label="Sort by Scene">Scene</button></th><th aria-sort="none" class="num-col"><button type="button" class="table-sort-button" onclick="sortTable(1)" aria-label="Sort by Words">Words</button></th><th aria-sort="none" class="num-col"><button type="button" class="table-sort-button" onclick="sortTable(2)" aria-label="Sort by Running total" title="Words in the book up to and including this row.">Running total</button></th></tr></thead><tbody>
+            <table id="sceneTable"><thead><tr><th aria-sort="none"><button type="button" class="table-sort-button" onclick="sortTable(0)" aria-label="Sort by Scene">Scene</button></th><th aria-sort="none" class="col-pov"><button type="button" class="table-sort-button" onclick="sortTable(1)" aria-label="Sort by POV">POV</button></th><th aria-sort="none" class="col-place"><button type="button" class="table-sort-button" onclick="sortTable(2)" aria-label="Sort by Place">Place</button></th><th aria-sort="none" class="col-status"><button type="button" class="table-sort-button" onclick="sortTable(3)" aria-label="Sort by Status">Status</button></th><th aria-sort="none" class="num-col col-dlg"><button type="button" class="table-sort-button" onclick="sortTable(4)" aria-label="Sort by Dialogue">Dialogue</button></th><th aria-sort="none" class="num-col"><button type="button" class="table-sort-button" onclick="sortTable(5)" aria-label="Sort by Words">Words</button></th><th aria-sort="none" class="num-col running-col"><button type="button" class="table-sort-button" onclick="sortTable(6)" aria-label="Sort by Running total" title="Words in the book up to and including this row.">Running total</button></th></tr></thead><tbody>
                 {{ table_body | safe }}
             </tbody></table>
             <div id="sceneCardsGrid" class="scene-cards-grid" hidden></div></section>
@@ -979,7 +981,7 @@
             </div>
             {% if not static_snapshot %}
             <div id="settingsPanelReadingroom" role="tabpanel" aria-labelledby="settingsTabReadingroom" hidden>
-                <p class="settings-note">A daily curated reading room of literary essays, craft techniques, and writers. Nothing is fetched until you open the tab, nothing from your book leaves your computer, and preferences are stored in app state across all books.</p>
+                <p class="settings-note">A daily curated reading room of literary essays, craft techniques, and writers. Nothing is fetched until you open the tab, nothing from your book leaves your computer, and changes here save automatically across all books.</p>
                 <div class="settings-row">
                     <span class="settings-label">Tab visibility</span>
                     <span class="settings-field">
@@ -991,7 +993,7 @@
                     <span class="settings-field settings-reading-room-toggles">
                         <div class="settings-rr-agents-row">
                             <select id="settingsReadingRoomCurator" class="settings-select" onchange="setReadingRoomSetting('curator', this.value)">
-                                <option value="auto">Auto (Claude -> Codex -> Agy -> Rules)</option>
+                                <option value="auto">Auto — recommended</option>
                                 <option value="claude">Claude</option>
                                 <option value="codex">Codex</option>
                                 <option value="agy">Agy</option>
@@ -1004,11 +1006,31 @@
                     </span>
                 </div>
                 <div class="settings-row">
+                    <label for="settingsReadingRoomMaxArticles" class="settings-label">Articles per page</label>
+                    <span class="settings-field">
+                        <select id="settingsReadingRoomMaxArticles" class="settings-select" onchange="setReadingRoomSetting('max_articles', this.value)">
+                            <option value="3">3 (Lead + 2 picks)</option>
+                            <option value="5">5 (Lead + 4 picks)</option>
+                            <option value="7">7 (Lead + 6 picks)</option>
+                            <option value="10">10 (Default — Lead + 9 picks)</option>
+                            <option value="11">11 (Lead + 10 picks)</option>
+                            <option value="15">15 (Lead + 14 picks)</option>
+                        </select>
+                    </span>
+                </div>
+                <div class="settings-row">
                     <span class="settings-label">Sections</span>
                     <span class="settings-field settings-reading-room-toggles">
                         <label class="export-switch"><input type="checkbox" id="settingsReadingRoomAi" role="switch" checked onchange="setReadingRoomSetting('ai_publishing', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>AI &amp; publishing items</label>
-                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomForums" role="switch" onchange="setReadingRoomSetting('forums_enabled', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>Writing forums strip (r/writing, r/PubTips)</label>
+                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomForums" role="switch" onchange="setReadingRoomSetting('forums_enabled', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>Writing forums</label>
                     </span>
+                </div>
+                <div class="settings-row">
+                    <span class="settings-label" id="settingsReadingRoomForumSourcesLabel">Forum sources<span class="settings-hint">Choose communities and sections. Change sorting in the Writing forums card.</span></span>
+                    <div class="settings-field">
+                        <div id="settingsReadingRoomForumSources" class="settings-rr-forum-sources" role="group" aria-labelledby="settingsReadingRoomForumSourcesLabel"></div>
+                        <p id="settingsReadingRoomForumSourcesStatus" class="settings-unit" role="status"></p>
+                    </div>
                 </div>
                 <div class="settings-row">
                     <label for="settingsReadingRoomAgents" class="settings-label">Literary agents<span class="settings-hint">Bluesky handles (max 20) shown in the Reading Room sidebar.</span></label>

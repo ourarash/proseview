@@ -880,11 +880,68 @@
                 if (topY === null || barX === null) return;
                 if (barX - lastDrawnX < minGap) return;
                 lastDrawnX = barX;
-                var iconY = Math.max(area.top + 5, topY - 7);
+                var iconY = Math.max(6, topY - 7);
                 _drawGitBranchIcon(ctx, barX, iconY, iconCol);
               });
             }
           };
+
+          function _niceMidTick(bound) {
+            const sign = bound < 0 ? -1 : 1;
+            const half = Math.abs(bound) / 2;
+            if (half <= 0) return 0;
+            const mag = Math.pow(10, Math.floor(Math.log10(half)));
+            const step = mag >= 100 ? mag / 2 : (mag >= 10 ? 10 : 1);
+            return sign * Math.round(half / step) * step;
+          }
+
+          function _divergingWordScale(writtenData, cutData, goalValue) {
+            const maxWritten = writtenData.reduce(function(m, v) { return Math.max(m, Number(v) || 0); }, 0);
+            const maxCut = cutData.reduce(function(m, v) { return Math.max(m, Math.abs(Number(v) || 0)); }, 0);
+            let posMax = maxWritten;
+            if (goalValue > 0 && (posMax === 0 || goalValue <= posMax * 2)) {
+              posMax = Math.max(posMax, goalValue);
+            }
+            if (posMax === 0 && maxCut === 0) return null;
+            return { min: maxCut > 0 ? -maxCut : 0, max: posMax };
+          }
+
+          function _buildDivergingYScale(bounds, tickLimit) {
+            const scale = {
+              stacked: true,
+              beginAtZero: true,
+              ticks: { precision: 0, maxTicksLimit: tickLimit },
+              title: { display: true, text: 'Words' }
+            };
+            if (!bounds) return scale;
+            scale.min = bounds.min;
+            scale.max = bounds.max;
+            scale.afterBuildTicks = function(axis) {
+              const yMin = Number(axis.min);
+              const yMax = Number(axis.max);
+              const span = yMax - yMin;
+              if (!Number.isFinite(span) || span <= 0) return;
+              const vals = [0];
+              if (yMax > 0 && yMax / span >= 0.11) {
+                if (yMax / span >= 0.48) {
+                  const mid = _niceMidTick(yMax);
+                  if (mid >= span * 0.18 && (yMax - mid) >= span * 0.18) vals.push(mid);
+                }
+                vals.push(yMax);
+              }
+              if (yMin < 0 && Math.abs(yMin) / span >= 0.11) {
+                if (Math.abs(yMin) / span >= 0.48) {
+                  const mid = _niceMidTick(yMin);
+                  if (Math.abs(mid) >= span * 0.18 && Math.abs(yMin - mid) >= span * 0.18) vals.push(mid);
+                }
+                vals.push(yMin);
+              }
+              vals.sort(function(a, b) { return a - b; });
+              const uniq = vals.filter(function(v, idx) { return idx === 0 || v !== vals[idx - 1]; });
+              axis.ticks = uniq.map(function(v) { return { value: v }; });
+            };
+            return scale;
+          }
 
           window.buildWritingRhythmChart = function() {
             if (typeof writingRhythmData !== 'object' || !writingRhythmData || !writingRhythmData.active_days) return;
@@ -903,11 +960,11 @@
             if (dailyPanel) dailyPanel.hidden = showStreaks;
             if (streaksPanel) streaksPanel.hidden = !showStreaks;
             if (dailyBtn) {
-              dailyBtn.classList.toggle('active', !showStreaks);
+              dailyBtn.classList.toggle('is-active', !showStreaks);
               dailyBtn.setAttribute('aria-pressed', showStreaks ? 'false' : 'true');
             }
             if (streaksBtn) {
-              streaksBtn.classList.toggle('active', showStreaks);
+              streaksBtn.classList.toggle('is-active', showStreaks);
               streaksBtn.setAttribute('aria-pressed', showStreaks ? 'true' : 'false');
             }
 
@@ -922,7 +979,7 @@
 
             const phone = window.innerWidth < 640;
             const inDeskPair = !!(dailyCanvas && dailyCanvas.closest('.overview-desk-row:not(.is-single)'));
-            const chartHeight = phone ? 165 : (inDeskPair ? 165 : 195);
+            const chartHeight = phone ? 165 : (inDeskPair ? 185 : 195);
             const allDays = Array.isArray(writingRhythmData.days) ? writingRhythmData.days : [];
             const allStreaks = Array.isArray(writingRhythmData.streaks) ? writingRhythmData.streaks : [];
             const dailyTarget = Number(writingRhythmData.daily_target) || 0;
@@ -980,6 +1037,16 @@
                   maxBarThickness: 18
                 });
               }
+              const goalKeyEl = document.getElementById('writingRhythmGoalKey');
+              const goalTextEl = document.getElementById('writingRhythmGoalText');
+              if (goalKeyEl && goalTextEl) {
+                if (dailyTarget > 0) {
+                  goalTextEl.textContent = 'Net goal ' + dailyTarget.toLocaleString('en-US');
+                  goalKeyEl.hidden = false;
+                } else {
+                  goalKeyEl.hidden = true;
+                }
+              }
               const annotations = {};
               if (dailyTarget > 0) {
                 annotations.goal = {
@@ -989,7 +1056,7 @@
                   borderWidth: 1,
                   borderDash: [4, 4],
                   label: {
-                    display: true,
+                    display: false,
                     content: 'Net goal ' + dailyTarget.toLocaleString('en-US'),
                     position: 'end',
                     padding: { x: 5, y: 2 },
@@ -998,6 +1065,7 @@
                 };
               }
               const hasGitRhythm = days.some(function(d) { return d.active && d.source === 'git'; });
+              const dailyBounds = _divergingWordScale(writtenData, cutData, dailyTarget);
               chartRefs.writingRhythmChart = makeChart('writingRhythmChart', chartHeight, {
                 type: 'bar',
                 plugins: [gitBarDashPlugin],
@@ -1019,13 +1087,7 @@
                       grid: { display: false },
                       ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: phone ? 5 : 8 }
                     },
-                    y: {
-                      stacked: true,
-                      beginAtZero: true,
-                      grace: hasGitRhythm ? '14%' : 0,
-                      ticks: { precision: 0, maxTicksLimit: 5 },
-                      title: { display: true, text: 'Words' }
-                    }
+                    y: _buildDivergingYScale(dailyBounds, 5)
                   },
                   plugins: {
                     legend: {
@@ -1201,6 +1263,7 @@
             }
             const phone = window.innerWidth < 640;
             const hasGitScene = sessions.some(function(s) { return s[3] === 'git' || s[3] === 'mixed'; });
+            const sceneBounds = _divergingWordScale(writtenData, cutData, 0);
             chartRefs.revisionSceneChart = makeChart('revisionSceneChart', phone ? 165 : 175, {
               type: 'bar',
               plugins: [gitBarDashPlugin],
@@ -1220,13 +1283,7 @@
                     grid: { display: false },
                     ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: phone ? 5 : 10 }
                   },
-                  y: {
-                    stacked: true,
-                    beginAtZero: true,
-                    grace: hasGitScene ? '14%' : 0,
-                    ticks: { precision: 0, maxTicksLimit: 4 },
-                    title: { display: true, text: 'Words' }
-                  }
+                  y: _buildDivergingYScale(sceneBounds, 4)
                 },
                 plugins: {
                   legend: {
@@ -1746,6 +1803,31 @@
             if (e.key === 'Escape') closeAllPopovers();
         });
 
+        // The section tabs scroll sideways in a narrow window, and their right
+        // edge fades out. Center the active tab in the strip (the page itself
+        // never scrolls for it), and drop the fade once the strip is at its end.
+        function syncTabNavFade(nav) {
+            if (!nav) return;
+            var atEnd = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 2;
+            nav.classList.toggle('is-at-end', atEnd);
+        }
+        function keepTabInView(btn) {
+            var nav = btn && btn.closest ? btn.closest('.tab-nav') : null;
+            if (!nav) return;
+            if (nav.scrollWidth > nav.clientWidth + 1) {
+                var nr = nav.getBoundingClientRect();
+                var br = btn.getBoundingClientRect();
+                nav.scrollLeft += (br.left + br.width / 2) - (nr.left + nr.width / 2);
+            }
+            syncTabNavFade(nav);
+        }
+        document.querySelectorAll('.tab-nav').forEach(function(nav) {
+            nav.addEventListener('scroll', function() { syncTabNavFade(nav); }, {passive: true});
+        });
+        window.addEventListener('resize', function() {
+            keepTabInView(document.querySelector('.app-toolbar button[data-tab].active'));
+        });
+
         function showTab(name) {
             name = canonicalTab(name);
             if (name === 'settings') {
@@ -1772,9 +1854,9 @@
             if (btn) {
                 btn.classList.add('active');
                 btn.setAttribute('aria-current', 'page');
-                // On a phone the tabs scroll in their own strip; keep the
-                // chosen one in sight. Nothing moves when it already is.
-                if (btn.scrollIntoView) btn.scrollIntoView({block: 'nearest', inline: 'nearest'});
+                // In a narrow window the tabs scroll in their own strip with a
+                // fading right edge; bring the chosen one clear of the fade.
+                keepTabInView(btn);
             }
             currentTab = name;
             if (name === 'overview' && typeof buildWritingRhythmChart === 'function') buildWritingRhythmChart();
@@ -2090,9 +2172,24 @@
                 });
         }
 
-        // Re-entry card: hydrate the cached brief (or offer Catch me up when
-        // an agent is available) and let the writer carry a next-beat idea
-        // into the editor.
+        // Re-entry card: Catch me up opens the chat dock on the hero scene
+        // with the writer's chosen agent, model, and reasoning effort.
+        var REENTRY_PREFS_KEY = 'proseview-reentry-prefs';
+        var _reentryAgents = [];
+        var _reentryPickerOpen = false;
+        var _reentryModelNote = '';
+        var _reentryPrefs = (function() {
+            try {
+                var parsed = JSON.parse(localStorage.getItem(REENTRY_PREFS_KEY) || '{}');
+                return {
+                    agent: typeof parsed.agent === 'string' ? parsed.agent : '',
+                    models: (parsed.models && typeof parsed.models === 'object') ? parsed.models : {}
+                };
+            } catch (e) {
+                return { agent: '', models: {} };
+            }
+        })();
+
         function _reentryEl(tag, cls, text) {
             var el = document.createElement(tag);
             if (cls) el.className = cls;
@@ -2100,17 +2197,232 @@
             return el;
         }
 
-        function _showReentryBrief(html) {
-            var card = document.getElementById('reentryCard');
-            var briefBox = document.getElementById('reentryBriefBox');
-            var btn = document.getElementById('reentryCatchupBtn');
-            if (!briefBox) return;
-            briefBox.innerHTML = html;
-            briefBox.hidden = false;
-            briefBox.classList.remove('is-loading');
-            if (btn) btn.hidden = true;
-            if (card) card.dataset.hasBrief = 'true';
+        function _saveReentryPrefs() {
+            try { localStorage.setItem(REENTRY_PREFS_KEY, JSON.stringify(_reentryPrefs)); } catch (e) {}
         }
+
+        function _reentryActiveAgent() {
+            var avail = _reentryAgents.filter(function(a) { return a.available; }).map(function(a) { return a.id; });
+            if (_reentryPrefs.agent && avail.indexOf(_reentryPrefs.agent) >= 0) return _reentryPrefs.agent;
+            if (avail.length) return avail[0];
+            return _reentryPrefs.agent || 'codex';
+        }
+
+        function _reentryModelSelection(agentId) {
+            var agent = agentId || _reentryActiveAgent();
+            var entry = _reentryPrefs.models[agent] || {};
+            return { model: entry.model || '', effort: entry.effort || '' };
+        }
+
+        function _reentryAgentLabel(agentId) {
+            var hit = _reentryAgents.find(function(a) { return a.id === agentId; });
+            if (hit && hit.label) return hit.label;
+            return typeof discussAgentLabel === 'function' ? discussAgentLabel(agentId) : (agentId || 'Codex');
+        }
+
+        function _reentryCatalog(agentId) {
+            var agent = agentId || _reentryActiveAgent();
+            return (typeof _discussModelCatalogs === 'object' && _discussModelCatalogs) ? (_discussModelCatalogs[agent] || null) : null;
+        }
+
+        function _loadReentryModelCatalog(agentId) {
+            var agent = agentId || _reentryActiveAgent();
+            if (_reentryCatalog(agent)) {
+                renderReentryModelChip();
+                if (_reentryPickerOpen) renderReentryModelPicker();
+                return Promise.resolve(_reentryCatalog(agent));
+            }
+            return fetch('/api/discuss/models', {
+                method: 'POST',
+                headers: pvHeaders(),
+                body: JSON.stringify({ agent: agent })
+            }).then(function(r) { return r.ok ? r.json() : null; }).then(function(data) {
+                var cat = (data && data.ok && data.catalog) ? data.catalog : null;
+                if (typeof _discussModelCatalogs === 'object' && _discussModelCatalogs) {
+                    _discussModelCatalogs[agent] = cat;
+                }
+                if (agent === _reentryActiveAgent()) {
+                    renderReentryModelChip();
+                    if (_reentryPickerOpen) renderReentryModelPicker();
+                }
+                return cat;
+            }).catch(function() { return null; });
+        }
+
+        function renderReentryAgentSwitch() {
+            var sw = document.getElementById('reentryAgentSwitch');
+            if (!sw) return;
+            var current = _reentryActiveAgent();
+            sw.querySelectorAll('[data-reentry-agent]').forEach(function(btn) {
+                var id = btn.dataset.reentryAgent;
+                var info = _reentryAgents.find(function(a) { return a.id === id; });
+                var available = info ? !!info.available : false;
+                var active = id === current;
+                btn.disabled = !available;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                btn.title = available ? _reentryAgentLabel(id) : _reentryAgentLabel(id) + ' is not configured';
+            });
+        }
+
+        function renderReentryModelChip() {
+            var agent = _reentryActiveAgent();
+            var agentEl = document.getElementById('reentryAgentName');
+            var modelEl = document.getElementById('reentryModelLabel');
+            var effSep = document.getElementById('reentryModelEffortSep');
+            var effEl = document.getElementById('reentryModelEffort');
+            var chip = document.getElementById('reentryModelChip');
+            if (!chip || !agentEl || !modelEl) return;
+            agentEl.textContent = _reentryAgentLabel(agent);
+            var catalog = _reentryCatalog(agent);
+            var sel = _reentryModelSelection(agent);
+            var fallback = (catalog && catalog.default) || {};
+            var row = (catalog && typeof discussModelRow === 'function') ? discussModelRow(catalog, sel.model) : null;
+            var modelLabel = sel.model
+                ? ((row && row.label) || sel.model)
+                : (fallback.label || fallback.model || 'Default');
+            var effort = sel.effort || (sel.model ? ((row && row.default_effort) || '') : (fallback.effort || ''));
+            modelEl.textContent = modelLabel;
+            chip.dataset.inherited = (!sel.model && !sel.effort) ? 'true' : 'false';
+            if (effEl && effSep) {
+                effEl.textContent = effort;
+                effEl.hidden = !effort;
+                effSep.hidden = !effort;
+            }
+            chip.setAttribute('aria-label',
+                'Catch me up settings: ' + _reentryAgentLabel(agent) + ', ' + modelLabel +
+                (effort ? ', ' + effort + ' effort' : '') + '. Change');
+            renderReentryAgentSwitch();
+        }
+
+        function renderReentryModelPicker() {
+            var agent = _reentryActiveAgent();
+            var catalog = _reentryCatalog(agent);
+            var list = document.getElementById('reentryModelList');
+            var efforts = document.getElementById('reentryModelEfforts');
+            var desc = document.getElementById('reentryModelEffortDesc');
+            var foot = document.getElementById('reentryModelFoot');
+            renderReentryAgentSwitch();
+            if (!list || !efforts) return;
+            if (!catalog || typeof renderChatModelOptions !== 'function') {
+                list.replaceChildren(_reentryEl('p', 'discuss-model-foot', 'Loading models for ' + _reentryAgentLabel(agent) + '\u2026'));
+                efforts.replaceChildren();
+                if (desc) desc.textContent = '';
+                if (foot) foot.textContent = '';
+                return;
+            }
+            renderChatModelOptions({
+                catalog: catalog,
+                selection: _reentryModelSelection(agent),
+                agentLabel: _reentryAgentLabel(agent),
+                list: list,
+                efforts: efforts,
+                description: desc,
+                foot: foot,
+                chooseModel: chooseReentryModel,
+                chooseEffort: chooseReentryEffort,
+                note: _reentryModelNote,
+                footNote: _reentryModelSelection(agent).model
+                    ? 'Saved for Catch me up.'
+                    : 'Uses ' + _reentryAgentLabel(agent) + '\u2019s own configuration.'
+            });
+        }
+
+        window.chooseReentryAgent = function(agentId) {
+            var info = _reentryAgents.find(function(a) { return a.id === agentId && a.available; });
+            if (!info) return;
+            _reentryPrefs.agent = agentId;
+            _reentryModelNote = '';
+            _saveReentryPrefs();
+            renderReentryModelChip();
+            renderReentryModelPicker();
+            _loadReentryModelCatalog(agentId);
+        };
+
+        window.chooseReentryModel = function(modelId) {
+            var agent = _reentryActiveAgent();
+            var catalog = _reentryCatalog(agent);
+            if (!catalog) return;
+            if (!modelId) {
+                _reentryPrefs.models[agent] = { model: '', effort: '' };
+                _reentryModelNote = '';
+                _saveReentryPrefs();
+                renderReentryModelChip();
+                renderReentryModelPicker();
+                return;
+            }
+            var cur = _reentryModelSelection(agent);
+            var ladder = typeof discussModelEfforts === 'function' ? discussModelEfforts(catalog, modelId) : [];
+            var effort = cur.effort || (catalog.default && catalog.default.effort) || '';
+            var supported = ladder.some(function(entry) { return entry.id === effort; });
+            var note = '';
+            if (!effort) {
+                effort = '';
+            } else if (!supported) {
+                var wanted = effort;
+                effort = ladder.length ? ladder[ladder.length - 1].id : '';
+                var row = typeof discussModelRow === 'function' ? discussModelRow(catalog, modelId) : null;
+                note = wanted + ' is not available on ' + ((row && row.label) || modelId) + (effort ? ' \u2014 using ' + effort + '.' : '.');
+            }
+            _reentryPrefs.models[agent] = { model: modelId, effort: effort };
+            _reentryModelNote = note;
+            _saveReentryPrefs();
+            renderReentryModelChip();
+            renderReentryModelPicker();
+        };
+
+        window.chooseReentryEffort = function(effortId) {
+            var agent = _reentryActiveAgent();
+            var cur = _reentryModelSelection(agent);
+            if (!cur.model) return;
+            _reentryPrefs.models[agent] = { model: cur.model, effort: effortId };
+            _reentryModelNote = '';
+            _saveReentryPrefs();
+            renderReentryModelChip();
+            renderReentryModelPicker();
+        };
+
+        window.closeReentryModelPicker = function(options) {
+            if (!_reentryPickerOpen) return;
+            _reentryPickerOpen = false;
+            _reentryModelNote = '';
+            var picker = document.getElementById('reentryModelPicker');
+            if (picker) picker.hidden = true;
+            var chip = document.getElementById('reentryModelChip');
+            if (chip) {
+                chip.setAttribute('aria-expanded', 'false');
+                if (options && options.focus && !chip.hidden && !chip.disabled) chip.focus();
+            }
+        };
+
+        window.toggleReentryModelPicker = function() {
+            if (_reentryPickerOpen) {
+                closeReentryModelPicker();
+                return;
+            }
+            var picker = document.getElementById('reentryModelPicker');
+            var chip = document.getElementById('reentryModelChip');
+            if (!picker || !chip) return;
+            _reentryModelNote = '';
+            _reentryPickerOpen = true;
+            picker.hidden = false;
+            chip.setAttribute('aria-expanded', 'true');
+            renderReentryModelPicker();
+            _loadReentryModelCatalog(_reentryActiveAgent());
+        };
+
+        document.addEventListener('mousedown', function(event) {
+            if (!_reentryPickerOpen) return;
+            if (event.target.closest && event.target.closest('#reentryCatchupWrap')) return;
+            closeReentryModelPicker();
+        });
+
+        document.addEventListener('keydown', function(event) {
+            if (!_reentryPickerOpen || event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeReentryModelPicker({ focus: true });
+        });
 
         (function initReentryCard() {
             var card = document.getElementById('reentryCard');
@@ -2118,10 +2430,10 @@
             var hero = card.dataset.heroScene || '';
             if (!hero) return;
 
-            var catchupBtn = document.getElementById('reentryCatchupBtn');
+            var wrap = document.getElementById('reentryCatchupWrap');
             var actions = card.querySelector('.reentry-actions');
             var catchupSkel = null;
-            if (card.dataset.hasBrief !== 'true' && actions && catchupBtn && catchupBtn.hidden) {
+            if (actions && wrap && wrap.hidden) {
                 catchupSkel = _reentryEl('span', 'reentry-btn-skeleton');
                 catchupSkel.id = 'reentryCatchupSkeleton';
                 catchupSkel.setAttribute('aria-hidden', 'true');
@@ -2132,8 +2444,15 @@
                 .then(function(r) { return r.ok ? r.json() : null; })
                 .then(function(data) {
                     if (!data || !data.ok) return;
-                    if (data.has_brief && data.brief_html) _showReentryBrief(data.brief_html);
-                    else if (data.agent_available && catchupBtn) catchupBtn.hidden = false;
+                    _reentryAgents = Array.isArray(data.agents) ? data.agents : [];
+                    if (!_reentryAgents.length && data.default_agent) {
+                        _reentryAgents = [{ id: data.default_agent, label: _reentryAgentLabel(data.default_agent), available: !!data.agent_available }];
+                    }
+                    if (!data.agent_available || !wrap) return;
+                    if (!_reentryPrefs.agent && data.default_agent) _reentryPrefs.agent = data.default_agent;
+                    wrap.hidden = false;
+                    renderReentryModelChip();
+                    _loadReentryModelCatalog(_reentryActiveAgent());
                 })
                 .catch(function() {})
                 .then(function() {
@@ -2143,39 +2462,26 @@
 
         window.requestReentryBrief = function(scenePath) {
             var btn = document.getElementById('reentryCatchupBtn');
-            var briefBox = document.getElementById('reentryBriefBox');
-            if (!scenePath || !btn || !briefBox || window.PROSEVIEW_STATIC) return;
-            btn.disabled = true;
-            btn.setAttribute('aria-busy', 'true');
-            // A quiet placeholder in the brief's place while the agent reads.
-            briefBox.innerHTML =
-                '<div class="reentry-brief-head"><span class="reentry-brief-kicker">Reading your last pages…</span></div>' +
-                '<div class="reentry-skeleton" aria-hidden="true"><span></span><span></span><span class="is-short"></span>' +
-                '<span></span><span class="is-short"></span></div>';
-            briefBox.classList.add('is-loading');
-            briefBox.hidden = false;
-            fetch('/api/reentry/generate', {
-                method: 'POST',
-                headers: pvHeaders(),
-                body: JSON.stringify({ path: scenePath })
-            })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (!data || !data.ok || !data.brief_html) {
-                        throw new Error((data && data.error) || 'Could not prepare the brief.');
-                    }
-                    _showReentryBrief(data.brief_html);
-                })
-                .catch(function(err) {
-                    briefBox.hidden = true;
-                    briefBox.classList.remove('is-loading');
-                    briefBox.innerHTML = '';
-                    btn.disabled = false;
-                    btn.removeAttribute('aria-busy');
-                    if (typeof sidebarShowToast === 'function') {
-                        sidebarShowToast('Couldn’t catch you up: ' + ((err && err.message) || 'unknown error'), true);
-                    }
+            if (!scenePath || window.PROSEVIEW_STATIC) return;
+            closeReentryModelPicker();
+            var agent = _reentryActiveAgent();
+            var sel = _reentryModelSelection(agent);
+            var prompt =
+                'Catch me up on this scene so I can start writing right away.\n\n' +
+                'Give me:\n' +
+                '1. Where the story stands right now and why this moment matters (linking back to the preceding scene or frontmatter beats).\n' +
+                '2. One concrete first move to resume drafting (including any open NOTE or TODO breadcrumbs).\n' +
+                '3. 2\u20133 distinct options for what could happen next (story turns, not prose).\n' +
+                '4. One strong sentence I already wrote here (quoted verbatim) or a quick craft nudge to get me moving.';
+            if (typeof window.openReentryBriefInChat === 'function') {
+                window.openReentryBriefInChat(btn, {
+                    scenePath: scenePath,
+                    agent: agent,
+                    model: sel.model,
+                    effort: sel.effort,
+                    prompt: prompt
                 });
+            }
         };
 
         window.pickReentrySpark = function(btn) {

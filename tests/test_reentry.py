@@ -17,6 +17,7 @@ from proseview.reentry import (
     get_cached_reentry_state,
     select_hero_scene,
     select_quick_todo_scene,
+    select_reentry_alternatives,
     verify_grounded_push,
 )
 from proseview.repo import recent_changes
@@ -257,7 +258,9 @@ def test_reentry_card_welcomes_back_after_a_break(tmp_path: Path):
     assert 'class="overview-desk-row"' in dash
     assert dash.index('id="progressTitle"') < dash.index('id="reentryCard"')
     assert 'id="reentryWriter"' not in dash
-    assert 'id="reentryBriefBox"' in dash
+    assert 'id="reentryBriefBox"' not in dash
+    assert 'id="reentryCatchupBtn"' in dash
+    assert 'id="reentryModelPicker"' in dash
 
 
 def test_hero_scene_prefers_newer_file_over_newer_commit(tmp_path: Path):
@@ -281,3 +284,42 @@ def test_hero_scene_prefers_newer_file_over_newer_commit(tmp_path: Path):
     scenes = sort_scenes(filter_scenes(collect_scene_stats(tmp_path, cfg.manuscript_subdir), "all", cfg), "path", False)
     hero, _ = select_hero_scene(scenes, [], tmp_path, cfg, display_scenes=scenes)
     assert hero is not None and hero.title == "Second"
+
+
+def test_closing_excerpt_preserves_multiple_paragraphs_and_alternatives(tmp_path: Path):
+    _write_scene(
+        tmp_path / "manuscript" / "ch01" / "01-dock.md",
+        "---\ntitle: The Dock\nstatus: draft\n---\n\nFog clung to the pilings.\n\n<!-- TODO: Add dialogue -->\n",
+    )
+    _write_scene(
+        tmp_path / "manuscript" / "ch01" / "02-office.md",
+        "---\ntitle: Harbor Office\nstatus: draft\ngoal: Copy the ledger\nconflict: Footsteps outside\n---\n\n"
+        + "First paragraph of the scene with enough words to establish the room and the cold lamp.\n\n"
+        + "Second paragraph with **bold** words and a quiet knock at the door down the hall.\n\n"
+        + "Third paragraph where Elena shuts the ledger before he sees the ink.\n",
+    )
+    _write_scene(
+        tmp_path / "manuscript" / "ch01" / "03-pier.md",
+        "---\ntitle: The Pier\nstatus: draft\n---\n\nRain hit the slate roof.\n",
+    )
+    cfg = Config.load(tmp_path)
+    scenes = sort_scenes(filter_scenes(collect_scene_stats(tmp_path, cfg.manuscript_subdir), "all", cfg), "path", False)
+    hero = scenes[1]
+
+    excerpt = extract_closing_excerpt(hero)
+    assert "\n\n" in excerpt
+    assert "First paragraph" in excerpt
+    assert "Third paragraph" in excerpt
+    assert "**" not in excerpt
+
+    alts = select_reentry_alternatives(scenes, [], cfg, exclude_path="ch01/02-office.md")
+    alt_paths = [a["scene_path"] for a in alts]
+    assert "ch01/02-office.md" not in alt_paths
+    assert "ch01/01-dock.md" in alt_paths
+    assert "ch01/03-pier.md" in alt_paths
+
+    dash = build_dashboard(tmp_path, cfg)
+    assert "Copy the ledger" in dash
+    assert "Footsteps outside" in dash
+    assert "Or jump elsewhere" in dash
+    assert "The Pier" in dash

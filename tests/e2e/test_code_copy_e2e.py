@@ -29,6 +29,9 @@ def test_agent_code_block_copies_its_text(page: Page, server: ProseviewServer):
             const host = document.createElement('div');
             host.id = '__codeHost';
             host.className = 'discuss-message';
+            // Fixed in view: at the foot of a long page, hovering scrolled
+            // the page and the pointer ended up over the line above.
+            host.style.cssText = 'position: fixed; top: 120px; left: 120px; width: 600px; z-index: 99999; background: #fff;';
             document.body.appendChild(host);
             renderDiscussMarkdown(host, 'Run:\\n\\n```sh\\nrm a.md b.md\\ngit add -A ch06\\n```\\n');
             const plain = document.createElement('div');
@@ -71,6 +74,9 @@ def test_agent_blockquote_copies_its_plain_text(page: Page, server: ProseviewSer
             const host = document.createElement('div');
             host.id = '__quoteHost';
             host.className = 'discuss-message';
+            // Fixed in view: at the foot of a long page, hovering scrolled
+            // the page and the pointer ended up over the line above.
+            host.style.cssText = 'position: fixed; top: 120px; left: 120px; width: 600px; z-index: 99999; background: #fff;';
             document.body.appendChild(host);
             renderDiscussMarkdown(host, 'Try:\\n\\n> First line.\\n>\\n> Second para.\\n');
             const plain = document.createElement('div');

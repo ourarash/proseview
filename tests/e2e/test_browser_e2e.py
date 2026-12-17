@@ -2772,7 +2772,9 @@ def test_overview_does_not_ship_the_lexical_analysis(page: Page, server: Prosevi
 
     # The header row is upper-cased by CSS, so compare case-insensitively.
     headers = [h.strip().lower() for h in page.locator("#sceneTable thead th").all_inner_texts()]
-    assert headers == ["scene", "words", "running total"]
+    assert headers == ["scene", "pov", "place", "status", "dialogue", "words", "running total"]
+    for hidden_col in ("word variety", "keywords", "most repeated", "sentence length"):
+        assert hidden_col not in headers
     for chart_id in ("presenceChart", "locationChart", "coOccurChart", "lexicalScatterChart"):
         assert page.locator(f"#{chart_id}").bounding_box() is None, \
             f"{chart_id} should not be laid out before the Analysis tab is opened"
@@ -2877,7 +2879,7 @@ def test_scene_table_third_click_returns_to_book_order(page: Page, server: Prose
     """Ascending, descending, then back to chapters with their scenes under them."""
     open_dashboard(page, server)
     first_column = "#sceneTable tbody tr td:first-child"
-    header = "#sceneTable thead th:nth-child(2)"
+    header = "#sceneTable thead th:has-text('Words')"
     book_order = page.locator(first_column).all_inner_texts()
 
     page.click(header)
@@ -7487,7 +7489,7 @@ def test_undo_restores_the_original_passage(page: Page, server: ProseviewServer)
     page.click(".ai-proposal-panel button:has-text('Use this version')")
     _wait_until(lambda: REPLACEMENT in _editor_text(page))
 
-    page.click("button:has-text('Undo')")
+    page.click(".ai-proposal-actions button:has-text('Undo')")
     _wait_until(lambda: QUOTE in _editor_text(page),
                 message="undo did not restore the original passage")
     assert REPLACEMENT not in _editor_text(page)
@@ -7504,7 +7506,7 @@ def test_proposal_undo_restores_original_inline_emphasis(page: Page, server: Pro
     page.wait_for_selector(".pm-ai-proposal-highlight", timeout=20_000)
     page.click(".ai-proposal-panel button:has-text('Use this version')")
     _wait_until(lambda: "shop fell silent" in _editor_text(page))
-    page.click("button:has-text('Undo')")
+    page.click(".ai-proposal-actions button:has-text('Undo')")
     _wait_until(lambda: page.locator("#sceneProseHost em", has_text="quiet").count() == 1)
     assert path.read_text(encoding="utf-8") == original
 
@@ -9628,3 +9630,104 @@ def test_reentry_hook_nudge_writes_note_after_200_words(
     page.locator("#sceneModal .modal-close").click()
     page.wait_for_selector("#reentryCard .reentry-breadcrumb", state="visible")
     expect(page.locator("#reentryCard .reentry-breadcrumb")).to_contain_text("Check the customs manifest")
+
+
+def test_overview_table_chapters_collapse_and_expand(page: Page, server: ProseviewServer):
+    open_dashboard(page, server)
+    first_ch_btn = page.locator("#sceneTable .ch-row .chapter-collapse-btn").first
+    ch_key = first_ch_btn.get_attribute("data-chapter-key")
+    assert ch_key
+    ch_scenes = page.locator(f'#sceneTable .scene-row[data-chapter-key="{ch_key}"]')
+    assert ch_scenes.count() >= 1
+    expect(ch_scenes.first).to_be_visible()
+
+    first_ch_btn.click()
+    expect(first_ch_btn).to_have_attribute("aria-expanded", "false")
+    expect(ch_scenes.first).to_be_hidden()
+
+    first_ch_btn.click()
+    expect(first_ch_btn).to_have_attribute("aria-expanded", "true")
+    expect(ch_scenes.first).to_be_visible()
+
+
+def test_reentry_catchup_opens_chat_with_agent_model_picker_and_stays_visible(
+    page: Page, server: ProseviewServer
+):
+    open_dashboard(page, server)
+    expect(page.locator("#reentryBriefBox")).to_have_count(0)
+
+    # Mock discuss endpoints + reentry availability so the picker and chat launch work offline.
+    page.route("**/api/reentry?*", lambda route: route.fulfill(
+        status=200,
+        content_type="application/json",
+        body='{"ok":true,"has_brief":false,"agent_available":true,"default_agent":"codex","agents":[{"id":"codex","label":"Codex","available":true},{"id":"claude","label":"Claude","available":true},{"id":"agy","label":"Agy","available":false}]}',
+    ))
+    page.route("**/api/discuss/models", lambda route: route.fulfill(
+        status=200,
+        content_type="application/json",
+        body='{"ok":true,"catalog":{"default":{"model":"gpt-5.4","label":"GPT-5.4","effort":"medium","source":"config"},"models":[{"id":"gpt-5.4","label":"GPT-5.4","description":"Flagship","efforts":[{"id":"low","description":"Fast"},{"id":"medium","description":"Balanced"},{"id":"high","description":"Deep"}]}]}}',
+    ))
+    captured = {"opened_agent": None, "model_set": None, "question": None}
+
+    def handle_open(route):
+        payload = route.request.post_data_json or {}
+        captured["opened_agent"] = payload.get("agent")
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"ok":true,"conversation_id":"conv-reentry-1","snapshot":{"conversation_id":"conv-reentry-1","messages":[],"tasks":[],"model":{"model":"","effort":""}}}',
+        )
+
+    def handle_model(route):
+        captured["model_set"] = route.request.post_data_json
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"ok":true,"model":' + __import__("json").dumps(route.request.post_data_json) + "}",
+        )
+
+    def handle_question(route):
+        captured["question"] = route.request.post_data_json
+        route.fulfill(
+            status=202,
+            content_type="application/json",
+            body='{"ok":true,"status":"queued"}',
+        )
+
+    page.route("**/api/discuss/conversations/open", handle_open)
+    page.route("**/api/discuss/conversations/*/model", handle_model)
+    page.route("**/api/discuss/conversations/*/questions", handle_question)
+    page.route("**/api/discuss/conversations/*/snapshot", lambda route: route.fulfill(
+        status=200,
+        content_type="application/json",
+        body='{"ok":true,"snapshot":{"conversation_id":"conv-reentry-1","messages":[],"tasks":[],"model":{"model":"gpt-5.4","effort":"high"}}}',
+    ))
+
+    page.reload(wait_until="load")
+    page.evaluate("() => { window.EventSource = function() { return { addEventListener(){}, close(){}, readyState: 1 }; }; }")
+    wrap = page.locator("#reentryCatchupWrap")
+    expect(wrap).to_be_visible()
+
+    page.locator("#reentryModelChip").click()
+    picker = page.locator("#reentryModelPicker")
+    expect(picker).to_be_visible()
+    expect(picker.locator('[data-reentry-agent="agy"]')).to_be_disabled()
+    picker.locator('[data-reentry-agent="claude"]').click()
+    picker.locator('[data-discuss-model="gpt-5.4"]').click()
+    picker.locator('[data-discuss-effort="high"]').click()
+
+    with page.expect_request("**/api/discuss/conversations/*/questions"):
+        page.locator("#reentryCatchupBtn").click()
+    page.wait_for_selector("#discussPanel", state="visible")
+    page.wait_for_timeout(150)
+
+    assert captured["opened_agent"] == "claude"
+    assert captured["model_set"] == {"model": "gpt-5.4", "effort": "high"}
+    assert captured["question"] is not None
+    assert "Catch me up on this scene" in captured["question"]["question"]
+    assert captured["question"]["include_current_document"] is True
+    assert captured["question"]["prompt_context"]["frontmatter"] is True
+    assert captured["question"]["prompt_context"]["adjacent"] is True
+    # Catch me up button remains visible so the writer can ask for a fresh brief again.
+    expect(page.locator("#reentryCatchupBtn")).to_be_visible()
+    expect(page.locator("#reentryBriefBox")).to_have_count(0)

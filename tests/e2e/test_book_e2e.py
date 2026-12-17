@@ -351,7 +351,8 @@ def test_see_in_print_layout_from_a_scene_and_back_to_it(page: Page, book_server
     # laying out, or a late restore put the scroll back to the top, and the
     # origin read 0. Scroll again just before leaving, for the same reason.
     page.wait_for_selector("#sceneProseHost .ProseMirror")
-    page.wait_for_load_state("networkidle")
+    # Not networkidle: the page's event stream stays open for as long as it runs.
+    page.wait_for_timeout(800)
     scroll_down = """() => { const box = document.querySelector('#sceneModal .modal-content');
                              box.scrollTo({top: 300, behavior: 'instant'});
                              return box.scrollTop >= 300; }"""

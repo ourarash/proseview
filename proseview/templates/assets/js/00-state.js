@@ -195,6 +195,7 @@ let currentTab = 'overview';
             const zoom = parseFloat(getComputedStyle(body).zoom) || 1;
             if (zoom <= 1) {
                 delete root.dataset.cssZoom;
+                root.style.removeProperty('--css-zoom-body-height');
                 const width = window.innerWidth;
                 if (_dockWouldCrushTheProse(width)) {
                     root.dataset.utilityOverlay = 'true';
@@ -215,6 +216,9 @@ let currentTab = 'overview';
             // rows at 200% zoom.
             const sidebarWidth = 0;
             root.dataset.cssZoom = 'true';
+            // Popovers measure their height against this: zoomed vh units
+            // grow with the zoom and run past the bottom of the window.
+            root.style.setProperty('--css-zoom-body-height', Math.max(220, window.innerHeight / zoom) + 'px');
             if (logicalViewportWidth < 700) root.dataset.utilityOverlay = 'true';
             else delete root.dataset.utilityOverlay;
             root.style.setProperty(

@@ -469,6 +469,19 @@ def test_rename_repository_entry_protects_roots_and_existing_destinations(tmp_pa
     assert (chapter / "two.md").read_text(encoding="utf-8") == "two"
 
 
+def test_rename_repository_entry_changes_only_the_case_of_a_name(tmp_path: Path):
+    """On a case-insensitive disk the new name already "exists": it is the file."""
+    cfg = _managed_repo(tmp_path)
+    chapter = tmp_path / "manuscript" / "ch01"
+    (chapter / "notes.md").write_text("kept", encoding="utf-8")
+
+    renamed = rename_repository_entry(tmp_path, cfg, "manuscript/ch01/notes.md", "Notes")
+
+    assert renamed == "manuscript/ch01/Notes.md"
+    assert [p.name for p in chapter.iterdir()] == ["Notes.md"]
+    assert (chapter / "Notes.md").read_text(encoding="utf-8") == "kept"
+
+
 def test_trash_repository_entry_preserves_a_nonempty_folder_for_recovery(tmp_path: Path):
     cfg = _managed_repo(tmp_path)
     chapter = tmp_path / "manuscript" / "ch01"

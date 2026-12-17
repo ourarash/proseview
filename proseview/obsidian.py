@@ -1,9 +1,10 @@
 """Obsidian's Markdown extensions, rewritten as plain Markdown for a book.
 
 A vault's scenes carry ``[[wikilinks]]``, ``![[embeds]]`` and
-``==highlights==``. None of them is CommonMark, so an export printed them as
-typed. A book shows what a reader of the vault sees instead: a link's text,
-the embedded picture, the highlighted words. ``> [!note]`` callouts are left
+``==highlights==`` and ``%%comments%%``. None of them is CommonMark, so an
+export printed them as typed. A book shows what a reader of the vault sees
+instead: a link's text, the embedded picture, the highlighted words, and no
+comments. ``> [!note]`` callouts are left
 as written; :mod:`proseview.callouts` turns them into boxes.
 """
 
@@ -81,17 +82,43 @@ def plain_obsidian(text: str, root: Path | None = None) -> str:
     *root* is the vault, where ``![[picture.png]]`` is looked for. Fenced code
     is left alone; text without any of the syntax comes back unchanged.
     """
-    if "[[" not in text and "==" not in text:
+    if "[[" not in text and "==" not in text and "%%" not in text:
         return text
     out: list[str] = []
     fenced = False
+    commented = False
     for line in text.split("\n"):
-        if _FENCE_RE.match(line):
+        if not commented and _FENCE_RE.match(line):
             fenced = not fenced
             out.append(line)
             continue
         if fenced:
             out.append(line)
             continue
+        if commented or "%%" in line:
+            # Obsidian's comments are notes to self, hidden when reading,
+            # and may run over several lines.
+            kept, commented = _without_comments(line, commented)
+            if not kept.strip():
+                continue
+            line = kept
         out.append(_inline(line, root))
     return "\n".join(out)
+
+
+def _without_comments(line: str, commented: bool) -> tuple[str, bool]:
+    """*line* without its ``%%...%%`` parts; whether a comment is still open.
+
+    Inline comments close on their line. Only a line that is just ``%%``
+    opens or closes one over several lines, so a stray ``%%`` in prose does
+    not hide the rest of the book.
+    """
+    if line.strip() == "%%":
+        return "", not commented
+    if commented:
+        return "", True
+    pieces = line.split("%%")
+    if len(pieces) % 2 == 0:
+        # Unpaired: keep the last %% as typed.
+        pieces[-2:] = [pieces[-2] + "%%" + pieces[-1]]
+    return "".join(pieces[0::2]), False

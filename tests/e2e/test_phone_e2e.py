@@ -358,7 +358,14 @@ def test_the_password_box_has_unlock_and_a_double_tap_closes_it(phone: Page, boo
     open_home(phone, book_server)
     phone.locator("#pvCoverTop").tap()
     expect(phone.locator("#privacyScreen")).to_be_visible()
-    phone.evaluate("_privacyPassword = true")  # as if a password were set
+    # As if a password were set. The server's own state says there is none,
+    # so what it sends back is made to say there is one.
+    phone.evaluate(
+        "() => { const follow = privacyFollowServer, show = privacySettingsShow;"
+        " privacyFollowServer = p => follow(p && {...p, password: true});"
+        " privacySettingsShow = s => show({...s, password: true});"
+        " _privacyPassword = true; }"
+    )
     screen = phone.locator("#privacyScreen")
     screen.tap(position={"x": 200, "y": 400})
     screen.tap(position={"x": 200, "y": 400})

@@ -391,10 +391,17 @@ def portable_selection(documents: list[SceneDocument], selection: Selection) -> 
 # The book
 
 
+_BARE_CHAPTER_NUMBER = re.compile(r"(?:(?:chapter|ch)\.?\s*)?\d+", re.IGNORECASE)
+
+
 def chapter_title(scene: SceneDocument) -> str:
     """The chapter's own name, or empty when it only has a folder name."""
     label = scene.chapter.strip()
     if not label or label == scene.folder:
+        return ""
+    # ``chapter: 7`` or ``chapter: Chapter 7`` only numbers the chapter. The
+    # export numbers chapters itself, so printing it gave "Chapter Eight 7".
+    if _BARE_CHAPTER_NUMBER.fullmatch(label):
         return ""
     return label
 

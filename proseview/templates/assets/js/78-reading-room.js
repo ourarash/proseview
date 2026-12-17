@@ -4,15 +4,306 @@
     var _rrLastData = null;
     var _rrCraftOffset = 0;
     var _rrCraftAnchorKey = '';
-    var _rrCraftPane = 'working';
+    var _rrCraftExamples = Object.create(null);
+    var _rrCraftFreshKey = '';
+    var _rrCraftPendingKey = '';
+    var _rrCraftStyle = 'default';
+    var _rrCraftPicker = null;
     var _rrLoading = false;
     var _rrSelectedDate = '';
+    var _rrSectionTab = 'all';
     var _rrFilterKind = 'all';
+    var _rrStreamMaxH = 0;
+    var _rrStreamIssueKey = '';
+    window.addEventListener('resize', function() { _rrStreamMaxH = 0; });
     var _rrSavedIds = Object.create(null);
     var _rrSavedItems = [];
     var _rrSavedOpen = false;
     var _rrKbIndex = -1;
     var _rrVisibleCards = [];
+    var _rrReadMinutesById = Object.create(null);
+    var _rrReaderReturnId = '';
+    var _rrLoadSeq = 0;
+    var _rrWasBuilding = false;
+    var _rrPendingRefresh = false;
+    var _rrPage = 0;
+    var _rrMoreCount = 0;
+    var TEXT_SCALE_KEY = 'proseview-rr-text-scale';
+    var _rrTextPct = (function() {
+        try {
+            var n = parseInt(localStorage.getItem(TEXT_SCALE_KEY) || '', 10);
+            if (n >= 85 && n <= 150) return n;
+        } catch (e) {}
+        return 100;
+    })();
+    var _rrActivePopover = null;
+    var _rrActivePopoverTrigger = null;
+    var _rrPopoverDocHandler = null;
+    var _rrPopoverScrollHandler = null;
+    var _rrPopoverKeyHandler = null;
+
+    function _rrPositionAnchoredPopover(triggerEl, pop) {
+        if (!triggerEl || !pop || !pop.isConnected || !triggerEl.isConnected) return;
+        var tr = triggerEl.getBoundingClientRect();
+        var pr = pop.getBoundingClientRect();
+        var vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+        var top = tr.bottom + 8;
+        if (top + pr.height > vh - 12 && tr.top - pr.height - 8 > 12) {
+            top = tr.top - pr.height - 8;
+        }
+        top = Math.max(12, Math.min(vh - pr.height - 12, top));
+        var left = Math.max(12, Math.min(vw - pr.width - 12, tr.left));
+        if (tr.right - pr.width >= 12 && tr.left + pr.width > vw - 12) {
+            left = tr.right - pr.width;
+        }
+        pop.style.top = Math.round(top) + 'px';
+        pop.style.left = Math.round(left) + 'px';
+    }
+
+    function _rrCloseInfoPopover() {
+        if (_rrActivePopover && _rrActivePopover.parentNode) {
+            _rrActivePopover.parentNode.removeChild(_rrActivePopover);
+        }
+        if (_rrActivePopoverTrigger) {
+            _rrActivePopoverTrigger.setAttribute('aria-expanded', 'false');
+        }
+        if (_rrPopoverDocHandler) {
+            document.removeEventListener('mousedown', _rrPopoverDocHandler, true);
+            _rrPopoverDocHandler = null;
+        }
+        if (_rrPopoverScrollHandler) {
+            document.removeEventListener('scroll', _rrPopoverScrollHandler, true);
+            window.removeEventListener('resize', _rrPopoverScrollHandler);
+            _rrPopoverScrollHandler = null;
+        }
+        if (_rrPopoverKeyHandler) {
+            document.removeEventListener('keydown', _rrPopoverKeyHandler, true);
+            _rrPopoverKeyHandler = null;
+        }
+        _rrActivePopover = null;
+        _rrActivePopoverTrigger = null;
+    }
+
+    function _rrOpenAnchoredPopover(triggerEl, extraCls, buildContent) {
+        if (!triggerEl) return;
+        if (_rrActivePopoverTrigger === triggerEl && _rrActivePopover) {
+            _rrCloseInfoPopover();
+            return;
+        }
+        _rrCloseInfoPopover();
+        var pop = _rrEl('div', 'rr-floating-popover ' + (extraCls || ''));
+        pop.setAttribute('role', 'dialog');
+        buildContent(pop);
+        document.body.appendChild(pop);
+
+        _rrPositionAnchoredPopover(triggerEl, pop);
+
+        triggerEl.setAttribute('aria-expanded', 'true');
+        _rrActivePopover = pop;
+        _rrActivePopoverTrigger = triggerEl;
+
+        _rrPopoverDocHandler = function(ev) {
+            if (!pop.contains(ev.target) && !triggerEl.contains(ev.target)) {
+                _rrCloseInfoPopover();
+            }
+        };
+        _rrPopoverScrollHandler = function() {
+            _rrPositionAnchoredPopover(triggerEl, pop);
+        };
+        _rrPopoverKeyHandler = function(ev) {
+            if (ev.key === 'Escape') _rrCloseInfoPopover();
+        };
+        document.addEventListener('mousedown', _rrPopoverDocHandler, true);
+        document.addEventListener('scroll', _rrPopoverScrollHandler, true);
+        window.addEventListener('resize', _rrPopoverScrollHandler);
+        document.addEventListener('keydown', _rrPopoverKeyHandler, true);
+    }
+
+    function _rrActivateOnKey(el, fn) {
+        el.addEventListener('keydown', function(ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                fn();
+            }
+        });
+    }
+
+    function _rrOpenCardWhyPopover(triggerEl, card, issueData) {
+        var meta = (card && card.selection_meta) || {};
+        _rrOpenAnchoredPopover(triggerEl, 'rr-why-popover', function(pop) {
+            var head = _rrEl('div', 'rr-pop-head');
+            head.appendChild(_rrEl('strong', 'rr-pop-title', 'Why this article was selected'));
+            var closeX = _rrEl('span', 'rr-pop-close', '×');
+            closeX.setAttribute('role', 'button');
+            closeX.tabIndex = 0;
+            closeX.setAttribute('aria-label', 'Close selection explanation');
+            closeX.addEventListener('click', function(ev) { ev.stopPropagation(); _rrCloseInfoPopover(); });
+            _rrActivateOnKey(closeX, _rrCloseInfoPopover);
+            head.appendChild(closeX);
+            pop.appendChild(head);
+
+            var methodLabel = 'Selected by priority score';
+            var ag = _rrCapWord((issueData && issueData.agent) || 'Claude');
+            var explainText = 'Picked automatically by the pre-filter score below (min 0.70 pts).';
+            if (meta.picked_by === 'curator') {
+                var md = issueData && issueData.curator_model ? ' (' + issueData.curator_model + ')' : '';
+                methodLabel = 'Chosen by ' + ag + ' curator' + md;
+                var poolLimit = Math.min(60, Number(meta.candidate_count) || 60);
+                explainText = ag + ' picks 5 highlights editorially from the top ' + poolLimit + ' candidates ranked by the pre-filter score below.';
+            } else if (meta.picked_by === 'extra_fill') {
+                methodLabel = 'Filled Page-1 slot by priority score';
+                explainText = 'Added from the highest-scoring remaining candidates to fill your Page-1 count.';
+            }
+            var rankText = (meta.rank && meta.candidate_count)
+                ? ('Rank #' + meta.rank + ' of ' + meta.candidate_count + ' candidates')
+                : '';
+            pop.appendChild(_rrEl('p', 'rr-pop-method', rankText ? (methodLabel + ' · ' + rankText) : methodLabel));
+            pop.appendChild(_rrEl('p', 'rr-pop-sub', explainText));
+
+            if (typeof meta.age_days === 'number' && typeof meta.window_days === 'number') {
+                var ageText = meta.age_days < 0.5 ? 'Published today' : ('Published ' + meta.age_days + 'd ago');
+                pop.appendChild(_rrEl('p', 'rr-pop-sub', ageText + ' (within ' + meta.window_days + 'd window for ' + (card.kind || 'article') + ').'));
+            }
+
+            if (typeof meta.score === 'number') {
+                var grid = _rrEl('dl', 'rr-pop-metrics');
+                var addRow = function(k, v, cls) {
+                    var dt = _rrEl('dt', cls || '', k);
+                    var dd = _rrEl('dd', cls || '', v);
+                    grid.appendChild(dt);
+                    grid.appendChild(dd);
+                };
+                addRow('Pre-filter score', Number(meta.score).toFixed(2) + ' / 1.57 pts', 'is-total');
+                addRow('Outlet weight (' + (meta.source_weight != null ? meta.source_weight : '1.0') + '×)', '+' + Number(meta.source_pts || 0).toFixed(2) + ' / 0.69 pts');
+                addRow('RSS blurb length', '+' + Number(meta.summary_pts || 0).toFixed(2) + ' / 0.45 pts');
+                addRow('Freshness decay', '+' + Number(meta.freshness_pts || 0).toFixed(2) + ' / 0.35 pts');
+                var imgPts = Number(meta.image_pts || 0);
+                addRow('Thumbnail image', (imgPts > 0 ? '+' : '') + imgPts.toFixed(2) + ' / 0.08 pts');
+                pop.appendChild(grid);
+            }
+
+            if (meta.also_in_count > 0) {
+                pop.appendChild(_rrEl('p', 'rr-pop-foot', 'Merged ' + (meta.also_in_count + 1) + ' matching outlet reports into one story.'));
+            }
+            if (card && card.article_grounded) {
+                pop.appendChild(_rrEl('p', 'rr-pop-foot', 'Summary and “Why read” note were generated from the full fetched article text.'));
+            } else if (card && card.reason) {
+                pop.appendChild(_rrEl('p', 'rr-pop-foot', 'Curator’s note was written by ' + ag + ' from RSS metadata (full text not fetched).'));
+            }
+        });
+    }
+
+    function _rrOpenFunnelPopover(triggerEl, data) {
+        var issue = (data && data.issue) || {};
+        var s = issue.selection_summary || {};
+        var featuredFallback = (issue.lead ? 1 : 0) + (Array.isArray(issue.picks) ? issue.picks.length : 0);
+        var rawFetched = typeof s.raw_fetched === 'number' ? s.raw_fetched : null;
+        var preFiltered = typeof s.pre_filtered === 'number' ? s.pre_filtered : (typeof issue.pre_filtered_count === 'number' ? issue.pre_filtered_count : 0);
+        var candidates = typeof s.candidates === 'number' ? s.candidates : (typeof issue.candidate_count === 'number' ? issue.candidate_count : 0);
+        var curatorPool = typeof s.curator_pool === 'number' ? s.curator_pool : 0;
+        var featured = typeof s.featured === 'number' ? s.featured : featuredFallback;
+        var extraCount = typeof s.extra_count === 'number' ? s.extra_count : (Array.isArray(issue.extra_picks) ? issue.extra_picks.length : 0);
+        var rejectedCount = typeof s.rejected_count === 'number' ? s.rejected_count : (Array.isArray(issue.rejected) ? issue.rejected.length : 0);
+        var feedErrors = typeof s.feed_errors === 'number' ? s.feed_errors : Object.keys(issue.feed_errors || {}).length;
+
+        _rrOpenAnchoredPopover(triggerEl, 'rr-funnel-popover', function(pop) {
+            var head = _rrEl('div', 'rr-pop-head');
+            head.appendChild(_rrEl('strong', 'rr-pop-title', 'How today’s Reading Room was selected'));
+            var closeX = _rrEl('span', 'rr-pop-close', '×');
+            closeX.setAttribute('role', 'button');
+            closeX.tabIndex = 0;
+            closeX.setAttribute('aria-label', 'Close selection funnel');
+            closeX.addEventListener('click', function(ev) { ev.stopPropagation(); _rrCloseInfoPopover(); });
+            _rrActivateOnKey(closeX, _rrCloseInfoPopover);
+            head.appendChild(closeX);
+            pop.appendChild(head);
+
+            var steps = _rrEl('ol', 'rr-funnel-steps');
+            var s1 = _rrEl('li', '');
+            s1.appendChild(_rrEl('strong', '', 'Gather & filter feeds: '));
+            s1.appendChild(document.createTextNode(
+                (rawFetched !== null ? (rawFetched + ' feed items fetched') : (String(data.sources_ok || 0) + ' of ' + String(data.sources_total || 0) + ' feeds loaded')) +
+                (feedErrors ? (' (' + feedErrors + ' feed errors)') : '') +
+                '. Dropped ' + preFiltered + ' roundups or previously featured stories; grouped duplicate outlets.'
+            ));
+            steps.appendChild(s1);
+
+            var s2 = _rrEl('li', '');
+            s2.appendChild(_rrEl('strong', '', 'Rank candidates: '));
+            s2.appendChild(document.createTextNode(
+                candidates + ' unique candidates scored by outlet weight (0.55×), summary depth (0.45×), recency (0.35×), and image (+0.08).' +
+                (curatorPool ? (' Top ' + curatorPool + ' entered the curator pool.') : '')
+            ));
+            steps.appendChild(s2);
+
+            var s3 = _rrEl('li', '');
+            s3.appendChild(_rrEl('strong', '', 'Curate & enforce diversity: '));
+            s3.appendChild(document.createTextNode(
+                'Picked ' + featured + ' featured items (open-access Lead, ≤2 news, ≤1 AI & publishing)' +
+                (extraCount ? (' + ' + extraCount + ' top-scoring candidates available in the grid') : '') +
+                (rejectedCount ? ('. Filtered out ' + rejectedCount + ' low-value/rule-dropped items.') : '.')
+            ));
+            steps.appendChild(s3);
+            pop.appendChild(steps);
+
+            var rejMap = s.rejected_counts || {};
+            var rejKeys = Object.keys(rejMap);
+            if (rejKeys.length) {
+                var chips = _rrEl('p', 'rr-pop-foot');
+                chips.textContent = 'Filtered reasons: ' + rejKeys.map(function(k) {
+                    return String(k).replace(/^rule:/, '') + ' (' + rejMap[k] + ')';
+                }).join(' · ');
+                pop.appendChild(chips);
+            }
+        });
+    }
+
+    function _rrApplyTextPct(pct, persist) {
+        var clamped = Math.max(85, Math.min(150, Math.round((Number(pct) || 100) / 5) * 5));
+        _rrTextPct = clamped;
+        document.documentElement.style.setProperty('--rr-scale', (clamped / 100).toFixed(2));
+        document.querySelectorAll('.rr-text-size-slider').forEach(function(el) {
+            if (String(el.value) !== String(clamped)) el.value = String(clamped);
+        });
+        document.querySelectorAll('.rr-text-size-out').forEach(function(el) {
+            el.textContent = String(clamped) + '%';
+        });
+        if (persist) {
+            try { localStorage.setItem(TEXT_SCALE_KEY, String(clamped)); } catch (e) {}
+        }
+    }
+    _rrApplyTextPct(_rrTextPct, false);
+
+    function _rrMakeTextSizeControl() {
+        var wrap = _rrEl('label', 'rr-text-size-ctrl');
+        wrap.title = 'Adjust Reading Room text size (images stay fixed) · Double-click label to reset';
+        var lbl = _rrEl('span', 'rr-text-size-label', 'Text');
+        var slider = document.createElement('input');
+        slider.type = 'range';
+        slider.className = 'rr-text-size-slider';
+        slider.min = '85';
+        slider.max = '150';
+        slider.step = '5';
+        slider.value = String(_rrTextPct);
+        slider.setAttribute('aria-label', 'Reading Room text size');
+        var out = _rrEl('output', 'rr-text-size-out', String(_rrTextPct) + '%');
+        slider.addEventListener('input', function() { _rrApplyTextPct(slider.value, true); });
+        slider.addEventListener('change', function() { _rrApplyTextPct(slider.value, true); });
+        lbl.addEventListener('dblclick', function(ev) {
+            ev.preventDefault();
+            _rrApplyTextPct(100, true);
+        });
+        out.addEventListener('dblclick', function(ev) {
+            ev.preventDefault();
+            _rrApplyTextPct(100, true);
+        });
+        wrap.appendChild(lbl);
+        wrap.appendChild(slider);
+        wrap.appendChild(out);
+        return wrap;
+    }
 
     var READ_IDS_KEY = 'proseview-rr-read-ids';
 
@@ -124,16 +415,12 @@
 
     function _rrEstimateReadLabel(card) {
         if (!card) return '';
-        if (card.read_minutes) return String(card.read_minutes) + ' min read';
-        var kind = String(card.kind || '').toLowerCase();
-        if (kind === 'essay' || kind === 'criticism') return '5 min read';
-        if (kind === 'interview') return '6 min read';
-        if (kind === 'review') return '4 min read';
-        if (kind === 'translated') return '5 min read';
-        if (kind === 'craft') return '4 min read';
-        if (kind === 'news' || kind === 'business') return '2 min read';
-        var wc = String(card.summary || '').trim().split(/\s+/).filter(Boolean).length;
-        return (wc >= 40 ? '4 min read' : '3 min read');
+        var cid = card.id ? String(card.id) : '';
+        var explicit = Number(card.read_minutes || (cid ? _rrReadMinutesById[cid] : 0) || 0);
+        if (explicit > 0) return String(Math.round(explicit)) + ' min read';
+        var words = Number(card.word_count || 0);
+        if (words >= 120) return String(Math.max(1, Math.round(words / 220))) + ' min read';
+        return '';
     }
 
     function _rrFormatBuiltTime(iso) {
@@ -144,6 +431,20 @@
             return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         } catch (e) {
             return '';
+        }
+    }
+
+    function _rrFormatShortDate(iso) {
+        if (!iso) return '';
+        var s = String(iso).slice(0, 10);
+        var parts = s.split('-');
+        if (parts.length !== 3) return s;
+        var dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        if (isNaN(dt.getTime())) return s;
+        try {
+            return dt.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        } catch (e) {
+            return s;
         }
     }
 
@@ -243,11 +544,32 @@
         return wrap;
     }
 
-    function _rrBadgesNode(card, compact) {
+    function _rrBadgesNode(card, compact, issueData) {
         var row = _rrEl('div', 'rr-badges');
         if (card.kind) row.appendChild(_rrEl('span', 'rr-badge rr-kind-badge', card.kind));
         if (card.subscriber) row.appendChild(_rrEl('span', 'rr-badge rr-sub-badge', 'Subscriber'));
         if (card.ai_publishing) row.appendChild(_rrEl('span', 'rr-badge rr-ai-badge', 'AI & publishing'));
+        if (card.selection_meta && card.selection_meta.picked_by === 'extra_fill') {
+            var fillBadge = _rrEl('span', 'rr-badge rr-fill-badge', 'Score pick');
+            fillBadge.title = 'Added from top-scoring candidates to fill your Page-1 target';
+            row.appendChild(fillBadge);
+        }
+        if (card && card.selection_meta) {
+            var why = _rrEl('span', 'info-tip rr-why-info', 'i');
+            why.setAttribute('role', 'button');
+            why.tabIndex = 0;
+            why.setAttribute('aria-label', 'Why this article was selected');
+            why.setAttribute('aria-expanded', 'false');
+            why.title = 'Why this article was selected';
+            var openWhy = function() { _rrOpenCardWhyPopover(why, card, issueData); };
+            why.addEventListener('click', function(ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                openWhy();
+            });
+            _rrActivateOnKey(why, openWhy);
+            row.appendChild(why);
+        }
         return row;
     }
 
@@ -284,11 +606,116 @@
             .catch(function() { if (btn) btn.disabled = false; });
     }
 
+    function _rrRenderInlineRuns(parent, runs) {
+        (Array.isArray(runs) ? runs : []).forEach(function(run) {
+            if (!run) return;
+            if (run.br) {
+                parent.appendChild(document.createElement('br'));
+                return;
+            }
+            var text = String(run.text || '');
+            if (!text) return;
+            var node = document.createTextNode(text);
+            if (run.code) {
+                var codeEl = document.createElement('code');
+                codeEl.appendChild(node);
+                node = codeEl;
+            }
+            if (run.italic) {
+                var emEl = document.createElement('em');
+                emEl.appendChild(node);
+                node = emEl;
+            }
+            if (run.bold) {
+                var strongEl = document.createElement('strong');
+                strongEl.appendChild(node);
+                node = strongEl;
+            }
+            if (run.href) {
+                var safeHref = _rrSafeHttpUrl(run.href);
+                if (safeHref) {
+                    var aEl = document.createElement('a');
+                    aEl.className = 'rr-reader-link';
+                    aEl.href = safeHref;
+                    aEl.target = '_blank';
+                    aEl.rel = 'noopener noreferrer';
+                    aEl.appendChild(node);
+                    node = aEl;
+                }
+            }
+            parent.appendChild(node);
+        });
+    }
+
+    function _rrRenderArticleBlocks(body, blocks) {
+        var listEl = null;
+        var listOrdered = null;
+        (Array.isArray(blocks) ? blocks : []).forEach(function(blk) {
+            if (!blk) return;
+            var tag = String(blk.tag || 'p').toLowerCase();
+            var runs = Array.isArray(blk.runs) ? blk.runs : [];
+            if (!runs.length) return;
+            if (tag === 'li') {
+                var isOrdered = !!blk.ordered;
+                if (!listEl || listOrdered !== isOrdered) {
+                    listEl = document.createElement(isOrdered ? 'ol' : 'ul');
+                    listEl.className = 'rr-reader-list';
+                    body.appendChild(listEl);
+                    listOrdered = isOrdered;
+                }
+                var li = document.createElement('li');
+                _rrRenderInlineRuns(li, runs);
+                listEl.appendChild(li);
+                return;
+            }
+            listEl = null;
+            listOrdered = null;
+            var el;
+            if (tag === 'h2' || tag === 'h3' || tag === 'h4') {
+                el = document.createElement('h3');
+                el.className = 'rr-reader-heading is-' + tag;
+            } else if (tag === 'blockquote') {
+                el = document.createElement('blockquote');
+                el.className = 'rr-reader-quote';
+            } else {
+                el = document.createElement('p');
+                el.className = 'rr-reader-para';
+            }
+            _rrRenderInlineRuns(el, runs);
+            body.appendChild(el);
+        });
+    }
+
+    function _rrRestoreReaderFocus() {
+        var targetId = _rrReaderReturnId;
+        _rrReaderReturnId = '';
+        var mount = document.getElementById('readingRoomContent');
+        if (!mount) return;
+        if (targetId) {
+            var cards = mount.querySelectorAll('[data-rr-item-id]');
+            for (var i = 0; i < cards.length; i++) {
+                if (cards[i].dataset && cards[i].dataset.rrItemId === targetId) {
+                    var el = cards[i].querySelector('.rr-article-link, .rr-read-btn, button');
+                    if (el && typeof el.focus === 'function') {
+                        el.focus({ preventScroll: true });
+                        return;
+                    }
+                }
+            }
+        }
+        var fallback = mount.querySelector('.rr-article-link, .rr-refresh-btn');
+        if (fallback && typeof fallback.focus === 'function') {
+            fallback.focus({ preventScroll: true });
+        }
+    }
+
     function _rrOpenReader(itemPayload, navList) {
         if (!itemPayload || !itemPayload.id || window.PROSEVIEW_STATIC) return;
+        _rrCloseInfoPopover();
         _rrMarkRead(itemPayload.id);
+        _rrReaderReturnId = String(itemPayload.id || '');
 
-        var items = Array.isArray(navList) && navList.length ? navList : [itemPayload];
+        var items = (Array.isArray(navList) && navList.length ? navList : [itemPayload]).filter(function(item) { return item && item.kind !== 'forum'; });
         var curIdx = -1;
         for (var k = 0; k < items.length; k++) {
             if (items[k] && String(items[k].id) === String(itemPayload.id)) { curIdx = k; break; }
@@ -322,6 +749,11 @@
             var maxW = Math.floor(window.innerWidth * 0.96);
             var clamped = Math.max(minW, Math.min(maxW, Math.round(w)));
             dlg.style.width = clamped + 'px';
+            if (dlg.style.left) {
+                var curL = parseFloat(dlg.style.left) || 0;
+                var maxL = Math.max(8, window.innerWidth - clamped - 8);
+                if (curL > maxL) dlg.style.left = Math.round(maxL) + 'px';
+            }
             if (persist) {
                 try { localStorage.setItem('proseview-rr-reader-width', String(clamped)); } catch (e) {}
             }
@@ -347,6 +779,11 @@
         resizeHandle.addEventListener('dblclick', function() {
             dlg.style.width = '';
             dlg.style.height = '';
+            dlg.style.margin = '';
+            dlg.style.left = '';
+            dlg.style.top = '';
+            dlg.style.right = '';
+            dlg.style.bottom = '';
             try { localStorage.removeItem('proseview-rr-reader-width'); } catch (e) {}
         });
         resizeHandle.addEventListener('keydown', function(ev) {
@@ -356,12 +793,46 @@
             var step = (ev.shiftKey ? 80 : 32) * (ev.key === 'ArrowRight' ? 1 : -1);
             _applyReaderWidth(dlg.getBoundingClientRect().width + step, true);
         });
-        dlg.appendChild(resizeHandle);
 
         var head = _rrEl('div', 'ledger-head rr-reader-head');
+        head.title = 'Drag header to move reader';
+        head.addEventListener('pointerdown', function(ev) {
+            if (ev.button !== 0 || window.innerWidth <= 600) return;
+            if (ev.target && ev.target.closest && ev.target.closest('button, a, input, select, textarea, label, .rr-reader-resize')) return;
+            ev.preventDefault();
+            var rect = dlg.getBoundingClientRect();
+            var startX = ev.clientX;
+            var startY = ev.clientY;
+            var origL = rect.left;
+            var origT = rect.top;
+            dlg.style.margin = '0';
+            dlg.style.right = 'auto';
+            dlg.style.bottom = 'auto';
+            dlg.style.left = Math.round(origL) + 'px';
+            dlg.style.top = Math.round(origT) + 'px';
+            dlg.classList.add('is-moving');
+            var onMove = function(mEv) {
+                var vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+                var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+                var maxL = Math.max(8, vw - rect.width - 8);
+                var maxT = Math.max(8, vh - rect.height - 8);
+                var nextL = Math.max(8, Math.min(maxL, origL + (mEv.clientX - startX)));
+                var nextT = Math.max(8, Math.min(maxT, origT + (mEv.clientY - startY)));
+                dlg.style.left = Math.round(nextL) + 'px';
+                dlg.style.top = Math.round(nextT) + 'px';
+            };
+            var onUp = function() {
+                dlg.classList.remove('is-moving');
+                document.removeEventListener('pointermove', onMove);
+                document.removeEventListener('pointerup', onUp);
+            };
+            document.addEventListener('pointermove', onMove);
+            document.addEventListener('pointerup', onUp);
+        });
         var titleWrap = _rrEl('div', 'rr-reader-head-copy');
         var h2 = _rrEl('h2', 'rr-reader-title', itemPayload.title || 'Article');
         h2.id = 'rrReaderTitle';
+        h2.tabIndex = -1;
         titleWrap.appendChild(h2);
 
         var metaEl = _rrEl('p', 'rr-meta');
@@ -379,6 +850,7 @@
         head.appendChild(titleWrap);
 
         var headTools = _rrEl('div', 'rr-reader-tools');
+        headTools.appendChild(_rrMakeTextSizeControl());
         if (items.length > 1) {
             var prevBtn = _rrEl('button', 'rr-action-btn rr-reader-nav-btn', '←');
             prevBtn.type = 'button';
@@ -423,7 +895,7 @@
         }
 
         if (itemPayload.url) {
-            var extLink = _rrLink('Open ↗', itemPayload.url, 'rr-action-btn rr-reader-ext');
+            var extLink = _rrLink('Open original ↗', itemPayload.url, 'rr-action-btn rr-reader-ext');
             headTools.appendChild(extLink);
         }
 
@@ -439,7 +911,24 @@
         var body = _rrEl('div', 'rr-reader-body');
         body.appendChild(_rrEl('p', 'rr-reader-loading', 'Loading article…'));
         dlg.appendChild(body);
+        dlg.appendChild(resizeHandle);
 
+        dlg.onclose = _rrRestoreReaderFocus;
+        var _rrBackdropDown = false;
+        var _isOutsideDialog = function(clientX, clientY) {
+            var r = dlg.getBoundingClientRect();
+            return clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom;
+        };
+        dlg.onmousedown = function(ev) {
+            _rrBackdropDown = (ev.target === dlg) && _isOutsideDialog(ev.clientX, ev.clientY);
+        };
+        dlg.onclick = function(ev) {
+            var wasOutside = _rrBackdropDown;
+            _rrBackdropDown = false;
+            if (!wasOutside || ev.target !== dlg) return;
+            if (ev.clientX === 0 && ev.clientY === 0) return;
+            if (_isOutsideDialog(ev.clientX, ev.clientY)) dlg.close();
+        };
         dlg.onkeydown = function(ev) {
             if (ev.target === resizeHandle) return;
             if (ev.key === 'ArrowLeft' && curIdx > 0) {
@@ -451,7 +940,15 @@
             }
         };
 
-        if (!dlg.open) dlg.showModal();
+        if (!dlg.open) {
+            dlg.style.margin = '';
+            dlg.style.left = '';
+            dlg.style.top = '';
+            dlg.style.right = '';
+            dlg.style.bottom = '';
+            dlg.showModal();
+        }
+        h2.focus({ preventScroll: true });
 
         var mount = document.getElementById('readingRoomContent');
         if (mount && _rrLastData) _rrRenderState(mount, _rrLastData);
@@ -496,10 +993,17 @@
                 var wordCount = paras.reduce(function(acc, p) {
                     return acc + String(p || '').trim().split(/\s+/).filter(Boolean).length;
                 }, 0);
-                if (wordCount > 0) _setMeta(Math.max(1, Math.round(wordCount / 220)));
+                if (wordCount > 0) {
+                    var computedMins = Math.max(1, Math.round(wordCount / 220));
+                    _rrReadMinutesById[String(itemPayload.id)] = computedMins;
+                    _setMeta(computedMins);
+                }
 
-                if (!paras.length) {
+                var blocks = Array.isArray(res.blocks) ? res.blocks : [];
+                if (!blocks.length && !paras.length) {
                     body.appendChild(_rrEl('p', 'rr-empty-note', 'No readable paragraphs extracted.'));
+                } else if (blocks.length) {
+                    _rrRenderArticleBlocks(body, blocks);
                 } else {
                     paras.forEach(function(pText) {
                         body.appendChild(_rrEl('p', 'rr-reader-para', pText));
@@ -529,11 +1033,12 @@
         var canRead = !!(opts && opts.canRead && !itemPayload.subscriber && itemPayload.url && !locked);
         var canSave = !!(opts && opts.canSave && itemPayload.id);
         var canDiscuss = !!(opts && opts.canDiscuss !== false && st.tools_off_discuss && !locked && typeof openReadingRoomDiscuss === 'function');
-        if (!canRead && !canSave && !canDiscuss) return null;
+        var canOriginal = !!(opts && opts.showOriginal && itemPayload.url);
+        if (!canRead && !canSave && !canDiscuss && !canOriginal) return null;
 
         var row = _rrEl('div', 'rr-card-actions' + (opts && opts.compact ? ' is-compact' : ''));
         if (canRead && !(opts && opts.iconSaveOnly)) {
-            var readBtn = _rrEl('button', 'rr-action-btn rr-read-btn', 'Read here');
+            var readBtn = _rrEl('button', 'rr-action-btn is-primary rr-read-btn', 'Read');
             readBtn.type = 'button';
             readBtn.addEventListener('click', function() { _rrOpenReader(itemPayload, navList); });
             row.appendChild(readBtn);
@@ -567,6 +1072,10 @@
             });
             row.appendChild(discBtn);
         }
+        if (canOriginal) {
+            var origLink = _rrLink('Open original ↗', itemPayload.url, 'rr-action-btn rr-reader-ext');
+            if (origLink) row.appendChild(origLink);
+        }
         return row;
     }
 
@@ -579,8 +1088,15 @@
         var article = _rrEl('article', cls);
         if (card.id) article.dataset.rrItemId = String(card.id);
 
+        var isForum = card.kind === 'forum';
+        var canUseReader = !!(card.id && !isForum && !card.subscriber && !locked && !window.PROSEVIEW_STATIC);
         if (isLead && hasPhoto) {
-            article.appendChild(_rrMediaNode(card, true, locked));
+            var leadMedia = _rrMediaNode(card, true, locked);
+            if (canUseReader) {
+                leadMedia.classList.add('is-clickable');
+                leadMedia.addEventListener('click', function() { _rrOpenReader(card, navList); });
+            }
+            article.appendChild(leadMedia);
         } else if (!isLead && hasPhoto) {
             article.appendChild(_rrMediaNode(card, false, locked));
         }
@@ -589,11 +1105,11 @@
         var topRow = _rrEl('div', 'rr-card-top');
         if (!hasPhoto) topRow.appendChild(_rrMonogramTile(card, true));
         var topMain = _rrEl('div', 'rr-card-top-main');
-        topMain.appendChild(_rrBadgesNode(card, isLead));
+        topMain.appendChild(_rrBadgesNode(card, isLead, _rrLastData && _rrLastData.issue));
 
         var h = _rrEl(isLead ? 'h2' : 'h3', isLead ? 'rr-lead-title' : 'rr-pick-title');
         var titleLink = _rrLink(card.title || 'Untitled', card.url, 'rr-article-link');
-        if (!isLead && !card.subscriber && card.id && !locked && !window.PROSEVIEW_STATIC) {
+        if (canUseReader) {
             titleLink.addEventListener('click', function(ev) {
                 if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
                 ev.preventDefault();
@@ -620,9 +1136,17 @@
         if (card.summary) {
             body.appendChild(_rrEl('p', 'rr-summary', card.summary));
         }
+        if (isForum && card.saved_at) {
+            var snapshot = [];
+            if (typeof card.score === 'number') snapshot.push('Score ' + card.score);
+            if (typeof card.answer_count === 'number') snapshot.push(card.answer_count + ' answers');
+            if (typeof card.reply_count === 'number') snapshot.push(card.reply_count + ' replies');
+            if (card.accepted) snapshot.push('Accepted answer');
+            if (snapshot.length) body.appendChild(_rrEl('p', 'rr-meta', snapshot.join(' · ') + ' · When saved ' + String(card.saved_at).slice(0, 10)));
+        }
         if (card.reason) {
             var note = _rrEl('p', 'rr-reason');
-            note.appendChild(_rrEl('span', 'rr-reason-label', "Curator's note: "));
+            note.appendChild(_rrEl('span', 'rr-reason-label', card.article_grounded ? 'Why read: ' : "Curator's note: "));
             note.appendChild(document.createTextNode(card.reason));
             body.appendChild(note);
         }
@@ -638,13 +1162,13 @@
         }
 
         if (isLead) {
-            var leadActions = _rrCardActionsRow(card, { canRead: true, canSave: true, canDiscuss: true }, _rrLastData, navList);
+            var leadActions = _rrCardActionsRow(card, { canRead: true, canSave: true, canDiscuss: true, showOriginal: true }, _rrLastData, navList);
             if (leadActions) body.appendChild(leadActions);
         } else {
             var pickFoot = _rrEl('div', 'rr-pick-footer');
-            var openCue = !card.subscriber && card.id && !locked && !window.PROSEVIEW_STATIC
-                ? _rrEl('span', 'rr-pick-open-cue', 'Open reader →')
-                : _rrEl('span', 'rr-pick-open-cue', card.subscriber ? 'Subscriber ↗' : '');
+            var openCue = canUseReader
+                ? _rrEl('span', 'rr-pick-open-cue', 'Read →')
+                : _rrEl('span', 'rr-pick-open-cue', isForum ? 'Open discussion ↗' : (card.subscriber ? 'Open original ↗' : ''));
             pickFoot.appendChild(openCue);
             var pickSave = _rrCardActionsRow(card, { canRead: false, canSave: true, canDiscuss: false, iconSaveOnly: true, compact: true }, _rrLastData, navList);
             if (pickSave) pickFoot.appendChild(pickSave);
@@ -652,8 +1176,8 @@
 
             article.classList.add('is-clickable');
             article.addEventListener('click', function(ev) {
-                if (ev.target && ev.target.closest && ev.target.closest('a, button')) return;
-                if (!card.subscriber && card.id && !locked && !window.PROSEVIEW_STATIC) {
+                if (ev.target && ev.target.closest && ev.target.closest('a, button, .rr-why-info, .rr-why-popover')) return;
+                if (canUseReader) {
                     _rrOpenReader(card, navList);
                 } else if (card.url) {
                     _rrMarkRead(card.id);
@@ -666,6 +1190,25 @@
         return article;
     }
 
+    function _rrGetCraftPicker(state) {
+        if (!_rrCraftPicker && typeof createScopedModelPicker === 'function') {
+            _rrCraftPicker = createScopedModelPicker({
+                storageKey: 'proseview-craft-prefs',
+                wrapClassName: 'rr-craft-model-wrap',
+                chipClassName: 'rr-craft-model-chip',
+                pickerId: 'rrCraftModelPicker',
+                pickerClassName: 'rr-craft-model-picker',
+                pickerAriaLabel: 'Choose Craft Workshop agent, model, and effort',
+                footNoteSaved: 'Saved for Craft workshop & fresh examples.',
+                footNoteDefaultPrefix: 'Uses ',
+            });
+        }
+        if (_rrCraftPicker && state) {
+            _rrCraftPicker.setAgents(state.agents, state.default_agent);
+        }
+        return _rrCraftPicker;
+    }
+
     function _rrRenderCraftCard(container, state) {
         container.innerHTML = '';
         var issue = (state && state.issue) || {};
@@ -676,6 +1219,12 @@
         }
         container.hidden = false;
         var lane = entry.lane || {};
+        var laneKey = String(entry.guideId || '') + ':' + String(lane.id || '');
+        var customEx = _rrCraftExamples[laneKey] || null;
+        var isGenerating = (_rrCraftPendingKey === laneKey);
+        var hasAgents = !!(state && ((Array.isArray(state.agents) && state.agents.some(function(a) { return a && a.available; })) || state.can_discuss));
+        var canGenerate = hasAgents && !state.locked && !window.PROSEVIEW_STATIC;
+        var pickerCtrl = canGenerate ? _rrGetCraftPicker(state) : null;
 
         var head = _rrEl('div', 'rr-companion-head');
         var headCopy = _rrEl('div', 'rr-companion-head-copy');
@@ -694,6 +1243,7 @@
         another.type = 'button';
         another.title = 'Cycle to the next reviewed craft technique';
         another.addEventListener('click', function() {
+            if (pickerCtrl) pickerCtrl.close();
             _rrCraftOffset += 1;
             _rrRenderCraftCard(container, state);
         });
@@ -705,57 +1255,185 @@
             container.appendChild(_rrEl('p', 'rr-craft-brief', lane.brief));
         }
 
-        if (lane.flat || lane.working) {
-            var switcher = _rrEl('div', 'rr-craft-switch');
-            var panes = _rrEl('div', 'rr-craft-switch-tabs');
-            panes.setAttribute('role', 'tablist');
-            var activePane = _rrCraftPane;
-            if (activePane === 'flat' && !lane.flat) activePane = 'working';
-            if (activePane === 'working' && !lane.working) activePane = 'flat';
+        var showFlat = (customEx && customEx.flat) || lane.flat;
+        var showWorking = (customEx && customEx.working) || lane.working;
+        var showWhy = (customEx && customEx.why) || lane.why;
+        var justArrived = (_rrCraftFreshKey === laneKey);
+        if (justArrived) _rrCraftFreshKey = '';
 
-            var paneBody = _rrEl('div', 'rr-craft-switch-body');
-            var _drawPane = function() {
-                panes.innerHTML = '';
-                paneBody.innerHTML = '';
-                [['working', 'Working', lane.working], ['flat', 'Flat', lane.flat]].forEach(function(item) {
-                    var key = item[0], label = item[1], txt = item[2];
-                    if (!txt) return;
-                    var isSel = activePane === key;
-                    var tab = _rrEl('button', 'rr-craft-tab' + (isSel ? ' is-active' : ''), label);
-                    tab.type = 'button';
-                    tab.setAttribute('role', 'tab');
-                    tab.setAttribute('aria-selected', isSel ? 'true' : 'false');
-                    tab.addEventListener('click', function() {
-                        activePane = key;
-                        _rrCraftPane = key;
-                        _drawPane();
-                    });
-                    panes.appendChild(tab);
-                });
-                var shownText = activePane === 'flat' ? lane.flat : lane.working;
-                paneBody.className = 'rr-craft-switch-body ' + (activePane === 'flat' ? 'is-flat' : 'is-working');
-                paneBody.appendChild(_rrEl('p', '', shownText || ''));
-            };
-            _drawPane();
-            switcher.appendChild(panes);
-            switcher.appendChild(paneBody);
-            container.appendChild(switcher);
+        if (showFlat || showWorking || showWhy) {
+            // While a fresh example generates, keep the current one in place
+            // (no layout jump) and let it breathe gently until the new one lands.
+            var liveDemo = _rrEl('div', 'rr-craft-live-demo' + (isGenerating ? ' is-refreshing' : '') + (justArrived ? ' is-arrived' : ''));
+            if (isGenerating) liveDemo.setAttribute('aria-busy', 'true');
+            if (showFlat || showWorking) {
+                var pair = _rrEl('div', 'rr-craft-pair');
+                if (showFlat) {
+                    var flatBox = _rrEl('div', 'rr-craft-example is-flat');
+                    flatBox.appendChild(_rrEl('span', 'rr-craft-example-label', 'Flat'));
+                    flatBox.appendChild(_rrEl('p', '', showFlat));
+                    pair.appendChild(flatBox);
+                }
+                if (showWorking) {
+                    var workBox = _rrEl('div', 'rr-craft-example is-working');
+                    workBox.appendChild(_rrEl('span', 'rr-craft-example-label', 'Working'));
+                    workBox.appendChild(_rrEl('p', '', showWorking));
+                    pair.appendChild(workBox);
+                }
+                liveDemo.appendChild(pair);
+            }
+            if (showWhy) {
+                var whyMain = _rrEl('p', 'rr-craft-why');
+                whyMain.appendChild(_rrEl('strong', '', 'Why it works: '));
+                whyMain.appendChild(document.createTextNode(showWhy));
+                liveDemo.appendChild(whyMain);
+            }
+            container.appendChild(liveDemo);
         }
 
-        if (state && state.can_discuss && state.hero_scene && !state.locked && !window.PROSEVIEW_STATIC && typeof openDiscuss === 'function') {
-            var footer = _rrEl('div', 'rr-craft-footer');
-            var _openOnScene = function(scenePath, triggerEl) {
-                var prompt =
-                    'Craft technique: ' + String(lane.title || lane.tab || '') +
-                    (entry.book ? ' (' + entry.book + (entry.author ? ', ' + entry.author : '') + ')' : '') +
-                    '\n' +
-                    (lane.tryIt ? 'Prompt: ' + lane.tryIt + '\n' : '') +
-                    '\nHow could I apply this technique to this scene? Point to 1–2 concrete spots.';
-                openDiscuss(triggerEl, {
-                    document: { kind: 'scene', path: scenePath },
-                    prefill: prompt,
-                    prefillMode: 'append',
+        if (lane.tryIt) {
+            var tryRow = _rrEl('p', 'rr-craft-detail');
+            tryRow.appendChild(_rrEl('strong', '', 'When to reach for it: '));
+            tryRow.appendChild(document.createTextNode(lane.tryIt));
+            container.appendChild(tryRow);
+        }
+
+        var hasExampleControls = !!(canGenerate && (lane.flat || lane.working));
+        var hasWorkshopControls = !!(state && state.can_discuss && state.hero_scene && !state.locked && !window.PROSEVIEW_STATIC && typeof openDiscuss === 'function');
+        if (hasExampleControls || hasWorkshopControls) {
+            var controlsBar = _rrEl('div', 'rr-craft-controls');
+            if (hasExampleControls) {
+                var exGroup = _rrEl('div', 'rr-craft-ctrl-group is-examples');
+                var styleSel = document.createElement('select');
+                styleSel.className = 'rr-craft-style-select';
+                styleSel.setAttribute('aria-label', 'Example tone');
+                var styleOpts = [
+                    ['default', 'General fiction'],
+                    ['literary', 'Quiet literary'],
+                    ['dialogue', 'Dialogue-driven'],
+                    ['interior', 'Close interior POV'],
+                    ['tension', 'Sharp tension']
+                ];
+                if (state.hero_scene) {
+                    styleOpts.splice(1, 0, ['book', 'Match my book']);
+                }
+                if (_rrCraftStyle === 'book' && !state.hero_scene) _rrCraftStyle = 'default';
+                styleOpts.forEach(function(pairOpt) {
+                    var o = document.createElement('option');
+                    o.value = pairOpt[0];
+                    o.textContent = pairOpt[1];
+                    if (pairOpt[0] === _rrCraftStyle) o.selected = true;
+                    styleSel.appendChild(o);
                 });
+                styleSel.disabled = isGenerating;
+                styleSel.addEventListener('change', function() {
+                    _rrCraftStyle = styleSel.value || 'default';
+                });
+                exGroup.appendChild(styleSel);
+
+                var freshBtn = _rrEl('button', 'rr-action-btn rr-fresh-example-btn' + (isGenerating ? ' is-working' : ''), isGenerating ? 'Generating…' : '↻ Fresh example');
+                freshBtn.type = 'button';
+                freshBtn.disabled = isGenerating;
+                if (isGenerating) {
+                    var spin = _rrEl('span', 'rr-craft-spinner');
+                    spin.setAttribute('aria-hidden', 'true');
+                    freshBtn.insertBefore(spin, freshBtn.firstChild);
+                }
+                freshBtn.title = 'Generate a fresh Flat / Working example with the selected agent';
+                freshBtn.addEventListener('click', function() {
+                    var sel = pickerCtrl ? pickerCtrl.getSelection() : { agent: '', model: '', effort: '' };
+                    var chosenStyle = styleSel.value || 'default';
+                    _rrCraftStyle = chosenStyle;
+                    _rrCraftPendingKey = laneKey;
+                    _rrRenderCraftCard(container, state);
+                    var prevList = (customEx && Array.isArray(customEx.history)) ? customEx.history.slice(-3) : [];
+                    if (customEx && customEx.flat && prevList.indexOf(customEx.flat) < 0) prevList.push(customEx.flat);
+                    fetch('/api/reading-room/craft-example', {
+                        method: 'POST',
+                        headers: pvHeaders(),
+                        body: JSON.stringify({
+                            guide_id: entry.guideId,
+                            lane_id: lane.id,
+                            style: chosenStyle,
+                            scene_path: (chosenStyle === 'book' && state.hero_scene) ? state.hero_scene : '',
+                            agent: sel.agent || '',
+                            model: sel.model || '',
+                            effort: sel.effort || '',
+                            previous: prevList
+                        })
+                    }).then(function(r) {
+                        return r.json().catch(function() { return {}; }).then(function(body) {
+                            return { ok: r.ok, body: body };
+                        });
+                    }).then(function(res) {
+                        _rrCraftPendingKey = '';
+                        if (!res.ok || !res.body || !res.body.ok) {
+                            var errMsg = (res.body && res.body.error) || 'Could not generate a fresh craft example.';
+                            if (typeof sidebarShowToast === 'function') sidebarShowToast(errMsg, true);
+                        } else {
+                            _rrCraftExamples[laneKey] = {
+                                flat: res.body.flat,
+                                working: res.body.working,
+                                why: res.body.why,
+                                style: res.body.style || chosenStyle,
+                                history: prevList.concat([res.body.flat]).slice(-4)
+                            };
+                            _rrCraftFreshKey = laneKey;
+                        }
+                        _rrRenderCraftCard(container, state);
+                    }).catch(function() {
+                        _rrCraftPendingKey = '';
+                        if (typeof sidebarShowToast === 'function') {
+                            sidebarShowToast('Could not reach Proseview to generate example.', true);
+                        }
+                        _rrRenderCraftCard(container, state);
+                    });
+                });
+                exGroup.appendChild(freshBtn);
+
+                if (customEx && !isGenerating) {
+                    var resetBtn = _rrEl('button', 'rr-action-btn rr-reset-example-btn', 'Default');
+                    resetBtn.type = 'button';
+                    resetBtn.title = 'Restore the built-in example';
+                    resetBtn.addEventListener('click', function() {
+                        delete _rrCraftExamples[laneKey];
+                        _rrRenderCraftCard(container, state);
+                    });
+                    exGroup.appendChild(resetBtn);
+                }
+                controlsBar.appendChild(exGroup);
+            }
+
+            if (hasWorkshopControls || pickerCtrl) {
+                var wkGroup = _rrEl('div', 'rr-craft-ctrl-group is-workshop');
+                if (hasWorkshopControls) {
+                    var _openOnScene = function(scenePath, triggerEl) {
+                if (pickerCtrl) pickerCtrl.close();
+                var sel = pickerCtrl ? pickerCtrl.getSelection() : { agent: '', model: '', effort: '' };
+                var prompt =
+                    'Craft technique workshop: ' + String(lane.title || lane.tab || '') +
+                    (entry.book ? ' (' + entry.book + (entry.author ? ', ' + entry.author : '') + ')' : '') +
+                    (lane.brief ? '\nPrinciple: ' + lane.brief : '') +
+                    (lane.why ? '\nWhy it works: ' + lane.why : '') +
+                    (lane.tryIt ? '\nWhen to reach for it: ' + lane.tryIt : '') +
+                    '\n\nApply this craft technique to this scene:' +
+                    '\n1. Point to 1–2 concrete moments (quote exact lines with clickable file line links).' +
+                    '\n2. Show how each moment handles this technique today and offer a concrete Before / After rewrite or direction that preserves the scene\u2019s voice.';
+                if (typeof window.openReentryBriefInChat === 'function') {
+                    window.openReentryBriefInChat(triggerEl, {
+                        scenePath: scenePath,
+                        agent: sel.agent || '',
+                        model: sel.model || '',
+                        effort: sel.effort || '',
+                        prompt: prompt,
+                    });
+                } else {
+                    openDiscuss(triggerEl, {
+                        document: { kind: 'scene', path: scenePath },
+                        prefill: prompt,
+                        prefillMode: 'append',
+                    });
+                }
             };
 
             var _dedupSceneLabel = function(chapter, title) {
@@ -884,44 +1562,31 @@
                     }
                 });
 
-                splitWrap.appendChild(toggle);
-                splitWrap.appendChild(menu);
-            }
+                    splitWrap.appendChild(toggle);
+                    splitWrap.appendChild(menu);
+                }
 
-            footer.appendChild(splitWrap);
-            container.appendChild(footer);
+                    wkGroup.appendChild(splitWrap);
+                }
+                if (pickerCtrl) {
+                    wkGroup.appendChild(pickerCtrl.wrap);
+                }
+                controlsBar.appendChild(wkGroup);
+            }
+            container.appendChild(controlsBar);
         }
 
         var famousList = Array.isArray(lane.famousExamples) ? lane.famousExamples : [];
         var anotherEx = lane.anotherExample;
-        var hasMore = Boolean(lane.why || lane.tryIt || famousList.length || (anotherEx && anotherEx.text));
+        var hasMore = Boolean(famousList.length || (anotherEx && anotherEx.text));
         if (hasMore) {
-            var moreBox = document.createElement('details');
-            moreBox.className = 'rr-craft-more';
-            var moreSummary = document.createElement('summary');
-            moreSummary.className = 'rr-craft-more-summary';
-            moreSummary.textContent = famousList.length
-                ? ('Why it works & examples from famous books (' + famousList.length + ')')
-                : 'Why it works & more examples';
-            moreBox.appendChild(moreSummary);
-
+            var moreBox = _rrEl('div', 'rr-craft-more');
             var moreBody = _rrEl('div', 'rr-craft-more-body');
-            if (lane.why) {
-                var whyRow = _rrEl('p', 'rr-craft-detail');
-                whyRow.appendChild(_rrEl('strong', '', 'Why it works: '));
-                whyRow.appendChild(document.createTextNode(lane.why));
-                moreBody.appendChild(whyRow);
-            }
-            if (lane.tryIt) {
-                var tryRow = _rrEl('p', 'rr-craft-detail');
-                tryRow.appendChild(_rrEl('strong', '', 'When to reach for it: '));
-                tryRow.appendChild(document.createTextNode(lane.tryIt));
-                moreBody.appendChild(tryRow);
-            }
 
             if (famousList.length) {
                 var famousBox = _rrEl('div', 'rr-famous-examples');
                 famousBox.appendChild(_rrEl('span', 'rr-illustration-pill', 'From famous books'));
+                var famousGrid = _rrEl('div', 'rr-famous-grid');
                 famousList.forEach(function(item) {
                     if (!item || (!item.scene && !item.quote)) return;
                     var row = _rrEl('div', 'rr-famous-item');
@@ -966,8 +1631,9 @@
                         howP.appendChild(document.createTextNode(howText));
                         row.appendChild(howP);
                     }
-                    famousBox.appendChild(row);
+                    famousGrid.appendChild(row);
                 });
+                famousBox.appendChild(famousGrid);
                 moreBody.appendChild(famousBox);
             }
 
@@ -1183,6 +1849,43 @@
         return card;
     }
 
+    function _rrBuildSkeletonLead() {
+        var skLead = _rrEl('div', 'card rr-skeleton-card rr-sk-lead');
+        skLead.setAttribute('aria-hidden', 'true');
+        skLead.appendChild(_rrEl('div', 'rr-sk-media'));
+        var body = _rrEl('div', 'rr-sk-body');
+        var widths = ['is-short', 'is-wide', '', 'is-short'];
+        for (var i = 0; i < widths.length; i++) {
+            body.appendChild(_rrEl('span', 'rr-sk-line' + (widths[i] ? (' ' + widths[i]) : '')));
+        }
+        skLead.appendChild(body);
+        return skLead;
+    }
+
+    function _rrBuildSkeletonCard(eyebrowText, lineCount) {
+        var sk = _rrEl('section', 'card rr-skeleton-card');
+        sk.setAttribute('aria-hidden', 'true');
+        if (eyebrowText) sk.appendChild(_rrEl('p', 'rr-section-eyebrow', eyebrowText));
+        var count = Math.max(2, lineCount || 3);
+        for (var i = 0; i < count; i++) {
+            var cls = i === 0 ? 'rr-sk-line is-wide' : (i === count - 1 ? 'rr-sk-line is-short' : 'rr-sk-line');
+            sk.appendChild(_rrEl('span', cls));
+        }
+        return sk;
+    }
+
+    function _rrBuildArticlesRefreshNodes(data) {
+        var leadSk = _rrBuildSkeletonLead();
+        var maxArticles = Math.max(3, Number((data && data.max_articles) || 10) || 10);
+        var pickCount = Math.min(4, Math.max(2, maxArticles - 1));
+        if (pickCount % 2 === 1 && pickCount < 4) pickCount += 1;
+        var skPicks = _rrEl('div', 'rr-picks-grid');
+        for (var p = 0; p < pickCount; p++) {
+            skPicks.appendChild(_rrBuildSkeletonCard('', 3));
+        }
+        return [leadSk, skPicks];
+    }
+
     function _rrRenderSkeleton(mount, data) {
         mount.innerHTML = '';
         var head = _rrEl('header', 'rr-masthead');
@@ -1191,43 +1894,67 @@
         left.appendChild(_rrEl('h2', 'rr-masthead-date', _rrFormatIssueDate('')));
         head.appendChild(left);
         var msg = (data && data.build_progress) ? data.build_progress : 'Gathering today’s literary feeds…';
-        head.appendChild(_rrEl('div', 'rr-masthead-status', msg));
+        head.appendChild(_rrEl('div', 'rr-masthead-status is-working', msg));
         mount.appendChild(head);
 
-        var grid = _rrEl('div', 'rr-magazine-layout');
-        var main = _rrEl('div', 'rr-main-col');
-        var skLead = _rrEl('div', 'card rr-skeleton-card rr-sk-lead');
-        skLead.setAttribute('aria-hidden', 'true');
-        for (var i = 0; i < 4; i++) skLead.appendChild(_rrEl('span', i === 0 ? 'rr-sk-line is-wide' : 'rr-sk-line'));
-        main.appendChild(skLead);
-        var skPicks = _rrEl('div', 'rr-picks-grid');
-        for (var p = 0; p < 2; p++) {
-            var skCard = _rrEl('div', 'card rr-skeleton-card');
-            skCard.setAttribute('aria-hidden', 'true');
-            for (var j = 0; j < 3; j++) skCard.appendChild(_rrEl('span', j === 0 ? 'rr-sk-line is-wide' : 'rr-sk-line'));
-            skPicks.appendChild(skCard);
+        var stream = _rrEl('div', 'rr-stream');
+        _rrBuildArticlesRefreshNodes(data).forEach(function(n) { stream.appendChild(n); });
+        stream.appendChild(_rrBuildSkeletonCard('Craft technique of the day', 3));
+        if (data && data.forums_enabled) {
+            stream.appendChild(_rrBuildSkeletonCard('Writers discuss', 3));
         }
-        main.appendChild(skPicks);
-        grid.appendChild(main);
-
-        var side = _rrEl('div', 'rr-side-col');
-        var skSide = _rrEl('div', 'card rr-skeleton-card');
-        skSide.setAttribute('aria-hidden', 'true');
-        for (var k = 0; k < 3; k++) skSide.appendChild(_rrEl('span', 'rr-sk-line'));
-        side.appendChild(skSide);
-        grid.appendChild(side);
-        mount.appendChild(grid);
+        mount.appendChild(stream);
     }
 
     function _rrRequestRefresh(btn) {
         if (!btn) return;
         _rrSelectedDate = '';
-        btn.disabled = true;
-        btn.title = 'Refreshing…';
+        _rrPendingRefresh = true;
+        var mount = document.getElementById('readingRoomContent');
+        var prevStatus = (_rrLastData && _rrLastData.build_progress) ? _rrLastData.build_progress : '';
+        var stBefore = document.querySelector('#readingRoomContent .rr-masthead-status');
+        if (stBefore) prevStatus = stBefore.textContent;
+        if (mount && _rrLastData) {
+            _rrRenderState(mount, _rrLastData, { preview: true });
+        } else {
+            btn.disabled = true;
+            btn.classList.add('is-spinning');
+            btn.title = 'Refreshing…';
+            var labelEl = btn.querySelector('.rr-refresh-label');
+            if (labelEl) labelEl.textContent = 'Refreshing…';
+            if (stBefore) {
+                stBefore.classList.add('is-working');
+                stBefore.textContent = 'Starting refresh…';
+            }
+        }
+        var _restoreAfterFail = function(msg, isErr) {
+            _rrPendingRefresh = false;
+            var curMount = document.getElementById('readingRoomContent');
+            if (curMount && _rrLastData) {
+                _rrRenderState(curMount, _rrLastData);
+            }
+            var liveBtn = document.querySelector('#readingRoomContent .rr-refresh-btn');
+            if (liveBtn) {
+                liveBtn.disabled = false;
+                liveBtn.classList.remove('is-spinning');
+                var liveLabel = liveBtn.querySelector('.rr-refresh-label');
+                if (liveLabel) liveLabel.textContent = 'Refresh';
+                liveBtn.title = 'Refresh Reading Room';
+            }
+            var st = document.querySelector('#readingRoomContent .rr-masthead-status');
+            if (st) {
+                st.classList.remove('is-working');
+                st.textContent = msg;
+                setTimeout(function() {
+                    if (st.isConnected && st.textContent === msg) st.textContent = prevStatus;
+                }, 4500);
+            }
+            if (typeof sidebarShowToast === 'function') sidebarShowToast(msg, !!isErr);
+        };
         fetch('/api/reading-room/refresh', {
             method: 'POST',
             headers: pvHeaders(),
-            body: JSON.stringify({}),
+            body: JSON.stringify({ force: true }),
         })
             .then(function(r) {
                 return r.json().catch(function() { return {}; }).then(function(body) {
@@ -1236,89 +1963,18 @@
             })
             .then(function(res) {
                 if (!res.ok) {
-                    btn.disabled = false;
-                    if (typeof sidebarShowToast === 'function' && res.body && res.body.error) {
-                        sidebarShowToast(res.body.error, res.status !== 429);
-                    }
+                    var errMsg = (res.body && res.body.error)
+                        ? res.body.error
+                        : ('Could not refresh Reading Room (HTTP ' + res.status + '). Reload the page if Proseview restarted.');
+                    _restoreAfterFail(errMsg, res.status !== 429);
                     return;
                 }
-                _rrPollNow(800);
+                _rrWasBuilding = true;
+                _rrLoadIssue('', { force: true });
             })
             .catch(function() {
-                btn.disabled = false;
+                _restoreAfterFail('Could not reach Proseview to refresh Reading Room.', true);
             });
-    }
-
-    function _rrOpenWhyNotDialog(issue) {
-        var dlg = document.getElementById('rrWhyNotDialog');
-        if (!dlg) {
-            dlg = document.createElement('dialog');
-            dlg.id = 'rrWhyNotDialog';
-            dlg.className = 'ledger-dialog rr-whynot-dialog';
-            dlg.setAttribute('aria-labelledby', 'rrWhyNotTitle');
-            document.body.appendChild(dlg);
-        }
-        dlg.innerHTML = '';
-        var head = _rrEl('div', 'ledger-head');
-        var h2 = _rrEl('h2', '', 'Why not today?');
-        h2.id = 'rrWhyNotTitle';
-        head.appendChild(h2);
-        var headRight = _rrEl('div', 'rr-whynot-head-actions');
-        if (!window.PROSEVIEW_STATIC && typeof openReadingRoomSettings === 'function') {
-            var setBtn = _rrEl('button', 'reentry-text-btn rr-whynot-settings-btn', 'Curator settings →');
-            setBtn.type = 'button';
-            setBtn.addEventListener('click', function() {
-                dlg.close();
-                openReadingRoomSettings();
-            });
-            headRight.appendChild(setBtn);
-        }
-        var close = _rrEl('button', 'ledger-close', '×');
-        close.id = 'rrWhyNotClose';
-        close.type = 'button';
-        close.setAttribute('aria-label', 'Close');
-        close.addEventListener('click', function() { dlg.close(); });
-        headRight.appendChild(close);
-        head.appendChild(headRight);
-        dlg.appendChild(head);
-
-        var body = _rrEl('div', 'rr-whynot-body');
-        var rejected = Array.isArray(issue && issue.rejected) ? issue.rejected : [];
-        var notSel = Array.isArray(issue && issue.not_selected) ? issue.not_selected : [];
-
-        var secCut = _rrEl('section', 'rr-whynot-section');
-        secCut.appendChild(_rrEl('h3', 'rr-whynot-heading', 'Cut (' + rejected.length + ')'));
-        if (!rejected.length) {
-            secCut.appendChild(_rrEl('p', 'rr-empty-note', 'Nothing was rejected in this issue.'));
-        } else {
-            var ulCut = _rrEl('ul', 'rr-whynot-list');
-            rejected.forEach(function(item) {
-                var li = _rrEl('li', 'rr-whynot-row');
-                li.appendChild(_rrEl('span', 'rr-badge', String(item.code || 'cut')));
-                li.appendChild(_rrEl('span', 'rr-whynot-title', (item.source ? item.source + ': ' : '') + (item.title || '')));
-                ulCut.appendChild(li);
-            });
-            secCut.appendChild(ulCut);
-        }
-        body.appendChild(secCut);
-
-        var secHold = _rrEl('section', 'rr-whynot-section');
-        secHold.appendChild(_rrEl('h3', 'rr-whynot-heading', 'Good, but not in today’s issue (' + notSel.length + ')'));
-        if (!notSel.length) {
-            secHold.appendChild(_rrEl('p', 'rr-empty-note', 'No extra eligible items remaining.'));
-        } else {
-            var ulHold = _rrEl('ul', 'rr-whynot-list');
-            notSel.forEach(function(item) {
-                var li = _rrEl('li', 'rr-whynot-row');
-                if (item.kind) li.appendChild(_rrEl('span', 'rr-badge', String(item.kind)));
-                li.appendChild(_rrEl('span', 'rr-whynot-title', (item.source ? item.source + ': ' : '') + (item.title || '')));
-                ulHold.appendChild(li);
-            });
-            secHold.appendChild(ulHold);
-        }
-        body.appendChild(secHold);
-        dlg.appendChild(body);
-        if (!dlg.open) dlg.showModal();
     }
 
     function _rrShortDateLabel(iso, todayIso) {
@@ -1401,49 +2057,264 @@
         return sec;
     }
 
+    var _FORUM_SORT_OPTS = [
+        ['hot', 'Trending', 'Rising discussions right now'],
+        ['activity', 'Active', 'Recently answered or edited'],
+        ['week', 'This week', 'Popular discussions this week'],
+        ['month', 'This month', 'Popular discussions this month'],
+        ['creation', 'Newest', 'Most recently asked'],
+        ['votes', 'Top score', 'All-time highest voted'],
+    ];
+    var _rrForumPending = null;
+    var _rrForumError = '';
+    var _rrForumExpandedKey = '';
+
+    function _rrForumUpdated(iso) {
+        var date = new Date(iso);
+        if (isNaN(date.getTime())) return '';
+        var today = new Date();
+        var prefix = date.toDateString() === today.toDateString() ? '' : date.toLocaleDateString([], {
+            month: 'short', day: 'numeric', year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined,
+        }) + ', ';
+        return prefix + _rrFormatBuiltTime(iso);
+    }
+
+    function _rrReplaceForums(focusSelector) {
+        var old = document.querySelector('#readingRoomContent .rr-forums-card');
+        if (!old || !_rrLastData) return;
+        var next = _rrRenderForums((_rrLastData.issue || {}).forums, _rrLastData.forums_enabled);
+        if (!next) return;
+        if (_rrForumPending) next.style.minHeight = old.getBoundingClientRect().height + 'px';
+        old.replaceWith(next);
+        if (focusSelector) {
+            var focus = next.querySelector(focusSelector);
+            if (focus) focus.focus({ preventScroll: true });
+        }
+        var chosen = next.querySelector('.rr-forum-source-tab.is-active');
+        if (chosen) {
+            var strip = chosen.parentElement;
+            if (chosen.offsetLeft < strip.scrollLeft) strip.scrollLeft = chosen.offsetLeft;
+            else if (chosen.offsetLeft + chosen.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+                strip.scrollLeft = chosen.offsetLeft + chosen.offsetWidth - strip.clientWidth;
+            }
+        }
+    }
+
+    function _rrChooseForum(source, sort, focusSelector) {
+        if (_rrForumPending) return;
+        _rrForumPending = { source: source, sort: sort };
+        _rrForumError = '';
+        _rrReplaceForums(focusSelector);
+        fetch('/api/reading-room/forums', {
+            method: 'POST', headers: pvHeaders(), body: JSON.stringify({ source: source, sort: sort }),
+        }).then(function(r) {
+            return r.json().then(function(res) {
+                if (!r.ok || !res.ok) throw new Error(res.error || 'Couldn’t update forum threads.');
+                return res;
+            });
+        }).then(function(res) {
+            var restoreFocus = document.activeElement && document.activeElement.closest('.rr-forums-card');
+            _rrForumPending = null;
+            _rrForumExpandedKey = '';
+            if (_rrLastData) {
+                _rrLastData.forum_source = res.forum_source;
+                _rrLastData.forum_sorts = res.forum_sorts || {};
+                if (_rrLastData.issue) _rrLastData.issue.forums = res.forums;
+            }
+            _rrReplaceForums(restoreFocus ? focusSelector : '');
+        }).catch(function() {
+            var restoreFocus = document.activeElement && document.activeElement.closest('.rr-forums-card');
+            _rrForumPending = null;
+            _rrForumError = 'Couldn’t update. Please try again.';
+            _rrReplaceForums(restoreFocus ? focusSelector : '');
+        });
+    }
+
+    function _rrForumArrowKeys(group) {
+        group.addEventListener('keydown', function(ev) {
+            if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(ev.key) < 0 || _rrForumPending) return;
+            var buttons = Array.prototype.slice.call(group.querySelectorAll('button'));
+            var index = buttons.indexOf(document.activeElement);
+            if (index < 0) return;
+            ev.preventDefault();
+            if (ev.key === 'Home') index = 0;
+            else if (ev.key === 'End') index = buttons.length - 1;
+            else index = (index + (ev.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+            buttons[index].click();
+        });
+    }
+
     function _rrRenderForums(forumsData, settingsForumsEnabled) {
         var block = forumsData && typeof forumsData === 'object' ? forumsData : {};
-        var isEnabled = !!(block.enabled || settingsForumsEnabled);
-        if (!isEnabled) return null;
+        if (!block.enabled && !settingsForumsEnabled) return null;
         var posts = Array.isArray(block.posts) ? block.posts : [];
-        var errors = block.errors && typeof block.errors === 'object' ? block.errors : {};
-        var errKeys = Object.keys(errors);
+        var errors = block.errors || {};
+        var available = Array.isArray(block.available_sources) ? block.available_sources : [
+            { id: 'writing_se', name: 'Writing Stack Exchange', url: 'https://writing.stackexchange.com/questions', monogram: 'WS', site: 'writing' },
+        ];
+        var actualSource = block.source || 'writing_se';
+        var actualSort = block.sort || (_rrLastData && _rrLastData.forum_sort) || 'hot';
+        var source = _rrForumPending ? _rrForumPending.source : actualSource;
+        var sort = _rrForumPending ? _rrForumPending.sort : actualSort;
+        var mutable = !window.PROSEVIEW_STATIC && !(_rrLastData && _rrLastData.locked);
         var sec = _rrEl('section', 'card rr-forums-card');
+        sec.setAttribute('aria-label', 'Writing forums');
+        sec.setAttribute('aria-busy', _rrForumPending ? 'true' : 'false');
         var head = _rrEl('div', 'rr-companion-head');
         head.appendChild(_rrEl('p', 'rr-section-eyebrow', 'Writing forums'));
         var links = _rrEl('div', 'rr-forums-links');
-        links.appendChild(_rrLink('r/writing ↗', 'https://www.reddit.com/r/writing/', 'rr-otd-link'));
-        links.appendChild(_rrLink('r/PubTips ↗', 'https://www.reddit.com/r/PubTips/', 'rr-otd-link'));
+        available.forEach(function(src) {
+            if (source === 'all' || source === src.id) links.appendChild(_rrLink(src.name + ' ↗', src.url, 'rr-otd-link'));
+        });
         head.appendChild(links);
         sec.appendChild(head);
+        if (!available.length) {
+            sec.appendChild(_rrEl('p', 'rr-empty-note', 'Choose forum sources in Settings › Reading Room.'));
+            return sec;
+        }
+        if (mutable) {
+            var tabs = _rrEl('div', 'rr-forum-source-tabs');
+            tabs.setAttribute('role', 'group');
+            tabs.setAttribute('aria-label', 'Forum source');
+            var choices = available.concat([{ id: 'all', name: 'All' }]);
+            choices.forEach(function(src) {
+                var label = src.id === 'writing_se' ? 'Stack Exchange' : (src.id === 'worldbuilding_se' ? 'Worldbuilding' : src.name);
+                var button = _rrEl('button', 'rr-forum-source-tab' + (source === src.id ? ' is-active' : ''), label);
+                button.type = 'button';
+                button.title = src.name;
+                button.setAttribute('aria-label', src.name);
+                button.dataset.source = src.id;
+                button.setAttribute('aria-pressed', source === src.id ? 'true' : 'false');
+                button.setAttribute('aria-disabled', _rrForumPending ? 'true' : 'false');
+                button.addEventListener('click', function() {
+                    var remembered = (block.sorts || (_rrLastData && _rrLastData.forum_sorts) || {})[src.id];
+                    _rrChooseForum(src.id, remembered || (src.site ? 'hot' : 'activity'), '.rr-forum-source-tab[data-source="' + src.id + '"]');
+                });
+                tabs.appendChild(button);
+            });
+            _rrForumArrowKeys(tabs);
+            sec.appendChild(tabs);
+            var selected = available.filter(function(src) { return src.id === source; })[0];
+            var opts = selected && selected.site ? _FORUM_SORT_OPTS : [
+                ['activity', 'Recently active', 'Threads with recent activity'],
+                ['replies', 'Most replies', 'Lifetime replies among recently active threads'],
+            ];
+            if (source !== 'all') {
+                var sortBar = _rrEl('div', 'rr-forum-sort-bar');
+                sortBar.setAttribute('role', 'group');
+                sortBar.setAttribute('aria-label', 'Sort forum threads');
+                opts.forEach(function(opt) {
+                    var button = _rrEl('button', 'rr-forum-sort-tab' + (sort === opt[0] ? ' is-active' : ''), opt[1]);
+                    button.type = 'button';
+                    button.dataset.sort = opt[0];
+                    button.title = opt[2];
+                    button.setAttribute('aria-pressed', sort === opt[0] ? 'true' : 'false');
+                    button.setAttribute('aria-disabled', _rrForumPending ? 'true' : 'false');
+                    button.addEventListener('click', function() {
+                        _rrChooseForum(source, opt[0], '.rr-forum-sort-tab[data-sort="' + opt[0] + '"]');
+                    });
+                    sortBar.appendChild(button);
+                });
+                _rrForumArrowKeys(sortBar);
+                sec.appendChild(sortBar);
+            }
+        }
+        var status = _rrEl('p', 'rr-forum-status');
+        status.setAttribute('role', 'status');
+        if (_rrForumPending) status.textContent = 'Loading threads…';
+        else if (_rrForumError) status.textContent = _rrForumError;
+        else if (Object.keys(errors).length) {
+            var names = Object.keys(errors).map(function(id) {
+                var item = available.filter(function(src) { return src.id === id; })[0];
+                return item ? item.name : 'Forum';
+            });
+            var limited = Object.keys(errors).some(function(id) { return String(errors[id]).indexOf('slow down') >= 0; });
+            status.textContent = limited ? 'Stack Exchange asked us to slow down.' : names.join(' and ') + ' couldn’t update.';
+            if (posts.length && block.fetched_at) status.textContent += ' Showing results from ' + _rrForumUpdated(block.fetched_at) + '.';
+            else status.textContent += ' Try again later or open the forum above.';
+        } else if (actualSource === 'all') status.textContent = 'A balanced mix of recently active discussions.';
+        else if (actualSort === 'replies') status.textContent = 'Lifetime replies among recently active threads.';
+        else if (block.fetched_at) status.textContent = 'Updated ' + _rrForumUpdated(block.fetched_at);
+        if (status.textContent) sec.appendChild(status);
         if (!posts.length) {
-            if (errKeys.length) {
-                var errDetail = errKeys.map(function(k) { return k.replace('reddit_', 'r/') + ': ' + errors[k]; }).join(', ');
-                sec.appendChild(_rrEl('p', 'rr-empty-note', 'Reddit blocked or rate-limited RSS fetches (' + errDetail + '). Open r/writing or r/PubTips directly above.'));
-            } else if (!block.enabled && settingsForumsEnabled) {
-                sec.appendChild(_rrEl('p', 'rr-empty-note', 'Enabled in Settings — will fetch on next Refresh (note: Reddit frequently rate-limits public RSS with HTTP 429).'));
-            } else {
-                sec.appendChild(_rrEl('p', 'rr-empty-note', 'No recent public forum threads available right now.'));
+            if (!_rrForumPending && !Object.keys(errors).length) {
+                sec.appendChild(_rrEl('p', 'rr-empty-note', block.fetched_at ? 'No threads to show. Open the forum above to explore.' : 'Threads load on the next Refresh or when you choose a source.'));
             }
             return sec;
         }
-        var ul = _rrEl('ul', 'rr-agents-list');
-        posts.forEach(function(post) {
+        var key = actualSource + ':' + actualSort;
+        var expanded = _rrForumExpandedKey === key;
+        var forumCap = 10;
+        var ul = _rrEl('ul', 'rr-forum-list' + (_rrForumPending ? ' is-loading' : ''));
+        posts.slice(0, expanded ? posts.length : forumCap).forEach(function(post) {
             if (!post || !post.title) return;
-            var li = _rrEl('li', 'rr-agent-post');
-            var head = _rrEl('div', 'rr-agent-post-head');
-            if (post.source) head.appendChild(_rrEl('span', 'rr-badge', post.source));
-            if (post.published_at) head.appendChild(_rrEl('span', 'rr-agent-date', String(post.published_at).slice(0, 10)));
-            var fSave = _rrCardActionsRow(post, { canRead: false, canSave: true, canDiscuss: false, iconSaveOnly: true, compact: true }, _rrLastData);
-            if (fSave) head.appendChild(fSave);
-            li.appendChild(head);
-            var t = _rrEl('p', 'rr-forum-title');
-            t.appendChild(_rrLink(post.title, post.url, 'rr-article-link'));
-            li.appendChild(t);
-            if (post.summary) li.appendChild(_rrEl('p', 'rr-agent-text', post.summary));
+            var li = _rrEl('li', 'rr-forum-item' + (_rrReadIds[post.id] ? ' is-read' : ''));
+            var score = typeof post.score === 'number' ? post.score : null;
+            var replies = typeof post.reply_count === 'number' ? post.reply_count : null;
+            if (score !== null || replies !== null) {
+                var box = _rrEl('div', 'rr-forum-votes' + (score > 0 ? ' is-positive' : ''));
+                box.title = score !== null ? 'Stack Exchange score' : 'Lifetime replies';
+                box.setAttribute('aria-label', (score !== null ? 'Score: ' : 'Replies: ') + (score !== null ? score : replies));
+                box.appendChild(_rrEl('span', 'rr-forum-votes-arrow', score !== null ? '▲' : '↩'));
+                box.appendChild(_rrEl('span', 'rr-forum-votes-num', score !== null ? score : replies));
+                li.appendChild(box);
+            }
+            var body = _rrEl('div', 'rr-forum-body');
+            var title = _rrEl('p', 'rr-forum-title');
+            if (actualSource === 'all') {
+                var badge = _rrEl('span', 'rr-forum-source-badge', post.monogram || post.source);
+                badge.title = post.source || '';
+                title.appendChild(badge);
+            }
+            var link = _rrLink(post.title, post.url, 'rr-article-link');
+            var markRead = function() { _rrMarkRead(post.id); li.classList.add('is-read'); };
+            link.addEventListener('click', markRead);
+            title.appendChild(link);
+            body.appendChild(title);
+            if (post.summary) body.appendChild(_rrEl('p', 'rr-forum-snippet', post.summary));
+            var meta = _rrEl('div', 'rr-forum-meta');
+            var tags = post.section ? [post.section] : (post.tags || []);
+            tags.slice(0, 3).forEach(function(tag) { if (tag) meta.appendChild(_rrEl('span', 'rr-forum-tag', tag)); });
+            var bits = [];
+            if (typeof post.answer_count === 'number') bits.push(post.answer_count + (post.answer_count === 1 ? ' answer' : ' answers'));
+            if (post.author) bits.push(post.author);
+            var stamp = post.last_activity_at || post.published_at;
+            if (stamp) bits.push((post.last_activity_at ? 'Active ' : '') + _rrFormatShortDate(stamp));
+            if (bits.length) meta.appendChild(_rrEl('span', 'rr-forum-byline', bits.join(' · ')));
+            if (post.accepted || post.accepted_answer_id) meta.appendChild(_rrEl('span', 'rr-forum-accepted', '✓ Accepted answer'));
+            if (_rrReadIds[post.id]) meta.appendChild(_rrEl('span', 'rr-forum-read-note', 'Read'));
+            body.appendChild(meta);
+            li.appendChild(body);
+            var actions = _rrCardActionsRow(post, { canRead: false, canSave: true, canDiscuss: false, iconSaveOnly: true, compact: true }, _rrLastData);
+            if (actions) { actions.classList.add('rr-forum-actions'); li.appendChild(actions); }
+            li.addEventListener('click', function(ev) {
+                if (ev.target.closest('a, button')) return;
+                var url = _rrSafeHttpUrl(post.url);
+                if (url) { markRead(); window.open(url, '_blank', 'noopener,noreferrer'); }
+            });
             ul.appendChild(li);
         });
         sec.appendChild(ul);
+        if (posts.length > forumCap) {
+            var more = _rrEl('button', 'reentry-text-btn rr-forum-more', expanded ? 'Show less' : 'Show more (' + (posts.length - forumCap) + ')');
+            more.type = 'button';
+            more.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            more.addEventListener('click', function() {
+                if (_rrForumPending) return;
+                _rrForumExpandedKey = expanded ? '' : key;
+                _rrReplaceForums('.rr-forum-more');
+            });
+            sec.appendChild(more);
+        }
+        requestAnimationFrame(function() {
+            var chosen = sec.querySelector('.rr-forum-source-tab.is-active');
+            if (!chosen || !sec.isConnected) return;
+            var strip = chosen.parentElement;
+            if (chosen.offsetLeft < strip.scrollLeft) strip.scrollLeft = chosen.offsetLeft;
+            else if (chosen.offsetLeft + chosen.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+                strip.scrollLeft = chosen.offsetLeft + chosen.offsetWidth - strip.clientWidth;
+            }
+        });
         return sec;
     }
 
@@ -1486,13 +2357,33 @@
         });
     }
 
-    function _rrRenderState(mount, data) {
-        _rrLastData = data;
+    function _rrRenderState(mount, data, opts) {
+        if (!(opts && opts.preview)) _rrLastData = data;
         if (data && Array.isArray(data.saved_ids)) _rrSyncSavedSet(data.saved_ids);
+
+        var scroller = null;
+        var curP = mount.parentElement;
+        while (curP && curP !== document.body && curP !== document.documentElement) {
+            var oy = getComputedStyle(curP).overflowY;
+            if ((oy === 'auto' || oy === 'scroll') && curP.scrollHeight > curP.clientHeight + 4) {
+                scroller = curP;
+                break;
+            }
+            curP = curP.parentElement;
+        }
+        var prevScrollTop = scroller
+            ? scroller.scrollTop
+            : (window.scrollY || (document.documentElement && document.documentElement.scrollTop) || 0);
+        var prevMountH = mount.getBoundingClientRect().height;
+        var prevNav = mount.querySelector('.rr-section-tabs');
+        var prevNavTop = (opts && opts.preserveNav && prevNav) ? prevNav.getBoundingClientRect().top : null;
+        if (prevMountH > 0) mount.style.minHeight = Math.ceil(prevMountH) + 'px';
+
         mount.innerHTML = '';
         _rrVisibleCards = [];
 
         if (!data || data.enabled === false) {
+            mount.style.minHeight = '';
             var offCard = _rrEl('section', 'card rr-empty-card');
             offCard.appendChild(_rrEl('h2', '', 'Reading Room is turned off'));
             offCard.appendChild(_rrEl('p', '', 'Turn it back on in Settings › Reading Room to browse today’s literary issue.'));
@@ -1504,6 +2395,19 @@
         var todayIso = String(data.today || '');
         var activeIso = String(data.date || (issue && issue.date) || todayIso);
         var isHistorical = !!(todayIso && activeIso && activeIso !== todayIso);
+        var isRefreshing = !isHistorical && !data.locked && !!(data.building || _rrPendingRefresh);
+        // While a build runs, the server streams a partial issue: sections listed
+        // in ready_sections are final and render for real; the rest stay skeletons.
+        var readySet = Object.create(null);
+        if (isRefreshing && data.partial && Array.isArray(data.ready_sections)) {
+            data.ready_sections.forEach(function(sec) { readySet[String(sec)] = true; });
+        }
+        var _secReady = function(sec) { return !isRefreshing || !!readySet[sec]; };
+        var streamKey = activeIso + '|' + String(data.built_at || '') + '|' + (isRefreshing ? '1' : '0');
+        if (streamKey !== _rrStreamIssueKey) {
+            _rrStreamIssueKey = streamKey;
+            _rrStreamMaxH = 0;
+        }
 
         var masthead = _rrEl('header', 'rr-masthead');
         var left = _rrEl('div', 'rr-masthead-title-wrap');
@@ -1514,8 +2418,8 @@
         var right = _rrEl('div', 'rr-masthead-controls');
         var bylineBits = [];
         var bylineTip = '';
-        if (data.building) {
-            bylineBits.push(data.build_progress || 'Building today’s issue…');
+        if (isRefreshing) {
+            bylineBits.push((data && data.build_progress) || (_rrPendingRefresh ? 'Starting refresh…' : 'Building today’s issue…'));
         } else if (data.built_at) {
             if (issue && issue.mode === 'curator') {
                 var agentName = _rrCapWord(issue.agent || 'Claude');
@@ -1535,9 +2439,26 @@
             if (builtClock) bylineBits.push(builtClock);
             bylineBits.push(String(data.sources_ok || 0) + ' of ' + String(data.sources_total || 0) + ' sources');
         }
-        var statusSpan = _rrEl('span', 'rr-masthead-status', bylineBits.join(' · '));
+        _rrCloseInfoPopover();
+        var statusSpan = _rrEl('span', 'rr-masthead-status' + (isRefreshing ? ' is-working' : ''), bylineBits.join(' · '));
         if (bylineTip) statusSpan.title = bylineTip;
         right.appendChild(statusSpan);
+        if (data.built_at && issue && !(isRefreshing && data.partial)) {
+            var funnelBtn = _rrEl('span', 'rr-funnel-trigger', 'How selected');
+            funnelBtn.setAttribute('role', 'button');
+            funnelBtn.tabIndex = 0;
+            funnelBtn.setAttribute('aria-expanded', 'false');
+            funnelBtn.title = 'Inspect today’s selection funnel and scoring rules';
+            var openFunnel = function() { _rrOpenFunnelPopover(funnelBtn, data); };
+            funnelBtn.addEventListener('click', function(ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                openFunnel();
+            });
+            _rrActivateOnKey(funnelBtn, openFunnel);
+            right.appendChild(funnelBtn);
+        }
+        right.appendChild(_rrMakeTextSizeControl());
 
         if (isHistorical) {
             var todayBtn = _rrEl('button', 'reentry-text-btn rr-today-btn', 'Today');
@@ -1554,26 +2475,15 @@
             right.appendChild(savedBtn);
         }
 
-        if (issue && issue.mode === 'curator') {
-            var whyBtn = _rrEl('button', 'reentry-text-btn rr-whynot-btn', 'Why not?');
-            whyBtn.type = 'button';
-            whyBtn.addEventListener('click', function() { _rrOpenWhyNotDialog(issue); });
-            right.appendChild(whyBtn);
-        }
-
         if (!data.locked && !window.PROSEVIEW_STATIC && !isHistorical) {
-            var cdMin = data.refresh_retry_after_s ? Math.max(1, Math.ceil(data.refresh_retry_after_s / 60)) : 0;
-            var refreshBtn = _rrEl('button', 'reentry-icon-btn rr-refresh-btn' + (cdMin ? ' is-cooldown' : ''), '');
+            var isBusy = !!(data.building || _rrPendingRefresh);
+            var refreshBtn = _rrEl('button', 'reentry-icon-btn rr-refresh-btn' + (isBusy ? ' is-spinning' : ''), '');
             refreshBtn.type = 'button';
             refreshBtn.appendChild(_rrRefreshIcon());
-            refreshBtn.setAttribute('aria-label', cdMin ? ('Refresh (cooldown ' + cdMin + ' min)') : 'Refresh Reading Room');
-            refreshBtn.title = data.building
-                ? 'Build running…'
-                : (cdMin ? ('Refreshed recently — next refresh in ' + cdMin + ' min') : 'Refresh Reading Room');
-            refreshBtn.disabled = !!data.building;
-            if (cdMin && !data.building) {
-                refreshBtn.appendChild(_rrEl('span', 'rr-refresh-cd', 'Refresh in ' + cdMin + ' min'));
-            }
+            refreshBtn.appendChild(_rrEl('span', 'rr-refresh-label', isBusy ? 'Refreshing…' : 'Refresh'));
+            refreshBtn.setAttribute('aria-label', isBusy ? 'Refreshing Reading Room' : 'Refresh Reading Room');
+            refreshBtn.title = isBusy ? 'Build running…' : 'Refresh Reading Room';
+            refreshBtn.disabled = isBusy;
             refreshBtn.addEventListener('click', function() { _rrRequestRefresh(refreshBtn); });
             right.appendChild(refreshBtn);
         }
@@ -1653,99 +2563,340 @@
             return;
         }
 
-        var mag = _rrEl('div', 'rr-magazine-layout');
-        var mainCol = _rrEl('div', 'rr-main-col');
-        var sideCol = _rrEl('div', 'rr-side-col');
+        if (isRefreshing) {
+            var banner = _rrEl('div', 'rr-refresh-banner');
+            banner.setAttribute('role', 'status');
+            banner.setAttribute('aria-live', 'polite');
+            banner.appendChild(_rrEl('span', 'rr-refresh-dot'));
+            var bannerMsg = (data && data.build_progress) || (_rrPendingRefresh ? 'Starting refresh…' : 'Building today’s issue…');
+            banner.appendChild(_rrEl('span', 'rr-refresh-step', bannerMsg));
+            banner.appendChild(_rrEl('span', 'rr-refresh-eta', 'Fetching feeds, curating stories, and writing briefs (~15–30s)'));
+            mount.appendChild(banner);
+        }
 
-        if (!issue && data.building) {
-            var skLead = _rrEl('div', 'card rr-skeleton-card rr-sk-lead');
-            skLead.setAttribute('aria-hidden', 'true');
-            for (var s0 = 0; s0 < 4; s0++) skLead.appendChild(_rrEl('span', s0 === 0 ? 'rr-sk-line is-wide' : 'rr-sk-line'));
-            mainCol.appendChild(skLead);
+        var stream = _rrEl('div', 'rr-stream');
+        var articleNodes = [];
+        var articleTotalCount = 0;
+
+        if (data.all_sources_disabled || (issue && issue.all_sources_disabled)) {
+            // Every feed is off: say so instead of showing an empty issue.
+            var noFeeds = _rrEl('section', 'card rr-empty-card');
+            noFeeds.appendChild(_rrEl('h2', '', 'All feed sources are off'));
+            noFeeds.appendChild(_rrEl('p', '', 'Turn on at least one source in Settings › Reading Room to get stories. The craft technique, writer and On this day still appear.'));
+            if (!window.PROSEVIEW_STATIC && typeof openReadingRoomSettings === 'function') {
+                var noFeedsBtn = _rrEl('button', 'rr-action-btn', 'Choose sources');
+                noFeedsBtn.type = 'button';
+                noFeedsBtn.addEventListener('click', openReadingRoomSettings);
+                noFeeds.appendChild(noFeedsBtn);
+            }
+            articleNodes.push(noFeeds);
+        } else if (!_secReady('articles') || (!issue && data.building)) {
+            articleNodes = _rrBuildArticlesRefreshNodes(data);
         } else if (!issue) {
             var empty = _rrEl('section', 'card rr-empty-card');
             empty.appendChild(_rrEl('h2', '', 'No issue cached yet'));
             empty.appendChild(_rrEl('p', '', 'Unlock the privacy screen or click Refresh to build today’s Reading Room issue.'));
-            mainCol.appendChild(empty);
+            articleNodes.push(empty);
         } else {
             var allIssueCards = [];
-            if (issue.lead) allIssueCards.push(issue.lead);
-            (Array.isArray(issue.picks) ? issue.picks : []).forEach(function(p) { if (p) allIssueCards.push(p); });
+            var seenCardIds = Object.create(null);
+            var _pushCard = function(c) {
+                if (!c) return;
+                var cid = c.id ? String(c.id) : '';
+                if (cid && seenCardIds[cid]) return;
+                if (cid) seenCardIds[cid] = true;
+                allIssueCards.push(c);
+            };
+            _pushCard(issue.lead);
+            (Array.isArray(issue.picks) ? issue.picks : []).forEach(_pushCard);
+            (Array.isArray(issue.extra_picks) ? issue.extra_picks : []).forEach(_pushCard);
+            articleTotalCount = allIssueCards.length;
 
-            // Filter chips strip when there is more than 1 distinct kind or >1 card.
-            if (allIssueCards.length > 1) {
-                var kindCounts = Object.create(null);
-                allIssueCards.forEach(function(c) {
-                    var k = String(c.kind || '').toLowerCase();
-                    if (k) kindCounts[k] = (kindCounts[k] || 0) + 1;
-                });
-                var availKinds = Object.keys(kindCounts);
-                if (_rrFilterKind !== 'all' && !kindCounts[_rrFilterKind]) _rrFilterKind = 'all';
-                if (availKinds.length > 1) {
-                    var chipRow = _rrEl('div', 'rr-filter-bar');
-                    chipRow.setAttribute('role', 'tablist');
-                    chipRow.setAttribute('aria-label', 'Filter stories by kind');
-                    var _addChip = function(kindVal, label, count) {
-                        var isOn = _rrFilterKind === kindVal;
-                        var chip = _rrEl('button', 'rr-filter-chip' + (isOn ? ' is-active' : ''), label + ' (' + count + ')');
-                        chip.type = 'button';
-                        chip.setAttribute('aria-pressed', isOn ? 'true' : 'false');
-                        chip.addEventListener('click', function() {
-                            _rrFilterKind = kindVal;
-                            _rrKbIndex = -1;
-                            _rrRenderState(mount, _rrLastData);
-                        });
-                        chipRow.appendChild(chip);
-                    };
-                    _addChip('all', 'All', allIssueCards.length);
-                    availKinds.forEach(function(k) { _addChip(k, _rrCapWord(k), kindCounts[k]); });
-                    mainCol.appendChild(chipRow);
+            if (allIssueCards.length) {
+                if (allIssueCards.length > 1) {
+                    var kindCounts = Object.create(null);
+                    allIssueCards.forEach(function(c) {
+                        var k = String(c.kind || '').toLowerCase();
+                        if (k) kindCounts[k] = (kindCounts[k] || 0) + 1;
+                    });
+                    var availKinds = Object.keys(kindCounts);
+                    if (_rrFilterKind !== 'all' && !kindCounts[_rrFilterKind]) _rrFilterKind = 'all';
+                    if (availKinds.length > 1) {
+                        var chipRow = _rrEl('div', 'rr-filter-bar');
+                        chipRow.setAttribute('role', 'group');
+                        chipRow.setAttribute('aria-label', 'Filter stories by kind');
+                        var _addChip = function(kindVal, label, count) {
+                            var isOn = _rrFilterKind === kindVal;
+                            var chip = _rrEl('button', 'rr-filter-chip' + (isOn ? ' is-active' : ''), label + ' (' + count + ')');
+                            chip.type = 'button';
+                            chip.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+                            chip.addEventListener('click', function() {
+                                _rrFilterKind = kindVal;
+                                _rrPage = 0;
+                                _rrMoreCount = 0;
+                                _rrKbIndex = -1;
+                                _rrRenderState(mount, _rrLastData, { preserveNav: true });
+                                var chosen = mount.querySelector('.rr-filter-chip.is-active');
+                                if (chosen) chosen.focus({ preventScroll: true });
+                            });
+                            chipRow.appendChild(chip);
+                        };
+                        _addChip('all', 'All', allIssueCards.length);
+                        availKinds.forEach(function(k) { _addChip(k, _rrCapWord(k), kindCounts[k]); });
+                        articleNodes.push(chipRow);
+                    }
                 }
-            }
 
-            var visibleList = _rrFilterKind === 'all'
-                ? allIssueCards
-                : allIssueCards.filter(function(c) { return String(c.kind || '').toLowerCase() === _rrFilterKind; });
-            _rrVisibleCards = visibleList;
+                var filteredList = _rrFilterKind === 'all'
+                    ? allIssueCards
+                    : allIssueCards.filter(function(c) { return String(c.kind || '').toLowerCase() === _rrFilterKind; });
 
-            if (_rrFilterKind === 'all') {
-                if (issue.lead) {
-                    mainCol.appendChild(_rrArticleCard(issue.lead, true, !!data.locked, allIssueCards));
+                var maxArticles = Math.max(3, Number(data.max_articles || 10) || 10);
+                var perPage = Math.max(2, maxArticles - 1);
+                if (perPage % 2 === 1) perPage += 1;
+
+                var startIdx = 0;
+                var endIdx = 0;
+                var leadCard = null;
+                var gridCards = [];
+
+                if (_rrFilterKind === 'all' && issue.lead) {
+                    var firstPagePicks = Math.max(2, maxArticles - 1) + _rrMoreCount;
+                    if (firstPagePicks % 2 === 1) {
+                        if (1 + firstPagePicks < filteredList.length) firstPagePicks += 1;
+                    }
+                    var firstPageEnd = Math.min(filteredList.length, 1 + firstPagePicks);
+                    if (_rrPage === 0) {
+                        startIdx = 0;
+                        endIdx = firstPageEnd;
+                        leadCard = filteredList[0];
+                        gridCards = filteredList.slice(1, endIdx);
+                    } else {
+                        startIdx = Math.min(filteredList.length, firstPageEnd + (_rrPage - 1) * perPage);
+                        if (startIdx >= filteredList.length && _rrPage > 0) {
+                            _rrPage = 0;
+                            startIdx = 0;
+                            endIdx = firstPageEnd;
+                            leadCard = filteredList[0];
+                            gridCards = filteredList.slice(1, endIdx);
+                        } else {
+                            endIdx = Math.min(filteredList.length, startIdx + perPage);
+                            gridCards = filteredList.slice(startIdx, endIdx);
+                        }
+                    }
+                } else {
+                    startIdx = _rrPage * perPage;
+                    if (startIdx >= filteredList.length) {
+                        _rrPage = 0;
+                        startIdx = 0;
+                    }
+                    endIdx = Math.min(filteredList.length, startIdx + perPage);
+                    gridCards = filteredList.slice(startIdx, endIdx);
                 }
-                var picks = Array.isArray(issue.picks) ? issue.picks : [];
-                if (picks.length) {
+
+                if (gridCards.length % 2 === 1 && endIdx < filteredList.length) {
+                    gridCards.push(filteredList[endIdx]);
+                    endIdx += 1;
+                }
+
+                if (_rrSectionTab === 'all' || _rrSectionTab === 'articles') {
+                    _rrVisibleCards = (leadCard ? [leadCard] : []).concat(gridCards);
+                }
+
+                if (leadCard) {
+                    articleNodes.push(_rrArticleCard(leadCard, true, !!data.locked, filteredList));
+                }
+                if (gridCards.length) {
                     var grid = _rrEl('section', 'rr-picks-grid');
                     grid.setAttribute('aria-label', 'More picks');
-                    picks.forEach(function(pick) {
-                        if (pick) grid.appendChild(_rrArticleCard(pick, false, !!data.locked, allIssueCards));
+                    gridCards.forEach(function(pick, idx) {
+                        if (!pick) return;
+                        var node = _rrArticleCard(pick, false, !!data.locked, filteredList);
+                        if (gridCards.length % 2 === 1 && idx === gridCards.length - 1) {
+                            node.classList.add('is-span-full');
+                        }
+                        grid.appendChild(node);
                     });
-                    mainCol.appendChild(grid);
+                    articleNodes.push(grid);
                 }
-            } else {
-                var filteredGrid = _rrEl('section', 'rr-picks-grid');
-                visibleList.forEach(function(item) {
-                    filteredGrid.appendChild(_rrArticleCard(item, false, !!data.locked, visibleList));
-                });
-                mainCol.appendChild(filteredGrid);
+
+                if (filteredList.length > endIdx || _rrPage > 0 || _rrMoreCount > 0) {
+                    var pager = _rrEl('div', 'rr-pager');
+                    var pMeta = _rrEl('div', 'rr-pager-meta');
+                    pMeta.appendChild(_rrEl(
+                        'span',
+                        'rr-pager-info',
+                        'Showing ' + (startIdx + 1) + '–' + endIdx + ' of ' + filteredList.length + ' articles'
+                    ));
+                    if (!window.PROSEVIEW_STATIC && typeof openReadingRoomSettings === 'function') {
+                        var cntLink = _rrEl('button', 'rr-pager-count-link', 'Set count (' + maxArticles + ')');
+                        cntLink.type = 'button';
+                        cntLink.addEventListener('click', openReadingRoomSettings);
+                        pMeta.appendChild(cntLink);
+                    }
+                    pager.appendChild(pMeta);
+
+                    var pBtns = _rrEl('div', 'rr-pager-actions');
+                    if (_rrPage > 0) {
+                        var backBtn = _rrEl('button', 'rr-action-btn rr-pager-back', '← Back');
+                        backBtn.type = 'button';
+                        backBtn.addEventListener('click', function() {
+                            _rrPage = Math.max(0, _rrPage - 1);
+                            _rrMoreCount = 0;
+                            _rrRenderState(mount, _rrLastData);
+                            if (typeof mount.scrollIntoView === 'function') mount.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                        });
+                        pBtns.appendChild(backBtn);
+                    }
+                    if (_rrPage === 0 && endIdx < filteredList.length) {
+                        var moreStep = Math.min(2, filteredList.length - endIdx);
+                        var moreBtn = _rrEl('button', 'rr-action-btn rr-pager-more', '+' + moreStep + ' more');
+                        moreBtn.type = 'button';
+                        moreBtn.addEventListener('click', function() {
+                            _rrMoreCount += 2;
+                            _rrRenderState(mount, _rrLastData);
+                        });
+                        pBtns.appendChild(moreBtn);
+                    }
+                    if (endIdx < filteredList.length) {
+                        var nextBtn = _rrEl('button', 'rr-action-btn rr-pager-next', 'Next →');
+                        nextBtn.type = 'button';
+                        nextBtn.addEventListener('click', function() {
+                            _rrPage += 1;
+                            _rrMoreCount = 0;
+                            _rrRenderState(mount, _rrLastData);
+                            if (typeof mount.scrollIntoView === 'function') mount.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                        });
+                        pBtns.appendChild(nextBtn);
+                    }
+                    pager.appendChild(pBtns);
+                    articleNodes.push(pager);
+                }
             }
         }
 
-        var forumsCard = _rrRenderForums(issue && issue.forums, !!data.forums_enabled);
-        if (forumsCard) mainCol.appendChild(forumsCard);
+        var sectionDefs = [
+            {
+                id: 'articles',
+                label: articleTotalCount ? ('Articles (' + articleTotalCount + ')') : 'Articles',
+                nodes: articleNodes,
+            }
+        ];
 
         var craftSlot = _rrEl('section', 'card rr-craft-card');
         _rrRenderCraftCard(craftSlot, data);
-        if (!craftSlot.hidden) sideCol.appendChild(craftSlot);
+        if (!craftSlot.hidden) {
+            sectionDefs.push({ id: 'craft', label: 'Craft', nodes: [craftSlot] });
+        }
 
-        sideCol.appendChild(_rrRenderWriterAndQuote(issue && issue.writer, issue && issue.quote, !!data.locked));
-        sideCol.appendChild(_rrRenderOnThisDay(issue && issue.on_this_day, !!data.locked));
-        sideCol.appendChild(_rrRenderLiteraryAgents(issue && issue.literary_agents, !!data.locked));
+        if (!_secReady('almanac')) {
+            sectionDefs.push({
+                id: 'almanac',
+                label: 'Writer & history',
+                nodes: [
+                    _rrBuildSkeletonCard('Writer & quote of the day', 3),
+                    _rrBuildSkeletonCard('On this day in literature', 2),
+                ],
+            });
+        } else {
+            var almanacNodes = [];
+            var writerCard = _rrRenderWriterAndQuote(issue && issue.writer, issue && issue.quote, !!data.locked);
+            if (writerCard) almanacNodes.push(writerCard);
+            var otdCard = _rrRenderOnThisDay(issue && issue.on_this_day, !!data.locked);
+            if (otdCard) almanacNodes.push(otdCard);
+            if (almanacNodes.length) {
+                sectionDefs.push({ id: 'almanac', label: 'Writer & history', nodes: almanacNodes });
+            }
+        }
+        if (!_secReady('agents')) {
+            sectionDefs.push({ id: 'agents', label: 'Agents', nodes: [_rrBuildSkeletonCard('Literary agents', 2)] });
+        } else {
+            var agentsCard = _rrRenderLiteraryAgents(issue && issue.literary_agents, !!data.locked);
+            if (agentsCard) sectionDefs.push({ id: 'agents', label: 'Agents', nodes: [agentsCard] });
+        }
+        if (!_secReady('forums')) {
+            if (data.forums_enabled) {
+                sectionDefs.push({ id: 'forums', label: 'Forums', nodes: [_rrBuildSkeletonCard('Writers discuss', 3)] });
+            }
+        } else {
+            var forumsCard = _rrRenderForums(issue && issue.forums, !!data.forums_enabled);
+            if (forumsCard) sectionDefs.push({ id: 'forums', label: 'Forums', nodes: [forumsCard] });
+        }
 
-        mag.appendChild(mainCol);
-        mag.appendChild(sideCol);
-        mount.appendChild(mag);
+        var hasActiveSection = _rrSectionTab === 'all' || sectionDefs.some(function(s) { return s.id === _rrSectionTab; });
+        if (!hasActiveSection) _rrSectionTab = 'all';
+
+        if (sectionDefs.length > 1) {
+            var secNav = _rrEl('nav', 'rr-section-tabs');
+            secNav.setAttribute('aria-label', 'Reading Room sections');
+            var _addSectionTab = function(secId, secLabel) {
+                var isOn = _rrSectionTab === secId;
+                var tabBtn = _rrEl('button', 'rr-section-tab' + (isOn ? ' is-active' : ''), secLabel);
+                tabBtn.type = 'button';
+                tabBtn.dataset.rrSection = secId;
+                tabBtn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+                tabBtn.addEventListener('click', function(ev) {
+                    if (_rrSectionTab === secId) return;
+                    _rrSectionTab = secId;
+                    _rrKbIndex = -1;
+                    _rrRenderState(mount, _rrLastData, { preserveNav: true });
+                    if (!ev || ev.detail === 0) {
+                        var chosen = mount.querySelector('.rr-section-tab.is-active');
+                        if (chosen) chosen.focus({ preventScroll: true });
+                    }
+                });
+                secNav.appendChild(tabBtn);
+            };
+            _addSectionTab('all', 'All');
+            sectionDefs.forEach(function(s) { _addSectionTab(s.id, s.label); });
+            mount.appendChild(secNav);
+        }
+
+        sectionDefs.forEach(function(s) {
+            if (_rrSectionTab !== 'all' && _rrSectionTab !== s.id) return;
+            s.nodes.forEach(function(node) { stream.appendChild(node); });
+        });
+
+        if (_rrStreamMaxH > 0) stream.style.minHeight = _rrStreamMaxH + 'px';
+        mount.appendChild(stream);
+        var curStreamH = Math.ceil(stream.getBoundingClientRect().height);
+        if (curStreamH > _rrStreamMaxH) {
+            _rrStreamMaxH = curStreamH;
+            stream.style.minHeight = _rrStreamMaxH + 'px';
+        }
+        mount.style.minHeight = '';
+        if (prevNavTop !== null) {
+            var newNav = mount.querySelector('.rr-section-tabs');
+            if (newNav) {
+                var nextTop = newNav.getBoundingClientRect().top;
+                var targetScroll = Math.max(0, prevScrollTop + (nextTop - prevNavTop));
+                if (scroller) scroller.scrollTop = targetScroll;
+                else window.scrollTo(0, targetScroll);
+            }
+        }
         if (_rrKbIndex >= _rrVisibleCards.length) _rrKbIndex = -1;
         if (_rrKbIndex >= 0) _rrUpdateKbFocus();
+    }
+
+    // Build polls arrive every ~second. When no new section is ready, only the
+    // progress text changed: update it in place so reading, focus and open
+    // popovers are not disturbed by a full re-render.
+    function _rrUpdateBuildProgressInPlace(mount, data) {
+        var prev = _rrLastData;
+        if (!prev || !data || !prev.building || !data.building) return false;
+        if (String(prev.date || '') !== String(data.date || '')) return false;
+        if (!!prev.partial !== !!data.partial) return false;
+        if (Number(prev.partial_rev || 0) !== Number(data.partial_rev || 0)) return false;
+        if ((prev.ready_sections || []).join(',') !== (data.ready_sections || []).join(',')) return false;
+        if (!mount.querySelector('.rr-refresh-banner')) return false;
+        var msg = data.build_progress || 'Building today’s issue…';
+        var step = mount.querySelector('.rr-refresh-banner .rr-refresh-step');
+        if (step && step.textContent !== msg) step.textContent = msg;
+        var status = mount.querySelector('.rr-masthead-status.is-working');
+        if (status && status.textContent !== msg) status.textContent = msg;
+        _rrLastData = data;
+        if (Array.isArray(data.saved_ids)) _rrSyncSavedSet(data.saved_ids);
+        return true;
     }
 
     function _rrPollNow(delayMs) {
@@ -1758,38 +2909,63 @@
         }, delayMs);
     }
 
-    function _rrLoadIssue(dateStr) {
+    function _rrLoadIssue(dateStr, opts) {
         var mount = document.getElementById('readingRoomContent');
-        if (!mount || window.PROSEVIEW_STATIC || _rrLoading) return;
+        if (!mount || window.PROSEVIEW_STATIC) return;
+        if (_rrLoading && !(opts && opts.force)) return;
         if (dateStr !== undefined) {
             _rrSelectedDate = String(dateStr || '').trim();
             _rrFilterKind = 'all';
+            _rrPage = 0;
+            _rrMoreCount = 0;
             _rrKbIndex = -1;
         }
+        var seq = ++_rrLoadSeq;
         _rrLoading = true;
         if (!_rrLastData) _rrRenderSkeleton(mount, null);
         var url = '/api/reading-room/issue' + (_rrSelectedDate ? ('?date=' + encodeURIComponent(_rrSelectedDate)) : '');
         fetch(url, { cache: 'no-store' })
             .then(function(r) { return r.json(); })
             .then(function(data) {
+                if (seq !== _rrLoadSeq) return;
                 _rrLoading = false;
                 if (data && data.ok) {
-                    _rrRenderState(mount, data);
+                    var wasActive = _rrWasBuilding || _rrPendingRefresh;
+                    if (data.building) {
+                        _rrWasBuilding = true;
+                        _rrPendingRefresh = false;
+                    } else {
+                        _rrWasBuilding = false;
+                        _rrPendingRefresh = false;
+                        if (wasActive && data.issue && typeof sidebarShowToast === 'function') {
+                            sidebarShowToast('Reading Room refreshed.', false);
+                        }
+                    }
+                    if (!_rrUpdateBuildProgressInPlace(mount, data)) _rrRenderState(mount, data);
                     if (data.building && !_rrSelectedDate && typeof currentTab === 'string' && currentTab === 'reading-room') {
-                        _rrPollNow(3000);
+                        _rrPollNow(900);
                     } else {
                         _rrStopPoll();
                     }
+                } else {
+                    _rrWasBuilding = false;
+                    _rrPendingRefresh = false;
+                    if (_rrLastData) _rrRenderState(mount, _rrLastData);
                 }
             })
             .catch(function() {
+                if (seq !== _rrLoadSeq) return;
                 _rrLoading = false;
+                _rrWasBuilding = false;
+                _rrPendingRefresh = false;
                 if (!_rrLastData) {
                     mount.innerHTML = '';
                     var errCard = _rrEl('section', 'card rr-empty-card');
                     errCard.appendChild(_rrEl('h2', '', 'Could not load Reading Room'));
                     errCard.appendChild(_rrEl('p', '', 'Try refreshing in a moment.'));
                     mount.appendChild(errCard);
+                } else {
+                    _rrRenderState(mount, _rrLastData);
                 }
             });
     }
@@ -1849,6 +3025,56 @@
             grpEl.appendChild(gridEl);
             box.appendChild(grpEl);
         });
+    }
+
+    function _rrRenderForumSourcesSettings(data) {
+        var box = document.getElementById('settingsReadingRoomForumSources');
+        if (!box) return;
+        var focused = document.activeElement && document.activeElement.dataset.forumSource;
+        box.innerHTML = '';
+        (data.forum_source_options || []).forEach(function(src) {
+            var row = _rrEl('div', 'settings-rr-forum-source');
+            var label = _rrEl('label', 'settings-rr-source-item');
+            var input = document.createElement('input');
+            input.type = 'checkbox';
+            input.checked = !!src.enabled;
+            input.disabled = data.enabled === false || !data.forums_enabled;
+            input.dataset.forumSource = src.id;
+            input.addEventListener('change', function() {
+                var ids = Array.prototype.filter.call(box.querySelectorAll('input'), function(el) { return el.checked; })
+                    .map(function(el) { return el.dataset.forumSource; });
+                Array.prototype.forEach.call(box.querySelectorAll('input'), function(el) { el.disabled = true; });
+                var note = document.getElementById('settingsReadingRoomForumSourcesStatus');
+                if (note) note.textContent = 'Saving…';
+                fetch('/api/reading-room/settings', {
+                    method: 'POST', headers: pvHeaders(), body: JSON.stringify({ forum_sources: ids }),
+                }).then(function(r) {
+                    if (!r.ok) throw new Error('Save failed');
+                    return r.json();
+                }).then(function(saved) {
+                    _rrRenderForumSourcesSettings(saved);
+                    var next = box.querySelector('[data-forum-source="' + src.id + '"]');
+                    if (next) next.focus({ preventScroll: true });
+                    if (note) note.textContent = ids.length ? 'Saved. Threads load when you choose a source or refresh.' : 'Saved. No forum sources selected.';
+                    if (typeof currentTab === 'string' && currentTab === 'reading-room') _rrLoadIssue();
+                }).catch(function() {
+                    input.checked = !!src.enabled;
+                    Array.prototype.forEach.call(box.querySelectorAll('input'), function(el) { el.disabled = false; });
+                    if (note) note.textContent = 'Couldn’t save. Please try again.';
+                });
+            });
+            label.appendChild(input);
+            label.appendChild(document.createTextNode(' ' + src.name));
+            row.appendChild(label);
+            var link = _rrLink('Open ↗', src.url, 'rr-otd-link');
+            link.setAttribute('aria-label', 'Open ' + src.name);
+            row.appendChild(link);
+            box.appendChild(row);
+        });
+        if (focused) {
+            var input = box.querySelector('[data-forum-source="' + focused + '"]');
+            if (input) input.focus({ preventScroll: true });
+        }
     }
 
     function _rrRenderHandleChips(handles, disabled) {
@@ -1964,10 +3190,17 @@
                 curNote.textContent = 'Using deterministic rules only.';
             } else if (data.resolved_curator) {
                 var mLabel = data.curator_model ? (' [' + data.curator_model + ']') : '';
-                curNote.textContent = 'Using ' + data.resolved_curator + mLabel + ' (isolated, tools off).';
+                var prefix = (data.curator || 'auto') === 'auto' ? 'Order: Claude → Codex → Agy → Rules. ' : '';
+                curNote.textContent = prefix + 'Using ' + data.resolved_curator + mLabel + ' (isolated, tools off).';
             } else {
-                curNote.textContent = data.curator_reason || 'Falling back to rules until a tools-off curator is available.';
+                curNote.textContent = data.curator_reason || 'Order: Claude → Codex → Agy → Rules. Falling back to rules until a tools-off curator is available.';
             }
+        }
+        if (modEl && !modEl.dataset.rrEnterBound) {
+            modEl.dataset.rrEnterBound = '1';
+            modEl.addEventListener('keydown', function(ev) {
+                if (ev.key === 'Enter') { ev.preventDefault(); window.saveReadingRoomCuratorModel(); }
+            });
         }
     }
 
@@ -2002,11 +3235,12 @@
         var enEl = document.getElementById('settingsReadingRoomEnabled');
         var aiEl = document.getElementById('settingsReadingRoomAi');
         var foEl = document.getElementById('settingsReadingRoomForums');
+        var maxEl = document.getElementById('settingsReadingRoomMaxArticles');
         var agEl = document.getElementById('settingsReadingRoomAgents');
         var curEl = document.getElementById('settingsReadingRoomCurator');
         var agSave = document.getElementById('settingsReadingRoomAgentsSave');
         var stEl = document.getElementById('settingsReadingRoomAgentsStatus');
-        if (!enEl && !aiEl && !agEl && !foEl && !curEl) return;
+        if (!enEl && !aiEl && !agEl && !foEl && !curEl && !maxEl) return;
         fetch('/api/reading-room/settings', { cache: 'no-store' })
             .then(function(r) { return r.ok ? r.json() : null; })
             .then(function(data) {
@@ -2022,16 +3256,27 @@
                     foEl.checked = !!data.forums_enabled;
                     foEl.disabled = off;
                 }
+                if (maxEl) {
+                    maxEl.value = String(data.max_articles || 10);
+                    maxEl.disabled = off;
+                }
                 _rrSyncCuratorControl(data, off);
                 if (agEl) {
                     if (document.activeElement !== agEl && (!agEl.value || !stEl || !stEl.textContent)) {
                         agEl.value = Array.isArray(data.literary_agents) ? data.literary_agents.join(', ') : '';
                     }
                     agEl.disabled = off;
+                    if (!agEl.dataset.rrEnterBound) {
+                        agEl.dataset.rrEnterBound = '1';
+                        agEl.addEventListener('keydown', function(ev) {
+                            if (ev.key === 'Enter') { ev.preventDefault(); window.saveReadingRoomAgents(); }
+                        });
+                    }
                 }
                 _rrRenderHandleChips(data.literary_agents, off);
                 if (agSave) agSave.disabled = off;
                 _rrRenderSourcesSettings(data.sources, off);
+                _rrRenderForumSourcesSettings(data);
             })
             .catch(function() {});
     };
@@ -2048,7 +3293,10 @@
 
     window.setReadingRoomSetting = function(key, val) {
         var payload = {};
-        payload[key] = key === 'curator' ? String(val || 'auto') : !!val;
+        if (key === 'curator') payload[key] = String(val || 'auto');
+        else if (key === 'forum_sort') payload[key] = String(val || 'hot');
+        else if (key === 'max_articles') payload[key] = parseInt(val, 10) || 10;
+        else payload[key] = !!val;
         fetch('/api/reading-room/settings', {
             method: 'POST',
             headers: pvHeaders(),
@@ -2061,6 +3309,7 @@
                 var panel = document.getElementById('tab-reading-room');
                 var aiEl = document.getElementById('settingsReadingRoomAi');
                 var foEl = document.getElementById('settingsReadingRoomForums');
+                var maxEl = document.getElementById('settingsReadingRoomMaxArticles');
                 var agEl = document.getElementById('settingsReadingRoomAgents');
                 var agSave = document.getElementById('settingsReadingRoomAgentsSave');
                 var on = data.enabled !== false;
@@ -2068,11 +3317,20 @@
                 if (panel) panel.hidden = !on;
                 if (aiEl) aiEl.disabled = !on;
                 if (foEl) foEl.disabled = !on;
+                if (maxEl) {
+                    maxEl.value = String(data.max_articles || 10);
+                    maxEl.disabled = !on;
+                }
+                if (key === 'max_articles') {
+                    _rrPage = 0;
+                    _rrMoreCount = 0;
+                }
                 _rrSyncCuratorControl(data, !on);
                 if (agEl) agEl.disabled = !on;
                 if (agSave) agSave.disabled = !on;
                 _rrRenderHandleChips(data.literary_agents, !on);
                 _rrRenderSourcesSettings(data.sources, !on);
+                _rrRenderForumSourcesSettings(data);
                 if (!on && typeof currentTab === 'string' && currentTab === 'reading-room' && typeof showTab === 'function') {
                     showTab('overview');
                 } else if (typeof currentTab === 'string' && currentTab === 'reading-room') {

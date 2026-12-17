@@ -478,4 +478,5 @@
             Array.from(t.tHead ? t.tHead.rows[0].cells : []).forEach(function(header, index) {
                 header.setAttribute('aria-sort', index === n && d !== 'none' ? (d === 'asc' ? 'ascending' : 'descending') : 'none');
             });
+            if (t.id === 'sceneTable' && typeof applyIssueFilter === 'function') applyIssueFilter();
         }

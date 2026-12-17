@@ -186,9 +186,16 @@
             return document.querySelector('link[rel="icon"]');
         }
 
-        // The title the page would have now, for code that builds on it.
-        function privacyRealTitle() {
-            return _privacyShown && _privacySaved ? _privacySaved.title : document.title;
+        // Retitle the page without lifting the privacy screen's title: while
+        // it is up, the new title waits for it to come down.
+        function privacySetTitle(title) {
+            if (_privacyShown && _privacySaved) {
+                _privacySaved.title = title;
+            } else if (window.PROSEVIEW_PRIVACY_SAVED) {
+                window.PROSEVIEW_PRIVACY_SAVED.title = title;
+            } else if (document.title !== title) {
+                document.title = title;
+            }
         }
 
         function privacyPost(path, body) {

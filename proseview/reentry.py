@@ -107,21 +107,43 @@ def _plain_excerpt_text(text: str) -> str:
     return " ".join(cleaned.split())
 
 
-def extract_closing_excerpt(scene: SceneStats, max_words: int = 52) -> str:
-    """Return the last ~40-60 words of clean prose from *scene*."""
+def extract_closing_excerpt(
+    scene: SceneStats,
+    max_words: int = 145,
+    max_paragraphs: int = 4,
+) -> str:
+    """Return the last ~120-150 words of clean prose from *scene*, keeping paragraphs."""
     prose = prose_only(scene.text).strip()
     if not prose:
         return ""
     blocks = paragraph_blocks(prose)
     if not blocks:
         return ""
-    tail = _plain_excerpt_text(blocks[-1])
-    if len(tail.split()) < 18 and len(blocks) >= 2:
-        tail = f"{_plain_excerpt_text(blocks[-2])} {tail}".strip()
-    words = tail.split()
-    if len(words) > max_words:
-        return "\u2026" + " ".join(words[-max_words:])
-    return " ".join(words)
+    chosen: list[str] = []
+    total_words = 0
+    for block in reversed(blocks):
+        cleaned = _plain_excerpt_text(block)
+        if not cleaned:
+            continue
+        words = cleaned.split()
+        if not chosen:
+            if len(words) > max_words:
+                chosen.append("\u2026" + " ".join(words[-max_words:]))
+                break
+            chosen.append(cleaned)
+            total_words += len(words)
+        elif total_words + len(words) <= max_words:
+            chosen.append(cleaned)
+            total_words += len(words)
+        else:
+            remaining = max_words - total_words
+            if remaining >= 12:
+                chosen.append("\u2026" + " ".join(words[-remaining:]))
+            break
+        if len(chosen) >= max_paragraphs or total_words >= max_words:
+            break
+    chosen.reverse()
+    return "\n\n".join(chosen)
 
 
 def extract_last_breadcrumb(scene: SceneStats) -> tuple[str, str, bool] | None:
@@ -206,6 +228,120 @@ def select_quick_todo_scene(
         "words": best.words,
         "todo_count": len(best.todos),
     }
+
+
+def select_reentry_alternatives(
+    scenes: list[SceneStats],
+    entries: list[dict[str, object]],
+    cfg: Config,
+    *,
+    exclude_path: str = "",
+    limit: int = 3,
+) -> list[dict[str, object]]:
+    """Return up to *limit* useful jump targets (quick TODO, next scene, recent/open)."""
+    if not scenes or limit <= 0:
+        return []
+    by_rel: dict[str, tuple[int, SceneStats]] = {
+        _clean_scene_path(s.path, cfg): (idx, s) for idx, s in enumerate(scenes)
+    }
+    seen: set[str] = {exclude_path} if exclude_path else set()
+    items: list[dict[str, object]] = []
+
+    def _add(
+        scene: SceneStats,
+        *,
+        badge: str,
+        meta: str,
+        focus_breadcrumb: bool = False,
+        modified_at: str = "",
+    ) -> None:
+        rel = _clean_scene_path(scene.path, cfg)
+        if rel in seen or len(items) >= limit:
+            return
+        seen.add(rel)
+        items.append({
+            "scene_path": rel,
+            "title": scene.title,
+            "chapter": format_chapter_label(scene.chapter),
+            "badge": badge,
+            "meta": meta,
+            "focus_breadcrumb": focus_breadcrumb,
+            "modified_at": modified_at,
+        })
+
+    def _todo_meta(scene: SceneStats) -> str:
+        n = len(scene.todos)
+        if n:
+            return f"{n} TODO" if n == 1 else f"{n} TODOs"
+        return f"{scene.words:,} words" if scene.words else "Blank page"
+
+    quick = select_quick_todo_scene(scenes, cfg, exclude_path=exclude_path)
+    if quick is not None:
+        q_pair = by_rel.get(str(quick["scene_path"]))
+        if q_pair is not None:
+            q_scene = q_pair[1]
+            _add(
+                q_scene,
+                badge="Quick TODO" if q_scene.todos else "Quick stub",
+                meta=_todo_meta(q_scene),
+                focus_breadcrumb=True,
+            )
+
+    if exclude_path in by_rel and len(items) < limit:
+        hero_idx = by_rel[exclude_path][0]
+        neighbor: tuple[SceneStats, str] | None = None
+        for idx, badge in ((hero_idx + 1, "Next scene"), (hero_idx - 1, "Prev scene")):
+            if 0 <= idx < len(scenes):
+                cand = scenes[idx]
+                if _clean_scene_path(cand.path, cfg) not in seen:
+                    neighbor = (cand, badge)
+                    break
+        if neighbor is not None:
+            cand, badge = neighbor
+            meta = f"{cand.words:,} words" if cand.words else "Blank page"
+            if cand.todos:
+                meta += f" \u00b7 {len(cand.todos)} {'TODO' if len(cand.todos) == 1 else 'TODOs'}"
+            _add(cand, badge=badge, meta=meta)
+
+    for entry in entries:
+        if len(items) >= limit:
+            break
+        rel = str(entry.get("scene_path") or "")
+        if not (entry.get("is_scene") and rel) or rel in seen:
+            continue
+        pair = by_rel.get(rel)
+        if pair is None:
+            continue
+        scene = pair[1]
+        _add(
+            scene,
+            badge="Also recent",
+            meta=f"{scene.words:,} words" if scene.words else "Blank page",
+            modified_at=str(entry.get("modified_at") or ""),
+        )
+
+    if len(items) < limit:
+        todo_cands = [
+            s for s in scenes
+            if _clean_scene_path(s.path, cfg) not in seen and s.todos
+        ]
+        todo_cands.sort(key=lambda s: (-len(s.todos), s.words))
+        for cand in todo_cands:
+            if len(items) >= limit:
+                break
+            _add(cand, badge="Open TODOs", meta=_todo_meta(cand), focus_breadcrumb=True)
+
+    if len(items) < limit:
+        for cand in scenes:
+            if len(items) >= limit:
+                break
+            if _clean_scene_path(cand.path, cfg) in seen:
+                continue
+            if cand.status.lower() != "done":
+                meta = f"{cand.words:,} words" if cand.words else "Blank page"
+                _add(cand, badge="In progress", meta=meta)
+
+    return items
 
 
 #: Bump when the brief's prompt or schema changes, so older briefs are redone.

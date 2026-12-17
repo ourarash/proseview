@@ -279,6 +279,8 @@
                 }
                 if (panel) panel.hidden = !on;
             });
+            var saveBtn = document.getElementById('settingsSaveBtn');
+            if (saveBtn) saveBtn.hidden = (name === 'readingroom');
             if (name === 'appearance' && typeof renderSettingsLabelColors === 'function') renderSettingsLabelColors();
             if (name === 'readingroom' && typeof syncReadingRoomSettings === 'function') syncReadingRoomSettings();
             if (name === 'suggestions' && !_sg) loadSuggestionSettings();

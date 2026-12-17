@@ -42,7 +42,8 @@ def _repo(tmp_path: Path) -> Path:
         "---\ntitle: The Opening\nchapter: Chapter One\n---\n\n# The Opening\n\nRena opened the shop.\n",
         encoding="utf-8",
     )
-    # No frontmatter: title and chapter must fall back to filename and folder.
+    # No frontmatter: the title falls back to the filename, and the scene
+    # joins the chapter its folder's other scenes name.
     (chapter_one / "02-second-scene.md").write_text("Lowe arrived late.\n", encoding="utf-8")
     (chapter_two / "01-after.md").write_text(
         "---\ntitle: After\nchapter: Chapter Two\n---\n\n# After\n\nThe ledger balanced.\n",
@@ -58,7 +59,7 @@ def test_scenes_are_collected_in_reading_order_with_dashboard_fallbacks(tmp_path
     # The untitled scene falls back to its stem exactly as the scene table does,
     # numeric prefix and all.
     assert [d.title for d in documents] == ["The Opening", "02 Second Scene", "After"]
-    assert [d.chapter for d in documents] == ["Chapter One", "ch01", "Chapter Two"]
+    assert [d.chapter for d in documents] == ["Chapter One", "Chapter One", "Chapter Two"]
     # The README is not a scene, and the duplicated H1 is stripped from the body.
     assert all("not a scene" not in d.markdown for d in documents)
     assert documents[0].markdown == "Rena opened the shop."
@@ -100,7 +101,7 @@ def test_unknown_epub_version_is_rejected_before_shelling_out(tmp_path: Path):
 
 def test_summary_counts_scenes_chapters_and_words(tmp_path: Path):
     summary = scene_count_summary(collect_scene_documents(_repo(tmp_path), Config()))
-    assert summary.startswith("3 scenes across 3 chapters, ")
+    assert summary.startswith("3 scenes across 2 chapters, ")
 
 
 def test_summary_does_not_say_one_scenes(tmp_path: Path):
@@ -205,7 +206,7 @@ def test_a_selection_reaches_the_epub(tmp_path: Path):
 
     output = export_epub(
         _repo(tmp_path), Config(), tmp_path / "part.epub",
-        selection=ExportSelection(picks=(("chapter", "3"),)),
+        selection=ExportSelection(picks=(("chapter", "2"),)),
     )
 
     with zipfile.ZipFile(output) as book:
@@ -217,3 +218,22 @@ def test_a_selection_reaches_the_epub(tmp_path: Path):
 def test_demo_fixture_exports_end_to_end(tmp_path: Path):
     output = export_epub(FIXTURE, Config.load(FIXTURE), tmp_path / "demo.epub")
     assert output.is_file() and output.stat().st_size > 0
+
+
+def test_a_scene_without_a_chapter_joins_its_folder_and_numbers_are_not_titles(tmp_path: Path):
+    """``chapter: 7`` numbers the chapter; it is not printed as its name, and a
+    scene in the same folder with no frontmatter stays in that chapter."""
+    from proseview.book import chapter_title
+
+    folder = tmp_path / "manuscript" / "ch07"
+    folder.mkdir(parents=True)
+    (folder / "01-a.md").write_text("Before any frontmatter.\n", encoding="utf-8")
+    (folder / "02-b.md").write_text("---\nchapter: 7\n---\n\nThe rest.\n", encoding="utf-8")
+    zero = tmp_path / "manuscript" / "ch00"
+    zero.mkdir()
+    (zero / "01-p.md").write_text("---\nchapter: 0\n---\n\nPrologue.\n", encoding="utf-8")
+
+    documents = collect_scene_documents(tmp_path, Config())
+
+    assert [d.chapter for d in documents] == ["0", "7", "7"]
+    assert {chapter_title(d) for d in documents} == {""}

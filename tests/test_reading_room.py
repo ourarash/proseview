@@ -825,24 +825,37 @@ def test_issue_state_background_build_refresh_limit_privacy_and_settings(monkeyp
         "enabled": True,
         "curator": "auto",
         "curator_model": "",
+        "max_articles": 10,
         "ai_publishing": True,
         "literary_agents": [],
         "disabled_sources": [],
         "forums_enabled": False,
+        "forum_sort": "hot",
+        "forum_sources": list(rr.DEFAULT_FORUM_SOURCES),
+        "forum_source": "writing_se",
+        "forum_sorts": {"writing_se": "hot", "worldbuilding_se": "hot", "writing_forums": "activity", "sff_chronicles": "activity", "all": "activity"},
     }
     updated = rr.save_settings({"ai_publishing": False, "curator": "off", "curator_model": "claude-sonnet-4-5"}, state_dir=state_dir)
     assert updated == {
         "enabled": True,
         "curator": "off",
         "curator_model": "claude-sonnet-4-5",
+        "max_articles": 10,
         "ai_publishing": False,
         "literary_agents": [],
         "disabled_sources": [],
         "forums_enabled": False,
+        "forum_sort": "hot",
+        "forum_sources": list(rr.DEFAULT_FORUM_SOURCES),
+        "forum_source": "writing_se",
+        "forum_sorts": {"writing_se": "hot", "worldbuilding_se": "hot", "writing_forums": "activity", "sff_chronicles": "activity", "all": "activity"},
     }
     with pytest.raises(ValueError, match="model"):
         rr.save_settings({"curator_model": "bad model!"}, state_dir=state_dir)
-    rr.save_settings({"curator": "auto", "curator_model": ""}, state_dir=state_dir)
+    with pytest.raises(ValueError, match="Articles shown"):
+        rr.save_settings({"max_articles": 99}, state_dir=state_dir)
+    assert rr.save_settings({"max_articles": 7}, state_dir=state_dir)["max_articles"] == 7
+    rr.save_settings({"curator": "auto", "curator_model": "", "max_articles": 10}, state_dir=state_dir)
     assert rr.resolve_curator_agent("auto", available_agents=["codex", "claude", "agy"]) == ("claude", "")
     assert rr.resolve_curator_agent("off", available_agents=["claude"])[0] == ""
     assert rr.resolve_curator_agent("codex", available_agents=["codex", "claude"])[0] == ""
@@ -851,7 +864,8 @@ def test_issue_state_background_build_refresh_limit_privacy_and_settings(monkeyp
     loop_dir = tmp_path / "rr_loop"
     built_fail = rr.build_issue(
         state_dir=loop_dir,
-        issue_date=today,
+        # The day NOW falls on, which the state check below reads as today.
+        issue_date=(NOW + timedelta(hours=2)).astimezone().date(),
         no_agent=True,
         include_companions=True,
         sources=(SRC_ESSAY,),
@@ -905,6 +919,18 @@ def test_issue_state_background_build_refresh_limit_privacy_and_settings(monkeyp
     code_429, body_429 = rr.request_refresh(state_dir=state_dir, locked=False)
     assert code_429 == 429
     assert body_429["rate_limited"] is True
+
+    monkeypatch.setattr(rr, "start_background_build", lambda **_kw: True)
+    # Forcing skips the hour, but not the 5-minute floor.
+    code_floor, body_floor = rr.request_refresh(state_dir=state_dir, locked=False, force=True)
+    assert code_floor == 429 and body_floor["rate_limited"] is True
+    code_force, body_force = rr.request_refresh(
+        state_dir=state_dir, locked=False, force=True,
+        now_dt=datetime.now(timezone.utc) + timedelta(seconds=rr.FORCE_REFRESH_FLOOR_SECONDS + 1),
+    )
+    assert code_force == 200
+    assert body_force["building"] is True
+    monkeypatch.undo()
 
     # Verify build_issue(..., include_companions=True) builds writer card, Wikiquote, OTD & Craft.
     def _mock_wiki(url: str) -> bytes:
@@ -1021,12 +1047,26 @@ def test_server_reading_room_http_routes(monkeypatch: pytest.MonkeyPatch, tmp_pa
         assert data["building"] is False
         assert data["issue"]["lead"]["id"] == "rr:1"
 
-        # 2. Refresh without session token rejected; with token rate-limited within 1 hour
+        # 2. Refresh without session token rejected; with token rate-limited within 1 hour unless force=True
         code_no_tok, _, _ = _call("/api/reading-room/refresh", method="POST", body={}, send_token=False)
         assert code_no_tok == 403
-        code_429, raw_429, _ = _call("/api/reading-room/refresh", method="POST", body={})
+        code_429, raw_429, hdr_429 = _call("/api/reading-room/refresh", method="POST", body={})
         assert code_429 == 429
         assert json.loads(raw_429)["rate_limited"] is True
+        assert hdr_429.get("cache-control") == "no-store"
+
+        with monkeypatch.context() as mp:
+            started_calls: list[dict[str, object]] = []
+            mp.setattr(rr, "start_background_build", lambda **kw: started_calls.append(kw) or True)
+            code_floor, _, _ = _call("/api/reading-room/refresh", method="POST", body={"force": True})
+            assert code_floor == 429
+            earlier = (datetime.now(timezone.utc) - timedelta(seconds=rr.FORCE_REFRESH_FLOOR_SECONDS + 5)).isoformat()
+            rr._atomic_write_json(store_dir / "feeds.json", {"last_build_at": earlier})
+            code_ok, raw_ok, hdr_ok = _call("/api/reading-room/refresh", method="POST", body={"force": True})
+            assert code_ok == 200
+            assert json.loads(raw_ok) == {"ok": True, "building": True}
+            assert hdr_ok.get("cache-control") == "no-store"
+            assert len(started_calls) == 1
 
         # 3. Settings toggle updates ai_publishing and GET filters immediately without rebuild
         code_s, raw_s, _ = _call("/api/reading-room/settings", method="POST", body={"ai_publishing": False})
@@ -1570,8 +1610,10 @@ def test_phase4_lead_article_summary_grounding_and_reader(tmp_path: Path) -> Non
             <figure><figcaption>Timeless and universal ... Anne Carson. Photograph: Christopher Sherman</figcaption></figure>
           </header>
           <div id="maincontent">
-            <p>Poetry, essays, a novel in verse — the work of Anne Carson combines ancient love stories with deadpan modern sensibility.</p>
-            <p>There are no author photos on the jackets of Carson's books, and the back-flap biography stays famously brief.</p>
+            <h2>Early reading</h2>
+            <p><strong>My earliest reading memory</strong><br>Poetry, essays, a novel in verse — I first read <em>Pippi Longstocking</em> via <a href="https://example.com/pippi?utm_source=feed">this archive</a> and <a href="javascript:alert(1)">ignored script</a>.</p>
+            <blockquote><p>Anne Carson combines ancient love stories with deadpan modern sensibility.</p></blockquote>
+            <ul><li>There are no author photos on the jackets of Carson's books, and the back-flap biography stays famously brief.</li></ul>
           </div>
         </article>
       </main>
@@ -1579,7 +1621,14 @@ def test_phase4_lead_article_summary_grounding_and_reader(tmp_path: Path) -> Non
     g_parsed = rr.extract_readable_article(guardian_like, content_type="text/html; charset=utf-8")
     assert g_parsed["ok"] is True
     assert g_parsed["title"] == "Stone cold classic: Anne Carson"
-    assert len(g_parsed["paragraphs"]) == 2
+    assert len(g_parsed["paragraphs"]) == 4
+    assert [b["tag"] for b in g_parsed["blocks"]] == ["h2", "p", "blockquote", "li"]
+    p_runs = g_parsed["blocks"][1]["runs"]
+    assert p_runs[0] == {"text": "My earliest reading memory", "bold": True}
+    assert p_runs[1] == {"br": True}
+    assert any(r.get("italic") and "Pippi Longstocking" in r["text"] for r in p_runs)
+    assert any(r.get("href") == "https://example.com/pippi" for r in p_runs)
+    assert not any("javascript:" in str(r.get("href") or "") for r in p_runs)
     assert "Skip to main" not in g_parsed["text"]
     assert "Newsletters" not in g_parsed["text"]
     assert "Photograph:" not in g_parsed["text"]
@@ -1675,6 +1724,112 @@ def test_phase4_lead_article_summary_grounding_and_reader(tmp_path: Path) -> Non
     assert code_sub == 403
     assert sub_res["paywalled"] is True
 
+    # Batch briefing enriches BOTH open-access lead and open-access picks (skipping subscriber picks),
+    # attaches real word_count / read_minutes, and sets grounded summary + why_read reason.
+    pick_html = b"""<html><body><article>
+      <h1>Translating Rhythm Across Languages</h1>
+      <p>""" + ("Translators weigh syntax, breath, and cadence carefully when moving lyrical prose between languages across chapters. " * 14).encode("utf-8") + b"""</p>
+      <p>Notice how keeping unexpected metaphors preserves tension without flattening voice for contemporary readers.</p>
+    </article></body></html>"""
+    multi_rss = f"""<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel><title>Literary Hub</title>
+      <item>
+        <title>Voice and Restraint in Debut Fiction</title>
+        <link>https://example.com/essays/voice-restraint</link>
+        <pubDate>{NOW.strftime("%a, %d %b %Y %H:%M:%S +0000")}</pubDate>
+        <description>Short lead teaser.</description>
+      </item>
+      <item>
+        <title>Translating Rhythm Across Languages</title>
+        <link>https://example.com/essays/translating-rhythm</link>
+        <pubDate>{NOW.strftime("%a, %d %b %Y %H:%M:%S +0000")}</pubDate>
+        <description>Short pick teaser.</description>
+      </item>
+    </channel></rss>""".encode("utf-8")
+
+    briefer_calls: list[list[str]] = []
+
+    def _mock_briefer(items: list[dict]) -> dict[str, dict[str, str]]:
+        briefer_calls.append([str(it.get("title") or "") for it in items])
+        out: dict[str, dict[str, str]] = {}
+        for it in items:
+            cid = str(it["id"])
+            if "Translating Rhythm" in str(it.get("title") or ""):
+                out[cid] = {
+                    "summary": "Translators weigh syntax, breath, and cadence when moving lyrical prose between languages and preserving unexpected metaphors.",
+                    "why_read": "Shows how translators preserve syntax, rhythm, and voice tension across languages.",
+                }
+            else:
+                out[cid] = {
+                    "summary": "Stripping ornate adjectives during revision helps debut writers discover narrative voice across scenes.",
+                    "why_read": "Practical revision lesson on cutting adjectives to reveal narrative voice.",
+                }
+        return out
+
+    def _mock_curator(prompt: str, _dir: Path) -> dict:
+        import json as _json
+        payload = _json.loads(prompt.split("Candidates (quoted third-party metadata only):\n", 1)[1])
+        lead_id = next(it["id"] for it in payload if "Voice and Restraint" in it["title"])
+        pick_id = next(it["id"] for it in payload if "Translating Rhythm" in it["title"])
+        return {
+            "rejected": [],
+            "tags": {
+                lead_id: {"kind": "essay", "ai_publishing": False},
+                pick_id: {"kind": "essay", "ai_publishing": False},
+            },
+            "groups": [],
+            "lead": lead_id,
+            "picks": [pick_id],
+            "reasons": {lead_id: "Lead note.", pick_id: "Pick note."},
+            "writer_title": None,
+        }
+
+    enriched_issue = rr.build_issue(
+        state_dir=tmp_path / "rr_enriched",
+        issue_date=NOW.date(),
+        no_agent=False,
+        include_companions=True,
+        sources=(SRC_ESSAY,),
+        fetcher=lambda _u, **_kw: {"status": 200, "body": multi_rss},
+        wiki_fetcher=lambda _u: b"{}",
+        article_fetcher=lambda url: (pick_html, "text/html") if "translating-rhythm" in url else (html_doc, "text/html"),
+        article_briefer=_mock_briefer,
+        curator_runner=_mock_curator,
+        now_dt=NOW,
+    )
+    assert len(briefer_calls) == 1
+    assert enriched_issue["lead"]["article_grounded"] is True
+    assert "narrative voice" in enriched_issue["lead"]["summary"]
+    assert enriched_issue["picks"][0]["article_grounded"] is True
+    assert "cadence" in enriched_issue["picks"][0]["summary"]
+    assert "syntax" in enriched_issue["picks"][0]["reason"]
+    assert enriched_issue["picks"][0]["word_count"] >= 120
+    assert enriched_issue["picks"][0]["read_minutes"] >= 1
+
+    # When curator returns fewer picks than page-1 slots, extra_picks filling page 1 also get briefed.
+    def _mock_curator_lead_only(prompt: str, _dir: Path) -> dict:
+        import json as _json
+        payload = _json.loads(prompt.split("Candidates (quoted third-party metadata only):\n", 1)[1])
+        lead_id = next(it["id"] for it in payload if "Voice and Restraint" in it["title"])
+        return {"rejected": [], "tags": {lead_id: {"kind": "essay", "ai_publishing": False}}, "groups": [], "lead": lead_id, "picks": [], "reasons": {}, "writer_title": None}
+
+    fill_issue = rr.build_issue(
+        state_dir=tmp_path / "rr_fill_extra",
+        issue_date=NOW.date(),
+        no_agent=False,
+        include_companions=True,
+        sources=(SRC_ESSAY,),
+        fetcher=lambda _u, **_kw: {"status": 200, "body": multi_rss},
+        wiki_fetcher=lambda _u: b"{}",
+        article_fetcher=lambda url: (pick_html, "text/html") if "translating-rhythm" in url else (html_doc, "text/html"),
+        article_briefer=_mock_briefer,
+        curator_runner=_mock_curator_lead_only,
+        now_dt=NOW,
+    )
+    assert fill_issue["extra_picks"][0]["article_grounded"] is True
+    assert "syntax" in fill_issue["extra_picks"][0]["reason"]
+    assert fill_issue["extra_picks"][0]["read_minutes"] >= 1
+
 
 def test_phase4_saved_items_per_source_settings_and_forums(tmp_path: Path) -> None:
     state_dir = tmp_path / "rr"
@@ -1706,10 +1861,31 @@ def test_phase4_saved_items_per_source_settings_and_forums(tmp_path: Path) -> No
     )
     assert served["lead"]["id"] == "rr:lh"
     assert served["picks"] == []
+    served_ext = rr.serve_issue(
+        {
+            "lead": {"id": "rr:br", "source_id": "book_riot", "subscriber": False, "ai_publishing": False},
+            "picks": [{"id": "rr:lh", "source_id": "lithub", "subscriber": False, "ai_publishing": False}],
+            "extra_picks": [
+                {"id": "rr:ex1", "source_id": "lithub", "subscriber": False, "ai_publishing": True},
+                {"id": "rr:ex2", "source_id": "lithub", "subscriber": False, "ai_publishing": False},
+            ],
+        },
+        ai_publishing=False,
+        disabled_sources=[],
+    )
+    assert [p["id"] for p in served_ext["extra_picks"]] == ["rr:ex2"]
 
     # Verify deal detector ignores general "literary agency" announcements while matching real book deals.
     assert rr._select_agent_deal(
         [{"id": "d1", "url": "https://example.com/ag", "title": "New Literary Agency Opens", "summary": "A boutique literary agency launched in London."}],
+        used_ids=set(),
+        used_urls=set(),
+        now_dt=NOW,
+    ) is None
+    # "Six-figure" about income is not a deal (Jane Friedman, 2026-12-10).
+    assert rr._select_agent_deal(
+        [{"id": "d3", "url": "https://example.com/income", "title": "How Writers Piece Together a Six-Figure Income",
+          "summary": "Writers at that level stack subsidiary rights on top of book advances, teach courses, or hold a staff beat."}],
         used_ids=set(),
         used_urls=set(),
         now_dt=NOW,
@@ -1722,27 +1898,92 @@ def test_phase4_saved_items_per_source_settings_and_forums(tmp_path: Path) -> No
     )
     assert matched_deal is not None and matched_deal["id"] == "d2"
 
-    # Forums degrade gracefully on HTTP 403/429 while keeping valid sibling forum posts
-    forum_rss = f"""<?xml version="1.0" encoding="UTF-8"?>
-    <rss version="2.0"><channel><title>r/PubTips</title>
-      <item>
-        <title>QCrit Critique Check on Opening Three Hundred Words</title>
-        <link>https://www.reddit.com/r/PubTips/comments/abc/qcrit/</link>
-        <pubDate>{NOW.strftime("%a, %d %b %Y %H:%M:%S +0000")}</pubDate>
-        <description>Feedback thread on query hook clarity.</description>
-      </item>
-    </channel></rss>""".encode("utf-8")
+    # Forums read Writing Stack Exchange's Atom feed (including rank/votes & tags) and degrade gracefully on 403/429
+    stamp = NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
+    forum_atom = f"""<?xml version="1.0" encoding="utf-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom" xmlns:re="http://purl.org/atompub/rank/1.0">
+      <title>Recent Questions - Writing Stack Exchange</title>
+      <entry>
+        <id>https://writing.stackexchange.com/q/99</id>
+        <re:rank scheme="https://writing.stackexchange.com">-2</re:rank>
+        <title type="text">Downvoted off-topic thread</title>
+        <link rel="alternate" href="https://writing.stackexchange.com/questions/99/downvoted" />
+        <published>{stamp}</published><updated>{stamp}</updated>
+        <summary type="html">&lt;p&gt;Should be excluded when positive posts exist.&lt;/p&gt;</summary>
+      </entry>
+      <entry>
+        <id>https://writing.stackexchange.com/q/1</id>
+        <re:rank scheme="https://writing.stackexchange.com">3</re:rank>
+        <category term="pov" />
+        <category term="character-development" />
+        <title type="text">How do I keep a first-person narrator from sounding flat?</title>
+        <link rel="alternate" href="https://writing.stackexchange.com/questions/1/flat-narrator" />
+        <published>{stamp}</published><updated>{stamp}</updated>
+        <summary type="html">&lt;p&gt;My narrator reports events without feeling.&lt;/p&gt;</summary>
+      </entry>
+      <entry>
+        <id>https://writing.stackexchange.com/q/2</id>
+        <re:rank scheme="https://writing.stackexchange.com">7</re:rank>
+        <category term="structure" />
+        <title type="text">Pacing a dual-timeline novel</title>
+        <link rel="alternate" href="https://writing.stackexchange.com/questions/2/dual-timeline" />
+        <published>{stamp}</published><updated>{stamp}</updated>
+        <summary type="html">&lt;p&gt;How often should chapters alternate cleanly?&lt;/p&gt;</summary>
+      </entry>
+    </feed>""".encode("utf-8")
 
-    def forum_fetcher(url, **_kw):
-        if "reddit.com/r/writing" in url:
-            return {"status": 429, "body": b""}
-        return {"status": 200, "body": forum_rss}
+    assert set(rr.FORUM_SOURCE_BY_ID) == {"writing_se", "writing_forums", "sff_writing", "sff_publishing", "writing_forums_craft", "worldbuilding_se"}
+    assert not any("reddit.com" in src.url for src in rr.FORUM_SOURCES)
+    # Atom remains a supported feed format. An API error must not masquerade as a ranked sort.
+    parsed = rr.parse_feed(forum_atom, rr.FORUM_SOURCES[0], now_dt=NOW)
+    assert parsed[1]["score"] == 3
+    assert parsed[1]["tags"] == ["pov", "character-development"]
+    assert "without feeling" in parsed[1]["summary"] and "<p>" not in parsed[1]["summary"]
+    blocked = rr._fetch_forum_posts(enabled=True, forum_sources=["writing_se"], fetcher=lambda url, **_kw: {"status": 429, "body": b""}, now_dt=NOW)
+    assert blocked["posts"] == [] and blocked["errors"] == {"writing_se": "HTTP 429"}
 
-    forums = rr._fetch_forum_posts(enabled=True, fetcher=forum_fetcher, now_dt=NOW)
-    assert forums["enabled"] is True
-    assert "reddit_writing" in forums["errors"]
-    assert len(forums["posts"]) == 1
-    assert "QCrit" in forums["posts"][0]["title"]
+    # Stack Exchange JSON API powers sort modes (hot/week/month/votes/activity/creation) & answer counts.
+    seen_se_urls: list[str] = []
+    se_api_payload = json.dumps({
+        "items": [
+            {
+                "question_id": 500,
+                "score": -1,
+                "answer_count": 0,
+                "tags": ["meta"],
+                "title": "Downvoted question",
+                "link": "https://writing.stackexchange.com/questions/500/downvoted",
+                "creation_date": int(NOW.timestamp()),
+                "owner": {"display_name": "Anon"},
+                "body": "<p>Low score post filtered out.</p>",
+            },
+            {
+                "question_id": 501,
+                "score": 14,
+                "answer_count": 5,
+                "tags": ["revision", "pacing"],
+                "title": "Handling &amp; repairing a sagging middle",
+                "link": "https://writing.stackexchange.com/questions/501/sagging-middle",
+                "creation_date": int((NOW - timedelta(days=12)).timestamp()),
+                "owner": {"display_name": "Claire"},
+                "body": "<p>Act Two loses momentum between chapters six and nine.</p>",
+            },
+        ]
+    }).encode("utf-8")
+
+    def _se_api_fetcher(url: str, **_kw: object) -> dict[str, object]:
+        seen_se_urls.append(url)
+        return {"status": 200, "body": se_api_payload}
+
+    se_status, se_res = rr.refresh_forums("month", state_dir=state_dir, fetcher=_se_api_fetcher, now_dt=NOW)
+    assert se_status == 200 and se_res["forum_sort"] == "month"
+    assert any("sort=month" in u and "site=writing" in u for u in seen_se_urls)
+    assert len(se_res["forums"]["posts"]) == 1
+    se_post = se_res["forums"]["posts"][0]
+    assert se_post["title"] == "Handling & repairing a sagging middle"
+    assert se_post["score"] == 14 and se_post["answer_count"] == 5 and se_post["tags"] == ["revision", "pacing"]
+    with pytest.raises(ValueError, match="forum sort"):
+        rr.normalize_forum_sort("invalid")
 
     # Saved bookmarks round-trip in app state
     rr._atomic_write_json(
@@ -2039,3 +2280,246 @@ def test_phase4_tools_off_reading_room_discuss_isolation_and_routes(tmp_path: Pa
             server.server_close()
     finally:
         mgr.close()
+
+
+def test_all_sources_disabled_fetches_nothing_and_says_so(tmp_path: Path) -> None:
+    """An empty source selection means no feeds, never all of them."""
+    state_dir = tmp_path / "state"
+    rr.save_settings({"disabled_sources": [src.id for src in rr.SOURCES]}, state_dir=state_dir)
+    fetched: list[str] = []
+
+    def fetcher(url: str, **_kw: object) -> dict[str, object]:
+        fetched.append(url)
+        return {"status": 200, "body": b""}
+
+    def curator(_prompt: str, _cwd: Path) -> dict[str, object]:
+        raise AssertionError("no candidates, so no curator call")
+
+    issue = rr.build_issue(
+        state_dir=state_dir,
+        issue_date=NOW.date(),
+        agent="claude",
+        fetcher=fetcher,
+        curator_runner=curator,
+        now_dt=NOW,
+    )
+    assert fetched == []
+    assert issue["all_sources_disabled"] is True
+    assert issue["sources_total"] == 0
+    assert issue["lead"] is None and issue["picks"] == []
+
+    served = rr.get_issue_state(NOW.date().isoformat(), state_dir=state_dir, now_dt=NOW)
+    assert served["all_sources_disabled"] is True
+
+
+def test_https_client_context_still_verifies_and_offers_alpn() -> None:
+    ctx = rr._https_client_context()
+    assert ctx.verify_mode == rr.ssl.CERT_REQUIRED
+    assert ctx.check_hostname is True
+    assert ctx.post_handshake_auth is True
+
+
+def test_selection_transparency_metadata_and_funnel_summary(tmp_path: Path) -> None:
+    """Built issues expose per-card score breakdowns, ranks, and issue-level selection funnel counts."""
+    rss_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel><title>{SRC_ESSAY.name}</title>
+      <item>
+        <title>Craft of Long-Form Revision in Contemporary Fiction</title>
+        <link>https://example.com/revision-craft</link>
+        <pubDate>{NOW.strftime("%a, %d %b %Y %H:%M:%S +0000")}</pubDate>
+        <description>An extended look at structural revision, scene pruning, and pacing across three drafts of a literary novel.</description>
+      </item>
+      <item>
+        <title>Why Epistolary Novels Keep Returning to Literary Press Lists</title>
+        <link>https://example.com/epistolary-return</link>
+        <pubDate>{NOW.strftime("%a, %d %b %Y %H:%M:%S +0000")}</pubDate>
+        <description>Letters and diaries continue to anchor intimate first-person narration for small independent presses.</description>
+      </item>
+      <item>
+        <title>10 Best Fiction Books of 2026</title>
+        <link>https://example.com/roundup-bestsellers</link>
+        <pubDate>{NOW.strftime("%a, %d %b %Y %H:%M:%S +0000")}</pubDate>
+        <description>Quick shopping list of bestsellers.</description>
+      </item>
+    </channel></rss>""".encode("utf-8")
+
+    def _mock_curator(prompt: str, _dir: Path) -> dict:
+        import json as _json
+        payload = _json.loads(prompt.split("Candidates (quoted third-party metadata only):\n", 1)[1])
+        lead_id = next(it["id"] for it in payload if "Revision" in it["title"])
+        return {
+            "rejected": [],
+            "tags": {lead_id: {"kind": "essay", "ai_publishing": False}},
+            "groups": [],
+            "lead": lead_id,
+            "picks": [],
+            "reasons": {lead_id: "Strong practical craft focus."},
+            "writer_title": None,
+        }
+
+    issue = rr.build_issue(
+        state_dir=tmp_path / "rr_transparency",
+        issue_date=NOW.date(),
+        no_agent=False,
+        include_companions=False,
+        sources=(SRC_ESSAY,),
+        fetcher=lambda _u, **_kw: {"status": 200, "body": rss_xml},
+        curator_runner=_mock_curator,
+        now_dt=NOW,
+    )
+
+    ss = issue["selection_summary"]
+    assert ss["raw_fetched"] == 3
+    assert ss["pre_filtered"] == 1
+    assert ss["pre_filtered_counts"].get("roundup") == 1
+    assert ss["candidates"] == 2
+    assert ss["curator_pool"] == 2
+    assert ss["featured"] == 1
+    assert ss["extra_count"] == 1
+
+    lead_meta = issue["lead"]["selection_meta"]
+    assert lead_meta["picked_by"] == "curator"
+    assert lead_meta["candidate_count"] == 2
+    assert 1 <= lead_meta["rank"] <= 2
+    assert lead_meta["score"] > 0
+    assert lead_meta["source_weight"] == SRC_ESSAY.weight
+    assert lead_meta["source_pts"] == round(SRC_ESSAY.weight * 0.55, 3)
+    assert lead_meta["summary_pts"] > 0
+    assert lead_meta["freshness_pts"] > 0
+    assert lead_meta["window_days"] == rr.KIND_WINDOWS_DAYS["essay"]
+
+    extra_meta = issue["extra_picks"][0]["selection_meta"]
+    assert extra_meta["picked_by"] == "extra_fill"
+    assert extra_meta["rank"] in (1, 2)
+    assert abs(
+        rr._rule_score_breakdown(
+            {"kind": "essay", "summary": "Letters.", "weight": 1.2, "published_at": NOW.isoformat()},
+            now_dt=NOW,
+        )["score"]
+        - rr._rule_score(
+            {"kind": "essay", "summary": "Letters.", "weight": 1.2, "published_at": NOW.isoformat()},
+            now_dt=NOW,
+        )
+    ) < 1e-9
+
+    # Curator re-tagging a news source item as "review" updates window_days to review's 21d window.
+    retagged = rr.enforce_and_assemble(
+        {
+            "lead_id": "c1",
+            "pick_ids": [],
+            "rejected": [],
+            "groups": [],
+            "tags": {"c1": {"kind": "review", "ai_publishing": False}},
+            "reasons": {"c1": "Book review."},
+        },
+        [{"id": "c1", "source_id": "guardian_books", "source": "The Guardian Books", "kind": "news", "url": "https://example.com/rev", "title": "A Novel Review", "summary": "Detailed book review.", "weight": 1.15, "published_at": NOW.isoformat()}],
+        prior_ids=set(),
+        prior_urls=set(),
+        now_dt=NOW,
+        mode="curator",
+    )
+    assert retagged["lead"]["kind"] == "review"
+    assert retagged["lead"]["selection_meta"]["window_days"] == rr.KIND_WINDOWS_DAYS["review"] == 21
+
+
+def test_extract_readable_article_ignores_wordpress_sidebar_layout_classes() -> None:
+    """Layout classes like right-sidebar/has-sidebar on body or wrappers must not skip the article."""
+    html = b"""<!DOCTYPE html>
+    <html>
+    <head><title>Find the Bullet Hole | Jane Friedman</title></head>
+    <body class="single-post right-sidebar nav-below-header">
+      <div class="site-content has-sidebar">
+        <main class="no-sidebar">
+          <article>
+            <p>Curiosity is the cure for writer's block when you ask a real question across your timeline.</p>
+            <p>A clear sequence of concrete turning points lets the draft move forward scene by scene without stalling.</p>
+          </article>
+        </main>
+      </div>
+      <div class="sidebar">
+        <p>Subscribe to sidebar newsletter noise that should stay excluded.</p>
+      </div>
+    </body>
+    </html>"""
+    res = rr.extract_readable_article(html, content_type="text/html; charset=utf-8")
+    assert res["ok"] is True
+    assert "Curiosity is the cure for writer's block" in res["text"]
+    assert "sidebar newsletter noise" not in res["text"]
+
+
+def test_build_issue_publishes_partial_sections_in_order(tmp_path):
+    """Each stage publishes a snapshot so the UI can show sections as they finish."""
+    rss_body = _rss_bytes(
+        f"<item><title>Partial Essay on Voice</title><link>https://example.com/partial</link>"
+        f"<pubDate>{NOW.strftime('%a, %d %b %Y %H:%M:%S +0000')}</pubDate>"
+        "<description>A literary essay about voice with full sentence punctuation.</description></item>"
+    )
+    snapshots: list[tuple[dict, tuple[str, ...]]] = []
+    final = rr.build_issue(
+        state_dir=tmp_path / "rr",
+        issue_date=NOW.date(),
+        no_agent=True,
+        include_companions=True,
+        sources=(SRC_ESSAY,),
+        fetcher=lambda _u, **_kw: {"status": 200, "body": rss_body},
+        wiki_fetcher=lambda _u: b"{}",
+        article_fetcher=lambda _u: (b"<html><body></body></html>", "text/html"),
+        now_dt=NOW,
+        on_partial=lambda snap, ready: snapshots.append((snap, ready)),
+    )
+    readies = [ready for _snap, ready in snapshots]
+    assert readies[0] == ("craft",)
+    assert readies[-1] == ("craft", "articles", "almanac", "briefs", "agents")
+    for earlier, later in zip(readies, readies[1:]):
+        assert later[: len(earlier)] == earlier
+
+    craft_only = snapshots[0][0]
+    assert craft_only["craft_technique"] == final["craft_technique"]
+    assert craft_only["lead"] is None and craft_only["picks"] == []
+
+    articles_snap = next(snap for snap, ready in snapshots if "articles" in ready)
+    assert articles_snap["lead"]["title"] == final["lead"]["title"]
+    # Snapshots are copies: later stages must not mutate what was published.
+    articles_snap["lead"]["title"] = "mutated"
+    assert final["lead"]["title"] != "mutated"
+
+
+def test_issue_state_serves_partial_issue_while_building(tmp_path, monkeypatch):
+    state_dir = tmp_path / "rr"
+    store = rr.reading_room_dir(state_dir)
+    key = store.resolve()
+    today = NOW.astimezone().date()
+    release = threading.Event()
+    worker = threading.Thread(target=release.wait, daemon=True)
+    worker.start()
+    monkeypatch.setitem(rr._ACTIVE_BUILDS, key, worker)
+    monkeypatch.setitem(rr._ACTIVE_BUILD_PARTIAL, key, {
+        "issue": {
+            "date": today.isoformat(),
+            "built_at": NOW.isoformat(),
+            "mode": "rules",
+            "lead": {"id": "a1", "title": "Early Lead", "url": "https://example.com/a1"},
+            "picks": [],
+            "extra_picks": [],
+            "craft_technique": rr.select_craft_technique(today),
+        },
+        "ready": ["craft", "articles"],
+        "rev": 2,
+    })
+    try:
+        state = rr.get_issue_state(state_dir=state_dir, now_dt=NOW)
+    finally:
+        release.set()
+        worker.join(timeout=2)
+    assert state["building"] is True
+    assert state["partial"] is True
+    assert state["ready_sections"] == ["craft", "articles"]
+    assert state["partial_rev"] == 2
+    assert state["issue"]["lead"]["title"] == "Early Lead"
+
+    # Once the build is gone, the partial snapshot is no longer served.
+    # (Cooldown keeps get_issue_state from starting a real network build.)
+    monkeypatch.delitem(rr._ACTIVE_BUILDS, key)
+    rr._atomic_write_json(store / "feeds.json", {"last_auto_build_attempt_at": NOW.isoformat()})
+    after = rr.get_issue_state(state_dir=state_dir, now_dt=NOW)
+    assert after["partial"] is False and after["ready_sections"] == []

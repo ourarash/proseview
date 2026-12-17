@@ -30,6 +30,7 @@
             --accent-cyan: #06b6d4;
             --accent-neutral: #71717a;
             --bg-app: #f4f5f5;
+            --bg-titlebar: #e3e6e7;
             --surface-card: #fcfcfd;
             --surface-muted: #eff0f1;
             --surface-soft: #e9ebec;
@@ -129,6 +130,7 @@
             --accent-cyan: #22d3ee;
             --accent-neutral: #94a3b8;
             --bg-app: #1a1d1e;
+            --bg-titlebar: #0b0c0d;
             --surface-card: #242729;
             --surface-muted: #2e3133;
             --surface-soft: #35393b;

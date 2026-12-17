@@ -325,7 +325,9 @@ def rename_repository_entry(
     destination = resolve_visible_repository_path(resolved_root, destination_rel)
     if destination == source:
         return destination_rel
-    if destination.exists():
+    # On a case-insensitive disk (macOS, Windows) "notes.md" -> "Notes.md"
+    # finds the file itself at the destination; that is a rename, not a clash.
+    if destination.exists() and not destination.samefile(source):
         raise FileExistsError(f"{destination_rel} already exists")
     source.rename(destination)
     return destination.relative_to(resolved_root).as_posix()

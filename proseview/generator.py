@@ -56,7 +56,7 @@ from .reentry import (
     get_cached_reentry_state,
     scene_job_line,
     select_hero_scene,
-    select_quick_todo_scene,
+    select_reentry_alternatives,
 )
 from .repo import (
     build_repository_tree, build_sidebar_tree, build_tree, lists_whole_folder, read_repo_text, recent_changes,
@@ -208,7 +208,7 @@ def _writing_rhythm_html(goals: Goals | None) -> str:
             '<h3 id="writingRhythmSectionTitle" class="progress-rhythm-section-title">Writing rhythm</h3>'
             '<div class="progress-rhythm-controls">'
             '<div class="scene-view-switch" role="group" aria-label="Writing rhythm chart">'
-            '<button type="button" class="scene-view-btn active" id="rhythmViewDailyBtn" onclick="setWritingRhythmView(\'daily\')" aria-pressed="true">Daily</button>'
+            '<button type="button" class="scene-view-btn is-active" id="rhythmViewDailyBtn" onclick="setWritingRhythmView(\'daily\')" aria-pressed="true">Daily</button>'
             '<button type="button" class="scene-view-btn" id="rhythmViewStreaksBtn" onclick="setWritingRhythmView(\'streaks\')" aria-pressed="false">Streaks</button>'
             '</div>'
             '<label class="sr-only" for="writingRhythmRange">Time range</label>'
@@ -227,6 +227,10 @@ def _writing_rhythm_html(goals: Goals | None) -> str:
             f'<h4 id="writingRhythmTitle" class="progress-rhythm-title">Daily writing{info_tip(daily_tip)}</h4>'
             f'<p id="writingRhythmSummary" class="section-note progress-rhythm-summary">{daily_summary}</p>'
             '</div>'
+            '<span id="writingRhythmGoalKey" class="progress-rhythm-goal-key" hidden>'
+            '<span class="progress-rhythm-goal-dash" aria-hidden="true"></span>'
+            '<span id="writingRhythmGoalText"></span>'
+            '</span>'
             '</div>'
             '<div class="chart-frame progress-rhythm-frame"><canvas id="writingRhythmChart" aria-hidden="true"></canvas></div>'
             '<div class="chart-data"></div>'
@@ -656,11 +660,20 @@ def _render_recent_changes_card(
                 chapter_label = format_chapter_label(hero.path.parent.name)
             pov = str(fm.get("pov") or "").strip()
             loc = str(hero.location or "").strip()
+            status_raw = str(hero.status or "").strip().lower()
+            status_label = {
+                "draft": "Draft",
+                "revision": "In revision",
+                "done": "Done",
+            }.get(status_raw, hero.status.strip().title() if status_raw else "")
+            word_label = f"{hero.words:,} {'word' if hero.words == 1 else 'words'}" if hero.words else "Blank page"
             eyebrow_parts = [
                 p for p in (
                     chapter_label,
                     f"{pov}’s point of view" if pov else "",
                     loc if loc and loc != hero.path.parent.name else "",
+                    word_label,
+                    status_label,
                 ) if p
             ]
             eyebrow_html = "".join(
@@ -679,15 +692,22 @@ def _render_recent_changes_card(
             greeting = '<p class="reentry-greeting">Welcome back</p>' if returning else ""
 
             excerpt = extract_closing_excerpt(hero)
-            excerpt_html = (
-                '<figure class="reentry-page">'
-                f'<blockquote class="reentry-excerpt">{_html_esc(excerpt)}'
-                '<span class="reentry-caret" aria-hidden="true"></span></blockquote>'
-                '<figcaption class="sr-only">The last lines of the scene, where you stopped.</figcaption>'
-                "</figure>"
-                if excerpt else
-                '<p class="reentry-empty-page">This scene is still a blank page. A first line is all it needs.</p>'
-            )
+            excerpt_paras = [p for p in excerpt.split("\n\n") if p.strip()] if excerpt else []
+            if excerpt_paras:
+                rendered_paras = "".join(
+                    f'<p>{_html_esc(p)}'
+                    + ('<span class="reentry-caret" aria-hidden="true"></span>' if idx == len(excerpt_paras) - 1 else "")
+                    + "</p>"
+                    for idx, p in enumerate(excerpt_paras)
+                )
+                excerpt_html = (
+                    '<figure class="reentry-page">'
+                    f'<blockquote class="reentry-excerpt">{rendered_paras}</blockquote>'
+                    '<figcaption class="sr-only">The last lines of the scene, where you stopped.</figcaption>'
+                    "</figure>"
+                )
+            else:
+                excerpt_html = '<p class="reentry-empty-page">This scene is still a blank page. A first line is all it needs.</p>'
 
             crumb = extract_last_breadcrumb(hero)
             crumb_in_tail = False
@@ -695,44 +715,68 @@ def _render_recent_changes_card(
             if crumb is not None:
                 kind, crumb_text, crumb_in_tail = crumb
                 label = "Your note" if kind == "NOTE" else "Your TODO"
+                extra_count = max(0, len(hero.todos) + len(hero.notes) - 1)
+                extra_html = (
+                    f'<span class="reentry-breadcrumb-more">+{extra_count} more</span>'
+                    if extra_count else ""
+                )
                 crumb_html = (
                     '<div class="reentry-breadcrumb">'
                     f"{_ICON_NOTE}"
                     f'<span class="reentry-breadcrumb-label">{label}</span>'
                     f'<span class="reentry-breadcrumb-text">{_html_esc(crumb_text)}</span>'
+                    f"{extra_html}"
                     "</div>"
                 )
 
-            quick = select_quick_todo_scene(ordered, cfg, exclude_path=hero_rel)
+            goal, conflict = scene_job_line(hero)
+            job_rows: list[str] = []
+            if goal:
+                job_rows.append(
+                    '<div class="reentry-job-row"><dt>Goal</dt>'
+                    f'<dd>{_html_esc(goal)}</dd></div>'
+                )
+            if conflict:
+                job_rows.append(
+                    '<div class="reentry-job-row"><dt>Conflict</dt>'
+                    f'<dd>{_html_esc(conflict)}</dd></div>'
+                )
+            job_html = f'<dl class="reentry-job">{"".join(job_rows)}</dl>' if job_rows else ""
+
+            alt_items = select_reentry_alternatives(ordered, entries, cfg, exclude_path=hero_rel)
             quick_html = ""
-            if quick is not None:
-                q_chapter = "" if _only_repeats_title(str(quick["chapter"]), str(quick["title"])) else str(quick["chapter"])
-                q_name = " · ".join(p for p in (q_chapter, str(quick["title"])) if p)
-                n_todo = int(quick["todo_count"])
-                q_meta = (
-                    f"{n_todo} TODO" if n_todo == 1 else f"{n_todo} TODOs"
-                ) if n_todo else f"{int(quick['words']):,} words"
+            if alt_items:
+                alt_rows: list[str] = []
+                for item in alt_items:
+                    q_chapter = (
+                        "" if _only_repeats_title(str(item["chapter"]), str(item["title"]))
+                        else str(item["chapter"])
+                    )
+                    q_name = " · ".join(p for p in (q_chapter, str(item["title"])) if p)
+                    mod_at = str(item.get("modified_at") or "")
+                    q_meta = (_recent_when(mod_at) if mod_at else "") or str(item["meta"])
+                    focus_arg = ", {focusBreadcrumb: true}" if item.get("focus_breadcrumb") else ""
+                    alt_rows.append(
+                        '<li class="reentry-also-row">'
+                        f'<span class="reentry-also-tag">{_html_esc(str(item["badge"]))}</span>'
+                        '<button type="button" class="reentry-quick-link" '
+                        f'data-scene-path="{_html_esc(str(item["scene_path"]))}" '
+                        f'onclick="openSceneAndEdit(this.dataset.scenePath{focus_arg})">'
+                        f'{_html_esc(q_name)}</button>'
+                        f'<span class="reentry-quick-meta">{_html_esc(q_meta)}</span>'
+                        "</li>"
+                    )
                 quick_html = (
-                    '<p class="reentry-quick-door">Not this scene today? Try a quick one: '
-                    '<button type="button" class="reentry-quick-link" '
-                    f'data-scene-path="{_html_esc(str(quick["scene_path"]))}" '
-                    'onclick="openSceneAndEdit(this.dataset.scenePath, {focusBreadcrumb: true})">'
-                    f'{_html_esc(q_name)}</button> <span class="reentry-quick-meta">({_html_esc(q_meta)})</span></p>'
+                    '<div class="reentry-also" aria-label="Elsewhere in the book">'
+                    '<p class="reentry-also-title">Or jump elsewhere</p>'
+                    f'<ul class="reentry-also-list">{"".join(alt_rows)}</ul>'
+                    "</div>"
                 )
 
-            brief_state = (
-                get_cached_reentry_state(root, hero_rel, ordered, cfg)
-                if root is not None else {"has_brief": False, "brief": None}
-            )
-            has_brief = bool(brief_state.get("has_brief") and isinstance(brief_state.get("brief"), dict))
-            brief_inner = _render_reentry_brief_html(brief_state["brief"]) if has_brief else ""
-            brief_hidden = "" if has_brief else " hidden"
             focus_crumb = "true" if crumb_in_tail else "false"
-
             return (
                 f'<section id="reentryCard" class="card recent-card reentry-card{" is-returning" if returning else ""}" '
                 f'data-hero-scene="{_html_esc(hero_rel)}" '
-                f'data-has-brief="{"true" if has_brief else "false"}" '
                 'aria-labelledby="recentTitle">'
                 '<div class="reentry-head">'
                 f'<div class="reentry-head-text">{greeting}'
@@ -749,16 +793,43 @@ def _render_recent_changes_card(
                 + f'data-scene-path="{_html_esc(hero_rel)}" '
                 + f'onclick="openSceneAndEdit(this.dataset.scenePath, {{focusBreadcrumb: {focus_crumb}}})">'
                 + 'Continue writing<span class="reentry-arrow" aria-hidden="true">&rarr;</span></button>'
+                + '<div id="reentryCatchupWrap" class="reentry-catchup-wrap" hidden>'
+                + '<div class="reentry-catchup-split">'
                 + '<button type="button" id="reentryCatchupBtn" class="reentry-catchup-btn" '
                 + f'data-scene-path="{_html_esc(hero_rel)}" '
-                + f'onclick="requestReentryBrief(this.dataset.scenePath)" hidden>{_ICON_SPARK}Catch me up</button>'
+                + f'onclick="requestReentryBrief(this.dataset.scenePath)">{_ICON_SPARK}Catch me up</button>'
+                + '<button type="button" id="reentryModelChip" class="reentry-catchup-chip" '
+                + 'onclick="toggleReentryModelPicker()" aria-haspopup="dialog" aria-expanded="false" '
+                + 'title="Choose agent, model, and reasoning effort for Catch me up">'
+                + '<span id="reentryAgentName" class="reentry-catchup-agent">Codex</span>'
+                + '<span class="discuss-model-sep" aria-hidden="true">&middot;</span>'
+                + '<span id="reentryModelLabel" class="discuss-model-name">Default</span>'
+                + '<span id="reentryModelEffortSep" class="discuss-model-sep" aria-hidden="true" hidden>&middot;</span>'
+                + '<span id="reentryModelEffort" class="discuss-model-effort" hidden></span>'
+                + '<span class="discuss-model-caret" aria-hidden="true">&#9662;</span>'
+                + '</button>'
+                + '</div>'
+                + '<div id="reentryModelPicker" class="discuss-model-picker reentry-model-picker" role="dialog" aria-label="Choose agent, model, and effort" hidden>'
+                + '<div class="reentry-picker-agent-head">'
+                + '<strong>Agent</strong>'
+                + '<div id="reentryAgentSwitch" class="scene-view-switch" role="group" aria-label="Agent">'
+                + '<button type="button" class="scene-view-btn" data-reentry-agent="codex" onclick="chooseReentryAgent(\'codex\')" aria-pressed="false">Codex</button>'
+                + '<button type="button" class="scene-view-btn" data-reentry-agent="claude" onclick="chooseReentryAgent(\'claude\')" aria-pressed="false">Claude</button>'
+                + '<button type="button" class="scene-view-btn" data-reentry-agent="agy" onclick="chooseReentryAgent(\'agy\')" aria-pressed="false">Agy</button>'
+                + '</div>'
+                + '</div>'
+                + '<div class="discuss-model-picker-head"><strong>Model</strong><span>For Catch me up</span></div>'
+                + '<div id="reentryModelList" class="discuss-model-list" role="radiogroup" aria-label="Model"></div>'
+                + '<div class="discuss-model-effort-head"><strong>Reasoning effort</strong><span id="reentryModelEffortDesc"></span></div>'
+                + '<div id="reentryModelEfforts" class="discuss-model-efforts" role="group" aria-label="Reasoning effort"></div>'
+                + '<p id="reentryModelFoot" class="discuss-model-foot"></p>'
+                + '</div>'
+                + '</div>'
                 + "</div>"
+                + job_html
                 + quick_html
                 + "</div>"
                 + "</section>"
-                + f'<aside id="reentryBriefBox" class="card reentry-brief-box reentry-brief-tray" aria-label="Re-entry brief" aria-live="polite"{brief_hidden}>'
-                + brief_inner
-                + "</aside>"
             )
 
     scene_rows: list[str] = []
@@ -1086,26 +1157,57 @@ def _scene_table_body(
         text = path.as_posix()
         return text[len(manuscript_prefix):] if text.startswith(manuscript_prefix) else text
 
-    span = 7 if analysis else 2
+    span = 7 if analysis else 7
     label_slots, _ = resolve_label_catalog(display_scenes, cfg)
+    max_words = max((s.words for s in display_scenes), default=0)
+    chapter_meta: dict[str, dict[str, int]] = {}
+    for s in display_scenes:
+        st = chapter_meta.setdefault(s.chapter, {"words": 0, "scenes": 0, "todos": 0, "done": 0})
+        st["words"] += s.words
+        st["scenes"] += 1
+        st["todos"] += len(s.todos)
+        if (s.status or "").strip().lower() == "done":
+            st["done"] += 1
+
     body = ""
     last_chapter = None
     # The Overview also shows how far into the book each row ends: the words
     # of every scene up to and including it, in book order.
     running = 0
     for scene in display_scenes:
+        ch_key = re.sub(r"[^a-z0-9]+", "-", (scene.chapter or "").lower()).strip("-") or "chapter"
         if scene.chapter != last_chapter:
-            chapter_total = sum(
-                current.words for current in display_scenes if current.chapter == scene.chapter
-            )
+            c_info = chapter_meta.get(scene.chapter, {"words": 0, "scenes": 0, "todos": 0, "done": 0})
+            chapter_total = c_info["words"]
             chapter_label = f"Chapter {scene.chapter}" if scene.chapter.isdigit() else scene.chapter
-            body += (
-                f'<tr class="ch-row chapter-row">'
-                f'<td>{html.escape(chapter_label)}</td><td class="num-col">{chapter_total:,}</td>'
-                + (f'<td colspan="{span - 2}"></td>' if span > 2 else "")
-                + ("" if analysis else f'<td class="num-col running-col">{running + chapter_total:,}</td>')
-                + "</tr>"
-            )
+            if analysis:
+                body += (
+                    f'<tr class="ch-row chapter-row">'
+                    f'<td>{html.escape(chapter_label)}</td><td class="num-col">{chapter_total:,}</td>'
+                    f'<td colspan="{span - 2}"></td>'
+                    "</tr>"
+                )
+            else:
+                meta_parts = [f"{c_info['scenes']} {'scene' if c_info['scenes'] == 1 else 'scenes'}"]
+                if c_info["done"] and c_info["done"] == c_info["scenes"]:
+                    meta_parts.append("all done")
+                elif c_info["done"]:
+                    meta_parts.append(f"{c_info['done']}/{c_info['scenes']} done")
+                if c_info["todos"]:
+                    meta_parts.append(f"{c_info['todos']} {'todo' if c_info['todos'] == 1 else 'todos'}")
+                ch_meta_html = f'<span class="chapter-summary-meta">{" &middot; ".join(meta_parts)}</span>'
+                body += (
+                    f'<tr class="ch-row chapter-row" data-chapter-key="{html.escape(ch_key, quote=True)}">'
+                    f'<td><button type="button" class="chapter-collapse-btn" aria-expanded="true" '
+                    f'data-chapter-key="{html.escape(ch_key, quote=True)}" onclick="toggleOverviewChapter(this)">'
+                    f'<span class="chapter-caret" aria-hidden="true">&#9662;</span>'
+                    f'<span>{html.escape(chapter_label)}</span>{ch_meta_html}</button></td>'
+                    '<td class="col-pov"></td><td class="col-place"></td><td class="col-status"></td>'
+                    '<td class="num-col col-dlg"></td>'
+                    f'<td class="num-col">{chapter_total:,}</td>'
+                    f'<td class="num-col running-col">{running + chapter_total:,}</td>'
+                    "</tr>"
+                )
             last_chapter = scene.chapter
 
         display_path = clean_path(scene.path)
@@ -1117,7 +1219,7 @@ def _scene_table_body(
         # a status that differs from it is worth a tag.
         status_badge = (
             f'<span class="badge status-badge status-{status_slug}">{html.escape(scene.status)}</span> '
-            if status_slug not in ("draft", "drafted", "unknown") else ""
+            if (analysis and status_slug not in ("draft", "drafted", "unknown")) else ""
         )
         todo_badge = (
             f'<span class="badge todo-badge" title="{todo_count} TODO(s)">{todo_count} todo</span> '
@@ -1161,8 +1263,19 @@ def _scene_table_body(
             f'data-rep="{scene.repetition_score}" data-review="{1 if outlier else 0}" '
             if analysis else ""
         )
+        row_chapter_attr = "" if analysis else f'data-chapter-key="{html.escape(ch_key, quote=True)}" '
+        if not analysis:
+            pct = (scene.words / max_words * 100.0) if max_words > 0 and scene.words > 0 else 0.0
+            words_cell = (
+                f'<td class="num-col words-bar-cell" style="--word-pct:{pct:.1f}%">'
+                f'<span class="words-bar-fill" aria-hidden="true"></span>'
+                f'<span class="words-bar-val">{scene.words:,}</span></td>'
+            )
+        else:
+            words_cell = f'<td class="num-col">{scene.words:,}</td>'
+
         body += (
-            f'<tr class="scene-row" {style_attrs}'
+            f'<tr class="scene-row" {style_attrs}{row_chapter_attr}'
             f'data-words="{scene.words}" data-missing-beats="{missing_beats}" '
             f'data-todos="{todo_count}" data-notes="{note_count}" data-status="{status_slug}" '
             f'data-label="{html.escape(label_text, quote=True)}">'
@@ -1171,12 +1284,36 @@ def _scene_table_body(
             f'title="{display_path_attr}" '
             f'onclick="openSceneModal(this.dataset.scenePath)">{html.escape(scene.title or display_path)}</button>'
             f'<span class="scene-row-tags">{alert_badge}{status_badge}{label_badge}{todo_badge}{note_badge}</span></td>'
-            f'<td class="num-col">{scene.words:,}</td>'
         )
         if not analysis:
+            pov_raw = str(fm_dict.get("pov") or "").strip()
+            place_raw = str(fm_dict.get("where") or fm_dict.get("location") or "").strip()
+            if not place_raw and scene.location and scene.location != scene.path.parent.name:
+                place_raw = scene.location
+            status_display = {
+                "draft": "Draft",
+                "drafted": "Draft",
+                "revision": "In revision",
+                "done": "Done",
+            }.get(status_slug, scene.status.strip() if scene.status else "")
+            pov_cell = html.escape(pov_raw) if pov_raw else '<span class="muted-dash">&mdash;</span>'
+            place_cell = html.escape(place_raw) if place_raw else '<span class="muted-dash">&mdash;</span>'
+            status_cell = (
+                f'<span class="table-status-pill is-{status_slug}">{html.escape(status_display)}</span>'
+                if status_display else '<span class="muted-dash">&mdash;</span>'
+            )
+            dlg_cell = f'{round(scene.dialogue_pct)}%' if scene.words > 0 else '<span class="muted-dash">&mdash;</span>'
             running += scene.words
-            body += f'<td class="num-col running-col">{running:,}</td></tr>'
+            body += (
+                f'<td class="col-pov">{pov_cell}</td>'
+                f'<td class="col-place">{place_cell}</td>'
+                f'<td class="col-status">{status_cell}</td>'
+                f'<td class="num-col col-dlg">{dlg_cell}</td>'
+                f'{words_cell}'
+                f'<td class="num-col running-col">{running:,}</td></tr>'
+            )
             continue
+        body += words_cell
         # An empty scene has nothing to measure: a dash, not a row of zeros
         # that reads like the worst prose in the book.
         if scene.words <= 0:

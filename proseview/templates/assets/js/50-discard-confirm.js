@@ -264,14 +264,40 @@
             });
         }
 
+        var _collapsedOverviewChapters = Object.create(null);
+
+        function toggleOverviewChapter(btn) {
+            if (!btn) return;
+            var key = btn.dataset.chapterKey || '';
+            if (!key) return;
+            var collapsed = !_collapsedOverviewChapters[key];
+            if (collapsed) _collapsedOverviewChapters[key] = true;
+            else delete _collapsedOverviewChapters[key];
+            btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            var row = btn.closest('.ch-row');
+            if (row) row.classList.toggle('is-collapsed', collapsed);
+            applyIssueFilter();
+        }
+        window.toggleOverviewChapter = toggleOverviewChapter;
+
         function applyIssueFilter() {
             const sel = document.getElementById('issueFilter');
             const f = sel ? sel.value : 'all';
-            document.querySelectorAll('.ch-row').forEach(r => r.style.display = f === 'all' ? '' : 'none');
-            document.querySelectorAll('.scene-row').forEach(r => {
-                r.style.display = _sceneRowMatchesFilter(r, f) ? '' : 'none';
+            const table = document.getElementById('sceneTable');
+            const sorted = !!(table && table.dataset.sortCol);
+            const showChapters = f === 'all' && !sorted;
+            document.querySelectorAll('#sceneTable .ch-row').forEach(function(r) {
+                r.style.display = f === 'all' ? '' : 'none';
             });
-            document.querySelectorAll('.scene-overview-card').forEach(c => {
+            document.querySelectorAll('#sceneTable .scene-row').forEach(function(r) {
+                var matches = _sceneRowMatchesFilter(r, f);
+                if (matches && showChapters) {
+                    var chKey = r.dataset.chapterKey || '';
+                    if (chKey && _collapsedOverviewChapters[chKey]) matches = false;
+                }
+                r.style.display = matches ? '' : 'none';
+            });
+            document.querySelectorAll('.scene-overview-card').forEach(function(c) {
                 c.style.display = _sceneRowMatchesFilter(c, f) ? '' : 'none';
             });
         }

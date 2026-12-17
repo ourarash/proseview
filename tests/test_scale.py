@@ -159,7 +159,9 @@ def test_page_weight_is_dominated_by_the_inlined_manuscript(book):
         f"({ratio:.1f}x), largest script {len(contents_script) / 1e6:.2f} MB"
     )
 
-    assert ratio < 8.0, (
+    # 8.0 until 2026-12: the Reading Room, re-entry and writing rhythm added
+    # about 200 KB of script and CSS, which counts here too.
+    assert ratio < 8.5, (
         f"the dashboard now ships {ratio:.1f}x the manuscript's bytes; "
         "the inlined contents payload has grown"
     )

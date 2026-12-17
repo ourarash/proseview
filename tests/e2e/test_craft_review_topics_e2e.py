@@ -151,7 +151,7 @@ def test_quote_uses_its_following_citation_instead_of_the_previous_quote(page: P
         const parent = document.createElement('div');
         parent.id = 'craftCitationCheck';
         renderDiscussMarkdown(parent, text, 'ch01/01-opening.md');
-        document.getElementById('discussLog').appendChild(parent);
+        document.body.appendChild(parent);  // not #discussLog: agent detection may redraw it
     }""", markdown)
     quotes = page.locator('#craftCitationCheck blockquote')
     assert quotes.nth(0).get_attribute('data-target-line') == '20'
@@ -187,7 +187,7 @@ def test_a_suggested_rewrite_points_at_the_passage_it_replaces(page: Page, serve
         const parent = document.createElement('div');
         parent.id = 'craftRewriteCheck';
         renderDiscussMarkdown(parent, text, 'ch01/01-opening.md');
-        document.getElementById('discussLog').appendChild(parent);
+        document.body.appendChild(parent);  // not #discussLog: agent detection may redraw it
     }""", markdown)
     labels = page.locator('#craftRewriteCheck p').first
     assert labels.inner_text().split('\n')[:2] == ['Type: Comic opportunity', 'Lane: Timing & wording. Why it belongs here.']
@@ -230,7 +230,7 @@ def test_keep_citations_after_quotes_and_long_lead_ins_label_the_right_passage(p
         const parent = document.createElement('div');
         parent.id = 'keepCitationCheck';
         renderDiscussMarkdown(parent, text, 'ch01/01-opening.md');
-        document.getElementById('discussLog').appendChild(parent);
+        document.body.appendChild(parent);  // not #discussLog: agent detection may redraw it
     }""", markdown)
     quotes = page.locator('#keepCitationCheck blockquote')
     assert quotes.nth(0).get_attribute('data-target-line') == '20'
@@ -264,7 +264,7 @@ def test_numbered_items_reset_quote_target_and_resolve_unique_chapter_scene_shor
         const parent = document.createElement('div');
         parent.id = 'shorthandCitationCheck';
         renderDiscussMarkdown(parent, text, 'ch01/01-opening.md');
-        document.getElementById('discussLog').appendChild(parent);
+        document.body.appendChild(parent);  // not #discussLog: agent detection may redraw it
     }""", markdown)
     quotes = page.locator('#shorthandCitationCheck blockquote')
     assert quotes.nth(0).get_attribute('data-target-path') == 'ch01/01-opening.md'
@@ -308,7 +308,7 @@ def test_options_list_inherits_intro_line_target_without_leaking_past_list(page:
         const parent = document.createElement('div');
         parent.id = 'optionsTargetCheck';
         renderDiscussMarkdown(parent, text, 'ch01/01-opening.md');
-        document.getElementById('discussLog').appendChild(parent);
+        document.body.appendChild(parent);  // not #discussLog: agent detection may redraw it
     }""", markdown)
     quotes = page.locator('#optionsTargetCheck blockquote')
     assert quotes.nth(0).get_attribute('data-target-path') == 'ch01/01-opening.md'

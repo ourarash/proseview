@@ -1,6 +1,8 @@
 """Added/removed words diverge from zero without changing activity records."""
 from __future__ import annotations
 
+import re
+
 import pytest
 
 pytest.importorskip('playwright.sync_api')
@@ -62,13 +64,16 @@ def test_daily_writing_shows_removed_words_below_zero_and_truthful_hover(page,sh
             removed:chart.getDatasetMeta(1).data[0].getProps(['y','base']),
             labels:chart.data.datasets.map(ds=>ds.label),
             goal:chart.options.plugins.annotation.annotations.goal.label.content,
+            goalLabelVisible:chart.options.plugins.annotation.annotations.goal.label.display,
             rawCut:writingRhythmData.days[0].cut};
     }''')
     assert geometry['added']['y'] < geometry['zero'] < geometry['removed']['y']
     assert geometry['added']['base']==pytest.approx(geometry['zero'],abs=1)
     assert geometry['removed']['base']==pytest.approx(geometry['zero'],abs=1)
     assert geometry['labels']==['Words added','Words removed']
-    assert geometry['goal']=='Net goal 500' and geometry['rawCut']==300
+    assert geometry['goal']=='Net goal 500' and geometry['goalLabelVisible'] is False and geometry['rawCut']==300
+    expect(page.locator('#writingRhythmGoalKey')).to_be_visible()
+    expect(page.locator('#writingRhythmGoalKey')).to_contain_text('Net goal 500')
     assert hover_day(page,0)==dict(rows=['Added: 1,200','Removed: 300'],footer=['Net: +900'])
     assert hover_day(page,1,1)==dict(rows=['Added: 0','Removed: 800'],footer=['Net: −800'])
     assert hover_day(page,2)==dict(rows=['Added: 600','Removed: 600'],footer=['Net: 0'])
@@ -93,6 +98,7 @@ def test_writing_without_cuts_keeps_a_positive_scale_and_hides_disabled_goal(pag
     }''')
     assert result==dict(datasets=1,min=0,annotations=[])
     assert hover_day(page,0)==dict(rows=['Added: 1,200'],footer=['Net: +1,200'])
+    expect(page.locator('#writingRhythmGoalKey')).to_be_hidden()
     expect(page.locator('#writingRhythmNote')).not_to_contain_text('The goal measures')
 
 
@@ -120,13 +126,43 @@ def test_rhythm_toggle_switches_between_daily_and_streaks(page, shared_server):
     open_rhythm(page, shared_server)
     expect(page.locator('#writingRhythmPanelDaily')).to_be_visible()
     expect(page.locator('#writingRhythmPanelStreaks')).to_be_hidden()
+    expect(page.locator('#rhythmViewDailyBtn')).to_have_class(re.compile(r'\bis-active\b'))
+    expect(page.locator('#rhythmViewStreaksBtn')).not_to_have_class(re.compile(r'\bis-active\b'))
 
     page.locator('#rhythmViewStreaksBtn').click()
     expect(page.locator('#writingRhythmPanelDaily')).to_be_hidden()
     expect(page.locator('#writingRhythmPanelStreaks')).to_be_visible()
+    expect(page.locator('#rhythmViewStreaksBtn')).to_have_class(re.compile(r'\bis-active\b'))
+    expect(page.locator('#rhythmViewDailyBtn')).not_to_have_class(re.compile(r'\bis-active\b'))
     assert page.evaluate("Chart.getChart('writingStreaksChart').data.datasets[0].data") == [3]
 
     page.locator('#rhythmViewDailyBtn').click()
     expect(page.locator('#writingRhythmPanelDaily')).to_be_visible()
     expect(page.locator('#writingRhythmPanelStreaks')).to_be_hidden()
+    expect(page.locator('#rhythmViewDailyBtn')).to_have_class(re.compile(r'\bis-active\b'))
     assert page.evaluate("!!Chart.getChart('writingRhythmChart')") is True
+
+
+def test_daily_writing_y_axis_caps_to_max_bar_even_with_large_cut_outlier(page, shared_server):
+    open_rhythm(page, shared_server)
+    page.evaluate('''() => {
+        Object.assign(writingRhythmData, {
+            active_days: 3, daily_target: 500, current_streak: 1,
+            days: [
+                {date:'2026-12-04',written:1200,cut:0,active:true,source:'record'},
+                {date:'2026-12-05',written:0,cut:6500,active:true,revision_only:true,source:'record'},
+                {date:'2026-12-06',written:600,cut:0,active:true,source:'record'}
+            ],
+            streaks: [{start:'2026-12-04',end:'2026-12-06',days:3,written:1800,cut:6500,current:true}]
+        });
+        buildWritingRhythmChart();
+    }''')
+    scale = page.evaluate('''() => {
+        const y = Chart.getChart('writingRhythmChart').scales.y;
+        return {min: y.min, max: y.max, ticks: y.ticks.map(t => t.value)};
+    }''')
+    assert scale['max'] == 1200
+    assert scale['min'] == -6500
+    assert 0 in scale['ticks']
+    assert 1200 in scale['ticks']
+    assert -6500 in scale['ticks']

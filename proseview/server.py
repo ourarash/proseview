@@ -1652,10 +1652,12 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: object) -> None:
         pass  # silence default access log
 
-    def _send_json(self, data: dict, status: int = 200) -> None:
+    def _send_json(self, data: dict, status: int = 200, *, cache_control: str | None = None) -> None:
         body = json.dumps(data).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
+        if cache_control:
+            self.send_header("Cache-Control", cache_control)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -3079,16 +3081,25 @@ class _Handler(BaseHTTPRequestHandler):
                 payload["hero_scene"] = hero_path
                 payload["can_discuss"] = bool(available and hero_path and not privacy_locked)
                 payload["tools_off_discuss"] = bool(any(a.get("available") and a.get("tools_off") for a in agents) and not privacy_locked)
-                self._send_json(payload)
+                payload["default_agent"] = cfg.discuss.agent if (available and cfg.discuss.agent in available) else (available[0] if available else "")
+                payload["agents"] = [
+                    {
+                        "id": str(a.get("id") or ""),
+                        "label": str(a.get("label") or a.get("id") or "").strip(),
+                        "available": bool(a.get("available")),
+                    }
+                    for a in agents
+                ]
+                self._send_json(payload, cache_control="no-store")
             except Exception as exc:
-                self._send_json({"ok": False, "error": str(exc)}, 500)
+                self._send_json({"ok": False, "error": str(exc)}, 500, cache_control="no-store")
             return
         if discuss_path == "/api/reading-room/settings":
             try:
                 from .reading_room import settings_payload
                 dm = getattr(self, "discuss_manager", None)
                 available = [a["id"] for a in dm.agents() if a.get("available")] if dm is not None else None
-                self._send_json({"ok": True, **settings_payload(available_agents=available)})
+                self._send_json({"ok": True, **settings_payload(available_agents=available)}, cache_control="no-store")
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 500)
             return
@@ -3132,6 +3143,14 @@ class _Handler(BaseHTTPRequestHandler):
                 res["agent_available"] = bool(available)
                 default_agent = cfg.discuss.agent if cfg.discuss.agent in available else (available[0] if available else "")
                 res["default_agent"] = default_agent
+                res["agents"] = [
+                    {
+                        "id": str(a.get("id") or ""),
+                        "label": str(a.get("label") or a.get("id") or "").strip(),
+                        "available": bool(a.get("available")),
+                    }
+                    for a in agents
+                ]
                 if res.get("has_brief") and isinstance(res.get("brief"), dict):
                     res["brief_html"] = _render_reentry_brief_html(res["brief"])
                 self._send_json(res)
@@ -3512,14 +3531,69 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 500)
             return
+        if path == "/api/reading-room/forums":
+            try:
+                from .reading_room import refresh_forums
+                privacy_locked = bool(getattr(self, "privacy", None) and self.privacy.state().get("locked"))
+                raw_len = int(self.headers.get("Content-Length", "0") or "0")
+                body = self._read_json_limited() if raw_len > 0 else {}
+                sort_val = body.get("forum_sort") if isinstance(body, dict) and "forum_sort" in body else (body.get("sort") if isinstance(body, dict) else None)
+                status_code, payload = refresh_forums(
+                    sort_mode=str(sort_val) if sort_val is not None else None,
+                    source=str(body["source"]) if isinstance(body, dict) and "source" in body else None,
+                    locked=privacy_locked,
+                    static=False,
+                )
+                self._send_json(payload, status_code, cache_control="no-store")
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400, cache_control="no-store")
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500, cache_control="no-store")
+            return
         if path == "/api/reading-room/refresh":
             try:
                 from .reading_room import request_refresh
                 privacy_locked = bool(getattr(self, "privacy", None) and self.privacy.state().get("locked"))
                 dm = getattr(self, "discuss_manager", None)
                 available = [a["id"] for a in dm.agents() if a.get("available")] if dm is not None else None
-                status_code, payload = request_refresh(locked=privacy_locked, static=False, available_agents=available)
-                self._send_json(payload, status_code)
+                raw_len = int(self.headers.get("Content-Length", "0") or "0")
+                body = self._read_json_limited() if raw_len > 0 else {}
+                force_refresh = bool(isinstance(body, dict) and body.get("force"))
+                status_code, payload = request_refresh(
+                    locked=privacy_locked,
+                    static=False,
+                    available_agents=available,
+                    force=force_refresh,
+                )
+                self._send_json(payload, status_code, cache_control="no-store")
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+        if path == "/api/reading-room/craft-example":
+            try:
+                if getattr(self, "privacy", None) and self.privacy.state().get("locked"):
+                    self._send_json({"ok": False, "error": "Locked behind privacy screen."}, 423)
+                    return
+                body = self._read_json_limited()
+                from .craft import generate_craft_example
+
+                res = generate_craft_example(
+                    Path(self.repo_root),
+                    guide_id=str(body.get("guide_id") or "").strip(),
+                    lane_id=str(body.get("lane_id") or "").strip(),
+                    style=str(body.get("style") or "default").strip().lower(),
+                    scene_path=str(body.get("scene_path") or "").strip(),
+                    agent=str(body.get("agent") or "").strip().lower(),
+                    model=str(body.get("model") or "").strip(),
+                    effort=str(body.get("effort") or "").strip().lower(),
+                    previous=body.get("previous") if isinstance(body.get("previous"), list) else None,
+                    discuss_manager=getattr(self, "discuss_manager", None),
+                )
+                self._send_json(res)
+            except FileNotFoundError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 404)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 500)
             return

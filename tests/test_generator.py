@@ -713,7 +713,7 @@ def test_two_folders_with_the_same_chapter_number_stay_apart(tmp_path: Path):
     scenes = collect_scene_stats(tmp_path, "manuscript")
     assert sorted(s.chapter for s in scenes) == ["Chapter 6 · ch06", "Chapter 6 · ch06-legacy"]
     html = build_dashboard(tmp_path, Config.load(tmp_path))
-    assert "Chapter 6 · ch06-legacy</td>" in html and "Chapter 6 · ch06</td>" in html
+    assert "Chapter 6 · ch06-legacy</span>" in html and "Chapter 6 · ch06</span>" in html
     findings = build_analysis_payload(tmp_path, Config.load(tmp_path))["findings"]
     assert findings[0]["text"] == "Two folders, ch06 and ch06-legacy, both say chapter 6."
 

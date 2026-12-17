@@ -111,17 +111,28 @@ def collect_scene_documents(
             "dashboard, or set manuscript_path in .proseview.yaml (use . for the whole folder)."
         )
 
-    documents: list[SceneDocument] = []
+    loaded = []
+    folder_chapters: dict[Path, str] = {}
     for path in iter_scene_paths(manuscript_dir):
         raw = read_repo_text(path)
         fm, body = split_frontmatter(raw)
         if not _is_scene(fm):
             continue
+        named = str(fm["chapter"]).strip() if fm.get("chapter") is not None else ""
+        if named:
+            folder_chapters[path.parent] = named
+        loaded.append((path, fm, body, named))
+
+    documents: list[SceneDocument] = []
+    for path, fm, body, named in loaded:
         relative = path.relative_to(manuscript_dir)
+        # A scene without ``chapter:`` joins its folder's chapter, as the
+        # dashboard groups it, instead of becoming a chapter of its own.
+        chapter = named or folder_chapters.get(path.parent) or scene_chapter(path, manuscript_dir)
         documents.append(
             SceneDocument(
                 path=path.relative_to(root),
-                chapter=str(fm.get("chapter", scene_chapter(path, manuscript_dir))).strip(),
+                chapter=chapter,
                 title=str(fm.get("title", path.stem.replace("-", " ").title())).strip(),
                 markdown=extract_scene_text(body).strip(),
                 key=relative.with_suffix("").as_posix(),

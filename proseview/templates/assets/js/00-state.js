@@ -327,6 +327,8 @@ let currentTab = 'overview';
         var _pmConflictDraft = null;
         var _pmSaveInFlight = false;
         var _pmSourceBlocks = null;
+        // The document last read from disk or acknowledged by a save.
+        var _pmSavedDoc = null;
         var _pmLastCaret = null;
         // The frontmatter as typed in edit mode, or null when it is untouched.
         var _pmFrontmatterDraft = null;

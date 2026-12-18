@@ -130,6 +130,7 @@
             );
 
             var doc = parser.parse(markdown);
+            _pmSavedDoc = doc;
             // What each block was in the file, so a save leaves untouched
             // blocks byte for byte (see 12-lossless-markdown.js).
             _pmSourceBlocks = markdownSourceBlocks(tokenizer, markdown, doc, sceneEditorSerializer(PM));
@@ -223,13 +224,13 @@
                 scrollThreshold: 80,
                 scrollMargin: 80,
                 // Track unsaved changes so the edit pill / title can show a
-                // modified indicator. Only flips on transactions that
-                // actually change the document, not selection-only ones.
+                // modified indicator. Compare with the saved document so
+                // undoing all changes clears the warning as well.
                 dispatchTransaction: function(tr) {
                     var newState = _pmView.state.apply(tr);
                     _pmView.updateState(newState);
                     if (_pmEditMode && tr.docChanged) {
-                        if (!_pmDirty) setPmDirty(true);
+                        refreshSceneDirtyState();
                         _updateEditWordDelta();
                     }
                     if (window._editBarFollowSelection) window._editBarFollowSelection();
@@ -1265,7 +1266,7 @@
             } else if (_pmEditMode) {
                 var editor = frontmatterEditor(_pmFrontmatterDraft !== null ? _pmFrontmatterDraft : (text || ''), function(value) {
                     _pmFrontmatterDraft = value;
-                    if (!_pmDirty) setPmDirty(true);
+                    refreshSceneDirtyState();
                 });
                 editor.querySelector('textarea').addEventListener('keydown', function(event) {
                     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -1307,6 +1308,19 @@
             return serializeKeepingSource(_pmSourceBlocks, _pmView.state.doc, sceneEditorSerializer(window._PM));
         }
 
+        function refreshSceneDirtyState() {
+            if (!_pmView || !_pmEditMode) return false;
+            var p = paths[curIdx];
+            var savedFrontmatter = (meta[p] && meta[p].frontmatter_text) || '';
+            // A pending save can still change disk even if undo has brought
+            // the editor back to its previous contents. Keep guarding until
+            // its response establishes the new saved document.
+            var dirty = _pmSaveInFlight || !_pmSavedDoc || !_pmView.state.doc.eq(_pmSavedDoc)
+                || (_pmFrontmatterDraft !== null && _pmFrontmatterDraft !== savedFrontmatter);
+            if (dirty !== _pmDirty) setPmDirty(dirty);
+            return dirty;
+        }
+
         function currentSceneLiveDocumentSnapshot() {
             if (!_pmView || !_pmDirty || !_pmEditMode || _pmOpenMtime === null || _pmOpenMtime === undefined) return null;
             return {content: serializeSceneEditorMarkdown(), base_mtime: _pmOpenMtime};
@@ -1317,6 +1331,7 @@
             if (!_pmDirty) return;
             if (_pmSaveInFlight) return;
             var p = paths[curIdx];
+            var submittedDoc = _pmView.state.doc;
             var markdown = serializeSceneEditorMarkdown();
             var savedFrontmatter = (meta[p] && meta[p].frontmatter_text) || '';
             var frontmatter = _pmFrontmatterDraft !== null && _pmFrontmatterDraft !== savedFrontmatter
@@ -1387,7 +1402,7 @@
                     meta[p].label = _extractScalarFromFmText(meta[p].frontmatter_text, _sceneLabelField());
                     if (typeof recomputeClientLabelSlots === 'function') recomputeClientLabelSlots();
                     if (typeof syncAllLabelSurfaces === 'function') syncAllLabelSurfaces(null);
-                    _pmFrontmatterDraft = null;
+                    if (_pmFrontmatterDraft === frontmatter) _pmFrontmatterDraft = null;
                     _dashboardStale = true;
                 }
                 if (data.mtime) _pmOpenMtime = data.mtime;
@@ -1406,8 +1421,8 @@
                 var netAdded = Math.max(0, nextWords - _pmEditStartWords);
                 if (netAdded > 0) _pmSessionAddedWords = Math.max(_pmSessionAddedWords, netAdded);
                 contents[p] = markdown;
-                var liveMarkdown = serializeSceneEditorMarkdown();
-                if (liveMarkdown !== markdown) {
+                _pmSavedDoc = submittedDoc;
+                if (refreshSceneDirtyState()) {
                     setPmDirty(true);
                     return;
                 }

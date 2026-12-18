@@ -1730,6 +1730,19 @@
             flex: 0 0 auto;
         }
 
+        .file-path-copy .scene-toolbar-button.file-path-copy-chevron {
+            min-width: 16px;
+            width: 16px;
+            padding: 0;
+            margin-left: -4px;
+        }
+
+        .scene-toolbar-popover.file-path-copy-menu {
+            width: 190px;
+            left: 0;
+            right: auto;
+        }
+
         .scene-toolbar-popover {
             position: absolute;
             top: calc(100% + 8px);
@@ -1807,6 +1820,10 @@
         .scene-toolbar-menu-action.is-active {
             background: var(--surface-muted);
             color: var(--primary);
+        }
+
+        .scene-toolbar-compact-action {
+            display: none;
         }
 
         /* On/off settings: the whole row is the switch. */
@@ -1996,6 +2013,16 @@
 
         @container (max-width: 700px) {
 
+            .modal-header-controls {
+                gap: 2px;
+            }
+
+            .modal-header-controls .scene-toolbar-button {
+                min-width: 28px;
+                width: 28px;
+                padding: 0;
+            }
+
             .scene-toolbar-button-label,
             .scene-toolbar-action-label {
                 display: none;
@@ -2044,8 +2071,19 @@
             }
 
             #modalTitle {
-                min-width: 34px;
+                min-width: 20px;
                 font-size: 11px !important;
+            }
+
+            /* Close already returns to the dashboard. Put search in More
+               at this width so the copy button and its dropdown still fit. */
+            #sceneModal .scene-toolbar-leading,
+            #sceneModal .modal-header-controls > [aria-label="Search files"] {
+                display: none;
+            }
+
+            .scene-toolbar-compact-action {
+                display: flex;
             }
         }
 

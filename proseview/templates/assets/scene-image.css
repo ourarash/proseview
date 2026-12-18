@@ -302,6 +302,11 @@
     margin-inline: auto;
 }
 
+html:is([data-reading-width="wide"], [data-reading-width="full"]) #sceneImageHost {
+    width: clamp(min(100%, 1100px), calc(1100px + (100% - 1100px) * var(--reading-wide-ratio, 1)), 100%);
+    max-width: none;
+}
+
 #sceneImageHost:empty {
     display: none;
 }

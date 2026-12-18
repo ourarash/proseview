@@ -467,7 +467,27 @@
 
         // ── Reading measure ─────────────────────────────────────────────────
 
+        function isFullReadingMeasure(value) {
+            if (value === 'full') return true;
+            if (typeof value === 'string' && value.trim().toLowerCase() === 'full') return true;
+            return Number(value) === READING_MEASURE_FULL_SLIDER;
+        }
+
+        function _wideReadingRatio(value) {
+            if (isFullReadingMeasure(value)) return 1;
+            if (typeof value === 'string' && value.indexOf('wide:') === 0) {
+                const r = parseFloat(value.slice(5));
+                if (!Number.isNaN(r) && r > 0 && r < 1) return r;
+            }
+            const num = Number(value);
+            if (Number.isFinite(num) && num > READING_MEASURE_MAX && num < READING_MEASURE_FULL_SLIDER) {
+                return (num - READING_MEASURE_MAX) / (READING_MEASURE_FULL_SLIDER - READING_MEASURE_MAX);
+            }
+            return 0;
+        }
+
         function normalizeReadingMeasure(value) {
+            if (isFullReadingMeasure(value) || _wideReadingRatio(value) > 0) return READING_MEASURE_MAX;
             // parseInt, not Number: Number(null) is 0, which then clamps to the
             // minimum and makes an unset preference look like a deliberate
             // choice of the narrowest measure.
@@ -484,6 +504,18 @@
             }
         }
 
+        function storedReadingMeasureChoice() {
+            try {
+                const raw = localStorage.getItem(READING_MEASURE_STORAGE_KEY);
+                if (isFullReadingMeasure(raw)) return 'full';
+                const wideRatio = _wideReadingRatio(raw);
+                if (wideRatio > 0) return 'wide:' + wideRatio.toFixed(2);
+                return normalizeReadingMeasure(raw);
+            } catch (err) {
+                return READING_MEASURE_DEFAULT;
+            }
+        }
+
         function _charsPerLine(px) {
             // Rough but honest: average glyph advance is ~0.5em for the reading
             // faces here, so characters ~= width / (fontSize * 0.5).
@@ -491,24 +523,58 @@
             return Math.round(px / (size * 0.5));
         }
 
-        function applyReadingMeasure(px) {
-            const measure = normalizeReadingMeasure(px);
+        function _wideEffectiveMeasure(ratio) {
+            const view = document.documentElement.dataset.view || '';
+            let host = null;
+            if (view === 'file') host = document.getElementById('file-preview-panel');
+            else if (view === 'scene') host = document.getElementById('modalBody');
+            else if (view === 'book') host = document.getElementById('book-panel');
+            const avail = host ? Math.max(0, host.clientWidth - 64) : Math.max(0, (window.innerWidth || 1280) - 64);
+            if (avail <= READING_MEASURE_MAX) return READING_MEASURE_MAX;
+            return Math.round(READING_MEASURE_MAX + (avail - READING_MEASURE_MAX) * ratio);
+        }
+
+        function applyReadingMeasure(value) {
+            const isFull = isFullReadingMeasure(value);
+            const wideRatio = isFull ? 1 : _wideReadingRatio(value);
+            const isWide = !isFull && wideRatio > 0;
+            const measure = normalizeReadingMeasure(isFull || isWide ? READING_MEASURE_MAX : value);
             document.documentElement.style.setProperty('--reading-measure', measure + 'px');
+            if (isFull) {
+                document.documentElement.dataset.readingWidth = 'full';
+                document.documentElement.style.setProperty('--reading-wide-ratio', '1');
+            } else if (isWide) {
+                document.documentElement.dataset.readingWidth = 'wide';
+                document.documentElement.style.setProperty('--reading-wide-ratio', wideRatio.toFixed(2));
+            } else {
+                delete document.documentElement.dataset.readingWidth;
+                document.documentElement.style.removeProperty('--reading-wide-ratio');
+            }
+            const sliderTarget = isFull
+                ? READING_MEASURE_FULL_SLIDER
+                : isWide
+                    ? Math.round(READING_MEASURE_MAX + wideRatio * (READING_MEASURE_FULL_SLIDER - READING_MEASURE_MAX))
+                    : measure;
+            const outLabel = isFull
+                ? 'Full'
+                : isWide
+                    ? (_charsPerLine(_wideEffectiveMeasure(wideRatio)) + ' chars')
+                    : (_charsPerLine(measure) + ' chars');
             // The scene's menu, the book's and the file view's.
             ['modalMeasure', 'bookMeasure', 'fileMeasure'].forEach(function(id) {
                 const slider = document.getElementById(id);
-                if (slider && Number(slider.value) !== measure) slider.value = String(measure);
+                if (slider && Number(slider.value) !== sliderTarget) slider.value = String(sliderTarget);
                 const out = document.getElementById(id + 'Out');
-                if (out) out.textContent = _charsPerLine(measure) + ' chars';
+                if (out) out.textContent = outLabel;
             });
-            return measure;
+            return isFull ? 'full' : isWide ? ('wide:' + wideRatio.toFixed(2)) : measure;
         }
 
         function updateReadingMeasure(value) {
-            const measure = applyReadingMeasure(value);
-            try { localStorage.setItem(READING_MEASURE_STORAGE_KEY, String(measure)); } catch (err) {}
+            const applied = applyReadingMeasure(value);
+            try { localStorage.setItem(READING_MEASURE_STORAGE_KEY, String(applied)); } catch (err) {}
         }
 
-        function syncReadingMeasure() { applyReadingMeasure(storedReadingMeasure()); }
+        function syncReadingMeasure() { applyReadingMeasure(storedReadingMeasureChoice()); }
 
         document.addEventListener('DOMContentLoaded', syncReadingMeasure);

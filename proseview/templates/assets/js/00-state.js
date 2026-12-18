@@ -155,6 +155,7 @@ let currentTab = 'overview';
         const READING_MEASURE_DEFAULT = 760;
         const READING_MEASURE_MIN = 480;
         const READING_MEASURE_MAX = 1100;
+        const READING_MEASURE_FULL_SLIDER = 1300;
         const VIEW_SCROLL_STORAGE_PREFIX = 'proseview-scroll:';
         const HIGHLIGHTS_STORAGE_KEY = 'proseview-highlights';
         const FONT_ORDER = ['reader', 'literary', 'inter', 'georgia', 'baskerville', 'sans', 'mono'];
@@ -259,6 +260,13 @@ let currentTab = 'overview';
                 || compactDock;
             const hidden = root.dataset.sidebar === 'closed' || responsivelyRetracted;
             sidebar.inert = hidden;
+            const openNow = !hidden;
+            ['sidebarOpenBtn', 'modalSidebarBtn', 'fileSidebarBtn', 'bookSidebarBtn'].forEach(function(id) {
+                const btn = document.getElementById(id);
+                if (!btn) return;
+                btn.setAttribute('aria-pressed', openNow ? 'true' : 'false');
+                btn.classList.toggle('is-active', openNow);
+            });
         }
 
         (function observeSidebarInteractiveState() {
@@ -289,7 +297,7 @@ let currentTab = 'overview';
             const compact = !zoomed && viewportWidth <= 1120;
             const sidebar = document.getElementById('repoSidebar');
             const sidebarReserved = !compact && !zoomed && document.documentElement.dataset.sidebar !== 'closed' && sidebar
-                ? sidebar.getBoundingClientRect().width / workspaceZoomFactor() + 10
+                ? sidebar.getBoundingClientRect().width / workspaceZoomFactor()
                 : 0;
             const minimumWritingWidth = viewportWidth < 700
                 ? Math.max(180, viewportWidth * 0.375)

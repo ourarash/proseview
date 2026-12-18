@@ -6334,6 +6334,154 @@ def test_the_file_preview_uses_the_same_measure(page: Page, server: ProseviewSer
     ) == 620
 
 
+def test_line_width_full_fills_viewport_in_md_viewer_and_scene(
+    page: Page, server: ProseviewServer
+):
+    """Wide stops (1120..1280) bridge smoothly from 1100px up to Full (1300 / 'full')."""
+    page.set_viewport_size({"width": 2000, "height": 900})
+    page.goto(f"{server.base_url}#/file/plans/structure-notes.md", wait_until="load")
+    page.wait_for_selector("#filePreviewBody")
+
+    page.evaluate("() => updateReadingMeasure(1200)")
+    assert page.evaluate("() => document.documentElement.dataset.readingWidth") == "wide"
+    mid_w = page.evaluate(
+        "() => Math.round(document.getElementById('filePreviewBody').getBoundingClientRect().width)"
+    )
+
+    page.evaluate("() => updateReadingMeasure(1300)")
+    assert page.evaluate("() => document.documentElement.dataset.readingWidth") == "full"
+    assert page.locator("#fileMeasureOut").inner_text() == "Full"
+    file_w = page.evaluate(
+        "() => Math.round(document.getElementById('filePreviewBody').getBoundingClientRect().width)"
+    )
+    assert 1120 < mid_w < file_w, f"expected smooth wide step: 1100 < {mid_w} < {file_w}"
+    assert file_w > 1600, f"expected full-width md viewer > 1600px, got {file_w}"
+
+    page.reload(wait_until="load")
+    page.wait_for_selector("#filePreviewBody")
+    assert page.evaluate("() => document.documentElement.dataset.readingWidth") == "full"
+
+    page.goto(f"{server.base_url}#/scene/{SCENE_REL}", wait_until="load")
+    page.wait_for_selector("#sceneProseHost .ProseMirror")
+    scene_w = page.evaluate(
+        "() => Math.round(document.getElementById('sceneProseHost').getBoundingClientRect().width)"
+    )
+    assert scene_w > 1150, f"expected full-width scene > 1150px, got {scene_w}"
+
+    # At Full width with Source line numbers on, left padding leaves ~right-margin outside the gutter.
+    page.evaluate("() => { if (!document.querySelector('#sceneModal .modal-content').classList.contains('line-numbers')) toggleLineNumbers(); }")
+    pads = page.evaluate(
+        "() => { const s = getComputedStyle(document.getElementById('modalBody')); return [parseFloat(s.paddingLeft), parseFloat(s.paddingRight)]; }"
+    )
+    assert pads[1] + 15 <= pads[0] <= pads[1] + 35, f"expected balanced line-number padding, got {pads}"
+
+    # Graphite Dark theme variables still apply cleanly after app.css.
+    page.evaluate("() => selectTheme('graphite-dark')")
+    bg_app = page.evaluate("() => getComputedStyle(document.body).backgroundColor")
+    assert bg_app == "rgb(26, 29, 30)", f"expected graphite-dark bg, got {bg_app}"
+
+    # Dashboard also fills wide/zoomed-out viewports without a 1480px cap.
+    page.set_viewport_size({"width": 2200, "height": 900})
+    page.goto(server.base_url, wait_until="load")
+    page.wait_for_selector(".top-banner")
+    banner_w = page.evaluate(
+        "() => Math.round(document.querySelector('.top-banner').getBoundingClientRect().width)"
+    )
+    assert banner_w > 1700, f"expected full-width dashboard banner > 1700px, got {banner_w}"
+
+
+def test_pwa_top_bar_nav_controls_navigate_and_stay_hidden_in_browser(
+    page: Page, server: ProseviewServer
+):
+    """PWA Back/Forward/Reload sit in the app top bars, hidden in normal browser tabs."""
+    page.goto(server.base_url, wait_until="load")
+    banner_nav = page.locator(".top-banner .pwa-nav-controls")
+    assert banner_nav.count() == 1
+    assert not banner_nav.is_visible()
+
+    # Simulate PWA standalone mode.
+    page.evaluate("() => { document.documentElement.dataset.pwa = 'true'; }")
+    assert banner_nav.is_visible()
+    back_btn = banner_nav.locator('[data-pwa-nav="back"]')
+    fwd_btn = banner_nav.locator('[data-pwa-nav="forward"]')
+    refresh_btn = banner_nav.locator('[data-pwa-nav="refresh"]')
+    assert back_btn.is_disabled()
+    assert fwd_btn.is_disabled()
+    assert refresh_btn.is_enabled()
+
+    # Navigate to a scene -> scene top bar also shows the controls and Back enables.
+    page.locator("#sceneTable .scene-table-link").first.click()
+    page.wait_for_selector("#sceneModal", state="visible")
+    scene_nav = page.locator("#sceneModal .pwa-nav-controls")
+    assert scene_nav.is_visible()
+    scene_back = scene_nav.locator('[data-pwa-nav="back"]')
+    scene_fwd = scene_nav.locator('[data-pwa-nav="forward"]')
+    assert scene_back.is_enabled()
+    assert scene_fwd.is_disabled()
+
+    # Back returns to dashboard and enables Forward.
+    scene_back.click()
+    page.wait_for_function("() => !document.documentElement.dataset.view")
+    assert fwd_btn.is_enabled()
+
+    # Forward returns to the scene.
+    fwd_btn.click()
+    page.wait_for_function("() => document.documentElement.dataset.view === 'scene'")
+
+    # Reload refreshes the current route.
+    scene_refresh = scene_nav.locator('[data-pwa-nav="refresh"]')
+    with page.expect_navigation(wait_until="load"):
+        scene_refresh.click()
+    page.wait_for_function("() => document.documentElement.dataset.view === 'scene'")
+
+
+def test_unified_left_sidebar_toggle_works_across_views_and_double_click_handle(
+    page: Page, server: ProseviewServer
+):
+    """One persistent left-bar toggle works across Dashboard, Scene, File, and Book."""
+    page.set_viewport_size({"width": 1280, "height": 860})
+    open_dashboard(page, server)
+    page.evaluate("() => setSidebarOpen(true)")
+    dash_btn = page.locator(".top-banner #sidebarOpenBtn")
+    assert dash_btn.is_visible()
+    assert dash_btn.get_attribute("aria-pressed") == "true"
+
+    # Toggle closed and back open from the exact same button.
+    dash_btn.click()
+    assert page.evaluate("() => document.documentElement.dataset.sidebar") == "closed"
+    assert dash_btn.is_visible()
+    assert dash_btn.get_attribute("aria-pressed") == "false"
+    dash_btn.click()
+    assert page.evaluate("() => document.documentElement.dataset.sidebar") == "open"
+    assert dash_btn.get_attribute("aria-pressed") == "true"
+
+    # Double-click resize handle collapses the sidebar.
+    page.locator("#sidebarResizeHandle").dblclick()
+    assert page.evaluate("() => document.documentElement.dataset.sidebar") == "closed"
+
+    # Scene, File, and Book views all expose a synced toggle.
+    open_scene(page, server)
+    modal_btn = page.locator("#modalSidebarBtn")
+    assert modal_btn.is_visible()
+    assert modal_btn.get_attribute("aria-pressed") == "false"
+    modal_btn.click()
+    assert modal_btn.get_attribute("aria-pressed") == "true"
+
+    page.goto(f"{server.base_url}#/file/plans/structure-notes.md", wait_until="load")
+    page.wait_for_selector("#filePreviewBody")
+    file_btn = page.locator("#fileSidebarBtn")
+    assert file_btn.is_visible()
+    assert file_btn.get_attribute("aria-pressed") == "true"
+
+    page.goto(f"{server.base_url}#/book", wait_until="load")
+    page.wait_for_selector("#bookBody")
+    book_btn = page.locator("#bookSidebarBtn")
+    assert book_btn.is_visible()
+    assert book_btn.get_attribute("aria-pressed") == "false"
+    book_btn.click()
+    assert book_btn.get_attribute("aria-pressed") == "true"
+
+
 def test_scene_stats_carry_their_units(page: Page, server: ProseviewServer):
     """A rate with no denominator cannot be read.
 

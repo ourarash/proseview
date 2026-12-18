@@ -24,6 +24,13 @@
                 document.body.style.cursor = 'col-resize';
             });
 
+            handle.addEventListener('dblclick', function(e) {
+                e.preventDefault();
+                if (typeof setSidebarOpen === 'function') {
+                    setSidebarOpen(document.documentElement.dataset.sidebar === 'closed');
+                }
+            });
+
             handle.addEventListener('keydown', function(e) {
                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
                 var current = document.getElementById('repoSidebar').getBoundingClientRect().width;

@@ -711,7 +711,7 @@
             if (zoomed || overlay || vw <= 780) return {stacked: true, maxCombined: vw};
             var sidebar = document.getElementById('repoSidebar');
             var sidebarReserved = (vw > 1120 && document.documentElement.dataset.sidebar !== 'closed' && sidebar)
-                ? (sidebar.getBoundingClientRect().width / workspaceZoomFactor() + 10)
+                ? (sidebar.getBoundingClientRect().width / workspaceZoomFactor())
                 : 0;
             // Always reserve comfortable manuscript reading width (~32% / up to 440px).
             var minProse = Math.min(440, Math.max(320, Math.floor(vw * 0.32)));

@@ -338,6 +338,7 @@
             } catch (err) {
                 // Ignore storage errors and keep the current session size.
             }
+            if (typeof syncReadingMeasure === 'function') syncReadingMeasure();
         }
 
         // ── Compact scene toolbar ───────────────────────────────────────

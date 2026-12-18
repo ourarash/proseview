@@ -1869,9 +1869,17 @@
         }
 
         const ROUTE_HISTORY_INDEX = 'proseviewRouteIndex';
+        const ROUTE_HISTORY_MAX_KEY = 'proseview-route-max-index';
         let routeHistoryIndex = Number.isInteger(history.state && history.state[ROUTE_HISTORY_INDEX])
             ? history.state[ROUTE_HISTORY_INDEX]
             : 0;
+        let routeHistoryMaxIndex = routeHistoryIndex;
+        try {
+            const storedMax = parseInt(sessionStorage.getItem(ROUTE_HISTORY_MAX_KEY), 10);
+            if (Number.isInteger(storedMax) && storedMax > routeHistoryMaxIndex) {
+                routeHistoryMaxIndex = storedMax;
+            }
+        } catch (err) { /* ignore storage errors */ }
         if (!Number.isInteger(history.state && history.state[ROUTE_HISTORY_INDEX])) {
             history.replaceState(
                 Object.assign({}, history.state || {}, {[ROUTE_HISTORY_INDEX]: routeHistoryIndex}),
@@ -1881,16 +1889,80 @@
         }
         let restoringGuardedTraversal = null;
 
+        function _persistRouteHistoryMax() {
+            try { sessionStorage.setItem(ROUTE_HISTORY_MAX_KEY, String(routeHistoryMaxIndex)); } catch (err) {}
+        }
+
+        function syncPwaDisplayMode() {
+            const queries = [
+                '(display-mode: standalone)',
+                '(display-mode: tabbed)',
+                '(display-mode: minimal-ui)',
+                '(display-mode: window-controls-overlay)',
+            ];
+            const isPwa = window.navigator.standalone === true
+                || (typeof window.matchMedia === 'function'
+                    && queries.some(function(q) { return window.matchMedia(q).matches; }));
+            if (isPwa) {
+                document.documentElement.dataset.pwa = 'true';
+            } else {
+                delete document.documentElement.dataset.pwa;
+            }
+        }
+
+        function syncPwaNavButtons() {
+            const canBack = routeHistoryIndex > 0;
+            const canForward = routeHistoryIndex < routeHistoryMaxIndex;
+            document.querySelectorAll('.pwa-nav-btn[data-pwa-nav="back"]').forEach(function(btn) {
+                btn.disabled = !canBack;
+            });
+            document.querySelectorAll('.pwa-nav-btn[data-pwa-nav="forward"]').forEach(function(btn) {
+                btn.disabled = !canForward;
+            });
+        }
+
+        function pwaNavBack() {
+            if (routeHistoryIndex > 0) history.back();
+        }
+
+        function pwaNavForward() {
+            if (routeHistoryIndex < routeHistoryMaxIndex) history.forward();
+        }
+
+        function pwaNavRefresh() {
+            if (typeof guardDirtySceneNavigation === 'function' && guardDirtySceneNavigation()) {
+                if (typeof showUnsavedDialog === 'function') {
+                    showUnsavedDialog({ onContinue: function() { window.location.reload(); } });
+                    return;
+                }
+            }
+            window.location.reload();
+        }
+
+        syncPwaDisplayMode();
+        if (typeof window.matchMedia === 'function') {
+            ['(display-mode: standalone)', '(display-mode: tabbed)', '(display-mode: minimal-ui)', '(display-mode: window-controls-overlay)'].forEach(function(q) {
+                try {
+                    const mq = window.matchMedia(q);
+                    if (mq && typeof mq.addEventListener === 'function') mq.addEventListener('change', syncPwaDisplayMode);
+                } catch (err) {}
+            });
+        }
+        syncPwaNavButtons();
+
         function routeToHash(fragment, push) {
             if (suppressHashWrite) return;
             const full = '#' + fragment;
             if (window.location.hash === full) return;
             if (push) {
                 routeHistoryIndex += 1;
+                routeHistoryMaxIndex = routeHistoryIndex;
+                _persistRouteHistoryMax();
                 history.pushState({[ROUTE_HISTORY_INDEX]: routeHistoryIndex}, '', full);
             } else {
                 history.replaceState({[ROUTE_HISTORY_INDEX]: routeHistoryIndex}, '', full);
             }
+            syncPwaNavButtons();
         }
 
         function parseHashRoute() {
@@ -1911,6 +1983,7 @@
                 const pending = restoringGuardedTraversal;
                 restoringGuardedTraversal = null;
                 routeHistoryIndex = pending.activeIndex;
+                syncPwaNavButtons();
                 showUnsavedDialog({onContinue: function() {
                     history.go(pending.delta);
                 }});
@@ -1950,7 +2023,23 @@
                 return;
             }
             const targetIndex = history.state && history.state[ROUTE_HISTORY_INDEX];
-            if (Number.isInteger(targetIndex)) routeHistoryIndex = targetIndex;
+            if (Number.isInteger(targetIndex)) {
+                routeHistoryIndex = targetIndex;
+                if (routeHistoryIndex > routeHistoryMaxIndex) {
+                    routeHistoryMaxIndex = routeHistoryIndex;
+                    _persistRouteHistoryMax();
+                }
+            } else {
+                routeHistoryIndex += 1;
+                routeHistoryMaxIndex = routeHistoryIndex;
+                _persistRouteHistoryMax();
+                history.replaceState(
+                    Object.assign({}, history.state || {}, {[ROUTE_HISTORY_INDEX]: routeHistoryIndex}),
+                    '',
+                    window.location.href
+                );
+            }
+            syncPwaNavButtons();
             suppressHashWrite = true;
             routeHydrating = true;
             try {

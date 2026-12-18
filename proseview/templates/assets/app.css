@@ -8619,53 +8619,51 @@
             cursor: default;
         }
 
-        /* Intermediate thinking / scratchpad / working note cards */
-        .discuss-log>.chat-message-card.is-thought {
-            background: color-mix(in srgb, var(--warning, #f59e0b) 6%, var(--surface-card));
-            border: 1px dashed color-mix(in srgb, var(--warning, #f59e0b) 32%, var(--border));
-            border-radius: 7px;
-            padding: 8px 12px 7px;
+        /* Intermediate updates stay available without competing with replies. */
+        .discuss-working-notes {
+            margin: 0 0 6px;
+            padding: 3px 2px;
+            color: var(--text-muted);
             font-size: 12.5px;
+        }
+
+        .discuss-working-notes > summary {
+            width: fit-content;
+            cursor: pointer;
+            padding: 3px 0;
+        }
+
+        .discuss-working-notes > summary:hover {
+            color: var(--text-main);
+        }
+
+        .discuss-working-notes > summary:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 3px;
+            border-radius: 3px;
+        }
+
+        .discuss-working-notes-body {
+            margin: 5px 0 6px 4px;
+            padding-left: 12px;
+            border-left: 1px solid var(--border);
+        }
+
+        .discuss-working-note {
+            margin: 0 0 10px;
             color: var(--text-soft);
-        }
-
-        .discuss-log>.chat-message-card.is-thought .chat-message-header {
-            margin-bottom: 4px;
-        }
-
-        .discuss-log>.chat-message-card.is-thought .chat-message-name {
-            font-size: 11.5px;
-            font-weight: 550;
-            color: var(--warning, #d97706);
-            letter-spacing: 0.02em;
-        }
-
-        .discuss-log>.chat-message-card.is-thought .chat-message-name::before {
-            background: transparent;
-            border: 1.5px solid var(--warning, #d97706);
-            width: 6px;
-            height: 6px;
-            margin-right: 6px;
-        }
-
-        .discuss-log>.chat-message-card.is-thought p {
-            color: var(--text-soft);
-            font-style: italic;
-            margin-bottom: 4px;
             line-height: 1.5;
+            overflow-wrap: anywhere;
         }
 
-        .discuss-log>.chat-message-card.is-thought>.md-copy-btn {
-            top: 6px;
-            right: 6px;
-            opacity: 0;
-            pointer-events: none;
+        .discuss-working-note :is(h1, h2, h3, h4, h5, h6) {
+            font-size: inherit;
+            margin: 8px 0 4px;
         }
 
-        .discuss-log>.chat-message-card.is-thought:hover>.md-copy-btn,
-        .discuss-log>.chat-message-card.is-thought:focus-within>.md-copy-btn {
-            opacity: 0.55;
-            pointer-events: auto;
+        .discuss-working-note:last-child,
+        .discuss-working-note > :last-child {
+            margin-bottom: 0;
         }
 
         /* A reply the agent's safeguards cut short: still the answer, with a
@@ -8687,10 +8685,6 @@
             .group-turn-card.chat-message-card {
                 width: 100%;
                 padding: 12px;
-            }
-
-            .discuss-log>.chat-message-card.is-thought {
-                padding: 8px 10px;
             }
 
             .discuss-log>.chat-message-card.user,

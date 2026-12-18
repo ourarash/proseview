@@ -7419,6 +7419,11 @@
             var expandedCraftPrompts = new Set(Array.from(log.querySelectorAll('.discuss-craft-prompt[open]')).map(function(el) {
                 return el.dataset.messageKey;
             }));
+            var expandedWorkingNotes = new Set(Array.from(log.querySelectorAll('.discuss-working-notes[open]')).map(function(el) {
+                return el.dataset.messageKey;
+            }));
+            var focusedWorkingNotes = document.activeElement && document.activeElement.closest('.discuss-working-notes > summary');
+            var focusedWorkingNotesKey = focusedWorkingNotes ? focusedWorkingNotes.parentElement.dataset.messageKey : null;
             log.replaceChildren();
             var notices = snapshot.notices || [];
             var renderedNotices = Object.create(null);
@@ -7518,6 +7523,7 @@
                 }
             });
             var resultCraftLens = null;
+            var workingNotes = null;
             messages.forEach(function(message, mIdx) {
                 var isUser = message.role === 'user';
                 var queuedEntry = (isUser && message.client_request_id) ? queuedByRequestId[message.client_request_id] : null;
@@ -7534,7 +7540,7 @@
                 if (!isUser && !wasStopped) {
                     if (message.phase === 'thought' || message.phase === 'commentary') {
                         isThought = true;
-                    } else if (message.turn_id) {
+                    } else if (!message.phase && message.turn_id) {
                         var isLastInTurn = lastAssistantIndexByTurn[message.turn_id] === mIdx;
                         var isTurnActive = snapshot.active_turn_id && snapshot.active_turn_id === message.turn_id;
                         if (isTurnActive) {
@@ -7545,10 +7551,30 @@
                         }
                     }
                 }
-                var wrap = elementWith('discuss-message chat-message-card ' + (isUser ? ('user' + (queuedEntry ? ' is-queued' : '')) : ('assistant' + (isThought ? ' is-thought' : ''))));
+                // Progress belongs to the turn, without a full message card,
+                // speaker label and timestamp for every intermediate update.
+                if (isThought) {
+                    if (!workingNotes) {
+                        workingNotes = document.createElement('details');
+                        workingNotes.className = 'discuss-working-notes';
+                        workingNotes.dataset.messageKey = String(message.id || message.turn_id || message.client_request_id || 'restored') + ':' + mIdx;
+                        workingNotes.open = expandedWorkingNotes.has(workingNotes.dataset.messageKey);
+                        workingNotes.appendChild(document.createElement('summary'));
+                        workingNotes.appendChild(elementWith('discuss-working-notes-body'));
+                        log.appendChild(workingNotes);
+                    }
+                    var note = elementWith('discuss-message discuss-working-note');
+                    renderDiscussMarkdown(note, message.text);
+                    workingNotes.lastElementChild.appendChild(note);
+                    workingNotes.firstElementChild.textContent = 'Working notes · ' + workingNotes.lastElementChild.childElementCount;
+                    appendNoticesForRequest(message.client_request_id);
+                    return;
+                }
+                workingNotes = null;
+                var wrap = elementWith('discuss-message chat-message-card ' + (isUser ? ('user' + (queuedEntry ? ' is-queued' : '')) : 'assistant'));
                 var head = elementWith('discuss-message-label chat-message-header');
                 var agentName = discussAgentLabel();
-                var label = elementWith('chat-message-name', isUser ? 'Me' : (isThought ? (agentName + ' \u00b7 Thought') : agentName));
+                var label = elementWith('chat-message-name', isUser ? 'Me' : agentName);
                 head.appendChild(label);
                 var mTime = message.created_at || (snapshot.conversation && snapshot.conversation.created_at ? (snapshot.conversation.created_at + mIdx * 60) : 0);
                 var meta = _buildMessageMeta(mTime, message.duration_ms);
@@ -7744,6 +7770,10 @@
             editSelectionMountChat();
             if (!snapshot.active_turn_id && !snapshot.active_request_id) editSelectionVerify(editSelectionChatScope(), 'chat:' + messages.length + ':' + finished + ':' + JSON.stringify((_discussReview || []).map(function(file) { return [file.path, file.fingerprint]; })));
             restoreDiscussScroll(log, scrollState);
+            if (focusedWorkingNotesKey !== null) {
+                var notesSummary = log.querySelector('.discuss-working-notes[data-message-key="' + CSS.escape(focusedWorkingNotesKey) + '"] > summary');
+                if (notesSummary) notesSummary.focus({preventScroll: true});
+            }
             if (reviewFocusId) {
                 var reviewControl = document.getElementById(reviewFocusId);
                 if (reviewControl) reviewControl.focus({preventScroll: true});

@@ -11,12 +11,28 @@ from .test_btw_e2e import _open_discuss_agent
 pytestmark = pytest.mark.e2e_browser
 
 
-@pytest.mark.parametrize("agent", ["codex", "claude"])
-def test_working_notes_fold_together_and_keep_their_state(page, server, agent):
+def _open_isolated_chat(page, server, agent):
+    frozen = False
+
+    def snapshot(route):
+        if frozen:
+            route.fulfill(json={})
+        else:
+            route.fulfill(response=route.fetch())
+
+    # Drain initial snapshot responses through the route handler before
+    # seeding renderer state. Later refreshes must not overwrite that state.
+    page.route("**/api/discuss/conversations/*/snapshot", snapshot)
     open_scene(page, server)
     _open_discuss_agent(page, agent)
+    frozen = True
+    page.evaluate("_discussEventSource.close(); clearTimeout(_discussRefreshTimer)")
+
+
+@pytest.mark.parametrize("agent", ["codex", "claude"])
+def test_working_notes_fold_together_and_keep_their_state(page, server, agent):
+    _open_isolated_chat(page, server, agent)
     page.evaluate("""() => {
-        _discussEventSource.close();
         Object.assign(_discussSnapshot, {
             messages: [
                 {role: 'user', text: 'Polish this passage.', client_request_id: 'q1'},
@@ -72,10 +88,8 @@ def test_working_notes_fold_together_and_keep_their_state(page, server, agent):
 
 
 def test_restored_notes_stay_with_their_exchange_and_stopped_answers_stay_visible(page, server):
-    open_scene(page, server)
-    _open_discuss_agent(page, "codex")
+    _open_isolated_chat(page, server, "codex")
     page.evaluate("""() => {
-        _discussEventSource.close();
         _discussSnapshot.messages = [
             {role: 'user', text: 'First question'},
             {role: 'assistant', phase: 'thought', text: 'First working note'},

@@ -1454,6 +1454,21 @@
             padding-bottom: 50vh;
         }
 
+        .typewriter-line-highlight {
+            position: absolute;
+            inset-inline: -6px;
+            border-radius: 5px;
+            background: linear-gradient(90deg, transparent,
+                color-mix(in srgb, var(--primary) 6%, transparent) 8%,
+                color-mix(in srgb, var(--primary) 6%, transparent) 92%, transparent);
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .modal-content:not(.editing-prose.typewriter-scrolling) .typewriter-line-highlight {
+            display: none;
+        }
+
         /* The sentence being read aloud. */
         ::highlight(pv-read-aloud) {
             background-color: color-mix(in srgb, var(--primary) 24%, transparent);
@@ -11421,6 +11436,7 @@
         }
 
         #sceneProseHost {
+            position: relative;
             width: min(100%, var(--reading-measure, 760px));
             margin-inline: auto;
         }
@@ -18455,6 +18471,38 @@
 
         .scene-edit-word-delta.is-negative {
             color: var(--amber, #d97706);
+        }
+
+        .scene-edit-typewriter-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border: 1px solid transparent;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--text-muted);
+            font: inherit;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .scene-edit-typewriter-btn:hover {
+            background: var(--surface-muted);
+            color: var(--text-main);
+        }
+
+        .scene-edit-typewriter-btn:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .scene-edit-typewriter-btn[aria-checked="true"] {
+            border-color: color-mix(in srgb, var(--primary) 25%, var(--border));
+            background: color-mix(in srgb, var(--primary) 8%, var(--surface-card));
+            color: var(--primary);
         }
 
         .scene-edit-sprint-btn {

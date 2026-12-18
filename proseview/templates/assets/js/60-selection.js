@@ -180,7 +180,7 @@
         }
 
         function visibleSelectionPillSurface() {
-            for (const id of ['selectionTodoForm', 'selectionNoteForm']) {
+            for (const id of ['selectionTodoForm', 'selectionNoteForm', 'selectionBookmarkForm']) {
                 const form = document.getElementById(id);
                 if (form && !form.hidden) return form;
             }
@@ -321,11 +321,11 @@
             if (!trigger || !menu) return;
             if (!expanded) collapseSelectionPillMenu();
             else {
-                ['selectionTodoForm', 'selectionNoteForm'].forEach(function(id) {
+                ['selectionTodoForm', 'selectionNoteForm', 'selectionBookmarkForm'].forEach(function(id) {
                     const form = document.getElementById(id);
                     if (form) form.hidden = true;
                 });
-                ['selectionTodoBtn', 'selectionNoteBtn'].forEach(function(id) {
+                ['selectionTodoBtn', 'selectionNoteBtn', 'selectionBookmarkBtn'].forEach(function(id) {
                     const opener = document.getElementById(id);
                     if (opener) opener.setAttribute('aria-expanded', 'false');
                 });
@@ -364,6 +364,7 @@
             [
                 ['selectionTodoForm', 'selectionTodoBtn'],
                 ['selectionNoteForm', 'selectionNoteBtn'],
+                ['selectionBookmarkForm', 'selectionBookmarkBtn'],
             ].forEach(function(pair) {
                 if (pair[0] === formId) return;
                 const otherForm = document.getElementById(pair[0]);
@@ -430,6 +431,7 @@
                         '<button class="selection-pill-action" id="selectionSkillsBtn" type="button" role="menuitem" tabindex="-1">Skills…</button>' +
                         '<button class="selection-pill-action" id="selectionTodoBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionTodoForm" aria-expanded="false">Add TODO</button>' +
                         '<button class="selection-pill-action" id="selectionNoteBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionNoteForm" aria-expanded="false">Add Note</button>' +
+                        '<button class="selection-pill-action" id="selectionBookmarkBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionBookmarkForm" aria-expanded="false">Add Bookmark</button>' +
                         '<button class="selection-pill-action" id="selectionEditorBtn" type="button" role="menuitem" tabindex="-1">Open in editor at line</button>' +
                     '</div>' +
                     '<div id="selectionRewriteMenu" role="none" hidden>' +
@@ -472,6 +474,13 @@
                     '<div class="selection-todo-actions">' +
                         '<button class="selection-todo-copy-btn" id="selectionNoteCopy" type="button">Add to file</button>' +
                         '<button class="selection-todo-cancel-btn" id="selectionNoteCancel" type="button">Cancel</button>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="selection-pill-form selection-todo-form" id="selectionBookmarkForm" role="dialog" aria-label="Bookmark this paragraph" hidden>' +
+                    '<input class="selection-todo-textarea" id="selectionBookmarkText" type="text" aria-label="Bookmark label (optional)" placeholder="Optional label (or press Add)" style="min-height:0;height:34px;resize:none;">' +
+                    '<div class="selection-todo-actions">' +
+                        '<button class="selection-todo-copy-btn" id="selectionBookmarkCopy" type="button">Add to file</button>' +
+                        '<button class="selection-todo-cancel-btn" id="selectionBookmarkCancel" type="button">Cancel</button>' +
                     '</div>' +
                 '</div>';
             document.body.appendChild(pill);
@@ -640,6 +649,68 @@
                 });
             });
 
+            document.getElementById('selectionBookmarkBtn').addEventListener('click', function(e) {
+                e.stopPropagation();
+                openSelectionForm(
+                    'selectionBookmarkForm',
+                    'selectionBookmarkText',
+                    'selectionBookmarkBtn'
+                );
+            });
+
+            function submitSelectionBookmark() {
+                const inputEl = document.getElementById('selectionBookmarkText');
+                const btn = document.getElementById('selectionBookmarkCopy');
+                if (!btn || curIdx < 0) return;
+                const p = paths[curIdx];
+                const m = meta[p];
+                if (!m) return;
+                const label = inputEl ? inputEl.value.trim() : '';
+                let paraLine = null;
+                let blockEl = null;
+                if (currentSelectionRange && currentSelectionRange.startContainer) {
+                    const startNode = currentSelectionRange.startContainer.nodeType === 1
+                        ? currentSelectionRange.startContainer
+                        : currentSelectionRange.startContainer.parentElement;
+                    blockEl = startNode && startNode.closest ? startNode.closest('.ProseMirror > :not(.pm-annotation):not(.ProseMirror-gapcursor)') : null;
+                    const parsedLine = blockEl ? parseInt(blockEl.getAttribute('data-line') || '', 10) : NaN;
+                    if (Number.isFinite(parsedLine)) paraLine = parsedLine;
+                }
+                btn.disabled = true;
+                const finish = function() {
+                    btn.disabled = false;
+                    hideSelectionPill();
+                };
+                if (typeof _pmEditMode !== 'undefined' && _pmEditMode && blockEl && typeof addBookmarkAtBlock === 'function') {
+                    addBookmarkAtBlock(blockEl, label).then(finish, finish);
+                } else if (typeof addBookmarkAtPassage === 'function') {
+                    addBookmarkAtPassage(currentSelectionText, paraLine, label, blockEl).then(finish, finish);
+                } else {
+                    btn.disabled = false;
+                }
+            }
+
+            document.getElementById('selectionBookmarkCopy').addEventListener('click', function(e) {
+                e.stopPropagation();
+                submitSelectionBookmark();
+            });
+
+            document.getElementById('selectionBookmarkText').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    submitSelectionBookmark();
+                }
+            });
+
+            document.getElementById('selectionBookmarkCancel').addEventListener('click', function(e) {
+                e.stopPropagation();
+                closeSelectionForm('selectionBookmarkForm', 'selectionBookmarkBtn', {
+                    clearInput: true,
+                    restoreFocus: true,
+                });
+            });
+
             function showSelectionSubmenu(id) {
                 pendingSelectionActionContext = currentSelectionText
                     ? currentSelectionActionContext() : lastValidSelectionActionContext;
@@ -769,7 +840,7 @@
             // moves a few pixels becomes a drag; one that doesn't stays a
             // click, so ··· still opens the menu. Menu items never drag.
             pill.addEventListener('mousedown', function(e) {
-                if (e.button !== 0 || e.target.tagName === 'TEXTAREA') return;
+                if (e.button !== 0 || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
                 const button = e.target.closest('button');
                 if (button && button.id !== 'selectionPillBtn' && !button.classList.contains('scene-edit-format-btn')) return;
                 const rect = pill.getBoundingClientRect();
@@ -809,15 +880,15 @@
                 const el = document.getElementById(id);
                 if (el) el.setAttribute('aria-expanded', 'false');
             });
-            ['selectionTodoForm', 'selectionNoteForm'].forEach(function(id) {
+            ['selectionTodoForm', 'selectionNoteForm', 'selectionBookmarkForm'].forEach(function(id) {
                 const el = document.getElementById(id);
                 if (el) el.hidden = true;
             });
-            ['selectionTodoText', 'selectionNoteText'].forEach(function(id) {
+            ['selectionTodoText', 'selectionNoteText', 'selectionBookmarkText'].forEach(function(id) {
                 const el = document.getElementById(id);
                 if (el) el.value = '';
             });
-            ['selectionTodoBtn', 'selectionNoteBtn'].forEach(function(id) {
+            ['selectionTodoBtn', 'selectionNoteBtn', 'selectionBookmarkBtn'].forEach(function(id) {
                 const el = document.getElementById(id);
                 if (el) el.setAttribute('aria-expanded', 'false');
             });
@@ -902,6 +973,7 @@
             const forms = [
                 ['selectionTodoForm', 'selectionTodoBtn'],
                 ['selectionNoteForm', 'selectionNoteBtn'],
+                ['selectionBookmarkForm', 'selectionBookmarkBtn'],
             ];
             for (const pair of forms) {
                 const form = document.getElementById(pair[0]);
@@ -1403,10 +1475,13 @@
                     if (data.meta && data.meta[scenePath] && !_pmEditMode) meta[scenePath] = data.meta[scenePath];
                     return;
                 }
+                var prevContent = contents[scenePath] || '';
+                var prevMtime = meta[scenePath] && meta[scenePath].mtime;
+                var contentChanged = true;
                 if (data.contents && data.contents[scenePath] !== undefined) {
-                    var oldContent = contents[scenePath] || '';
                     var newContent = data.contents[scenePath];
-                    if (oldContent !== newContent && oldContent !== '' && _pmView) {
+                    contentChanged = (prevContent !== newContent);
+                    if (contentChanged && prevContent !== '' && _pmView) {
                         // The blocks as they read now, to compare with the
                         // re-rendered ones and light up only what moved.
                         window._externalChangeBefore = sceneBlockTexts(_pmView.state.doc);
@@ -1417,6 +1492,10 @@
                 if (data.highlightsByPath && data.highlightsByPath[scenePath]) highlightsByPath[scenePath] = data.highlightsByPath[scenePath];
                 delete _scenesChangedOnDisk[scenePath];
                 refreshSucceeded = true;
+                var nextMtime = meta[scenePath] && meta[scenePath].mtime;
+                if (!contentChanged && prevMtime && nextMtime === prevMtime && _pmView && !_pmEditMode) {
+                    return;
+                }
                 updateModal(true);
                 if (_pmEditMode) {
                     // Still editing, now against the file as it stands.

@@ -19,11 +19,16 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from proseview.scenes import BOOKMARK_RE, collect_scene_stats, scan_notes, scan_todos  # noqa: E402
 from proseview.server import (  # noqa: E402
     _atomic_write_text,
+    add_bookmark,
     add_note,
+    delete_all_bookmarks,
+    delete_bookmark,
     delete_note,
     delete_todo,
+    edit_bookmark,
     edit_note,
     edit_todo,
     insert_todo,
@@ -218,6 +223,10 @@ def test_a_scene_edited_since_the_page_loaded_refuses_the_annotation(scene: Path
     lambda p, mt: add_note(str(p), "counted the boats", OFFSET, "x", "note", mt),
     lambda p, mt: edit_note(str(p), "a", "note", "b", "note", mt),
     lambda p, mt: delete_note(str(p), "a", "note", mt),
+    lambda p, mt: add_bookmark(str(p), "counted the boats", OFFSET, "", mt),
+    lambda p, mt: edit_bookmark(str(p), "", "label", mt),
+    lambda p, mt: delete_bookmark(str(p), "", mt),
+    lambda p, mt: delete_all_bookmarks(str(p), mt),
 ])
 def test_every_mutator_honours_the_guard(scene: Path, call):
     from proseview.server import _FileConflictError
@@ -293,3 +302,78 @@ def test_a_paragraph_line_that_no_longer_matches_is_refused(tmp_path: Path):
     with pytest.raises(_AnnotationAnchorError, match="moved"):
         insert_todo(str(path), "The Queen frowned.", OFFSET, "x", paragraph_line=1)
     assert path.read_text(encoding="utf-8") == TWINS
+
+
+# ── Inline bookmarks ─────────────────────────────────────────────────────────
+
+def test_bookmark_unlabeled_and_labeled_round_trip(scene: Path):
+    line_one = add_bookmark(str(scene), "harbour was empty", OFFSET)
+    lines = scene.read_text(encoding="utf-8").splitlines()
+    assert lines[line_one - 1] == "<!-- BOOKMARK -->"
+    assert line_one - 1 < next(i for i, ln in enumerate(lines) if "harbour was empty" in ln)
+
+    # Second unlabeled bookmark on a different paragraph.
+    line_two = add_bookmark(str(scene), "The tide went out", OFFSET)
+    lines = scene.read_text(encoding="utf-8").splitlines()
+    assert lines[line_two - 1] == "<!-- BOOKMARK -->"
+    assert [i for i, ln in enumerate(lines) if ln == "<!-- BOOKMARK -->"] == [line_one - 1, line_two - 1]
+
+    # Rename only the second bookmark using comment_line, leaving the first unlabeled.
+    edit_bookmark(str(scene), "", "Closing beat", comment_line=line_two)
+    lines = scene.read_text(encoding="utf-8").splitlines()
+    assert lines[line_one - 1] == "<!-- BOOKMARK -->"
+    assert lines[line_two - 1] == "<!-- BOOKMARK: Closing beat -->"
+
+    # Delete only the first unlabeled bookmark by comment_line; labeled one stays.
+    delete_bookmark(str(scene), "", comment_line=line_one)
+    text = scene.read_text(encoding="utf-8")
+    assert text.count("<!-- BOOKMARK -->") == 0
+    assert "<!-- BOOKMARK: Closing beat -->" in text
+
+    # Clear the label back to unlabeled, then remove it.
+    lines = text.splitlines()
+    labeled_line = lines.index("<!-- BOOKMARK: Closing beat -->") + 1
+    edit_bookmark(str(scene), "Closing beat", "", comment_line=labeled_line)
+    assert "<!-- BOOKMARK -->" in scene.read_text(encoding="utf-8")
+
+    delete_bookmark(str(scene), "", comment_line=labeled_line)
+    assert "BOOKMARK" not in scene.read_text(encoding="utf-8")
+
+
+def test_bookmarks_do_not_leak_into_todos_notes_or_word_count(tmp_path: Path):
+    man = tmp_path / "manuscript"
+    man.mkdir()
+    target = man / "01-opening.md"
+    target.write_text(SCENE, encoding="utf-8")
+
+    base_words = collect_scene_stats(tmp_path)[0].words
+    assert base_words > 0
+
+    add_bookmark(str(target), "counted the boats", OFFSET, "Revisit pacing here")
+    raw = target.read_text(encoding="utf-8")
+
+    matches = list(BOOKMARK_RE.finditer(raw))
+    assert len(matches) == 1
+    assert matches[0].group(1).strip() == "Revisit pacing here"
+
+    assert scan_todos({}, raw) == []
+    assert scan_notes({}, raw) == []
+    assert collect_scene_stats(tmp_path)[0].words == base_words
+
+
+def test_delete_all_bookmarks_preserves_todos_and_notes(scene: Path):
+    insert_todo(str(scene), "counted the boats", OFFSET, "keep this todo")
+    add_note(str(scene), "The tide went out", OFFSET, "keep this note", "continuity")
+    add_bookmark(str(scene), "harbour was empty", OFFSET)
+    add_bookmark(str(scene), "counted the boats", OFFSET, "Middle beat")
+    add_bookmark(str(scene), "The tide went out", OFFSET, "Closing beat")
+
+    removed = delete_all_bookmarks(str(scene))
+    assert removed == 3
+    after = scene.read_text(encoding="utf-8")
+    assert "BOOKMARK" not in after
+    assert "<!-- TODO: keep this todo -->" in after
+    assert "<!-- NOTE[continuity]: keep this note -->" in after
+    assert "\n\n\n" not in after
+    assert delete_all_bookmarks(str(scene)) == 0
+

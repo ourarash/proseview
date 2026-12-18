@@ -176,6 +176,37 @@
                     'Enter': function(state, dispatch, view) {
                         return PM.chainCommands(PM.splitListItem(state.schema.nodes.list_item), PM.baseKeymap.Enter)(state, dispatch, view);
                     },
+                    'Backspace': function(state, dispatch, view) {
+                        var sel = state.selection;
+                        if (sel.$cursor && sel.$cursor.parentOffset === 0 && sel.$cursor.depth >= 1) {
+                            var topIdx = sel.$cursor.index(0);
+                            if (topIdx > 0) {
+                                var prevTop = state.doc.child(topIdx - 1);
+                                if (prevTop.type.name === 'annotation'
+                                    && /^<!--\s*BOOKMARK(?:\s*:|\s*-->)/i.test(prevTop.attrs.raw || '')) {
+                                    // Preserve hidden bookmark above the merged paragraph instead of
+                                    // trapping Backspace or deleting it invisibly.
+                                    if (topIdx >= 2 && state.doc.child(topIdx - 2).isTextblock && sel.$cursor.parent.isTextblock) {
+                                        if (!dispatch) return true;
+                                        var prevBlock = state.doc.child(topIdx - 2);
+                                        var curBlockPos = sel.$cursor.before(1);
+                                        var prevBlockPos = curBlockPos - prevTop.nodeSize - prevBlock.nodeSize;
+                                        var curContent = sel.$cursor.parent.content;
+                                        var tr = state.tr
+                                            .delete(curBlockPos - prevTop.nodeSize, curBlockPos + sel.$cursor.parent.nodeSize)
+                                            .insert(prevBlockPos, prevTop.type.create(prevTop.attrs));
+                                        var shiftedEnd = prevBlockPos + prevTop.nodeSize + 1 + prevBlock.content.size;
+                                        tr = tr.insert(shiftedEnd, curContent);
+                                        tr = tr.setSelection(PM.TextSelection.create(tr.doc, shiftedEnd));
+                                        dispatch(tr.scrollIntoView());
+                                        return true;
+                                    }
+                                    return true;
+                                }
+                            }
+                        }
+                        return PM.baseKeymap.Backspace(state, dispatch, view);
+                    },
                     'Mod-Shift-8': function() { window.toggleList('bullet_list'); return true; },
                     'Mod-Shift-7': function() { window.toggleList('ordered_list'); return true; },
                     'Mod-Shift-t': function() { window.insertInlineTodoAtCaret(); return true; },
@@ -234,7 +265,10 @@
                         _updateEditWordDelta();
                     }
                     if (window._editBarFollowSelection) window._editBarFollowSelection();
-                    if (tr.docChanged) stopReadAloud();
+                    if (tr.docChanged) {
+                        stopReadAloud();
+                        if (typeof refreshSceneBookmarks === 'function') refreshSceneBookmarks();
+                    }
                     typewriterAfterTransaction(tr);
                 },
                 nodeViews: {
@@ -263,6 +297,8 @@
             _applyLineNumbersClass();
             _applyEditingProseClass();
             _applyTypewriterClass();
+            if (typeof initSceneBookmarkAffordance === 'function') initSceneBookmarkAffordance(_pmView);
+            if (typeof refreshSceneBookmarks === 'function') refreshSceneBookmarks();
             if (_pmEditMode) _updateEditWordDelta();
             if (typeof aiMaybeRefocusActiveProposal === 'function') {
                 setTimeout(function() { aiMaybeRefocusActiveProposal(p); }, 0);
@@ -796,6 +832,8 @@
             if (window._placeEditBar) window._placeEditBar();
             setPmDirty(false);
             _applyEditingProseClass();
+            if (typeof _hideBookmarkHoverPin === 'function') _hideBookmarkHoverPin();
+            if (typeof refreshSceneBookmarks === 'function') refreshSceneBookmarks();
             // Back to the caret of the last edit of this scene, unless the
             // writer has since put it somewhere else.
             if (_pmLastCaret && _pmLastCaret.path === p && _pmView.state.selection.head <= 1) {
@@ -1551,6 +1589,8 @@
             clearSceneConflictState();
             setPmDirty(false);
             _applyEditingProseClass();
+            if (typeof _hideBookmarkHoverPin === 'function') _hideBookmarkHoverPin();
+            if (typeof refreshSceneBookmarks === 'function') refreshSceneBookmarks();
             hideInsertAffordance();
             closeAnnotationPopover();
             if (typeof hideSelectionPill === 'function') hideSelectionPill();

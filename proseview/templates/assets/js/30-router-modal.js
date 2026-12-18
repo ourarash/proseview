@@ -840,6 +840,7 @@
             clearSceneSelectionMemory();
             hideInsertAffordance();
             closeAnnotationPopover();
+            if (typeof clearSceneBookmarksUi === 'function') clearSceneBookmarksUi();
             if (_pmView) {
                 if (typeof stashSceneEditorState === 'function') stashSceneEditorState();
                 _pmView.destroy();
@@ -936,6 +937,13 @@
         });
 
         document.addEventListener('keydown', function(e) {
+            if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B')) {
+                if (document.documentElement.dataset.view === 'scene' && typeof bookmarkCurrentSpot === 'function') {
+                    e.preventDefault();
+                    bookmarkCurrentSpot();
+                    return;
+                }
+            }
             if (e.ctrlKey || e.altKey || e.metaKey) return;
             var tag = (e.target.tagName || '').toUpperCase();
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -956,6 +964,21 @@
             } else if ((e.key === 'b' || e.key === 'B') && !_pmEditMode) {
                 e.preventDefault();
                 setSidebarOpen(document.documentElement.dataset.sidebar === 'closed');
+            } else if ((e.key === 'm' || e.key === 'M') && !_pmEditMode && !e.shiftKey && !document.querySelector('dialog[open]')) {
+                if (typeof bookmarkCurrentSpot === 'function') {
+                    e.preventDefault();
+                    bookmarkCurrentSpot();
+                }
+            } else if (e.key === '[' && !_pmEditMode && !e.shiftKey && !document.querySelector('dialog[open]')) {
+                if (typeof stepSceneBookmark === 'function') {
+                    e.preventDefault();
+                    stepSceneBookmark(-1);
+                }
+            } else if (e.key === ']' && !_pmEditMode && !e.shiftKey && !document.querySelector('dialog[open]')) {
+                if (typeof stepSceneBookmark === 'function') {
+                    e.preventDefault();
+                    stepSceneBookmark(1);
+                }
             } else if ((e.key === 'x' || e.key === 'X') && !_pmEditMode && !document.querySelector('dialog[open]')) {
                 e.preventDefault();
                 openExportForCurrentScene('scene');
@@ -967,7 +990,7 @@
             e.preventDefault();
             e.stopImmediatePropagation();
             closeSceneToolbarMenus({ restoreFocus: true });
-        });
+        }, true);
 
         initSceneToolbar();
 

@@ -69,6 +69,7 @@ from .repo import (
     trash_repository_entry,
 )
 from .scenes import (
+    BOOKMARK_RE,
     _extract_scene_label,
     collect_scene_stats,
     extract_scene_text,
@@ -105,6 +106,7 @@ _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _ABS_PATH_ENDPOINTS: frozenset[str] = frozenset({
     "/insert-todo", "/edit-todo", "/delete-todo", "/delete-fm-todo",
     "/add-note", "/edit-note", "/delete-note",
+    "/add-bookmark", "/edit-bookmark", "/delete-bookmark", "/clear-bookmarks",
     "/save-scene", "/scene-diff", "/add-frontmatter",
 })
 
@@ -1448,24 +1450,42 @@ def insert_todo(abs_path: str, selection_text: str, txt_line_offset: int, todo_t
     print(f"[{stamp}] inserted TODO into {path.name} (line {insert_at + 1})")
 
 
-def _replace_comment(path: Path, raw: str, old_comment: str, new_comment: str, kind: str) -> None:
-    """Swap the first occurrence of *old_comment* for *new_comment* in *path*."""
+def _comment_target_index(lines: list[str], comment: str, comment_line: int | None) -> int | None:
+    """Return the 0-based line index matching *comment*, preferring *comment_line*."""
+    if comment_line is not None and 1 <= comment_line <= len(lines):
+        center = comment_line - 1
+        for offset in (0, -1, 1, -2, 2):
+            idx = center + offset
+            if 0 <= idx < len(lines) and comment in lines[idx]:
+                return idx
+    for idx, line in enumerate(lines):
+        if comment in line:
+            return idx
+    return None
+
+
+def _replace_comment(path: Path, raw: str, old_comment: str, new_comment: str, kind: str,
+                     comment_line: int | None = None) -> None:
+    """Swap *old_comment* for *new_comment* in *path* (near *comment_line* when given)."""
+    if comment_line is not None:
+        lines = raw.splitlines(keepends=True)
+        idx = _comment_target_index(lines, old_comment, comment_line)
+        if idx is not None:
+            lines[idx] = lines[idx].replace(old_comment, new_comment, 1)
+            _atomic_write_text(path, "".join(lines))
+            return
     if old_comment not in raw:
         raise ValueError(f"{kind} not found: {old_comment!r}")
     _atomic_write_text(path, raw.replace(old_comment, new_comment, 1))
 
 
-def _remove_comment_line(path: Path, lines: list[str], comment: str, kind: str) -> None:
-    """Drop the first line containing *comment*, collapsing the blank it leaves."""
-    new_lines = []
-    removed = False
-    for line in lines:
-        if not removed and comment in line:
-            removed = True
-            continue
-        new_lines.append(line)
-    if not removed:
+def _remove_comment_line(path: Path, lines: list[str], comment: str, kind: str,
+                         comment_line: int | None = None) -> None:
+    """Drop the line containing *comment* (near *comment_line* when given), collapsing blanks."""
+    target_idx = _comment_target_index(lines, comment, comment_line)
+    if target_idx is None:
         raise ValueError(f"{kind} not found: {comment!r}")
+    new_lines = [line for idx, line in enumerate(lines) if idx != target_idx]
 
     # Collapse any double blank lines that result from the removal
     collapsed: list[str] = []
@@ -1554,6 +1574,72 @@ def delete_note(abs_path: str, note_text: str, tag: str,
     _remove_comment_line(path, lines, _note_comment(note_text, tag), "Note")
     stamp = datetime.now().strftime("%H:%M:%S")
     print(f"[{stamp}] deleted NOTE from {path.name}")
+
+
+def _bookmark_comment(label: str) -> str:
+    """Render an inline ``<!-- BOOKMARK -->`` or ``<!-- BOOKMARK: label -->`` comment."""
+    clean = " ".join(str(label or "").split()).replace("--", "\u2014")
+    return f"<!-- BOOKMARK: {clean} -->" if clean else "<!-- BOOKMARK -->"
+
+
+def add_bookmark(abs_path: str, selection_text: str, txt_line_offset: int, label: str = "",
+                 open_mtime: float | None = None, paragraph_line: int | None = None) -> int:
+    """Insert an inline bookmark comment before the targeted paragraph; return 1-based line."""
+    path, _raw, lines = _resolve_annotation_target(abs_path, open_mtime)
+    if not selection_text.strip() and paragraph_line is not None and 1 <= paragraph_line <= len(lines):
+        insert_at = paragraph_line - 1
+    else:
+        insert_at = _annotation_insert_line(path, lines, selection_text, txt_line_offset, paragraph_line)
+    _atomic_write_text(path, _splice_annotation(lines, insert_at, _bookmark_comment(label)))
+    stamp = datetime.now().strftime("%H:%M:%S")
+    print(f"[{stamp}] inserted BOOKMARK into {path.name} (line {insert_at + 1})")
+    return insert_at + 1
+
+
+def edit_bookmark(abs_path: str, old_label: str, new_label: str,
+                  open_mtime: float | None = None, comment_line: int | None = None) -> None:
+    """Update the label of an inline BOOKMARK comment in place."""
+    path, raw, _lines = _resolve_annotation_target(abs_path, open_mtime)
+    _replace_comment(
+        path,
+        raw,
+        _bookmark_comment(old_label),
+        _bookmark_comment(new_label),
+        "Bookmark",
+        comment_line=comment_line,
+    )
+    stamp = datetime.now().strftime("%H:%M:%S")
+    print(f"[{stamp}] edited BOOKMARK in {path.name}")
+
+
+def delete_bookmark(abs_path: str, label: str = "",
+                    open_mtime: float | None = None, comment_line: int | None = None) -> None:
+    """Remove an inline BOOKMARK comment from the file."""
+    path, _raw, lines = _resolve_annotation_target(abs_path, open_mtime)
+    _remove_comment_line(path, lines, _bookmark_comment(label), "Bookmark", comment_line=comment_line)
+    stamp = datetime.now().strftime("%H:%M:%S")
+    print(f"[{stamp}] deleted BOOKMARK from {path.name}")
+
+
+def delete_all_bookmarks(abs_path: str, open_mtime: float | None = None) -> int:
+    """Remove all inline BOOKMARK comments from the file; return removed count."""
+    path, raw, _lines = _resolve_annotation_target(abs_path, open_mtime)
+    matches = list(BOOKMARK_RE.finditer(raw))
+    if not matches:
+        return 0
+    cleaned = BOOKMARK_RE.sub("", raw)
+    collapsed: list[str] = []
+    prev_blank = False
+    for line in cleaned.splitlines(keepends=True):
+        is_blank = not line.strip()
+        if is_blank and prev_blank:
+            continue
+        collapsed.append(line)
+        prev_blank = is_blank
+    _atomic_write_text(path, "".join(collapsed))
+    stamp = datetime.now().strftime("%H:%M:%S")
+    print(f"[{stamp}] cleared {len(matches)} BOOKMARK(s) from {path.name}")
+    return len(matches)
 
 
 #: Keys written by :func:`add_frontmatter_scaffold`, in the order they appear.
@@ -4333,6 +4419,63 @@ class _Handler(BaseHTTPRequestHandler):
                 )
                 self.invalidate()
                 self._send_json({"ok": True})
+            except _FileConflictError as exc:
+                self._send_json({"ok": False, "error": str(exc), "conflict": True}, 409)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+        elif self.path == "/add-bookmark":
+            try:
+                line = add_bookmark(
+                    body["abs_path"],
+                    body.get("selection_text", ""),
+                    int(body.get("txt_line_offset", 0)),
+                    body.get("label", ""),
+                    _annotation_open_mtime(body),
+                    _paragraph_line(body),
+                )
+                self.invalidate()
+                self._send_json({"ok": True, "line": line, "mtime": _saved_mtime(body["abs_path"])})
+            except _FileConflictError as exc:
+                self._send_json({"ok": False, "error": str(exc), "conflict": True}, 409)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+        elif self.path == "/edit-bookmark":
+            try:
+                edit_bookmark(
+                    body["abs_path"],
+                    body.get("old_label", ""),
+                    body.get("new_label", ""),
+                    _annotation_open_mtime(body),
+                    _paragraph_line({"paragraph_line": body.get("comment_line")}),
+                )
+                self.invalidate()
+                self._send_json({"ok": True, "mtime": _saved_mtime(body["abs_path"])})
+            except _FileConflictError as exc:
+                self._send_json({"ok": False, "error": str(exc), "conflict": True}, 409)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+        elif self.path == "/delete-bookmark":
+            try:
+                delete_bookmark(
+                    body["abs_path"],
+                    body.get("label", ""),
+                    _annotation_open_mtime(body),
+                    _paragraph_line({"paragraph_line": body.get("comment_line")}),
+                )
+                self.invalidate()
+                self._send_json({"ok": True, "mtime": _saved_mtime(body["abs_path"])})
+            except _FileConflictError as exc:
+                self._send_json({"ok": False, "error": str(exc), "conflict": True}, 409)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+        elif self.path == "/clear-bookmarks":
+            try:
+                removed = delete_all_bookmarks(
+                    body["abs_path"],
+                    _annotation_open_mtime(body),
+                )
+                self.invalidate()
+                self._send_json({"ok": True, "removed": removed, "mtime": _saved_mtime(body["abs_path"])})
             except _FileConflictError as exc:
                 self._send_json({"ok": False, "error": str(exc), "conflict": True}, 409)
             except Exception as exc:

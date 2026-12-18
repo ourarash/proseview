@@ -6482,6 +6482,298 @@ def test_unified_left_sidebar_toggle_works_across_views_and_double_click_handle(
     assert book_btn.get_attribute("aria-pressed") == "true"
 
 
+def test_per_scene_bookmarks_pin_outline_rail_rename_delete(
+    page: Page, server: ProseviewServer
+):
+    """Per-scene inline bookmarks stay quiet in reading mode, persist to .md, and navigate via outline/rail/keys."""
+    page.set_viewport_size({"width": 1280, "height": 760})
+    open_scene(page, server, LARGE_SCENE_REL)
+    scene_file = server.root / "manuscript" / LARGE_SCENE_REL
+    page.evaluate("() => { window.__bmNoReload = 'alive'; }")
+
+    # Initially no bookmarks in scene.
+    assert page.locator("#sceneBookmarksBadge").is_hidden()
+    assert page.locator("#sceneBookmarkRail").is_hidden()
+
+    # 1. Hover first prose paragraph -> move mouse across left gutter onto pin -> click it.
+    first_para = page.locator("#sceneProseHost .ProseMirror > p").first
+    first_para.scroll_into_view_if_needed()
+    first_para.hover()
+    pin = page.locator("#pmBookmarkHoverPin")
+    pin.wait_for(state="visible")
+    pin_box = pin.bounding_box()
+    para_box = first_para.bounding_box()
+    assert pin_box is not None and para_box is not None
+    # Stop halfway in the blank left margin gap for >200ms; pin must remain visible.
+    page.mouse.move(para_box["x"] - 12, pin_box["y"] + pin_box["height"] / 2, steps=8)
+    page.wait_for_timeout(240)
+    expect(pin).to_be_visible()
+    page.mouse.move(pin_box["x"] + pin_box["width"] / 2, pin_box["y"] + pin_box["height"] / 2, steps=8)
+    expect(pin).to_be_visible()
+    pin.click()
+
+    _wait_until(
+        lambda: "<!-- BOOKMARK -->" in scene_file.read_text(encoding="utf-8"),
+        message="first bookmark did not write to disk",
+    )
+    assert page.evaluate("() => window.__bmNoReload") == "alive", "bookmarking must not reload page"
+    expect(page.locator("#sceneBookmarksBadge")).to_have_text("1")
+    expect(page.locator(".pm-bookmark-ribbon")).to_have_count(1)
+    expect(page.locator("#sceneBookmarkRail .scene-bookmark-tick")).to_have_count(1)
+
+    # Reading mode inline bookmark node takes 0 vertical space; ribbon stays in left margin.
+    bm_box = page.locator(".pm-annotation-bookmark").first.bounding_box()
+    assert bm_box is not None and bm_box["height"] <= 1, f"expected zero-height reading bookmark, got {bm_box}"
+    expect(page.locator(".pm-bookmark-ribbon")).to_have_count(1)
+
+    # With Line Numbers enabled, bookmark ribbon sits cleanly left of line numbers without overlap,
+    # and the annotation node itself does not render a duplicate line number ::before.
+    page.evaluate("() => { if (typeof _lineNumbersOn !== 'undefined' && !_lineNumbersOn) toggleLineNumbers(); }")
+    gutter_check = page.evaluate(
+        "() => {"
+        "  const bm = document.querySelector('.pm-annotation-bookmark');"
+        "  const rib = document.querySelector('.pm-bookmark-ribbon');"
+        "  const para = document.querySelector('#sceneProseHost .ProseMirror > p');"
+        "  const bmBefore = getComputedStyle(bm, '::before');"
+        "  const ribRect = rib.getBoundingClientRect();"
+        "  const paraRect = para.getBoundingClientRect();"
+        "  const lh = parseFloat(getComputedStyle(para).lineHeight) || 32.4;"
+        "  const ribCenterY = ribRect.top + ribRect.height / 2;"
+        "  const lineCenterY = paraRect.top + lh * 0.5;"
+        "  return { beforeDisplay: bmBefore.display, gap: Math.round(paraRect.left - ribRect.right), yDiff: Math.round(Math.abs(ribCenterY - lineCenterY)) };"
+        "}"
+    )
+    assert gutter_check["beforeDisplay"] == "none", f"duplicate line number on bookmark: {gutter_check}"
+    assert gutter_check["gap"] >= 24, f"bookmark ribbon too close to line numbers: {gutter_check}"
+    assert gutter_check["yDiff"] <= 3, f"bookmark ribbon not vertically centered on first line: {gutter_check}"
+
+    # 2. Scroll down to a later paragraph and press 'm' to drop a second bookmark.
+    later_para = page.locator("#sceneProseHost .ProseMirror > p").nth(10)
+    later_para.evaluate("el => el.scrollIntoView({ block: 'start', behavior: 'instant' })")
+    page.locator("#sceneModal .modal-content").evaluate(
+        "el => el.scrollTo({ top: Math.max(0, el.scrollTop - 24), behavior: 'instant' })"
+    )
+    page.keyboard.press("m")
+
+    _wait_until(
+        lambda: scene_file.read_text(encoding="utf-8").count("<!-- BOOKMARK -->") == 2,
+        message="second bookmark via M shortcut did not write to disk",
+    )
+    expect(page.locator("#sceneBookmarksBadge")).to_have_text("2")
+    expect(page.locator("#sceneBookmarkRail .scene-bookmark-tick")).to_have_count(2)
+
+    # 3. Open toolbar outline menu, verify paragraph line numbers match gutter, rename second bookmark.
+    page.locator("#sceneBookmarksBtn").click()
+    expect(page.locator("#sceneBookmarksMenu")).to_be_visible()
+    expect(page.locator("#sceneBookmarksMenu .scene-bookmark-row")).to_have_count(2)
+    first_para_line = first_para.get_attribute("data-line")
+    expect(page.locator("#sceneBookmarksMenu .scene-bookmark-row").first).to_contain_text(f"Line {first_para_line}")
+
+    page.locator("#sceneBookmarksMenu .scene-bookmark-row").nth(1).locator('[aria-label="Rename bookmark"]').click()
+    rename_inp = page.locator("#sceneBookmarksMenu .scene-bookmark-rename-input")
+    rename_inp.fill("Climax beat")
+    rename_inp.press("Enter")
+
+    _wait_until(
+        lambda: "<!-- BOOKMARK: Climax beat -->" in scene_file.read_text(encoding="utf-8"),
+        message="renamed bookmark did not persist to disk",
+    )
+    assert scene_file.read_text(encoding="utf-8").count("<!-- BOOKMARK -->") == 1
+    expect(page.locator("#sceneBookmarksMenu .scene-bookmark-row").nth(1)).to_contain_text("Climax beat")
+
+    # 4. Jump to first bookmark via outline row -> scrolls & applies .para-flash.
+    page.locator("#sceneBookmarksMenu .scene-bookmark-row").first.locator(".scene-bookmark-jump").click()
+    expect(page.locator("#sceneBookmarksMenu")).to_be_hidden()
+    page.wait_for_function("() => !!document.querySelector('.para-flash')")
+    _wait_until(
+        lambda: 100 <= (first_para.bounding_box() or {}).get("y", 9999) <= 320,
+        message="first bookmark jump did not center first paragraph in upper view",
+    )
+
+    # Press ']' shortcut to step to the second bookmark lower down, settle >1.1s, wrap cleanly back to #1.
+    page.keyboard.press("]")
+    _wait_until(
+        lambda: 100 <= (later_para.bounding_box() or {}).get("y", 9999) <= 360,
+        message="']' shortcut did not scroll to second bookmark",
+    )
+    page.wait_for_timeout(1100)
+    page.keyboard.press("]")
+    _wait_until(
+        lambda: 100 <= (first_para.bounding_box() or {}).get("y", 9999) <= 320
+        and (later_para.bounding_box() or {}).get("y", 0) > 650,
+        message="']' shortcut did not wrap back to first bookmark after settling",
+    )
+
+    # 5. Select text on a middle paragraph -> Add Bookmark from the selection pill menu.
+    mid_snippet = page.locator("#sceneProseHost .ProseMirror > p").nth(2).inner_text().lstrip("↗ \n")[:28].strip()
+    open_selection_menu(page, mid_snippet)
+    page.click("#selectionBookmarkBtn")
+    page.wait_for_selector("#selectionBookmarkText", state="visible")
+    page.fill("#selectionBookmarkText", "Selection beat")
+    page.press("#selectionBookmarkText", "Enter")
+    _wait_until(
+        lambda: "<!-- BOOKMARK: Selection beat -->" in scene_file.read_text(encoding="utf-8"),
+        message="selection-menu bookmark did not write to disk",
+    )
+    assert page.evaluate("() => window.__bmNoReload") == "alive", "selection bookmark must not reload page"
+    expect(page.locator("#sceneBookmarksBadge")).to_have_text("3")
+
+    # 5b. Pin a bottom-most paragraph near scroll maxTop, jump via rail tick, settle >1.1s,
+    # and confirm ']' wraps back to Bookmark #1 instead of getting stuck at bottom.
+    bottom_para = page.locator("#sceneProseHost .ProseMirror > p").last
+    bottom_para.evaluate("el => el.scrollIntoView({ block: 'end', behavior: 'instant' })")
+    bottom_para.hover()
+    pin = page.locator("#pmBookmarkHoverPin")
+    pin.wait_for(state="visible")
+    pin.click()
+    _wait_until(
+        lambda: scene_file.read_text(encoding="utf-8").count("<!-- BOOKMARK -->") == 2,
+        message="bottom bookmark did not write to disk",
+    )
+    expect(page.locator("#sceneBookmarksBadge")).to_have_text("4")
+    expect(page.locator("#sceneBookmarkRail .scene-bookmark-tick")).to_have_count(4)
+    page.locator("#sceneBookmarkRail .scene-bookmark-tick").first.click()
+    _wait_until(
+        lambda: 100 <= (first_para.bounding_box() or {}).get("y", 9999) <= 320,
+        message="first rail tick did not scroll to top bookmark",
+    )
+    page.locator("#sceneBookmarkRail .scene-bookmark-tick").last.click()
+    _wait_until(
+        lambda: (bottom_para.bounding_box() or {}).get("y", 9999) < 760,
+        message="rail tick jump did not reveal bottom bookmark",
+    )
+    page.wait_for_timeout(1100)
+    page.keyboard.press("]")
+    _wait_until(
+        lambda: 100 <= (first_para.bounding_box() or {}).get("y", 9999) <= 320,
+        message="']' shortcut got stuck on bottom-clamped bookmark after settling",
+    )
+
+    # 6. Rapidly click delete on two rows back-to-back in the outline menu -> queue serializes both cleanly.
+    page.locator("#sceneBookmarksBtn").click()
+    expect(page.locator("#sceneBookmarksMenu .scene-bookmark-row")).to_have_count(4)
+    page.evaluate(
+        "() => {"
+        "  const dels = document.querySelectorAll('#sceneBookmarksMenu .scene-bookmark-row [aria-label=\"Remove bookmark\"]');"
+        "  dels[3].click();"
+        "  dels[2].click();"
+        "}"
+    )
+    _wait_until(
+        lambda: "Climax beat" not in scene_file.read_text(encoding="utf-8")
+        and scene_file.read_text(encoding="utf-8").count("<!-- BOOKMARK -->") == 1,
+        message="rapid back-to-back deletes did not persist cleanly",
+    )
+    page.locator("#sceneBookmarksMenu .scene-bookmark-row").nth(1).locator('[aria-label="Remove bookmark"]').click()
+    _wait_until(
+        lambda: "Selection beat" not in scene_file.read_text(encoding="utf-8"),
+        message="deleted selection bookmark remained on disk",
+    )
+    assert "<!-- BOOKMARK -->" in scene_file.read_text(encoding="utf-8")
+    expect(page.locator("#sceneBookmarksBadge")).to_have_text("1")
+    expect(page.locator(".pm-bookmark-ribbon")).to_have_count(1)
+    expect(page.locator("#sceneBookmarkRail .scene-bookmark-tick")).to_have_count(1)
+    expect(page.locator("#sceneBookmarksMenu .scene-bookmarks-add-btn")).to_have_text("+ Pin top")
+
+    # 6b. Selecting part of a paragraph makes the toolbar button target that selected paragraph ('+ Pin selected').
+    page.locator("#sceneBookmarksBtn").click()
+    fourth_para = page.locator("#sceneProseHost .ProseMirror > p").nth(4)
+    fourth_snippet = fourth_para.inner_text().lstrip("↗ \n")[:24].strip()
+    select_prose(page, fourth_snippet)
+    page.locator("#sceneBookmarksBtn").click()
+    add_pin_btn = page.locator("#sceneBookmarksMenu .scene-bookmarks-add-btn")
+    expect(add_pin_btn).to_have_text("+ Pin selected")
+    add_pin_btn.click()
+    _wait_until(
+        lambda: scene_file.read_text(encoding="utf-8").count("<!-- BOOKMARK -->") == 2,
+        message="+ Pin selected did not write bookmark for selected paragraph",
+    )
+    expect(page.locator("#sceneBookmarksMenu .scene-bookmark-row")).to_have_count(2)
+    fourth_line = fourth_para.get_attribute("data-line")
+    expect(page.locator("#sceneBookmarksMenu .scene-bookmark-row").nth(1)).to_contain_text(f"Line {fourth_line}")
+    page.locator("#sceneBookmarksMenu .scene-bookmark-row").nth(1).locator('[aria-label="Remove bookmark"]').click()
+    _wait_until(
+        lambda: scene_file.read_text(encoding="utf-8").count("<!-- BOOKMARK -->") == 1,
+        message="cleanup of + Pin selected bookmark failed",
+    )
+    expect(page.locator("#sceneBookmarksBadge")).to_have_text("1")
+    expect(page.locator(".pm-bookmark-ribbon")).to_have_count(1)
+
+    # 7. In edit mode, the inline box stays hidden (no [NOTE] Bookmark pill), while the calm
+    # margin ribbon, toolbar menu, and right rail remain visible & fully functional.
+    page.locator("#sceneEditBtn").click()
+    page.wait_for_function("() => !!window._pmEditMode")
+    edit_box = page.locator(".pm-annotation-bookmark").first.bounding_box()
+    assert edit_box is None or edit_box["height"] <= 1, f"expected zero-height inline box in edit mode, got {edit_box}"
+    expect(page.locator(".pm-bookmark-ribbon").first).to_be_visible()
+    expect(page.locator("#sceneBookmarksWrap")).to_be_visible()
+    expect(page.locator("#sceneBookmarkRail")).to_be_visible()
+
+    # Pin via toolbar menu ('+ Pin selected') while editing, then toggle-remove via margin ribbon.
+    select_prose(page, fourth_snippet)
+    page.locator("#sceneBookmarksBtn").click()
+    edit_add_btn = page.locator("#sceneBookmarksMenu .scene-bookmarks-add-btn")
+    expect(edit_add_btn).to_have_text("+ Pin selected")
+    edit_add_btn.click()
+    expect(page.locator(".pm-bookmark-ribbon")).to_have_count(2)
+    expect(page.locator("#sceneBookmarksBadge")).to_have_text("2")
+    page.keyboard.press("Escape")
+    page.locator(".pm-bookmark-ribbon").nth(1).click()
+    expect(page.locator(".pm-bookmark-ribbon")).to_have_count(1)
+    expect(page.locator("#sceneBookmarksBadge")).to_have_text("1")
+
+    # Add a bookmark in edit mode via Cmd/Ctrl+Shift+B and save cleanly to disk.
+    fourth_para.click()
+    page.keyboard.press("Control+Shift+B")
+    expect(page.locator(".pm-bookmark-ribbon")).to_have_count(2)
+    page.locator("#sceneEditBar .scene-edit-save").click()
+    _wait_until(
+        lambda: scene_file.read_text(encoding="utf-8").count("<!-- BOOKMARK -->") == 2,
+        message="saving edit-mode bookmark did not persist to disk",
+    )
+    page.wait_for_function("() => !window._pmEditMode")
+    expect(page.locator(".pm-bookmark-ribbon")).to_have_count(2)
+    expect(page.locator("#sceneBookmarksBadge")).to_have_text("2")
+
+    # 8. In read mode, clicking a margin ribbon removes that bookmark;
+    # 'Remove all' with inline confirm clears the rest in one atomic write.
+    page.locator(".pm-bookmark-ribbon").nth(1).click()
+    _wait_until(
+        lambda: scene_file.read_text(encoding="utf-8").count("<!-- BOOKMARK -->") == 1,
+        message="clicking margin bookmark ribbon did not toggle/remove bookmark",
+    )
+    expect(page.locator("#sceneBookmarksBadge")).to_have_text("1")
+    expect(page.locator(".pm-bookmark-ribbon")).to_have_count(1)
+
+    select_prose(page, fourth_snippet)
+    page.locator("#sceneBookmarksBtn").click()
+    page.locator("#sceneBookmarksMenu .scene-bookmarks-add-btn").click()
+    _wait_until(
+        lambda: scene_file.read_text(encoding="utf-8").count("<!-- BOOKMARK -->") == 2,
+        message="failed to re-add second bookmark before testing Remove all",
+    )
+    expect(page.locator("#sceneBookmarksMenu .scene-bookmark-row")).to_have_count(2)
+    clear_btn = page.locator("#sceneBookmarksClearBtn")
+    cancel_clear_btn = page.locator("#sceneBookmarksMenu .scene-bookmarks-clear-cancel")
+    expect(clear_btn).to_have_text("Remove all")
+    clear_btn.click()
+    expect(clear_btn).to_have_text("Remove all 2?")
+    expect(cancel_clear_btn).to_be_visible()
+    cancel_clear_btn.click()
+    expect(clear_btn).to_have_text("Remove all")
+    assert scene_file.read_text(encoding="utf-8").count("<!-- BOOKMARK -->") == 2
+
+    clear_btn.click()
+    clear_btn.click()
+    _wait_until(
+        lambda: "BOOKMARK" not in scene_file.read_text(encoding="utf-8"),
+        message="Remove all did not clear bookmarks from disk",
+    )
+    expect(page.locator("#sceneBookmarksBadge")).to_be_hidden()
+    expect(page.locator("#sceneBookmarkRail")).to_be_hidden()
+    expect(page.locator("#sceneBookmarksMenu .scene-bookmarks-empty")).to_be_visible()
+
+
 def test_scene_stats_carry_their_units(page: Page, server: ProseviewServer):
     """A rate with no denominator cannot be read.
 

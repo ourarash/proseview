@@ -4,6 +4,10 @@
         // should stop further Esc handlers from also firing).
         function tryEscapeEditMode() {
             if (!_pmEditMode) return false;
+            if (typeof sceneToolbarMenuIsOpen === 'function' && sceneToolbarMenuIsOpen()) {
+                closeSceneToolbarMenus({ restoreFocus: true });
+                return true;
+            }
             if (!_pmDirty) {
                 cancelSceneEdit();
                 return true;
@@ -80,16 +84,22 @@
         }
 
         function parseAnnotationRaw(raw) {
-            var m = raw.match(/^<!--\s*TODO:\s*([\s\S]*?)\s*-->$/);
+            var m = raw.match(/^<!--\s*TODO:\s*([\s\S]*?)\s*-->$/i);
             if (m) return { tag: 'TODO', text: m[1] };
-            m = raw.match(/^<!--\s*NOTE\[(\w+)\]:\s*([\s\S]*?)\s*-->$/);
+            m = raw.match(/^<!--\s*BOOKMARK(?:\s*:\s*([\s\S]*?))?\s*-->$/i);
+            if (m) return { tag: 'BOOKMARK', text: (m[1] || '').trim() };
+            m = raw.match(/^<!--\s*NOTE\[(\w+)\]:\s*([\s\S]*?)\s*-->$/i);
             if (m) return { tag: m[1], text: m[2] };
-            m = raw.match(/^<!--\s*NOTE:\s*([\s\S]*?)\s*-->$/);
+            m = raw.match(/^<!--\s*NOTE:\s*([\s\S]*?)\s*-->$/i);
             if (m) return { tag: 'NOTE', text: m[1] };
             return { tag: 'TODO', text: raw.replace(/^<!--\s*/, '').replace(/\s*-->$/, '') };
         }
 
         function buildAnnotationRaw(tag, text) {
+            if (tag === 'BOOKMARK') {
+                var clean = String(text || '').trim().replace(/--/g, '\u2014');
+                return clean ? '<!-- BOOKMARK: ' + clean + ' -->' : '<!-- BOOKMARK -->';
+            }
             if (tag === 'TODO') return '<!-- TODO: ' + text + ' -->';
             if (tag === 'NOTE') return '<!-- NOTE: ' + text + ' -->';
             return '<!-- NOTE[' + tag + ']: ' + text + ' -->';
@@ -125,7 +135,9 @@
                 }
                 if (_pmAffordancePos >= 0) {
                     var rect = p.getBoundingClientRect();
-                    btn.style.top = (rect.top + 2) + 'px';
+                    var prevSib = p.previousElementSibling;
+                    var hasBookmarkRibbon = !!(prevSib && prevSib.classList && prevSib.classList.contains('pm-annotation-bookmark'));
+                    btn.style.top = (rect.top + (hasBookmarkRibbon ? 26 : 2)) + 'px';
                     btn.style.left = (rect.left - 30) + 'px';
                     btn.hidden = false;
                 }

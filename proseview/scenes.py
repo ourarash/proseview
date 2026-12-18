@@ -19,6 +19,7 @@ from typing import Any
 
 TODO_RE = re.compile(r'<!--\s*TODO\s*:(.*?)-->', re.DOTALL | re.IGNORECASE)
 NOTE_RE = re.compile(r'<!--\s*NOTE(?:\[(\w+)\])?\s*:(.*?)-->', re.DOTALL | re.IGNORECASE)
+BOOKMARK_RE = re.compile(r'<!--\s*BOOKMARK(?:\s*:(.*?))?\s*-->', re.DOTALL | re.IGNORECASE)
 
 from .config import Config
 from .repo import CONTEXT_SKIP_DIRS, read_repo_text

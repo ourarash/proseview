@@ -12216,6 +12216,445 @@
             display: none;
         }
 
+
+        /* ── Per-scene inline bookmarks ────────────────────────────────── */
+        .scene-bookmarks-wrap {
+            position: relative;
+        }
+
+        #sceneBookmarksBtn.has-bookmarks {
+            color: var(--primary);
+        }
+
+        .scene-bookmarks-badge {
+            position: absolute;
+            top: 3px;
+            right: 2px;
+            min-width: 13px;
+            height: 13px;
+            padding: 0 3px;
+            border-radius: 999px;
+            background: var(--primary);
+            color: var(--text-inverse, #fff);
+            font-size: 9px;
+            font-weight: 700;
+            line-height: 13px;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .scene-bookmarks-menu {
+            width: min(320px, calc(100vw - 24px));
+            padding: 10px;
+        }
+
+        .scene-bookmarks-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .scene-bookmarks-head .scene-toolbar-menu-heading {
+            margin: 0;
+        }
+
+        .scene-bookmarks-head-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .scene-bookmarks-mini-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 24px;
+            height: 24px;
+            padding: 0 6px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--surface-card);
+            color: var(--text-soft);
+            font: inherit;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background .15s, color .15s, border-color .15s;
+        }
+
+        .scene-bookmarks-mini-btn:hover:not(:disabled) {
+            background: var(--button-hover);
+            border-color: var(--border-strong, var(--text-muted));
+            color: var(--text-main);
+        }
+
+        .scene-bookmarks-mini-btn:disabled {
+            opacity: .35;
+            cursor: default;
+        }
+
+        .scene-bookmarks-mini-btn.is-danger:hover:not(:disabled) {
+            color: var(--danger);
+            border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+        }
+
+        .scene-bookmarks-add-btn {
+            height: 24px;
+            padding: 0 8px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--surface-card);
+            color: var(--text-soft);
+            font-family: var(--font-sans, Inter, system-ui, -apple-system, sans-serif);
+            font-size: 11px;
+            font-weight: 550;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background .15s, color .15s, border-color .15s;
+        }
+
+        .scene-bookmarks-add-btn:hover {
+            background: var(--button-hover);
+            border-color: var(--primary);
+            color: var(--text-main);
+        }
+
+        .scene-bookmarks-empty {
+            margin: 4px 0 2px;
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--text-muted);
+        }
+
+        .scene-bookmarks-list {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            max-height: 280px;
+            overflow-y: auto;
+        }
+
+        .scene-bookmark-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 6px;
+            border-radius: 7px;
+            border: 1px solid transparent;
+            transition: background .12s, border-color .12s, opacity .2s ease, transform .2s ease;
+        }
+
+        .scene-bookmark-row.is-removing {
+            opacity: 0;
+            transform: translateX(8px);
+            pointer-events: none;
+        }
+
+        .scene-bookmark-row.is-saving {
+            opacity: 0.65;
+            pointer-events: none;
+        }
+
+        .scene-bookmark-row:hover,
+        .scene-bookmark-row.is-focused {
+            background: var(--surface-muted);
+            border-color: var(--border);
+        }
+
+        .scene-bookmark-jump {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 1px;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .scene-bookmark-primary {
+            width: 100%;
+            font-size: 12.5px;
+            font-weight: 550;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .scene-bookmark-sub {
+            width: 100%;
+            font-size: 11px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .scene-bookmark-row-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+
+        .scene-bookmarks-foot {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 6px;
+            margin-top: 8px;
+            padding-top: 6px;
+            border-top: 1px solid var(--border);
+        }
+
+        .scene-bookmarks-clear-btn,
+        .scene-bookmarks-clear-cancel {
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font: inherit;
+            font-size: 11px;
+            cursor: pointer;
+            transition: background .15s, color .15s, border-color .15s;
+        }
+
+        .scene-bookmarks-clear-btn:hover {
+            color: var(--danger);
+            border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+            background: color-mix(in srgb, var(--danger) 10%, transparent);
+        }
+
+        .scene-bookmarks-clear-btn.is-confirming {
+            color: var(--danger);
+            font-weight: 600;
+            border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+            background: color-mix(in srgb, var(--danger) 14%, transparent);
+        }
+
+        .scene-bookmarks-clear-cancel:hover {
+            color: var(--text-main);
+            background: var(--button-hover);
+        }
+
+        .scene-bookmark-rename-form {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+        }
+
+        .scene-bookmark-rename-input {
+            flex: 1;
+            min-width: 0;
+            height: 26px;
+            padding: 2px 8px;
+            border: 1px solid var(--primary);
+            border-radius: 6px;
+            background: var(--surface-field);
+            color: var(--text-main);
+            font-size: 12px;
+        }
+
+        /* Whisper-quiet inline bookmark: zero height in reading mode and invisible in edit mode */
+        .ProseMirror > .pm-annotation-bookmark {
+            position: relative;
+            height: 0;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            overflow: visible;
+            cursor: default;
+        }
+
+        .modal-content.line-numbers .ProseMirror > .pm-annotation-bookmark[data-line]::before {
+            display: none;
+        }
+
+        .ProseMirror > .pm-annotation-bookmark > .pm-annotation-icon,
+        .ProseMirror > .pm-annotation-bookmark > .pm-annotation-text {
+            display: none;
+        }
+
+
+
+        .pm-bookmark-ribbon,
+        .pm-bookmark-hover-pin {
+            position: absolute;
+            left: -26px;
+            top: calc(0.9em - 11px);
+            width: 20px;
+            height: 22px;
+            padding: 0;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 4;
+            transition: opacity .14s ease, transform .14s ease, color .14s ease;
+        }
+
+        .pm-bookmark-ribbon {
+            color: var(--primary);
+            opacity: 0.78;
+        }
+
+        .pm-bookmark-ribbon:hover,
+        .pm-bookmark-ribbon:focus-visible {
+            opacity: 1;
+            transform: scale(1.08);
+        }
+
+        .pm-bookmark-hover-pin {
+            color: var(--text-muted);
+            opacity: 0.42;
+        }
+
+        .pm-bookmark-hover-pin:hover,
+        .pm-bookmark-hover-pin:focus-visible {
+            color: var(--primary);
+            opacity: 1;
+        }
+
+        .modal-content.line-numbers:not(.editing-prose) .pm-bookmark-ribbon,
+        .modal-content.line-numbers:not(.editing-prose) .pm-bookmark-hover-pin {
+            left: calc(-1.95em - 14px);
+        }
+
+        @keyframes pmBookmarkPop {
+            0% {
+                transform: scale(0.68);
+                opacity: 0.35;
+            }
+            55% {
+                transform: scale(1.18);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 0.86;
+            }
+        }
+
+        @keyframes pmBookmarkFadeOut {
+            0% {
+                transform: scale(1);
+                opacity: 0.86;
+            }
+            100% {
+                transform: scale(0.65);
+                opacity: 0;
+            }
+        }
+
+        .pm-bookmark-ribbon.is-popping {
+            opacity: 1;
+            animation: pmBookmarkPop 240ms cubic-bezier(.22, 1.28, .36, 1) both;
+        }
+
+        .pm-bookmark-ribbon.is-removing {
+            pointer-events: none;
+            animation: pmBookmarkFadeOut 220ms ease forwards;
+        }
+
+        .scene-bookmark-tick.is-removing {
+            opacity: 0;
+            width: 4px;
+            pointer-events: none;
+            transition: opacity .2s ease, width .2s ease;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .pm-bookmark-ribbon.is-popping,
+            .pm-bookmark-ribbon.is-removing {
+                animation: none;
+            }
+            .scene-bookmark-row,
+            .scene-bookmark-tick.is-removing {
+                transition: none;
+            }
+        }
+
+        /* Right-edge spatial tick rail */
+        .scene-bookmark-rail {
+            position: absolute;
+            top: 56px;
+            right: 14px;
+            bottom: 16px;
+            width: 14px;
+            pointer-events: none;
+            z-index: 25;
+        }
+
+        .scene-bookmark-tick {
+            position: absolute;
+            right: 0;
+            width: 10px;
+            height: 4px;
+            padding: 0;
+            border: 0;
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--primary) 72%, var(--text-muted));
+            opacity: 0.72;
+            cursor: pointer;
+            pointer-events: auto;
+            transform: translateY(-50%);
+            transition: width .14s ease, opacity .14s ease, background .14s ease;
+        }
+
+        .scene-bookmark-tick:hover,
+        .scene-bookmark-tick:focus-visible {
+            width: 16px;
+            opacity: 1;
+            background: var(--primary);
+            outline: none;
+        }
+
+        .scene-bookmark-tick[data-tip]::after {
+            content: attr(data-tip);
+            position: absolute;
+            top: 50%;
+            right: calc(100% + 8px);
+            transform: translateY(-50%);
+            width: max-content;
+            max-width: 240px;
+            padding: 5px 8px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--surface-tooltip, var(--surface-card));
+            box-shadow: var(--shadow-card);
+            color: var(--text-main);
+            font: 400 11.5px/1.35 var(--font-sans, Inter, system-ui, sans-serif);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: none;
+            pointer-events: none;
+            z-index: 4000;
+        }
+
+        .scene-bookmark-tick[data-tip]:hover::after,
+        .scene-bookmark-tick[data-tip]:focus-visible::after {
+            display: block;
+        }
+
+        html[data-static-snapshot] #sceneBookmarksBtn,
+        html.pv-phone .scene-bookmark-rail,
+        html.pv-phone .pm-bookmark-hover-pin {
+            display: none;
+        }
+
         /* Confirm-on-discard dialog (shown when Esc is pressed in edit mode
            with unsaved changes). Centered overlay, compact pill aesthetic. */
         .unsaved-dialog-overlay {

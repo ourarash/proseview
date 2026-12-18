@@ -318,28 +318,30 @@ def test_options_list_inherits_intro_line_target_without_leaking_past_list(page:
     assert quotes.nth(3).get_attribute('data-target-line') in (None, '')
 
 
-def test_update_from_scene_button_opens_discuss_sends_update_frontmatter_and_keeps_chat_open(page: Page, server: ProseviewServer):
+def test_update_from_scene_button_opens_discuss_prefills_prompt_without_sending(page: Page, server: ProseviewServer):
     requests = []
     page.on('request', lambda request: requests.append(request.post_data_json)
             if '/api/discuss/conversations/' in request.url and request.url.endswith('/questions') else None)
     open_scene(page, server)
 
     sync_btn = page.locator('#sceneFrontmatter .fm-sync-btn')
+    age_el = page.locator('#sceneFrontmatter .fm-age')
     assert sync_btn.is_visible()
     assert sync_btn.inner_text() == 'Update from scene'
-    assert page.locator('#sceneFrontmatter .fm-age').is_visible()
+    assert sync_btn.get_attribute('data-tip')
+    assert age_el.is_visible()
+    assert age_el.get_attribute('data-tip')
 
     sync_btn.click()
-    wait_for_discuss_answer(page, 'Fake answer')
+    page.wait_for_selector('#discussPanel', state='visible')
+    page.wait_for_function("() => !document.getElementById('discussSend').disabled")
 
-    assert len(requests) >= 1
-    req = requests[-1]
-    assert req['action_id'] == 'update_frontmatter'
-    assert req['action_scope'] == 'scene'
-    assert req['include_frontmatter'] is False
-    assert req['include_adjacent'] is False
-    assert page.locator('#discussPanel').is_visible()
-    assert page.locator('#discussInput').is_visible()
-    assert 'Update frontmatter' in page.locator('.discuss-craft-request-summary').inner_text()
-    page.locator('.discuss-craft-prompt summary', has_text='Update instructions').click()
-    assert 'single source of truth' in page.locator('.discuss-craft-prompt-body').inner_text()
+    assert len(requests) == 0
+    draft = page.locator('#discussInput').input_value()
+    assert 'frontmatter' in draft.lower()
+    assert 'frontmatter_updated' in draft
+
+    page.locator('#discussSend').click()
+    wait_for_discuss_answer(page, 'Fake answer')
+    assert len(requests) == 1
+    assert 'frontmatter' in requests[0]['question'].lower()

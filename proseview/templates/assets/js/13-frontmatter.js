@@ -311,13 +311,209 @@
             return frame;
         }
 
+        function _fmMakeCharChipOrText(raw, options) {
+            var parts = _fmUnquote(raw);
+            if (!parts.name) return null;
+            if (options && options.onCharacter) return _fmCharButton(parts.name, options);
+            return _fmSpan('fm-list-chip', parts.name);
+        }
+
+        function _fmParseCardEntries(text) {
+            var entries = [];
+            var current = null;
+            String(text || '').split('\n').forEach(function(line) {
+                var trimmed = line.trim();
+                if (!trimmed) return;
+                var topComment = /^#\s?(.*)$/.exec(line);
+                if (topComment) {
+                    current = null;
+                    entries.push({ kind: 'comment', text: line });
+                    return;
+                }
+                var topField = /^([^\s:#][^:]*?)(:)(\s+(.*))?$/.exec(line);
+                if (topField && !/^-\s/.test(line)) {
+                    current = {
+                        kind: 'field',
+                        key: topField[1],
+                        colon: topField[2] + (topField[3] ? topField[3].slice(0, topField[3].length - topField[4].length) : ' '),
+                        inline: topField[4] !== undefined ? topField[4] : '',
+                        children: []
+                    };
+                    entries.push(current);
+                    return;
+                }
+                if (current) {
+                    current.children.push(line);
+                } else {
+                    entries.push({ kind: 'raw', text: line });
+                }
+            });
+            return entries;
+        }
+
+        function _fmAppendScalarInline(target, keyLower, raw, options) {
+            if (options && options.onCharacter && keyLower === 'characters') {
+                var comment = /^([^"'#]*?)(\s+#.*)$/.exec(raw);
+                var body = comment ? comment[1] : raw;
+                var bracketed = /^\s*\[([\s\S]*)\]\s*$/.exec(body);
+                var inner = bracketed ? bracketed[1] : body;
+                if (bracketed || inner.indexOf(',') >= 0 && !/^\s*["']/.test(inner)) {
+                    var inlineWrap = document.createElement('div');
+                    inlineWrap.className = 'fm-list-inline';
+                    inner.split(',').forEach(function(part) {
+                        var chip = _fmMakeCharChipOrText(part, options);
+                        if (chip) inlineWrap.appendChild(chip);
+                    });
+                    target.appendChild(inlineWrap);
+                    if (comment) target.appendChild(_fmSpan('fm-comment', comment[2]));
+                    return;
+                }
+                _fmAppendCharValue(target, raw, options);
+                return;
+            }
+            if (options && options.onCharacter && keyLower === 'pov') {
+                _fmAppendPovValue(target, raw, options);
+                return;
+            }
+            if (options && options.labelField && keyLower === String(options.labelField).toLowerCase()) {
+                _fmAppendLabelValue(target, raw, options);
+                return;
+            }
+            var yamlDotColor = options && options.highlightYamlColors ? _fmYamlColorExpr(raw) : '';
+            if (yamlDotColor) {
+                var yamlDot = document.createElement('span');
+                yamlDot.className = 'fm-label-dot';
+                yamlDot.style.setProperty('--label-color', yamlDotColor);
+                yamlDot.setAttribute('aria-hidden', 'true');
+                target.appendChild(yamlDot);
+            }
+            target.appendChild(_fmValue(raw));
+        }
+
+        function _fmAppendBlockChildren(target, keyLower, children, options) {
+            var listItems = [];
+            var allList = children.every(function(line) {
+                var item = /^\s*-\s+(.*)$/.exec(line);
+                if (item) { listItems.push(item[1]); return true; }
+                return false;
+            });
+            if (allList && listItems.length) {
+                if (options && options.onTodoComplete && keyLower === 'todos') {
+                    var todoStack = document.createElement('div');
+                    todoStack.className = 'fm-list-stack';
+                    listItems.forEach(function(rawItem) {
+                        var todoParts = _fmUnquote(rawItem);
+                        if (!todoParts.name) {
+                            var fallback = document.createElement('span');
+                            fallback.className = 'fm-list-line';
+                            fallback.appendChild(_fmValue(rawItem));
+                            todoStack.appendChild(fallback);
+                            return;
+                        }
+                        var itemWrap = document.createElement('span');
+                        itemWrap.className = 'fm-todo-item';
+                        var cb = document.createElement('input');
+                        cb.type = 'checkbox';
+                        cb.className = 'fm-todo-cb';
+                        cb.setAttribute('aria-label', 'Complete TODO: ' + todoParts.name);
+                        cb.title = 'Mark TODO complete and remove from frontmatter';
+                        var textSpan = document.createElement('span');
+                        textSpan.appendChild(_fmSpan('fm-dash', '- '));
+                        textSpan.appendChild(_fmValue(rawItem));
+                        cb.addEventListener('change', function() {
+                            options.onTodoComplete(cb, todoParts.name, itemWrap);
+                        });
+                        itemWrap.append(cb, textSpan);
+                        todoStack.appendChild(itemWrap);
+                    });
+                    target.appendChild(todoStack);
+                    return;
+                }
+                if (keyLower === 'characters') {
+                    var charWrap = document.createElement('div');
+                    charWrap.className = 'fm-list-inline';
+                    listItems.forEach(function(rawItem) {
+                        var chip = _fmMakeCharChipOrText(rawItem, options);
+                        if (chip) charWrap.appendChild(chip);
+                    });
+                    target.appendChild(charWrap);
+                    return;
+                }
+                var shortChips = listItems.every(function(rawItem) {
+                    return rawItem.trim().length <= 36 && rawItem.indexOf('#') < 0;
+                });
+                var listWrap = document.createElement('div');
+                listWrap.className = shortChips ? 'fm-list-inline' : 'fm-list-stack';
+                listItems.forEach(function(rawItem) {
+                    var unquoted = _fmUnquote(rawItem);
+                    if (shortChips && unquoted.name) {
+                        listWrap.appendChild(_fmSpan('fm-list-chip', unquoted.name));
+                    } else {
+                        var lineEl = document.createElement('span');
+                        lineEl.className = 'fm-list-line';
+                        lineEl.appendChild(_fmValue(rawItem));
+                        listWrap.appendChild(lineEl);
+                    }
+                });
+                target.appendChild(listWrap);
+                return;
+            }
+            var hasNestedYaml = children.some(function(line) {
+                return /^\s+([^\s:#][^:]*?:|-\s+)/.test(line);
+            });
+            if (hasNestedYaml) {
+                var subPre = document.createElement('pre');
+                subPre.className = 'fm-subyaml';
+                fillFrontmatterHighlight(subPre, children.join('\n'), options);
+                target.appendChild(subPre);
+                return;
+            }
+            var plainText = children.map(function(line) { return line.trim(); }).join(' ');
+            target.appendChild(_fmValue(plainText));
+        }
+
+        function _fillFrontmatterCard(card, text, options) {
+            card.replaceChildren();
+            _fmParseCardEntries(text).forEach(function(entry) {
+                if (entry.kind === 'comment' || entry.kind === 'raw') {
+                    var note = document.createElement('div');
+                    note.className = 'fm-comment-row';
+                    note.textContent = entry.text;
+                    card.appendChild(note);
+                    return;
+                }
+                var row = document.createElement('div');
+                row.className = 'fm-row';
+                var label = document.createElement('div');
+                label.className = 'fm-row-label';
+                label.appendChild(_fmSpan('fm-key', entry.key));
+                label.appendChild(_fmSpan('fm-colon', entry.colon));
+                var val = document.createElement('div');
+                val.className = 'fm-row-value';
+                var keyLower = entry.key.trim().toLowerCase();
+                var inlineTrim = entry.inline.trim();
+                if (entry.children.length && (!inlineTrim || inlineTrim === '|' || inlineTrim === '>' || inlineTrim === '|-' || inlineTrim === '>-')) {
+                    _fmAppendBlockChildren(val, keyLower, entry.children, options);
+                } else if (entry.children.length) {
+                    var combined = entry.inline + ' ' + entry.children.map(function(l) { return l.trim(); }).join(' ');
+                    _fmAppendScalarInline(val, keyLower, combined, options);
+                } else if (entry.inline !== '') {
+                    _fmAppendScalarInline(val, keyLower, entry.inline, options);
+                } else {
+                    val.appendChild(_fmSpan('fm-comment', '—'));
+                }
+                row.append(label, val);
+                card.appendChild(row);
+            });
+        }
+
         // The highlighted, foldable block for *text*.
         function renderFrontmatterBlock(text, actions, options) {
-            var pre = document.createElement('pre');
-            pre.className = 'fm-block';
-            pre.setAttribute('aria-label', 'Frontmatter');
-            fillFrontmatterHighlight(pre, text, options);
-            return _fmFrame(text, pre, actions);
+            var block = document.createElement('div');
+            block.className = 'fm-block fm-card';
+            block.setAttribute('aria-label', 'Frontmatter');
+            _fillFrontmatterCard(block, text, options);
+            return _fmFrame(text, block, actions);
         }
 
         // The edit box for *text*; *onInput* runs on every change. A text box

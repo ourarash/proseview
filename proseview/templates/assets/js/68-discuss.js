@@ -218,6 +218,21 @@
             }
         }
 
+        function _buildFrontmatterSyncPrompt(scenePath) {
+            var now = new Date();
+            var todayIso = now.getFullYear()
+                + '-' + String(now.getMonth() + 1).padStart(2, '0')
+                + '-' + String(now.getDate()).padStart(2, '0');
+            var m = (typeof meta === 'object' && meta && meta[scenePath]) ? meta[scenePath] : null;
+            var targetLabel = (m && m.abs_path && typeof repoRoot !== 'undefined')
+                ? String(m.abs_path).replace(String(repoRoot).replace(/\/+$/, '') + '/', '')
+                : scenePath;
+            return 'Update the YAML frontmatter in `' + targetLabel + '` using the drafted scene prose as the single source of truth.\n\n'
+                + '- Preserve structural keys (`chapter`, `scene`, `timeline`, `status`, `source`, `todos`, `notes`).\n'
+                + '- Rewrite semantic story fields (`title`, `summary`, `pov`, `when`, `where`, `characters`, `goal`, `conflict`, `outcome`) strictly from what happens on the page.\n'
+                + '- Set `frontmatter_updated: ' + todayIso + '` and edit only the YAML frontmatter header.';
+        }
+
         function syncSceneFrontmatterFromDiscuss(trigger, scenePath) {
             if (typeof IS_STATIC_SNAPSHOT !== 'undefined' && IS_STATIC_SNAPSHOT) return;
             if (typeof _pmDirty !== 'undefined' && _pmDirty) {
@@ -226,9 +241,7 @@
                 }
                 return;
             }
-            var prevTurnId = (_discussSnapshot && _discussSnapshot.last_turn && _discussSnapshot.last_turn.turn_id) || '';
-            _discussSyncingFrontmatter = {path: scenePath, prevTurnId: String(prevTurnId), seenActive: false};
-            if (typeof renderSceneFrontmatter === 'function') renderSceneFrontmatter(scenePath);
+            var promptText = _buildFrontmatterSyncPrompt(scenePath);
             var panel = document.getElementById('discussPanel');
             var doc = typeof discussDocument === 'function' ? discussDocument() : null;
             if (panel && !panel.hidden && doc && _discussConversationId && _discussDocumentKey === discussDocumentKey(doc)) {
@@ -236,12 +249,16 @@
                 _discussRepositoryAction = null;
                 leaveDiscussReviewSetup();
                 renderDiscussTaskMode();
-                runDiscussScenePass('update_frontmatter');
                 var input = document.getElementById('discussInput');
-                if (input) input.focus();
+                if (input) {
+                    input.value = promptText;
+                    saveDiscussDraft();
+                    syncDiscussSendEmpty();
+                    input.focus();
+                }
                 return;
             }
-            openDiscuss(trigger, {scenePassActionId: 'update_frontmatter'});
+            openDiscuss(trigger, {prefill: promptText, prefillMode: 'replace'});
         }
         const DISCUSS_AGENT_KEY = 'proseview-discuss-agent';
         var _discussAgent = _readDiscussAgent();

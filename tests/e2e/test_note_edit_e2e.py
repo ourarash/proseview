@@ -361,6 +361,26 @@ def test_the_frontmatter_box_lines_up_with_its_colours(page: Page, notes_server:
     assert page.evaluate(_TEXT_METRICS, "#fileFrontmatter") == []
 
 
+def test_frontmatter_font_size_scales_with_text_size_slider(page: Page, notes_server: ProseviewServer):
+    page.goto(notes_server.url("/#/scene/ch01%2F01-down-the-rabbit-hole.md"))
+    page.locator("#sceneFrontmatter .fm-block").wait_for(state="visible")
+
+    page.evaluate("() => updateFontSize(14)")
+    small_fs = page.evaluate(
+        "() => parseFloat(getComputedStyle(document.querySelector('#sceneFrontmatter .fm-block')).fontSize)"
+    )
+    page.evaluate("() => updateFontSize(30)")
+    large_fs = page.evaluate(
+        "() => parseFloat(getComputedStyle(document.querySelector('#sceneFrontmatter .fm-block')).fontSize)"
+    )
+    assert large_fs > small_fs + 8
+
+    # Switching to edit mode keeps the overlay aligned at the scaled font size too.
+    page.click("#sceneEditBtn")
+    page.wait_for_function("window._pmEditMode === true")
+    assert page.evaluate(_TEXT_METRICS, "#sceneFrontmatter") == []
+
+
 def _reading_style(page: Page, selector: str) -> list:
     return page.evaluate("""(selector) => [
         getComputedStyle(document.querySelector(selector)).fontFamily.split(',')[0].replace(/"/g, ''),

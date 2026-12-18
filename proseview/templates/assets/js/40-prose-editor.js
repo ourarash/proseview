@@ -1185,24 +1185,34 @@
 
             var age = document.createElement('span');
             age.className = 'fm-age';
+            age.tabIndex = 0;
             var dot = document.createElement('span');
             dot.className = 'fm-dot';
             var ageText = document.createElement('span');
+            var ageTip = '';
 
             if (syncing) {
                 var agentName = typeof discussAgentLabel === 'function' ? discussAgentLabel() : 'Discuss';
                 ageText.textContent = 'Updating in ' + agentName + '…';
+                ageTip = 'Frontmatter sync is running in ' + agentName + '.';
             } else if (updatedIso && updatedIso === todayIso) {
                 dot.classList.add('is-fresh');
                 ageText.textContent = 'Synced today';
+                ageTip = 'frontmatter_updated (' + updatedIso + ') matches today\u2019s date.';
             } else if (updatedIso && mtimeIso && mtimeIso > updatedIso) {
                 dot.classList.add('is-stale');
                 ageText.textContent = 'Updated ' + _shortMonthDay(updatedIso) + ' · older than file';
+                ageTip = 'frontmatter_updated is ' + updatedIso + ', while the scene file was modified more recently (' + mtimeIso + '). YAML fields may be out of date.';
             } else if (updatedIso) {
                 ageText.textContent = 'Updated ' + _shortMonthDay(updatedIso);
+                ageTip = 'frontmatter_updated is ' + updatedIso + ' (at least as recent as the last file edit).';
             } else {
-                dot.classList.add('is-stale');
                 ageText.textContent = 'No sync date';
+                ageTip = 'This scene has no frontmatter_updated date yet, so Proseview cannot tell whether its YAML fields match the drafted prose. Use "Update from scene" to sync them.';
+            }
+            if (ageTip) {
+                age.dataset.tip = ageTip;
+                age.setAttribute('aria-label', ageText.textContent + '. ' + ageTip);
             }
             age.append(dot, ageText);
 
@@ -1211,7 +1221,9 @@
             syncBtn.className = 'fm-sync-btn';
             syncBtn.textContent = syncing ? 'Updating…' : 'Update from scene';
             syncBtn.disabled = !!syncing;
-            syncBtn.title = 'Rewrite story YAML fields from the current scene prose in Discuss (reversible via Undo all)';
+            var syncTip = 'Draft a prompt in Discuss to rewrite story YAML fields from the current scene prose without sending it yet.';
+            syncBtn.dataset.tip = syncTip;
+            syncBtn.setAttribute('aria-label', 'Update from scene. ' + syncTip);
             syncBtn.addEventListener('click', function() {
                 if (typeof syncSceneFrontmatterFromDiscuss === 'function') {
                     syncSceneFrontmatterFromDiscuss(syncBtn, p);

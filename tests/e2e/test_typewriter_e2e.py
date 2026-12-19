@@ -131,6 +131,95 @@ def test_typewriter_follows_typing_and_collapsed_keyboard_navigation(page, serve
 
 
 @pytest.mark.parametrize("width", [1440, 800])
+def test_home_end_and_horizontal_navigation_keep_the_current_line_still(page, server, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    _ready(page, server)
+    page.keyboard.press("ArrowDown")
+    _settle(page)
+    _assert_centered(page)
+    # A manually positioned line must stay where the writer put it.
+    page.locator(SCROLLER).evaluate("el => el.scrollBy({top: -55, behavior: 'instant'})")
+    _settle(page)
+    before = _line_position(page)
+    for key in ["End", "Home", "ArrowRight", "ArrowRight", "ArrowLeft", "End", "Home"]:
+        page.keyboard.press(key)
+        _settle(page)
+        after = _line_position(page)
+        assert abs(after["scroll"] - before["scroll"]) <= 1, (key, before, after)
+        assert abs(after["top"] - before["top"]) <= 1, (key, before, after)
+        assert abs(after["height"] - before["height"]) <= 1, (key, before, after)
+    page.keyboard.press("ArrowDown")
+    _settle(page)
+    _assert_centered(page)
+
+
+def _line_position(page):
+    return page.evaluate("""() => {
+        const guide = document.getElementById('typewriterLineHighlight').getBoundingClientRect();
+        const caret = _pmView.coordsAtPos(_pmView.state.selection.head);
+        return {scroll: document.querySelector('#sceneModal .modal-content').scrollTop,
+            top: guide.top, height: guide.height, head: _pmView.state.selection.head,
+            caretTop: caret.top, caretBottom: caret.bottom};
+    }""")
+
+
+def test_home_end_keep_the_highlight_stable_across_inline_fonts(page, server):
+    _ready(page, server)
+    page.evaluate("""() => {
+        const state = _pmView.state, start = state.selection.$head.start();
+        const nodes = [state.schema.text('plain '),
+            state.schema.text('code', [state.schema.marks.code.create()]), state.schema.text(' tail')];
+        let tr = state.tr.replaceWith(start, state.selection.$head.end(), nodes);
+        tr = tr.setSelection(_PM.TextSelection.create(tr.doc, start + 8)).setMeta('pointer', true);
+        _pmView.dispatch(tr);
+        _pmView.focus();
+    }""")
+    _settle(page)
+    before = _line_position(page)
+    for key in ["Home", "End", "Home", "ArrowRight"]:
+        page.keyboard.press(key)
+        _settle(page)
+        after = _line_position(page)
+        assert abs(after["scroll"] - before["scroll"]) <= 1, (key, before, after)
+        assert abs(after["top"] - before["top"]) <= 1, (key, before, after)
+        assert abs(after["height"] - before["height"]) <= 1, (key, before, after)
+
+
+@pytest.mark.parametrize("key,direction", [("ArrowUp", -1), ("ArrowDown", 1)])
+def test_vertical_navigation_from_a_wrapped_line_end_follows_the_new_line(page, server, key, direction):
+    _ready(page, server)
+    page.keyboard.press("ArrowDown")
+    _settle(page)
+    page.keyboard.press("End")
+    _settle(page)
+    before = _line_position(page)
+    page.keyboard.press(key)
+    _settle(page)
+    after = _line_position(page)
+    assert direction * ((after["top"] + after["scroll"]) - (before["top"] + before["scroll"])) > 1
+    # coordsAtPos without affinity sees the next row at a soft wrap. Check
+    # the displayed line itself against the typewriter's reading height.
+    assert page.evaluate("""() => {
+        const guide = document.getElementById('typewriterLineHighlight').getBoundingClientRect();
+        const box = document.querySelector('#sceneModal .modal-content').getBoundingClientRect();
+        return Math.abs((guide.top + guide.bottom) / 2 - (box.top + box.height * .42)) <= 2;
+    }""")
+
+
+def test_shift_home_end_select_within_the_line_without_scrolling(page, server):
+    _ready(page, server)
+    page.keyboard.press("ArrowDown")
+    _settle(page)
+    before = _scroll(page)
+    for key in ["Shift+End", "Shift+Home"]:
+        page.keyboard.press(key)
+        _settle(page)
+        assert page.evaluate("!_pmView.state.selection.empty")
+        assert abs(_scroll(page) - before) <= 1
+        expect(page.locator('#typewriterLineHighlight')).to_be_hidden()
+
+
+@pytest.mark.parametrize("width", [1440, 800])
 def test_typewriter_toggle_is_visible_remembers_state_and_preserves_selection(page, server, width, tmp_path):
     page.set_viewport_size({"width": width, "height": 900})
     _ready(page, server, enabled=False)

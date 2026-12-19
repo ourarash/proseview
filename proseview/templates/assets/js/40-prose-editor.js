@@ -155,6 +155,10 @@
                 buildListInputRules(PM),
                 PM.history(),
                 PM.keymap({
+                    'Home': typewriterLineBoundary('backward'),
+                    'End': typewriterLineBoundary('forward'),
+                    'Shift-Home': typewriterLineBoundary('backward', true),
+                    'Shift-End': typewriterLineBoundary('forward', true),
                     'ArrowRight': caretIntoGap(PM, 'right'),
                     'ArrowDown': caretIntoGap(PM, 'down'),
                     'ArrowLeft': caretIntoGap(PM, 'left'),
@@ -254,10 +258,15 @@
                 // the cursor finally hits the edge.
                 scrollThreshold: 80,
                 scrollMargin: 80,
+                handleKeyDown: function(view, event) {
+                    typewriterBeforeKeydown(event);
+                    return false;
+                },
                 // Track unsaved changes so the edit pill / title can show a
                 // modified indicator. Compare with the saved document so
                 // undoing all changes clears the warning as well.
                 dispatchTransaction: function(tr) {
+                    var previousLine = !tr.docChanged && tr.selectionSet ? typewriterCaretLine() : null;
                     var newState = _pmView.state.apply(tr);
                     _pmView.updateState(newState);
                     if (_pmEditMode && tr.docChanged) {
@@ -269,7 +278,7 @@
                         stopReadAloud();
                         if (typeof refreshSceneBookmarks === 'function') refreshSceneBookmarks();
                     }
-                    typewriterAfterTransaction(tr);
+                    typewriterAfterTransaction(tr, previousLine);
                 },
                 nodeViews: {
                     annotation: PM.createAnnotationNodeView,

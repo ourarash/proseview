@@ -13,8 +13,11 @@
         var _typewriterPointerDown = false;
         var _typewriterHighlightFrame = 0;
         var _typewriterObservedHost = null;
+        var _typewriterCaretAffinity = null;
+        var _typewriterHighlightLine = null;
+        var _typewriterVerticalDirection = 0;
         var _typewriterResizeObserver = typeof ResizeObserver === 'function'
-            ? new ResizeObserver(_queueTypewriterHighlight) : null;
+            ? new ResizeObserver(_invalidateTypewriterHighlight) : null;
 
         function _cancelTypewriterFrame() {
             if (_typewriterFrame) cancelAnimationFrame(_typewriterFrame);
@@ -55,12 +58,92 @@
             return !selection || selection.isCollapsed;
         }
 
+        function typewriterCaretLine() {
+            if (!_typewriterCanFollow()) return null;
+            var host = document.getElementById('sceneProseHost');
+            if (!host) return null;
+            try {
+                var coords = _typewriterCaretCoords();
+                var top = host.getBoundingClientRect().top;
+                var highlight = document.getElementById('typewriterLineHighlight');
+                return {host: host, top: coords.top - top, bottom: coords.bottom - top,
+                    highlighted: !!highlight && !highlight.hidden};
+            } catch (e) { return null; }
+        }
+
+        function _typewriterSameLine(before, after) {
+            return before && after && before.host === after.host
+                && _typewriterRowsOverlap(before, after);
+        }
+
+        function _typewriterRowsOverlap(before, after) {
+            return Math.max(before.top, after.top) < Math.min(before.bottom, after.bottom);
+        }
+
+        function _typewriterCaretCoords() {
+            var pos = _pmView.state.selection.head;
+            var affinity = _typewriterCaretAffinity;
+            return _pmView.coordsAtPos(pos, affinity && affinity.view === _pmView && affinity.pos === pos ? -1 : 1);
+        }
+
+        function typewriterBeforeKeydown(event) {
+            _typewriterVerticalDirection = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+                ? (event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0) : 0;
+        }
+
+        function _typewriterVerticalAffinity(previousLine, direction) {
+            var pos = _pmView.state.selection.head;
+            var hostTop = previousLine.host.getBoundingClientRect().top;
+            var middle = (previousLine.top + previousLine.bottom) / 2;
+            function distance(side) {
+                var coords = _pmView.coordsAtPos(pos, side);
+                var line = {top: coords.top - hostTop, bottom: coords.bottom - hostTop};
+                if (_typewriterRowsOverlap(previousLine, line)) return Infinity;
+                var delta = direction * ((line.top + line.bottom) / 2 - middle);
+                return delta > 0 ? delta : Infinity;
+            }
+            // Up/Down can also land at an ambiguous soft wrap. Choose the
+            // nearest row in the key's direction, rather than skipping a row.
+            if (distance(-1) < distance(1)) {
+                _typewriterCaretAffinity = {view: _pmView, pos: pos};
+            }
+        }
+
+        function typewriterLineBoundary(direction, extend) {
+            return function(state, dispatch, view) {
+                if (!_typewriterOn || !_pmEditMode || view !== _pmView || !state.selection.$head.parent.isTextblock) return false;
+                var selection = view.dom.ownerDocument.getSelection();
+                if (!selection || typeof selection.modify !== 'function' || !view.dom.contains(selection.focusNode)) return false;
+                if (!dispatch) return true;
+                var before = _typewriterCaretCoords();
+                // Native Home/End can scroll the whole document on macOS.
+                // Let the browser locate the boundary of this wrapped line.
+                selection.modify(extend ? 'extend' : 'move', direction, 'lineboundary');
+                var anchor = view.posAtDOM(selection.anchorNode, selection.anchorOffset);
+                var head = view.posAtDOM(selection.focusNode, selection.focusOffset);
+                var tr = state.tr.setSelection(window._PM.TextSelection.create(state.doc, anchor, head));
+                // At a soft wrap the same document offset can mean the end
+                // of this line or the start of the next. Preserve End's side.
+                if (!_typewriterRowsOverlap(before, view.coordsAtPos(head))
+                        && _typewriterRowsOverlap(before, view.coordsAtPos(head, -1))) {
+                    tr.setMeta('typewriterCaretAffinity', true);
+                }
+                dispatch(tr);
+                return true;
+            };
+        }
+
         function _queueTypewriterHighlight() {
             if (_typewriterHighlightFrame) return;
             _typewriterHighlightFrame = requestAnimationFrame(function() {
                 _typewriterHighlightFrame = 0;
                 _updateTypewriterHighlight();
             });
+        }
+
+        function _invalidateTypewriterHighlight() {
+            _typewriterHighlightLine = null;
+            _queueTypewriterHighlight();
         }
 
         function _updateTypewriterHighlight() {
@@ -77,13 +160,23 @@
             }
             var coords, element;
             try {
-                coords = _pmView.coordsAtPos(_pmView.state.selection.head);
+                coords = _typewriterCaretCoords();
                 element = _pmView.domAtPos(_pmView.state.selection.head).node;
             } catch (e) {
                 if (highlight) highlight.hidden = true;
                 return;
             }
             if (element.nodeType !== 1) element = element.parentElement;
+            var box = host.getBoundingClientRect();
+            var line = {host: host, view: _pmView, width: box.width,
+                top: coords.top - box.top, bottom: coords.bottom - box.top};
+            // Inline fonts can have different glyph heights on the same row.
+            // Keep the existing guide until the caret reaches another row.
+            if (highlight && _typewriterSameLine(_typewriterHighlightLine, line)
+                    && _typewriterHighlightLine.view === _pmView && _typewriterHighlightLine.width === line.width) {
+                highlight.hidden = false;
+                return;
+            }
             var height = Math.max(coords.bottom - coords.top, parseFloat(getComputedStyle(element).lineHeight) || 0);
             if (!highlight) {
                 // Outside the editable DOM: the guide never changes the
@@ -94,7 +187,8 @@
                 highlight.setAttribute('aria-hidden', 'true');
                 host.insertBefore(highlight, host.firstChild);
             }
-            highlight.style.top = ((coords.top + coords.bottom - height) / 2 - host.getBoundingClientRect().top) + 'px';
+            _typewriterHighlightLine = line;
+            highlight.style.top = ((coords.top + coords.bottom - height) / 2 - box.top) + 'px';
             highlight.style.height = height + 'px';
             highlight.hidden = false;
         }
@@ -104,7 +198,7 @@
             var scrollEl = document.querySelector('#sceneModal .modal-content');
             if (!scrollEl) return;
             var coords;
-            try { coords = _pmView.coordsAtPos(_pmView.state.selection.head); } catch (e) { return; }
+            try { coords = _typewriterCaretCoords(); } catch (e) { return; }
             var box = scrollEl.getBoundingClientRect();
             var lineMiddle = (coords.top + coords.bottom) / 2;
             var delta = lineMiddle - (box.top + box.height * TYPEWRITER_LINE_AT);
@@ -114,13 +208,27 @@
         }
 
         // Called from the editor's dispatchTransaction for every transaction.
-        function typewriterAfterTransaction(tr) {
+        function typewriterAfterTransaction(tr, previousLine) {
+            var verticalDirection = _typewriterVerticalDirection;
+            if (tr.docChanged || tr.selectionSet) _typewriterVerticalDirection = 0;
+            if (tr.getMeta('typewriterCaretAffinity')) {
+                _typewriterCaretAffinity = {view: _pmView, pos: _pmView.state.selection.head};
+            } else if (tr.docChanged || tr.selectionSet || tr.getMeta('pointer')) {
+                _typewriterCaretAffinity = null;
+            }
+            if (verticalDirection && previousLine && !tr.docChanged && tr.selectionSet
+                    && !tr.getMeta('pointer') && _typewriterCanFollow()) {
+                _typewriterVerticalAffinity(previousLine, verticalDirection);
+            }
+            if (tr.docChanged) _typewriterHighlightLine = null;
             _queueTypewriterHighlight();
             if (!_typewriterCanFollow() || tr.getMeta('pointer')) {
                 _cancelTypewriterFrame();
                 return;
             }
             if (!tr.docChanged && !tr.selectionSet) return;
+            if (!tr.docChanged && previousLine && previousLine.highlighted
+                    && _typewriterSameLine(previousLine, typewriterCaretLine())) return;
             // After ProseMirror's own scroll-into-view for this transaction.
             _cancelTypewriterFrame();
             _typewriterFrame = requestAnimationFrame(function() {
@@ -136,6 +244,7 @@
         document.addEventListener('pointerdown', function(event) {
             if (!_pmEditMode || !event.target.closest || !event.target.closest('#sceneProseHost')) return;
             _typewriterPointerDown = true;
+            _typewriterCaretAffinity = null;
             _cancelTypewriterFrame();
             _queueTypewriterHighlight();
         }, true);
@@ -148,7 +257,7 @@
         document.addEventListener('selectionchange', _queueTypewriterHighlight);
         document.addEventListener('focusin', _queueTypewriterHighlight);
         document.addEventListener('focusout', _queueTypewriterHighlight);
-        window.addEventListener('resize', _queueTypewriterHighlight);
+        window.addEventListener('resize', _invalidateTypewriterHighlight);
         window.addEventListener('blur', function() {
             _typewriterPointerDown = false;
             _cancelTypewriterFrame();

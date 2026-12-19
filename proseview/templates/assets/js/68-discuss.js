@@ -12117,6 +12117,15 @@ function loadDiscussDiffMode(mode) {
         });
         (function initDiscussResize() {
             var handle = document.getElementById('discussResizeHandle'); var dragging = false; var startX = 0; var startWidth = 0;
+            var preferredWidth = 0;
+            try {
+                var savedWidth = Number(localStorage.getItem('proseview-utility-dock-w'));
+                if (Number.isFinite(savedWidth) && savedWidth > 0) preferredWidth = savedWidth;
+            } catch (e) {}
+            function saveWidth() {
+                preferredWidth = currentWidth();
+                try { localStorage.setItem('proseview-utility-dock-w', String(preferredWidth)); } catch (e) {}
+            }
             function splitSideBySide() {
                 var panel = document.getElementById('discussPanel');
                 return !!(panel && panel.classList.contains('has-btw-split') && !panel.classList.contains('is-stacked'));
@@ -12158,6 +12167,7 @@ function loadDiscussDiffMode(mode) {
                 handle.classList.remove('is-dragging');
                 document.body.style.userSelect = '';
                 if (splitSideBySide() && typeof _saveBtwLayout === 'function') _saveBtwLayout();
+                else saveWidth();
             });
             handle.addEventListener('keydown', function(event) {
                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -12172,18 +12182,20 @@ function loadDiscussDiffMode(mode) {
                 else next += (event.key === 'ArrowRight' ? 1 : -1) * (event.shiftKey ? 50 : 20);
                 setWidth(next);
                 if (splitSideBySide() && typeof _saveBtwLayout === 'function') _saveBtwLayout();
+                else saveWidth();
                 event.preventDefault();
             });
             var initialBounds = workspaceDockWidthBounds(340);
             var initialWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--utility-dock-w')) || 420;
+            if (preferredWidth) initialWidth = preferredWidth;
             setWidth(Math.min(initialBounds.max, Math.max(initialBounds.min, initialWidth)));
             window.addEventListener('resize', function() {
                 if (splitSideBySide() && typeof _applyBtwSplitDimensions === 'function') _applyBtwSplitDimensions(currentWidth(), parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--btw-split-w')) || 280);
-                else setWidth(currentWidth());
+                else setWidth(preferredWidth || currentWidth());
             });
             window.addEventListener('proseview:workspace-metrics', function() {
                 if (splitSideBySide() && typeof _applyBtwSplitDimensions === 'function') _applyBtwSplitDimensions(currentWidth(), parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--btw-split-w')) || 280);
-                else setWidth(currentWidth());
+                else setWidth(preferredWidth || currentWidth());
             });
         })();
 

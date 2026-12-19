@@ -11048,6 +11048,57 @@
             pointer-events: none;
         }
 
+        .discuss-follow-up {
+            position: absolute;
+            inset: 0;
+            box-sizing: border-box;
+            padding: 10px 11px 27px;
+            overflow: hidden;
+            overflow-wrap: break-word;
+            color: var(--text-muted);
+            opacity: .72;
+            font: inherit;
+            line-height: 1.4;
+            pointer-events: none;
+        }
+
+        .discuss-follow-up[hidden],
+        .has-follow-up > .discuss-task-mode[data-mode="presets"] { display: none; }
+        .has-follow-up #discussInput {
+            min-height: var(--follow-up-height, 70px);
+            max-height: max(180px, var(--follow-up-height, 70px));
+        }
+        .has-follow-up #discussInput::placeholder { color: transparent; }
+        .discuss-follow-up kbd {
+            position: absolute;
+            right: 10px;
+            bottom: 7px;
+            padding: 0 4px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font: inherit;
+            font-size: 10px;
+            line-height: 1.5;
+        }
+
+        .discuss-follow-up-toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            padding: 4px;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        .discuss-follow-up-toggle[hidden] { display: none; }
+        .discuss-follow-up-toggle[aria-checked="true"] { background: color-mix(in srgb, var(--text-muted) 10%, transparent); }
+        .discuss-follow-up-toggle:hover { color: var(--text-main); background: color-mix(in srgb, var(--text-muted) 15%, transparent); }
+        .discuss-follow-up-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
         .discuss-context-option-about {
             display: block;
             color: var(--text-muted);

@@ -103,7 +103,7 @@ class CodexAppServer:
                     "initialize",
                     {
                         "clientInfo": {"name": "proseview", "title": "Prosview", "version": "0.1.0"},
-                        "capabilities": {"experimentalApi": False},
+                        "capabilities": {"experimentalApi": bool(self.capabilities.get("thread_sample"))},
                     },
                 )
                 self.user_agent = str(initialized.get("userAgent") or "")
@@ -136,6 +136,11 @@ class CodexAppServer:
             try:
                 response = response_queue.get(timeout=self.request_timeout if timeout is None else timeout)
             except queue.Empty as exc:
+                if method == "thread/sample" and self.alive:
+                    try:
+                        self.request("thread/sample/cancel", {"requestId": request_id}, timeout=1.0)
+                    except CodexError:
+                        pass
                 raise CodexProtocolError(f"Codex request timed out: {method}") from exc
             if isinstance(response, BaseException):
                 raise response
@@ -251,7 +256,7 @@ class CodexAppServer:
         with tempfile.TemporaryDirectory(prefix="proseview-codex-schema-") as tmp:
             try:
                 completed = subprocess.run(
-                    [executable, "app-server", "generate-json-schema", "--out", tmp],
+                    [executable, "app-server", "generate-json-schema", "--out", tmp, "--experimental"],
                     cwd=self.cwd,
                     capture_output=True,
                     text=True,
@@ -259,6 +264,11 @@ class CodexAppServer:
                     timeout=10,
                     check=False,
                 )
+                if completed.returncode != 0 and "--experimental" in (completed.stderr or ""):
+                    completed = subprocess.run(
+                        [executable, "app-server", "generate-json-schema", "--out", tmp],
+                        cwd=self.cwd, capture_output=True, text=True, encoding="utf-8", timeout=10, check=False,
+                    )
             except (OSError, subprocess.TimeoutExpired):
                 return {}
             if completed.returncode != 0:
@@ -339,6 +349,7 @@ class CodexAppServer:
                 "paginated_history": paginated_history,
                 "turn_steer": "turnsteerparams" in normalized_text or "turnsteer" in schema_names.replace("_", ""),
                 "thread_fork": "threadforkparams" in normalized_text or "threadfork" in schema_names.replace("_", ""),
+                "thread_sample": any(path.name == "ThreadSampleParams.json" for path in schema_files),
                 "stable_discuss_protocol": True,
                 "approval_decisions": {
                     "command": command_decisions,

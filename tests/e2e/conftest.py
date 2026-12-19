@@ -424,6 +424,8 @@ if len(sys.argv) >= 3 and sys.argv[1:3] == ['app-server', 'generate-json-schema'
         'FileChangeRequestApprovalResponse.json': '{"enum":["accept","acceptForSession","decline","cancel"]}',
         'PermissionsRequestApprovalResponse.json': '{"permissions":true}',
     }
+    if (pathlib.Path.cwd() / '.proseview' / 'fake-follow-ups').exists():
+        schemas['ThreadSampleParams.json'] = '{}'
     for name, body in schemas.items():
         (out / name).write_text(body, encoding='utf-8')
     raise SystemExit(0)
@@ -492,6 +494,14 @@ for line in sys.stdin:
             emit({'id': request_id, 'result': {'thread': thread}})
     elif method == 'thread/unsubscribe':
         emit({'id': request_id, 'result': {'status': 'unsubscribed'}})
+    elif method == 'thread/sample':
+        with record.open('a', encoding='utf-8') as handle:
+            handle.write(json.dumps({'method': method, 'params': params}) + '\\n')
+        turns = (threads.get(params.get('threadId')) or {}).get('turns') or []
+        if not turns or turns[-1]['id'] != params.get('expectedTurnId'):
+            emit({'id': request_id, 'error': {'code': -32000, 'message': 'stale source turn'}})
+        else:
+            emit({'id': request_id, 'result': {'sourceTurnId': turns[-1]['id'], 'text': 'Show me a quieter ending.'}})
     elif method == 'thread/start':
         next_thread += 1
         thread_id = f'thread-{next_thread}'

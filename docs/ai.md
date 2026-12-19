@@ -72,6 +72,14 @@ an agent is working or waiting on approval.
   can be edited, removed, or sent immediately. `History` lets you reopen,
   rename, export, or delete past project conversations. Raw model reasoning is
   never stored or shown.
+- **Suggested follow-ups (Codex & Claude):** After a reply, a short suggestion
+  may appear as ghost text in the empty composer. **Tab** accepts it into your
+  draft; **Enter** then sends it. Typing hides it; clearing the box restores
+  the same suggestion. Press **Esc** to dismiss it for that reply.
+  The small follow-up icon beside **+** switches suggestions
+  off or on, remembered separately for each agent in this browser. Suggestions
+  start enabled, use your agent's plan, and require a CLI that supports them.
+  Codex uses native thread sampling; Claude uses its native prompt suggestions.
 
 ### 3. Scene reviews & Beat Map
 Opening the dock on a scene offers four review workflows—click a card to run

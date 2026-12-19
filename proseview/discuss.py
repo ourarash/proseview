@@ -1970,6 +1970,7 @@ class _QueuedQuestion:
     scene_image_job: dict[str, Any] | None = None
     #: Optional explicit model override for this turn (e.g. scene_image.model).
     model_override: str = ""
+    prompt_suggestions: bool = False
 
 
 def _selection_fingerprint(
@@ -2377,6 +2378,9 @@ class _Conversation:
         self.active_turn_started_monotonic: float | None = None
         self.active_turn_phase: str = ""
         self.last_turn: dict[str, Any] = {}
+        self.follow_up_enabled = False
+        self.follow_up_suggestion: dict[str, str] = {}
+        self.follow_up_attempt: tuple[str, str] | None = None
         self.worker: threading.Thread | None = None
         self.events = EventBuffer()
         self.subscribers: list[queue.Queue[BrowserEvent]] = []
@@ -2396,11 +2400,14 @@ class _Conversation:
             self.active_turn_started_monotonic = time.monotonic()
             self.active_turn_phase = "starting"
             self.last_turn = {}
+            self.follow_up_suggestion = {}
             # Last turn's versions are history now; this turn compares against
             # the file as it stands at its own start.
             self.file_before = {}
 
-    def finish_turn(self, status: str, *, error: str = "", usage: dict[str, Any] | None = None) -> dict[str, Any]:
+    def finish_turn(
+        self, status: str, *, error: str = "", usage: dict[str, Any] | None = None, turn_id: str = "",
+    ) -> dict[str, Any]:
         """Close the running turn and record what the browser should say next.
 
         Idempotent on purpose: three paths end one turn -- the agent's
@@ -2416,7 +2423,7 @@ class _Conversation:
                 "finished_at": time.time(),
                 "steps": sum(1 for row in self.activities.values() if row.get("kind") != "commentary"),
                 "error": _bounded_text(error, 4000),
-                "turn_id": self.active_turn_id or "",
+                "turn_id": turn_id or self.active_turn_id or "",
                 "client_request_id": self.active_request_id or "",
                 **({"usage": dict(usage)} if usage else {}),
             }
@@ -2462,6 +2469,7 @@ class _Conversation:
                 "active_turn_phase": self.active_turn_phase,
                 "active_turn_elapsed_ms": self.elapsed_ms(),
                 "last_turn": dict(self.last_turn),
+                "follow_up_suggestion": dict(self.follow_up_suggestion),
                 "usage": dict(self.thread_usage),
                 "event_cursor": self.events.latest_id,
             }
@@ -3428,6 +3436,56 @@ class DiscussManager:
         # everywhere else, and needs the root to bridge the two.
         snapshot["root"] = str(self.root)
         return snapshot
+
+    def follow_up(self, conversation_id: str, turn_id: str, *, enabled: bool = True) -> dict[str, Any]:
+        """Sample a finished Codex reply, or read Claude's native late event.
+
+        Suggestions are optional, transient, and deduplicated per source turn.
+        A missing/unsupported/failed prediction never affects the chat.
+        """
+        from .follow_ups import FOLLOW_UP_PROMPT, clean_follow_up
+
+        conversation = self._get(conversation_id)
+        with conversation.lock:
+            conversation.follow_up_enabled = enabled is True
+            if not conversation.follow_up_enabled:
+                conversation.follow_up_suggestion = {}
+                return {}
+            if (conversation.agent not in {"codex", "claude"} or not turn_id
+                    or conversation.last_turn.get("turn_id") != turn_id
+                    or conversation.last_turn.get("status") != "completed"
+                    or conversation.active_request_id or conversation.active_turn_id or conversation.pending):
+                return {}
+            thread_id = conversation.thread_id
+            if not thread_id:
+                return {}
+            if (conversation.follow_up_suggestion.get("turn_id") == turn_id
+                    and conversation.follow_up_suggestion.get("thread_id") == thread_id):
+                return dict(conversation.follow_up_suggestion)
+            key = (thread_id, turn_id)
+            if conversation.agent != "codex" or conversation.follow_up_attempt == key:
+                return {}
+            client = self._clients.get("codex")
+            if client is None or not client.capabilities.get("thread_sample"):
+                return {}
+            conversation.follow_up_attempt = key
+        try:
+            result = client.request("thread/sample", {
+                "threadId": thread_id, "expectedTurnId": turn_id, "prompt": FOLLOW_UP_PROMPT,
+                "effort": "low", "disableMcp": True,
+            }, timeout=8.0)
+            # Older servers may omit the source id; never accept an unbound sample.
+            text = clean_follow_up(result.get("text")) if result.get("sourceTurnId") == turn_id else ""
+        except Exception:
+            return {}
+        with conversation.lock:
+            if (not text or not conversation.follow_up_enabled or conversation.thread_id != thread_id
+                    or conversation.last_turn.get("turn_id") != turn_id
+                    or conversation.active_request_id or conversation.active_turn_id or conversation.pending):
+                return {}
+            conversation.follow_up_suggestion = {"thread_id": thread_id, "turn_id": turn_id, "text": text}
+            conversation.publish("follow_up.updated", {})
+            return dict(conversation.follow_up_suggestion)
 
     def _resolve_scene_paths(self, scenes: Any) -> list[Path]:
         """Validate and deduplicate a list of manuscript scene paths in order."""
@@ -4735,6 +4793,7 @@ class DiscussManager:
         include_adjacent: bool | None = None,
         include_beatmap: bool | None = None,
         prompt_context: dict[str, Any] | None = None,
+        prompt_suggestions: bool = False,
     ) -> dict[str, Any]:
         conversation = self._get(conversation_id)
         if conversation.forking:
@@ -5169,6 +5228,9 @@ class DiscussManager:
                 request_id, bundle, dict(turn_document), task["id"] if task else None,
                 output_schema, skill_item, may_write,
             )
+            queued_item.prompt_suggestions = prompt_suggestions is True and not action_id
+            conversation.follow_up_enabled = queued_item.prompt_suggestions
+            conversation.follow_up_suggestion = {}
             if immediate:
                 conversation.pending.appendleft(queued_item)
             else:
@@ -5994,6 +6056,8 @@ class DiscussManager:
         conversation.active_turn_started_monotonic = None
         conversation.active_turn_phase = ""
         conversation.last_turn = {}
+        conversation.follow_up_suggestion = {}
+        conversation.follow_up_attempt = None
         # The last conversation's edits are already saved; leaving it accepts
         # them, rather than carrying its review into a conversation it is not part of.
         conversation.file_before = {}
@@ -6221,6 +6285,9 @@ class DiscussManager:
                         turn_params["autoApproveTools"] = list(queued.auto_approve_tools)
                     if queued.output_schema:
                         turn_params["outputSchema"] = queued.output_schema
+                    if conversation.agent == "claude":
+                        with conversation.lock:
+                            turn_params["promptSuggestions"] = queued.prompt_suggestions and conversation.follow_up_enabled
                     if client.capabilities.get("reasoning_summary"):
                         turn_params["summary"] = "concise"
                     # Sending nothing is what makes the agent resolve its own
@@ -6342,6 +6409,22 @@ class DiscussManager:
         return conversation.snapshot()
 
     def _on_agent_message(self, agent: str, message: dict[str, Any]) -> None:
+        if message.get("method") == "thread/promptSuggestion":
+            from .follow_ups import clean_follow_up
+
+            params = message.get("params") or {}
+            conversation = self._threads.get(self._thread_key(agent, str(params.get("threadId") or "")))
+            if conversation is not None and agent == "claude":
+                with conversation.lock:
+                    source = str(params.get("turnId") or "")
+                    text = clean_follow_up(params.get("text"))
+                    if (text and source and conversation.follow_up_enabled and not conversation.pending
+                            and source == (conversation.active_turn_id or conversation.last_turn.get("turn_id"))):
+                        conversation.follow_up_suggestion = {
+                            "thread_id": conversation.thread_id, "turn_id": source, "text": text,
+                        }
+                        conversation.publish("follow_up.updated", {})
+            return
         if message.get("method") == "skills/changed":
             for conversation in list(self._conversations.values()):
                 if conversation.agent == agent:
@@ -6363,6 +6446,12 @@ class DiscussManager:
             if conversation is None:
                 continue
             event_type = str(event.pop("type"))
+            if event_type == "turn.started":
+                # A fast transport can notify before turn/start returns.
+                with conversation.lock:
+                    if conversation.active_done is not None and not conversation.active_done.is_set():
+                        conversation.active_turn_id = event.get("turn_id") or conversation.active_turn_id
+                        conversation.active_turn_phase = "working"
             if event_type == "image.generated":
                 # Never forward raw base64 image payloads over SSE. Persist
                 # completed images to .proseview/scene-images/chat/ and attach
@@ -6694,6 +6783,7 @@ class DiscussManager:
                     str(event.get("status") or "completed"),
                     error=str(event.get("error") or ""),
                     usage=turn_usage,
+                    turn_id=completed_turn_id,
                 )
                 conversation.active_turn_id = None
                 if conversation.active_task_id and conversation.active_task_id in conversation.tasks:

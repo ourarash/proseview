@@ -470,6 +470,55 @@ def test_turn_streams_message_and_completes():
         client.close()
 
 
+def test_prompt_suggestions_opt_in_native_flag_and_late_event_binding():
+    client, seen, made = make_client()
+    client.capabilities["prompt_suggestions"] = True
+    try:
+        thread_id = client.request("thread/start", {})["thread"]["id"]
+        turn_id = client.request("turn/start", {"threadId": thread_id, "promptSuggestions": True,
+            "input": [{"type": "text", "text": "question"}]})["turn"]["id"]
+        assert wait_for(lambda: any(m["method"] == "turn/completed" for m in seen))
+        session = client._sessions[thread_id]
+        assert made[0].options["extra_args"]["prompt-suggestions"] == "true"
+        # The transport sees result before the SDK clears session.turn_id.
+        session.turn_id = turn_id
+        client._on_suggestion_frame(session, {"type": "result"})
+        session.turn_id = None
+        client._on_suggestion_frame(session, {"type": "prompt_suggestion", "suggestion": "Make it quieter."})
+        assert wait_for(lambda: any(m["method"] == "thread/promptSuggestion" for m in seen))
+        assert seen[-1] == {"method": "thread/promptSuggestion", "params": {
+            "threadId": thread_id, "turnId": turn_id, "text": "Make it quieter."}}
+        client.request("turn/start", {"threadId": thread_id, "promptSuggestions": False,
+            "input": [{"type": "text", "text": "next"}]})
+        assert len(made) == 2
+        assert made[1].options["extra_args"]["prompt-suggestions"] == "false"
+        assert made[1].options["resume"] == thread_id
+        count = len([m for m in seen if m["method"] == "thread/promptSuggestion"])
+        client._on_suggestion_frame(session, {"type": "prompt_suggestion", "suggestion": "Too late."})
+        assert len([m for m in seen if m["method"] == "thread/promptSuggestion"]) == count
+    finally:
+        client.close()
+
+
+@pytest.mark.parametrize("supported,structured", [(False, False), (True, True)])
+def test_unsupported_claude_and_structured_turns_do_not_enable_suggestions(supported, structured):
+    client, seen, made = make_client()
+    client.capabilities["prompt_suggestions"] = supported
+    try:
+        thread_id = client.request("thread/start", {})["thread"]["id"]
+        params = {"threadId": thread_id, "promptSuggestions": True, "input": [{"type": "text", "text": "question"}]}
+        if structured:
+            params["outputSchema"] = {"type": "object"}
+        client.request("turn/start", params)
+        assert wait_for(lambda: any(m["method"] == "turn/completed" for m in seen))
+        if supported:
+            assert made[0].options["extra_args"]["prompt-suggestions"] == "false"
+        else:
+            assert "prompt-suggestions" not in made[0].options.get("extra_args", {})
+    finally:
+        client.close()
+
+
 def test_empty_turn_input_is_rejected():
     client, _, _ = make_client()
     try:

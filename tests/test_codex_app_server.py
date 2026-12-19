@@ -199,6 +199,49 @@ def test_paginated_history_is_reported_only_where_the_schema_publishes_it(tmp_pa
     assert paging["paginated_history"] is True
 
 
+def test_sampling_is_enabled_only_when_the_installed_server_exposes_it(tmp_path):
+    older = _schema_server(tmp_path, "codex-no-sampling", {}).inspect_capabilities()
+    current = _schema_server(tmp_path, "codex-sampling", {"ThreadSampleParams.json": "{}"}).inspect_capabilities()
+    assert older["thread_sample"] is False
+    assert current["thread_sample"] is True
+
+
+def test_older_schema_generator_can_reject_experimental_without_breaking_chat(tmp_path):
+    client = _schema_server(tmp_path, "codex-old-generator", {})
+    script = tmp_path / "codex-old-generator"
+    script.write_text(script.read_text().replace("import pathlib, sys\n", "import pathlib, sys\n"
+        "if '--experimental' in sys.argv:\n"
+        "    print('unexpected argument --experimental', file=sys.stderr)\n"
+        "    raise SystemExit(2)\n"))
+    capabilities = client.inspect_capabilities()
+    assert capabilities["stable_discuss_protocol"] is True
+    assert capabilities["thread_sample"] is False
+
+
+def test_timed_out_sampling_cancels_the_rpc_without_interrupting_the_turn(tmp_path):
+    client = CodexAppServer(executable=str(_fake_codex(tmp_path)), cwd=tmp_path)
+    client.start()
+    calls = []
+    original = client._send
+
+    def record(message):
+        calls.append(message)
+        if message["method"] == "thread/sample/cancel":
+            client._pending[message["id"]].put({"id": message["id"], "result": {}})
+        elif message["method"] != "thread/sample":
+            original(message)
+
+    client._send = record
+    try:
+        with pytest.raises(Exception, match="timed out"):
+            client.request("thread/sample", {"threadId": "thread-1"}, timeout=.01)
+        assert [call["method"] for call in calls] == ["thread/sample", "thread/sample/cancel"]
+        assert calls[1]["params"] == {"requestId": calls[0]["id"]}
+        assert client.request("thread/start", {})["thread"]["id"] == "thread-1"
+    finally:
+        client.close()
+
+
 def test_generated_schema_rejects_missing_required_capabilities(tmp_path: Path):
     executable = tmp_path / "codex-schema-old"
     executable.write_text(

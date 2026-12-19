@@ -3984,6 +3984,13 @@ class _Handler(BaseHTTPRequestHandler):
                     self._send_json({"ok": True, "context": context})
                     return
                 question_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/questions", path)
+                follow_up_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/follow-up", path)
+                if follow_up_match:
+                    suggestion = self.discuss_manager.follow_up(
+                        follow_up_match.group(1), str(body.get("turn_id") or ""), enabled=body.get("enabled") is True,
+                    )
+                    self._send_json({"ok": True, "suggestion": suggestion})
+                    return
                 context_preview_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/context-preview", path)
                 proposal_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/tasks/([^/]+)/proposal", path)
                 refactor_proposal_match = re.fullmatch(
@@ -4063,6 +4070,7 @@ class _Handler(BaseHTTPRequestHandler):
                     result = self.discuss_manager.submit(
                         question_match.group(1),
                         client_request_id=body.get("client_request_id", ""),
+                        prompt_suggestions=body.get("prompt_suggestions") is True,
                         question=body.get("question", ""),
                         document=body.get("document") if isinstance(body.get("document"), dict) else None,
                         selection=body.get("selection", ""),

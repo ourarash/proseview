@@ -4177,7 +4177,7 @@
             });
             ['connection', 'conversation.reset', 'turn.queued', 'turn.steered', 'turn.cancelled', 'turn.preparing', 'turn.started', 'turn.completed', 'turn.idle', 'response.completed', 'progress.delta',
              'plan.updated', 'activity.updated', 'approval.requested', 'approval.resolved', 'approval.expired', 'task.ready', 'task.failed',
-             'task.updated', 'tasks.cleared', 'notice.dismissed', 'model.changed', 'token.usage', 'warning', 'error'].forEach(function(type) {
+             'task.updated', 'tasks.cleared', 'notice.dismissed', 'model.changed', 'follow_up.updated', 'token.usage', 'warning', 'error'].forEach(function(type) {
                 source.addEventListener(type, function(event) {
                     if (type === 'connection') {
                         var detail = JSON.parse(event.data);
@@ -10038,6 +10038,7 @@ function loadDiscussDiffMode(mode) {
         }
 
         function syncDiscussSendEmpty() {
+            if (typeof syncDiscussFollowUp === 'function') syncDiscussFollowUp();
             var button = document.getElementById('discussSend');
             var sendNow = document.getElementById('discussSendNow');
             var btwHint = document.getElementById('discussBtwHint');
@@ -11055,8 +11056,10 @@ function loadDiscussDiffMode(mode) {
             var fullQuestion = _discussWithSelection(selectedRequest.text);
             editSelectionQueue(selectedScope, requestId, selectedRequest.edits);
             var isReadingRoomDoc = turnDocument.kind === 'reading-room';
+            dismissDiscussFollowUp();
             discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/questions', {
                 client_request_id: requestId,
+                prompt_suggestions: discussFollowUpsEnabled(),
                 question: fullQuestion,
                 document: turnDocument,
                 selection: isReadingRoomDoc ? '' : _discussSelection,
@@ -12062,6 +12065,8 @@ function loadDiscussDiffMode(mode) {
                 event.preventDefault(); selectDiscussContextOption(_discussContextActiveIndex);
             } else if (pickerOpen && event.key === 'Escape') {
                 event.preventDefault(); event.stopPropagation(); closeDiscussContextPicker();
+            } else if (handleDiscussFollowUpKey(event)) {
+                return;
             } else if (handleChatHistoryKeydown(event, this, {
                 group: function() { return _discussAgent; },
                 isMenuOpen: function() { return !document.getElementById('discussContextPicker').hidden; },

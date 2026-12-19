@@ -475,6 +475,8 @@ class _Session:
         #: Non-empty when this session was forked from a parent conversation.
         self.fork_from_session_id = ""
         self.forked = False
+        self.prompt_suggestions = False
+        self.suggestion_turn_id = ""
         #: What this session's live client was actually connected with. The
         #: model can be changed on a running session; the effort cannot, so a
         #: change to it has to be noticed here and reconnected.
@@ -653,6 +655,7 @@ class ClaudeAgentClient:
             "reasoning_summary": True,
             "restricted_read_access": True,
             "thread_fork": True,
+            "prompt_suggestions": self._supports_prompt_suggestions(sdk),
             "stable_discuss_protocol": True,
             "approval_decisions": {
                 "command": list(APPROVAL_DECISIONS),
@@ -663,6 +666,26 @@ class ClaudeAgentClient:
             },
         }
         return dict(self.capabilities)
+
+    @staticmethod
+    def _supports_prompt_suggestions(sdk: Any) -> bool:
+        try:
+            from dataclasses import is_dataclass
+            from inspect import signature
+            from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
+
+            if (not callable(getattr(SubprocessCLITransport, "read_messages", None))
+                    or not is_dataclass(sdk.ClaudeAgentOptions)
+                    or not {"extra_args", "permission_prompt_tool_name"}.issubset(sdk.ClaudeAgentOptions.__annotations__)
+                    or "transport" not in signature(sdk.ClaudeSDKClient).parameters
+                    or not {"prompt", "options"}.issubset(signature(SubprocessCLITransport).parameters)):
+                return False
+            bundled = Path(sdk.__file__).parent / "_bundled" / ("claude.exe" if os.name == "nt" else "claude")
+            executable = pick_cli_path() or str(bundled)
+            result = subprocess.run([executable, "--help"], capture_output=True, text=True, timeout=5)
+            return result.returncode == 0 and "--prompt-suggestions" in result.stdout
+        except (ImportError, AttributeError, TypeError, ValueError, OSError, subprocess.TimeoutExpired):
+            return False
 
     def probe_capabilities(self) -> dict[str, Any]:
         """Nothing further to probe: inspection is authoritative for this SDK."""
@@ -996,6 +1019,8 @@ class ClaudeAgentClient:
             extra_args["strict-mcp-config"] = None
             options["mcp_servers"] = dict(explicit_mcp or {})
             options["extra_args"] = extra_args
+        if self.capabilities.get("prompt_suggestions"):
+            options.setdefault("extra_args", {})["prompt-suggestions"] = "true" if session.prompt_suggestions else "false"
         if self._options_factory is not None:
             return self._options_factory(hooks={"PreToolUse": [pre_tool_use]}, **options)
 
@@ -1024,7 +1049,15 @@ class ClaudeAgentClient:
         else:
             from claude_agent_sdk import ClaudeSDKClient
 
-            client = ClaudeSDKClient(options=options)
+            transport = None
+            if session.prompt_suggestions:
+                from .follow_ups import claude_suggestion_transport
+
+                transport = claude_suggestion_transport(options, lambda message: self._on_suggestion_frame(session, message))
+            if transport is None:
+                client = ClaudeSDKClient(options=options)
+            else:
+                client = ClaudeSDKClient(options=options, transport=transport)
         await client.connect()
         session.client = client
         return client
@@ -1069,6 +1102,12 @@ class ClaudeAgentClient:
         # A fork's logical bootstrap id and persisted provider id can alias
         # the same live client. Route this turn's events to the requested id.
         session.thread_id = str(params.get("threadId") or session.thread_id)
+        suggestions = bool(params.get("promptSuggestions") and self.capabilities.get("prompt_suggestions")
+                           and not session.thread_params.get("ephemeral") and not params.get("outputSchema"))
+        if session.prompt_suggestions != suggestions:
+            await self._disconnect(session)
+            session.prompt_suggestions = suggestions
+        session.suggestion_turn_id = ""
         await self._apply_model_change(session, params)
         client = await self._ensure_session_client(session, params)
         session.turn_id = turn_id
@@ -1078,9 +1117,23 @@ class ClaudeAgentClient:
         session.started = True
         session.busy = True
         session.last_used = time.monotonic()
-        await client.query(prompt)
         self._emit("turn/started", {"threadId": session.thread_id, "turnId": turn_id})
+        await client.query(prompt)
         session.drain = asyncio.ensure_future(self._drain(session, turn_id, client))
+
+    def _on_suggestion_frame(self, session: _Session, message: dict[str, Any]) -> None:
+        if message.get("type") == "result":
+            session.suggestion_turn_id = session.turn_id if not message.get("is_error") else ""
+            return
+        if not session.prompt_suggestions or not session.suggestion_turn_id:
+            return
+        from .follow_ups import clean_follow_up
+
+        text = clean_follow_up(message.get("suggestion"))
+        if text:
+            self._emit("thread/promptSuggestion", {
+                "threadId": session.thread_id, "turnId": session.suggestion_turn_id, "text": text,
+            })
 
     async def _drain(self, session: _Session, turn_id: str, client: Any) -> None:
         """Pump one turn's messages into the dispatcher queue."""

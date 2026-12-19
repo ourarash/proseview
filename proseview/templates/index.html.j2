@@ -1249,11 +1249,14 @@
                 </div>
                 <label class="sr-only" id="discussInputLabel" for="discussInput">Ask about your project</label>
                 <div class="discuss-input-wrap"><div id="discussInputMirror" class="discuss-input-mirror" aria-hidden="true"></div>
+                <div id="discussFollowUp" class="discuss-follow-up" aria-hidden="true" hidden><span id="discussFollowUpText"></span><kbd>Tab</kbd></div>
                 <textarea id="discussInput" rows="3" maxlength="32768" aria-describedby="discussHint" placeholder="Ask anything about your story…" aria-autocomplete="list" aria-controls="discussContextOptions" aria-expanded="false"></textarea></div>
                 <span id="discussHint" class="sr-only">Enter to send, Shift+Enter for a new line</span>
+                <span id="discussFollowUpHint" class="sr-only" aria-live="polite"></span>
                 <div class="discuss-send-row">
                     <div class="discuss-composer-action-group">
                         <button id="discussContextButton" type="button" class="discuss-context-button" onclick="openDiscussContextPicker()" aria-label="Add files and more" aria-haspopup="listbox" aria-expanded="false" title="Add files and more (@)"><span aria-hidden="true">+</span></button>
+                        <button id="discussFollowUpToggle" type="button" class="discuss-follow-up-toggle" role="switch" aria-label="Suggested follow-ups" aria-checked="true" onclick="toggleDiscussFollowUps()" title="Suggested follow-ups on · Click to turn off" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12M4 11h8M4 16h5M16 13l4 4-4 4M12 17h8"/></svg></button>
                         <div class="discuss-model-wrap">
                             <button id="discussModelChip" type="button" class="discuss-model-chip" onclick="toggleDiscussModelPicker()" aria-haspopup="dialog" aria-expanded="false" data-inherited="true" hidden><span id="discussModelName" class="discuss-model-name">Model</span><span class="discuss-model-sep" aria-hidden="true">·</span><span id="discussModelEffort" class="discuss-model-effort"></span><span class="discuss-model-caret" aria-hidden="true">&#9662;</span></button>
                             <div id="discussModelPicker" class="discuss-model-picker" role="dialog" aria-label="Choose a model" hidden>

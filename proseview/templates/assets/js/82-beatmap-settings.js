@@ -16,12 +16,115 @@
         ];
 
         var BM_PACING_OPTIONS = [
-            {value: 'auto', label: 'Auto (proportional to scene length)'},
-            {value: 'tight', label: 'Tight (~3–5 beats)'},
-            {value: 'balanced', label: 'Balanced (~5–8 beats)'},
-            {value: 'detailed', label: 'Detailed (~8–14 beats)'},
-            {value: 'micro', label: 'Micro-paced (~12–20 beats)'}
+            {value: 'auto', label: 'Auto (as many as the scene has)'},
+            {value: 'tight', label: '3–5 beats'},
+            {value: 'balanced', label: '5–8 beats'},
+            {value: 'detailed', label: '8–14 beats'},
+            {value: 'micro', label: '12–20 beats'},
+            {value: 'exact', label: 'Exact number…'}
         ];
+
+        var BM_MOMENT_OPTIONS = [
+            {value: 'auto', label: 'Auto (3–6)'},
+            {value: '1-3', label: '1–3 moments'},
+            {value: '2-4', label: '2–4 moments'},
+            {value: '3-6', label: '3–6 moments'},
+            {value: '4-8', label: '4–8 moments'}
+        ];
+
+        var BM_TITLE_OPTIONS = [
+            {value: 'short', label: 'Short (2–4 words)'},
+            {value: 'descriptive', label: 'Descriptive (4–7 words)'},
+            {value: 'sentence', label: 'One short sentence'}
+        ];
+
+        // Beats per scene: a preset, or an exact number the writer types.
+        function _bmBeatCountField(book) {
+            var value = String(book.target_beats || 'auto');
+            var isExact = /^\d{1,3}$/.test(value);
+            var wrap = _bmEl('span', 'bm-beat-count');
+            var number = _bmEl('input', 'settings-input bm-beat-count-number');
+            number.type = 'number';
+            number.min = '1';
+            number.max = '60';
+            number.value = isExact ? value : '10';
+            number.setAttribute('aria-label', 'Exact number of beats');
+            number.hidden = !isExact;
+            number.oninput = function() {
+                var n = parseInt(number.value, 10);
+                if (n >= 1 && n <= 60) { book.target_beats = String(n); _bmChanged(); }
+            };
+            var select = _bmSelect(BM_PACING_OPTIONS, isExact ? 'exact' : value, function(v) {
+                if (v === 'exact') {
+                    number.hidden = false;
+                    book.target_beats = String(parseInt(number.value, 10) || 10);
+                    number.focus();
+                } else {
+                    number.hidden = true;
+                    book.target_beats = v;
+                }
+            }, 'Beats per scene');
+            wrap.append(select, number);
+            return wrap;
+        }
+
+        // The rubric as one editable row per band, when it reads as
+        // "- 0-25: ..." lines; anything else stays a plain text box.
+        function _bmParseRubric(text) {
+            var lines = String(text || '').split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
+            if (!lines.length) return null;
+            var bands = [];
+            for (var i = 0; i < lines.length; i++) {
+                var m = lines[i].match(/^[-*]?\s*(\d{1,3})\s*[-–]\s*(\d{1,3})\s*:\s*(.*)$/);
+                if (!m) return null;
+                bands.push({lo: m[1], hi: m[2], text: m[3]});
+            }
+            return bands;
+        }
+
+        function _bmRubricText(bands) {
+            return bands.map(function(b) { return '- ' + b.lo + '-' + b.hi + ': ' + b.text.trim(); }).join('\n');
+        }
+
+        function _bmRubricField(value, fallback, onChange) {
+            var bands = _bmParseRubric(value);
+            if (!bands) return _bmPromptField('Dramatic Tension Rubric', value, fallback, onChange);
+            var wrap = _bmEl('div', 'suggestion-prompt bm-rubric');
+            var head = _bmEl('div', 'suggestion-prompt-head');
+            var title = _bmEl('span', 'settings-label', 'Dramatic Tension Rubric');
+            var reset = _bmEl('button', 'settings-plain-btn', 'Reset to default');
+            reset.type = 'button';
+            reset.disabled = (value || '').trim() === (fallback || '').trim();
+            reset.onclick = function() { onChange(fallback); _bmChanged(); renderBeatMapSettings(); };
+            head.append(title, reset);
+            wrap.appendChild(head);
+            wrap.appendChild(_bmEl('p', 'settings-unit', 'How the agent scores each beat\u2019s tension from 0 to 100.'));
+            var list = _bmEl('div', 'bm-rubric-bands');
+            bands.forEach(function(band) {
+                var row = _bmEl('label', 'bm-rubric-band');
+                var range = _bmEl('span', 'bm-rubric-range', band.lo + '–' + band.hi);
+                var input = _bmEl('input', 'settings-input bm-rubric-text');
+                input.type = 'text';
+                input.value = band.text;
+                input.setAttribute('aria-label', 'Tension ' + band.lo + ' to ' + band.hi);
+                input.oninput = function() {
+                    band.text = input.value;
+                    var next = _bmRubricText(bands);
+                    onChange(next);
+                    reset.disabled = next.trim() === (fallback || '').trim();
+                    _bmChanged();
+                };
+                row.append(range, input);
+                list.appendChild(row);
+            });
+            wrap.appendChild(list);
+            return wrap;
+        }
+
+        function _bmAutoGrow(area) {
+            area.style.height = 'auto';
+            area.style.height = (area.scrollHeight + 2) + 'px';
+        }
 
         function _bmPost(path, body) {
             return fetch(path, {method: 'POST', headers: pvHeaders(), body: JSON.stringify(body || {})})
@@ -157,23 +260,50 @@
             var reset = _bmEl('button', 'settings-plain-btn', 'Reset to default');
             reset.type = 'button';
             reset.disabled = (value || '').trim() === (fallback || '').trim();
-            var area = _bmEl('textarea', 'suggestion-prompt-text');
+            var area = _bmEl('textarea', 'suggestion-prompt-text bm-prompt-text');
             area.value = value || '';
-            area.rows = Math.min(14, Math.max(5, Math.ceil((value || '').length / 65)));
+            area.rows = 6;
             area.setAttribute('aria-label', label);
+            // Markdown is fine in a prompt; Preview shows it formatted.
+            var preview = _bmEl('div', 'bm-prompt-preview discuss-message');
+            preview.hidden = true;
+            var toggle = _bmEl('button', 'settings-plain-btn', 'Preview');
+            toggle.type = 'button';
+            toggle.setAttribute('aria-pressed', 'false');
+            toggle.onclick = function() {
+                var showing = preview.hidden;
+                if (showing) {
+                    preview.replaceChildren();
+                    if (typeof renderSafeMarkdown === 'function') renderSafeMarkdown(preview, area.value, {});
+                    else preview.textContent = area.value;
+                    preview.style.minHeight = area.offsetHeight + 'px';
+                }
+                preview.hidden = !showing;
+                area.hidden = showing;
+                toggle.textContent = showing ? 'Edit' : 'Preview';
+                toggle.setAttribute('aria-pressed', showing ? 'true' : 'false');
+                if (!showing) { _bmAutoGrow(area); area.focus(); }
+            };
             area.oninput = function() {
                 onChange(area.value);
                 reset.disabled = area.value.trim() === (fallback || '').trim();
+                _bmAutoGrow(area);
                 _bmChanged();
             };
             reset.onclick = function() {
                 area.value = fallback;
                 onChange(fallback);
                 reset.disabled = true;
+                if (!preview.hidden) toggle.onclick();
+                _bmAutoGrow(area);
                 _bmChanged();
             };
-            head.append(title, reset);
-            wrap.append(head, area);
+            var actions = _bmEl('span', 'bm-prompt-actions');
+            actions.append(toggle, reset);
+            head.append(title, actions);
+            wrap.append(head, area, preview);
+            // Size to the text once it is in the page, so it never scrolls inside.
+            requestAnimationFrame(function() { _bmAutoGrow(area); });
             return wrap;
         }
 
@@ -224,11 +354,23 @@
                     })()
                 ],
                 [
-                    'Target Pacing',
-                    'Guideline for how granularly beats should be broken down across the scene.',
-                    _bmSelect(BM_PACING_OPTIONS, book.target_beats || 'auto', function(v) {
-                        book.target_beats = v;
-                    }, 'Target pacing')
+                    'Beats per scene',
+                    'How many beats to divide each scene into.',
+                    _bmBeatCountField(book)
+                ],
+                [
+                    'Moments per beat',
+                    'How many key moments to pick out inside each beat.',
+                    _bmSelect(BM_MOMENT_OPTIONS, book.moments_per_beat || 'auto', function(v) {
+                        book.moments_per_beat = v;
+                    }, 'Moments per beat')
+                ],
+                [
+                    'Beat titles',
+                    'How long each beat\u2019s title should be.',
+                    _bmSelect(BM_TITLE_OPTIONS, book.title_style || 'short', function(v) {
+                        book.title_style = v;
+                    }, 'Beat titles')
                 ],
                 [
                     'Project Instructions',
@@ -257,7 +399,7 @@
             promptsWrap.appendChild(_bmEl('summary', '', 'Beat Map extraction prompts'));
 
             var help = _bmEl('p', 'settings-unit');
-            help.textContent = 'Supported runtime placeholders: {rel_path} (scene path), {total_paragraphs} (total paragraphs), {guidance} (scene-specific author instructions). Exact JSON schema format is appended automatically and preserved.';
+            help.textContent = 'Markdown formatting is fine. The beat count, moments per beat and title length above are added after this prompt, and the JSON format is appended automatically.';
             promptsWrap.appendChild(help);
 
             promptsWrap.appendChild(_bmPromptField(
@@ -267,8 +409,7 @@
                 function(v) { book.prompt = v; }
             ));
 
-            promptsWrap.appendChild(_bmPromptField(
-                'Dramatic Tension Rubric',
+            promptsWrap.appendChild(_bmRubricField(
                 book.tension_rubric || defaults.tension_rubric,
                 defaults.tension_rubric,
                 function(v) { book.tension_rubric = v; }

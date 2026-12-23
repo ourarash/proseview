@@ -224,7 +224,7 @@ def test_btw_fallback_when_no_parent_thread_and_claude_fork_plus_group_exclusion
     page.press("#discussInput", "Enter")
     page.wait_for_function("() => !document.querySelector('#btwSplitPane').hidden && document.querySelectorAll('.btw-tab').length === 2")
     assert page.locator("#discussInput").input_value() == ""
-    assert page.evaluate("() => document.activeElement?.id") == "btwInput"
+    assert page.evaluate("() => chatInputHasFocus(document.getElementById('btwInput'))")
     assert page.locator("#btwTabPanel .btw-empty-hint").is_visible()
     page.fill("#btwInput", "unsent draft across refresh")
 

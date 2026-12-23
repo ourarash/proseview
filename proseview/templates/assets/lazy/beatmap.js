@@ -4,6 +4,9 @@
 // - Ordered moments (dialogue, action, silent reaction, interiority)
 // - Verbatim source references with synchronized prose jumps
 // - Locked constant-height horizontal strip (above prose) and vertical right dock tab
+//
+// Loaded with the first scene by 72-beatmap-loader.js (inlined in a static
+// copy of the book), so it adds nothing to the dashboard.
 (function () {
     var _beatMapCurrentScene = null;
     var _beatMapData = null;
@@ -21,6 +24,9 @@
     var _beatMapGenerateTimer = null;
     var _beatMapGeneratePollTimer = null;
     var _beatMapGenerateStatus = null;
+    // True when the page picked up a generation already running on the
+    // server (after a reload), so no request of ours will bring its result.
+    var _beatMapResumed = false;
 
     var ALLOWED_MOMENT_TYPES = ['dialogue', 'action', 'silent_reaction', 'interiority'];
 
@@ -119,7 +125,7 @@
 
         var countText = '';
         if (wordCount > 0 && totalParas > 0) {
-            countText = wordCount.toLocaleString() + ' words &bull; ' + totalParas + ' paragraphs';
+            countText = wordCount.toLocaleString() + ' words \u00b7 ' + totalParas + ' paragraphs';
         } else if (wordCount > 0) {
             countText = wordCount.toLocaleString() + ' words';
         }
@@ -127,13 +133,13 @@
         if (tokensStarted || draftLen > 0) {
             var streamProgress = Math.min(45, Math.floor(draftLen / 65));
             var percent = Math.min(95, 50 + streamProgress);
-            var sub = draftLen > 0
-                ? draftLen.toLocaleString() + ' chars streamed' + (countText ? ' &bull; ' + countText : '')
-                : (countText || 'Streaming beat structure');
+            // The agent's raw character count meant nothing to a writer; the
+            // bar still moves with it.
+            var sub = countText ? 'Writing the map for ' + countText : 'Writing the map';
 
             return {
                 percent: percent,
-                stage: 'Extracting narrative beats & dialogue moments…',
+                stage: 'Writing beats and moments…',
                 subtext: sub
             };
         }
@@ -201,6 +207,16 @@
                 .then(function (data) {
                     if (_beatMapUpdatingScene !== scenePath) return;
                     if (data && data.ok && data.status) {
+                        if (_beatMapResumed && !data.status.active) {
+                            // The job we picked up has finished: show its map.
+                            clearGenerationTimers();
+                            _beatMapResumed = false;
+                            _beatMapUpdatingScene = null;
+                            _beatMapIsUpdating = false;
+                            _beatMapGenerateStatus = null;
+                            if (scenePath === _beatMapCurrentScene) loadSceneBeatMap(scenePath);
+                            return;
+                        }
                         _beatMapGenerateStatus = data.status;
                         updateGenerationProgressDom();
                     }
@@ -418,6 +434,7 @@
                 }
                 syncStaleIndicator();
                 renderCurrentPlacement();
+                resumeRunningGeneration(targetScene);
                 if (typeof callback === 'function') callback();
             })
             .catch(function (err) {
@@ -426,6 +443,27 @@
                 _beatMapData = null;
                 renderCurrentPlacement();
             });
+    }
+
+    // A reload while a map is being made loses the request's answer; ask
+    // the server whether a job is still running and follow it to the end.
+    function resumeRunningGeneration(scenePath) {
+        if (!scenePath || _beatMapUpdatingScene) return;
+        fetch('/api/scene/beatmap/status?path=' + encodeURIComponent(scenePath))
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                var st = data && data.ok && data.status;
+                if (!st || !st.active || _beatMapUpdatingScene || scenePath !== _beatMapCurrentScene) return;
+                _beatMapUpdatingScene = scenePath;
+                _beatMapIsUpdating = true;
+                _beatMapResumed = true;
+                _beatMapGenerateStartedAt = Date.now() - (st.elapsed_seconds || 0) * 1000;
+                _beatMapGenerateStatus = st;
+                if (st.agent) _beatMapAgent = st.agent;
+                startGenerationTimers(scenePath);
+                renderCurrentPlacement();
+            })
+            .catch(function () {});
     }
 
     function updateSceneBeatMap() {
@@ -707,7 +745,8 @@
             }
         }
         renderCurrentPlacement();
-        syncProseHighlight(getActiveMoment());
+        // A beat click marks the whole beat; a moment click marks just that moment.
+        syncProseHighlight(getActiveMoment(), { wholeBeat: true });
     }
 
     function stepMoment(delta) {
@@ -768,6 +807,75 @@
             .replace(/\u2026/g, '...')              // ellipsis -> ...
             .replace(/\s+/g, ' ')                   // all newlines, tabs, and spaces -> single space
             .trim();
+    }
+
+    // Top-level prose blocks, in the order Python's paragraph_blocks() counts them.
+    function proseBlocks() {
+        var host = document.getElementById('sceneProseHost');
+        var root = host && host.querySelector('.ProseMirror');
+        if (!root) return [];
+        var blocks = [];
+        for (var i = 0; i < root.children.length; i++) {
+            var child = root.children[i];
+            if (/^H[1-6]$/i.test(child.tagName)) continue;
+            if (child.classList && child.classList.contains('ProseMirror-widget')) continue;
+            blocks.push(child);
+        }
+        return blocks;
+    }
+
+    // The prose blocks a beat spans. The map counts paragraphs a little
+    // differently from the editor's blocks, so the offset is measured on the
+    // beat's first moment that can be found in the prose.
+    function beatProseBlocks(beat) {
+        if (!beat) return [];
+        var blocks = proseBlocks();
+        if (!blocks.length) return [];
+        var start = parseInt(beat.start_paragraph, 10);
+        var end = parseInt(beat.end_paragraph, 10);
+        if (isNaN(start)) return [];
+        if (isNaN(end) || end < start) end = start;
+        var offset = 0;
+        var moments = beat.moments || [];
+        for (var i = 0; i < moments.length; i++) {
+            var ref = moments[i].source_ref || {};
+            if (typeof ref.paragraph !== 'number' || !isMomentAnchorValid(moments[i])) continue;
+            var el = findProseParagraph(ref.paragraph, (ref.exact_quote || '').trim(), true);
+            var at = el ? blocks.indexOf(el) : -1;
+            if (at !== -1) { offset = at - ref.paragraph; break; }
+        }
+        var out = [];
+        for (var k = Math.max(0, start + offset); k <= Math.min(blocks.length - 1, end + offset); k++) {
+            if (blocks[k].tagName === 'P' || blocks[k].tagName === 'BLOCKQUOTE') out.push(blocks[k]);
+        }
+        return out;
+    }
+
+    // The prose blocks a moment covers: its own paragraph through the one
+    // before the next moment's paragraph, or to the end of the beat.
+    function momentProseBlocks(moment, beat, targetBlock, range) {
+        var span = [targetBlock];
+        var at = range.indexOf(targetBlock);
+        if (!beat || at === -1) return span;
+        var ref = moment.source_ref || {};
+        var moments = beat.moments || [];
+        var idx = -1;
+        for (var i = 0; i < moments.length; i++) {
+            var r = moments[i].source_ref || {};
+            if (r.paragraph === ref.paragraph && (r.exact_quote || '') === (ref.exact_quote || '')
+                && (moments[i].text || '') === (moment.text || '')) { idx = i; break; }
+        }
+        if (idx === -1) return span;
+        var stop = range.length;
+        for (var j = idx + 1; j < moments.length; j++) {
+            var nr = moments[j].source_ref || {};
+            var nextEl = findProseParagraph(nr.paragraph, (nr.exact_quote || '').trim(), isMomentAnchorValid(moments[j]));
+            var nextAt = nextEl ? range.indexOf(nextEl) : -1;
+            if (nextAt === -1) continue;
+            stop = Math.max(at + 1, nextAt);
+            break;
+        }
+        return range.slice(at, stop);
     }
 
     function findProseParagraph(paraIdx, exactQuote, validAnchor) {
@@ -854,8 +962,9 @@
         return null;
     }
 
-    function syncProseHighlight(moment) {
+    function syncProseHighlight(moment, opts) {
         if (!moment) return;
+        var wholeBeat = !!(opts && opts.wholeBeat);
         var sourceRef = moment.source_ref;
         var paraIdx = sourceRef ? sourceRef.paragraph : null;
         var quote = (sourceRef && sourceRef.exact_quote) ? sourceRef.exact_quote.trim() : (moment.text || '');
@@ -864,20 +973,39 @@
         // Find block in ProseMirror
         var targetBlock = findProseParagraph(paraIdx, quote, validAnchor);
 
-        // Clear existing highlights
-        document.querySelectorAll('.para-beat-active').forEach(function (el) {
-            el.classList.remove('para-beat-active');
-        });
-        document.querySelectorAll('.moment-active-highlight').forEach(function (el) {
-            var parent = el.parentNode;
-            if (parent) {
-                parent.replaceChild(document.createTextNode(el.textContent), el);
-                parent.normalize();
-            }
+        clearBeatProseHighlight();
+
+        // The whole beat gets a soft band, so its extent shows around the
+        // moment too. A beat on its own takes the beat's color; with a moment
+        // picked the band turns neutral, so the moment's tag color never
+        // blends into a beat of the same hue.
+        var beatOrder = moment.beatOrder || _beatMapSelectedBeat;
+        var beat = (_beatMapData && _beatMapData.beats || []).find(function (b) { return b.order === beatOrder; });
+        var range = beatProseBlocks(beat);
+        var color = (wholeBeat || !targetBlock) ? getBeatColor(beatOrder) : 'var(--text-muted, #8a8f98)';
+        range.forEach(function (el, i) {
+            el.classList.add('para-beat-range');
+            if (i === 0) el.classList.add('para-beat-range-first');
+            if (i === range.length - 1) el.classList.add('para-beat-range-last');
+            el.style.setProperty('--beat-color', color);
         });
 
+        if (wholeBeat && range.length) {
+            range[0].scrollIntoView({ behavior: 'smooth', block: range.length > 3 ? 'start' : 'center' });
+            return;
+        }
+
         if (targetBlock) {
-            targetBlock.classList.add('para-beat-active');
+            // The moment's rail runs from its paragraph down to the one before
+            // the next moment starts, so the text between key moments belongs
+            // to the moment before it. The moment itself takes the color of
+            // its tag (dialogue, action, ...) to read apart from the beat band.
+            var momentColor = 'var(--moment-type-' + safeMomentType(moment.type) + ')';
+            momentProseBlocks(moment, beat, targetBlock, range).forEach(function (el) {
+                el.classList.add('para-beat-active');
+                el.style.setProperty('--beat-color', color);
+                el.style.setProperty('--moment-color', momentColor);
+            });
 
             if (quote) {
                 highlightSubstringInElement(targetBlock, quote);
@@ -966,7 +1094,7 @@
             var b = beats[i];
             var x = (f.centerPct / 100) * 1000;
             var t = (typeof b.estimated_tension === 'number') ? b.estimated_tension : 50;
-            var y = 17 - ((t / 100) * 13);
+            var y = 19 - ((t / 100) * 17); // 0 sits on the baseline, 100 near the top
             var bOrder = f.order;
             return { x: x, y: y, order: bOrder, tension: t, centerPct: f.centerPct, beat: b };
         });
@@ -1002,7 +1130,7 @@
             var cls = 'curve-node' + (isActive ? ' active-node' : '');
             var bg = isActive ? '#ffffff' : color;
             var borderStyle = isActive ? ('border: 1.6px solid ' + color + ';') : 'border: none;';
-            return '<div class="' + cls + '" data-beat-order="' + escHtml(String(pt.order)) + '" style="left:' + pt.centerPct.toFixed(2) + '%; top:' + pt.y.toFixed(1) + 'px; background:' + bg + '; ' + borderStyle + '" title="' + escHtml(titleAttr) + '"></div>';
+            return '<div class="' + cls + '" data-beat-order="' + escHtml(String(pt.order)) + '" style="left:' + pt.centerPct.toFixed(2) + '%; top:' + (pt.y / height * 100).toFixed(2) + '%; background:' + bg + '; ' + borderStyle + '" title="' + escHtml(titleAttr) + '"></div>';
         }).join('');
 
         return '<div class="tension-curve-wrapper">' +
@@ -1198,7 +1326,7 @@
         '<div class="strip-status-left">' +
         (isGeneratingCurrent
             ? '<span class="status-saved-tag"><span class="beatmap-pulse-dot"></span> Updating map… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span></span>'
-            : '<span class="status-saved-tag"><span class="' + statusDotCls + '"></span> ' + statusLabel + '</span>') +
+            : '<span class="status-saved-tag"><span class="' + statusDotCls + '"></span> ' + statusLabel + beatMapAgeHtml() + '</span>') +
         '</div>' +
         '<div class="strip-controls-right">' +
         '<div class="moment-stepper">' +
@@ -1431,12 +1559,660 @@
 }
 
 // ── Right Panel Dock Tab View ─────────────────────────────────────────
+// ── Pane views ───────────────────────────────────────────────────────────
+// Beats: the beat list. Setups & payoffs: each setup beside the beat that
+// pays it off, both ends clickable. Diagram: a Mermaid flowchart of the
+// beats and the background threads running through them.
+var THREAD_PALETTE = ['#a78bfa', '#2dd4bf', '#60a5fa', '#f59e0b', '#f472b6', '#94a3b8'];
+var BEATMAP_VIEWS = [['beats', 'Beats'], ['payoffs', 'Setups & payoffs'], ['diagram', 'Diagram']];
+
+function beatMapPaneView() {
+    var v = '';
+    try { v = localStorage.getItem('proseview_beatmap_view') || ''; } catch (e) { }
+    return BEATMAP_VIEWS.some(function (p) { return p[0] === v; }) ? v : 'beats';
+}
+
+function setBeatMapPaneView(view) {
+    try { localStorage.setItem('proseview_beatmap_view', view); } catch (e) { }
+    renderSceneBeatMapPane();
+}
+
+function renderBeatMapViewTabsHtml(view) {
+    var links = (_beatMapData && _beatMapData.links) || [];
+    return '<div class="beatmap-view-tabs" role="tablist" aria-label="Beat map view">' +
+        BEATMAP_VIEWS.map(function (p) {
+            var on = p[0] === view;
+            var count = p[0] === 'payoffs' && links.length ? ' <span class="beatmap-view-count">' + links.length + '</span>' : '';
+            return '<button type="button" role="tab" class="beatmap-view-tab' + (on ? ' active' : '') + '" data-view="' + p[0] + '" aria-selected="' + (on ? 'true' : 'false') + '">' + p[1] + count + '</button>';
+        }).join('') +
+        '</div>';
+}
+
+function beatTitleOf(order) {
+    var beats = (_beatMapData && _beatMapData.beats) || [];
+    for (var i = 0; i < beats.length; i++) {
+        if ((parseInt(beats[i].order, 10) || 0) === order) return beats[i].title || '';
+    }
+    return '';
+}
+
+// The inside of a beat card's header (Beats tab and Setups & payoffs). The
+// "BEAT n" label turns the primary color with the card's .selected state.
+function beatMapBeatHeaderInner(b, trailingHtml) {
+    var bOrder = parseInt(b.order, 10) || 1;
+    var tension = typeof b.estimated_tension === 'number' ? b.estimated_tension : 50;
+    var tpBadge = b.is_turning_point ? '<span class="turning-point-badge">Turning point</span>' : '';
+    return '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+        '<div style="display:inline-flex; align-items:center; gap:6px;">' +
+        '<span class="beat-color-dot" style="background:' + getBeatColor(bOrder) + ';"></span>' +
+        '<span class="sidebar-beat-label">BEAT ' + escHtml(String(bOrder)) + '</span>' +
+        tpBadge +
+        '</div>' +
+        (trailingHtml || '') +
+        '</div>' +
+        '<div style="font-size:12px; font-weight:600; color:var(--text-main);">' + escHtml(b.title) + '</div>' +
+        '<div style="font-size:11px; color:var(--text-muted); line-height:1.3;">' + escHtml(b.summary) + '</div>' +
+        '<div class="beat-tension-row" title="Tension ' + tension + ' of 100 (' + escHtml(getTensionRubric(tension).label) + ')">' +
+        '<span class="beat-tension-bar"><span style="width:' + tension + '%; background:' + getBeatColor(bOrder) + ';"></span></span>' +
+        '<span class="beat-tension-num">Tension ' + tension + '</span>' +
+        '</div>';
+}
+
+// The inside of a moment card (Beats tab and Setups & payoffs).
+function beatMapMomentCardInner(m) {
+    var mOrder = parseInt(m.order, 10) || 1;
+    var speakerHtml = m.speaker ? '<strong style="color:var(--text-main); font-size:11px;">' + escHtml(m.speaker) + ':</strong> ' : '';
+    var quote = (m.source_ref && m.source_ref.exact_quote) ? m.source_ref.exact_quote : m.text;
+    var sType = safeMomentType(m.type);
+    var unverifiedBadge = !isMomentAnchorValid(m) ? ' <span style="font-size:9.5px; opacity:0.65; color:var(--text-muted);">(unverified)</span>' : '';
+    return '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">' +
+        '<span style="font-family:var(--font-mono); font-size:10px; font-weight:700; color:var(--text-muted);">#' + escHtml(mOrder.toString().padStart(2, '0')) + unverifiedBadge + '</span>' +
+        '<span class="moment-type-tag type-' + sType + '">' + escHtml(sType.replace(/_/g, ' ')) + '</span>' +
+        '</div>' +
+        '<div style="font-size:11px; line-height:1.35; color:var(--text-main); font-style:italic;">' +
+        speakerHtml + quotedMoment(quote) +
+        '</div>';
+}
+
+// A link's ends as card keys: the moment that plants or pays it off
+// ("m12"), or its beat ("b3") in maps made before links named moments.
+function beatMapLinkEnds(l) {
+    return {
+        from: l.from_moment ? 'm' + l.from_moment : 'b' + l.from,
+        to: l.to_moment ? 'm' + l.to_moment : 'b' + l.to
+    };
+}
+
+// Which beat cards are open in Setups & payoffs, by "setup:3" / "payoff:7".
+// Closed by default; an open card lists all the beat's moments.
+var _beatMapPayoffOpen = {};
+
+// Whether an open card lists only the moments an arrow starts or ends on.
+// On unless the writer turned it off.
+function beatMapPayoffLinkedOnly() {
+    try { return localStorage.getItem('proseview_beatmap_linked_only') !== '0'; } catch (e) { return true; }
+}
+
+function renderBeatMapPayoffsHtml() {
+    var links = (_beatMapData && _beatMapData.links) || [];
+    if (!links.length) {
+        return '<div class="beatmap-view-empty">No setups and payoffs in this map yet. Click <strong>Update</strong> to make a new map that includes them.</div>';
+    }
+    // Setup beats on the left, payoff beats on the right, as the Beats tab's
+    // cards, with an arrow for every link between the columns
+    // (drawBeatMapPayoffArcs). An arrow ends on the linked moment when its
+    // card is open, and on the beat header when it is closed.
+    var moments = {};
+    getAllMoments().forEach(function (m) { moments[m.order] = m; });
+    var beatsByOrder = {};
+    ((_beatMapData && _beatMapData.beats) || []).forEach(function (b) { beatsByOrder[parseInt(b.order, 10) || 0] = b; });
+    var anyOpen = false, anyClosed = false;
+    var linkedOnly = beatMapPayoffLinkedOnly();
+    function column(side) {
+        var beatLabels = {}, momentLabels = {};
+        links.forEach(function (l) {
+            var beat = side === 'setup' ? l.from : l.to;
+            var m = side === 'setup' ? l.from_moment : l.to_moment;
+            (beatLabels[beat] = beatLabels[beat] || []);
+            if (l.label) beatLabels[beat].push(l.label);
+            if (m) {
+                (momentLabels[m] = momentLabels[m] || []);
+                if (l.label) momentLabels[m].push(l.label);
+            }
+        });
+        return Object.keys(beatLabels).map(Number).sort(function (x, y) { return x - y; }).map(function (o) {
+            var b = beatsByOrder[o] || { order: o, title: beatTitleOf(o), summary: '', moments: [] };
+            var open = !!_beatMapPayoffOpen[side + ':' + o];
+            if (open) anyOpen = true; else anyClosed = true;
+            var toggleTitle = open ? 'Collapse moments' : 'Expand moments';
+            var toggle = '<button type="button" class="beat-collapse-btn" data-side="' + side + '" data-beat-order="' + o + '" title="' + toggleTitle + '" aria-label="' + toggleTitle + '" aria-expanded="' + open + '">' +
+                (open ? '&#9662;' : '&#9656;') + '</button>';
+            var shown = (b.moments || []).filter(function (m) { return !linkedOnly || momentLabels[parseInt(m.order, 10) || 0]; });
+            var list = !open ? '' : !shown.length
+                ? '<div class="sidebar-moments-list"><div class="bm-arc-none">No moments are linked here yet. Update the map to tie its setups and payoffs to moments.</div></div>'
+                : '<div class="sidebar-moments-list">' + shown.map(function (m) {
+                var n = parseInt(m.order, 10) || 0;
+                var linked = momentLabels[n];
+                return '<div class="sidebar-moment-card bm-arc-moment' + (linked ? ' is-linked' : '') + '" role="button" tabindex="0" data-key="m' + n + '" data-side="' + side + '" data-moment-order="' + n + '"' +
+                    (linked && linked.length ? ' title="' + escHtml(linked.join(', ')) + '"' : '') + '>' +
+                    beatMapMomentCardInner(moments[n] || m) + '</div>';
+            }).join('') + '</div>';
+            return '<div class="sidebar-beat-group bm-arc-beat" data-side="' + side + '" data-beat="' + o + '">' +
+                '<div class="sidebar-beat-header bm-arc-head" role="button" tabindex="0" data-key="b' + o + '" data-side="' + side + '" data-beat-order="' + o + '"' +
+                (beatLabels[o].length ? ' title="' + escHtml(beatLabels[o].join(', ')) + '"' : '') + '>' +
+                beatMapBeatHeaderInner(b, toggle) + '</div>' + list + '</div>';
+        }).join('');
+    }
+    var cols = '<div class="bm-arcs">' +
+        '<div class="bm-arcs-col"><div class="bm-arcs-colhead">Setup</div>' + column('setup') + '</div>' +
+        '<svg class="bm-arcs-svg" aria-hidden="true"></svg>' +
+        '<div class="bm-arcs-col"><div class="bm-arcs-colhead">Payoff</div>' + column('payoff') + '</div>' +
+        '</div>';
+    return '<div class="bm-arcs-bar"><div class="beatmap-view-intro">Each arrow runs from the moment that sets something up to the moment that pays it off. Open a beat to see its moments; click one to light up its links and jump to it.</div>' +
+        '<div class="bm-arcs-tools">' +
+        '<button type="button" class="beatmap-toggle-strip-btn' + (linkedOnly ? ' active' : '') + '" data-bm-arcs-linked aria-pressed="' + linkedOnly + '" title="Open beats list only the moments an arrow starts or ends on">Linked moments only</button>' +
+        '<button type="button" class="beatmap-toggle-strip-btn" data-bm-arcs-all="' + (anyClosed ? 'open' : 'close') + '">' +
+        (anyClosed ? 'Expand all' : 'Collapse all') + '</button></div></div>' + cols;
+}
+
+// The card that was last clicked, so only it lights in its column. It counts
+// only while it is still the selection (a beat picked elsewhere clears it).
+var _beatMapPayoffPick = null;
+
+// Where a link ends in one column: its moment card when that is shown, else
+// its beat header.
+function beatMapPayoffEnd(wrap, l, side) {
+    var m = side === 'setup' ? l.from_moment : l.to_moment;
+    if (m && wrap.querySelector('[data-side="' + side + '"][data-key="m' + m + '"]')) return 'm' + m;
+    return 'b' + (side === 'setup' ? l.from : l.to);
+}
+
+function lightBeatMapPayoffs(wrap) {
+    if (!wrap) return;
+    var links = (_beatMapData && _beatMapData.links) || [];
+    var pick = _beatMapPayoffPick;
+    if (pick && !(pick.key.charAt(0) === 'b' ? _beatMapSelectedBeat === pick.num : _beatMapSelectedMoment === pick.num)) pick = null;
+    var selM = 'm' + _beatMapSelectedMoment, selB = 'b' + _beatMapSelectedBeat;
+    function isOn(key, side, beat) {
+        if (pick) {
+            if (pick.side !== side) return false;
+            // A beat header stands for all the beat's links on its side.
+            return pick.key.charAt(0) === 'b' ? beat === pick.num : key === pick.key;
+        }
+        return key === selM || key === selB;
+    }
+    var rel = { setup: {}, payoff: {} }, litLinks = {}, anyActive = false;
+    links.forEach(function (l, i) {
+        var from = beatMapPayoffEnd(wrap, l, 'setup'), to = beatMapPayoffEnd(wrap, l, 'payoff');
+        var fromOn = isOn(from, 'setup', l.from), toOn = isOn(to, 'payoff', l.to);
+        if (fromOn) rel.payoff[to] = true;
+        if (toOn) rel.setup[from] = true;
+        if (fromOn || toOn) { anyActive = true; litLinks[i] = true; }
+    });
+    wrap.querySelectorAll('[data-key]').forEach(function (el) {
+        var key = el.dataset.key, side = el.dataset.side;
+        var on = anyActive && (pick ? pick.side === side && pick.key === key : key === selM || key === selB);
+        var related = !on && !!rel[side][key];
+        el.classList.toggle('active', on);
+        el.classList.toggle('is-related', related);
+        if (el.classList.contains('bm-arc-moment')) el.classList.toggle('active-sidebar-moment', on);
+        else el.closest('.bm-arc-beat').classList.toggle('selected', on);
+    });
+    wrap.querySelectorAll('.bm-arc-beat').forEach(function (box) {
+        var lit = !!box.querySelector('[data-key].active, [data-key].is-related');
+        box.classList.toggle('is-dim', anyActive && !lit);
+    });
+    wrap.querySelectorAll('.bm-arc').forEach(function (path) {
+        var lit = !!litLinks[path.dataset.link];
+        path.classList.toggle('is-lit', anyActive && lit);
+        path.classList.toggle('is-dim', anyActive && !lit);
+    });
+}
+
+// Draws the arrows once the cards are laid out, since cards grow with their
+// text. Each end spreads its arrows over its height, ordered by where the
+// other end sits, so the arrows cross as little as they can.
+function drawBeatMapPayoffArcs(root) {
+    var wrap = root && root.querySelector('.bm-arcs');
+    if (!wrap || !wrap.offsetParent) return false;
+    var svg = wrap.querySelector('.bm-arcs-svg');
+    var links = (_beatMapData && _beatMapData.links) || [];
+    var sb = svg.getBoundingClientRect();
+    function cards(side) {
+        var out = {};
+        wrap.querySelectorAll('[data-key][data-side="' + side + '"]').forEach(function (el) {
+            var r = el.getBoundingClientRect();
+            out[el.dataset.key] = { top: r.top - sb.top, height: r.height, ends: [] };
+        });
+        return out;
+    }
+    var left = cards('setup'), right = cards('payoff');
+    var ends = links.map(function (l) {
+        return { from: beatMapPayoffEnd(wrap, l, 'setup'), to: beatMapPayoffEnd(wrap, l, 'payoff') };
+    });
+    ends.forEach(function (e, i) {
+        if (left[e.from]) left[e.from].ends.push(i);
+        if (right[e.to]) right[e.to].ends.push(i);
+    });
+    var y1 = {}, y2 = {};
+    function spread(map, ys, otherSide, other) {
+        Object.keys(map).forEach(function (k) {
+            var c = map[k];
+            c.ends.sort(function (a, b) {
+                var oa = other[ends[a][otherSide]], ob = other[ends[b][otherSide]];
+                return (oa ? oa.top : 0) - (ob ? ob.top : 0);
+            });
+            c.ends.forEach(function (i, n) { ys[i] = c.top + c.height * (n + 1) / (c.ends.length + 1); });
+        });
+    }
+    spread(left, y1, 'to', right);
+    spread(right, y2, 'from', left);
+    var w = sb.width;
+    svg.setAttribute('width', w);
+    svg.setAttribute('height', Math.max(sb.height, 10));
+    var html = '<defs><marker id="bmArcHead" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="context-stroke"/></marker></defs>';
+    links.forEach(function (l, i) {
+        if (y1[i] === undefined || y2[i] === undefined) return;
+        var d = 'M0,' + y1[i] + ' C' + (w * 0.5) + ',' + y1[i] + ' ' + (w * 0.5) + ',' + y2[i] + ' ' + (w - 2) + ',' + y2[i];
+        html += '<path class="bm-arc" data-link="' + i + '" d="' + d + '" stroke="' + getBeatColor(l.from) + '" marker-end="url(#bmArcHead)"><title>' +
+            escHtml((l.label || 'Setup and payoff') + ': beat ' + l.from + ' → beat ' + l.to) + '</title></path>';
+    });
+    svg.innerHTML = html;
+    lightBeatMapPayoffs(wrap);
+    return true;
+}
+
+function bindBeatMapPayoffs(pane) {
+    var wrap = pane.querySelector('.bm-arcs');
+    if (!wrap) return;
+    function pick(el) {
+        var key = el.dataset.key;
+        _beatMapPayoffPick = { side: el.dataset.side, key: key, num: parseInt(key.slice(1), 10) };
+        if (el.dataset.momentOrder) selectMoment(parseInt(el.dataset.momentOrder, 10));
+        else selectBeat(parseInt(el.dataset.beatOrder, 10), false);
+        // Picking a moment in the same beat leaves the pane as it is.
+        lightBeatMapPayoffs(document.querySelector('#sceneBeatMapPane .bm-arcs'));
+    }
+    wrap.querySelectorAll('[data-key]').forEach(function (el) {
+        el.onclick = function (ev) {
+            if (ev.target.closest('.beat-collapse-btn')) return;
+            pick(el);
+        };
+        el.onkeydown = function (ev) {
+            if (ev.target !== el) return;
+            if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(el); }
+        };
+    });
+    function rerender(focusSel) {
+        renderSceneBeatMapPane();
+        var again = focusSel && document.querySelector('#sceneBeatMapPane ' + focusSel);
+        if (again) again.focus();
+    }
+    wrap.querySelectorAll('.beat-collapse-btn[data-side]').forEach(function (btn) {
+        btn.onclick = function (ev) {
+            ev.stopPropagation();
+            var k = btn.dataset.side + ':' + btn.dataset.beatOrder;
+            _beatMapPayoffOpen[k] = !_beatMapPayoffOpen[k];
+            rerender('.beat-collapse-btn[data-side="' + btn.dataset.side + '"][data-beat-order="' + btn.dataset.beatOrder + '"]');
+        };
+    });
+    var linkedBtn = pane.querySelector('[data-bm-arcs-linked]');
+    if (linkedBtn) linkedBtn.onclick = function () {
+        try { localStorage.setItem('proseview_beatmap_linked_only', beatMapPayoffLinkedOnly() ? '0' : '1'); } catch (e) {}
+        rerender('[data-bm-arcs-linked]');
+    };
+    var all = pane.querySelector('[data-bm-arcs-all]');
+    if (all) all.onclick = function () {
+        var open = all.dataset.bmArcsAll === 'open';
+        _beatMapPayoffOpen = {};
+        if (open) wrap.querySelectorAll('.bm-arc-beat').forEach(function (box) {
+            _beatMapPayoffOpen[box.dataset.side + ':' + box.dataset.beat] = true;
+        });
+        rerender('[data-bm-arcs-all]');
+    };
+    lightBeatMapPayoffs(wrap);
+    drawBeatMapPayoffArcs(pane);
+    if (typeof ResizeObserver === 'function') {
+        var ro = new ResizeObserver(function () {
+            if (!wrap.isConnected) { ro.disconnect(); return; }
+            drawBeatMapPayoffArcs(pane);
+        });
+        ro.observe(wrap);
+    }
+}
+
+// Mermaid source for the beats in order, with each thread drawn as a
+// dotted line joining the beats it touches.
+function buildBeatMapMermaid(beats) {
+    var threads = (_beatMapData && _beatMapData.threads) || [];
+    function label(s) { return String(s || '').replace(/["<>]/g, "'").replace(/[\[\]{}()|#;]/g, ' '); }
+    // Mermaid sizes a box before the label wraps, so a long title was cut
+    // off mid-word. Break it into short lines here instead.
+    function wrapTitle(text, width) {
+        var out = [], line = '';
+        String(text).split(/\s+/).filter(Boolean).forEach(function (word) {
+            if (line && (line + ' ' + word).length > width) { out.push(line); line = word; }
+            else line = line ? line + ' ' + word : word;
+        });
+        if (line) out.push(line);
+        return out.join('<br/>');
+    }
+    var lines = ['flowchart TB'];
+    beats.forEach(function (b) {
+        var o = parseInt(b.order, 10) || 1;
+        var t = typeof b.estimated_tension === 'number' ? b.estimated_tension : 50;
+        lines.push('  B' + o + '["' + wrapTitle(o + ' · ' + label(b.title), 22) + '<br/>tension ' + t + '"]');
+    });
+    var linkIndex = 0;
+    var styles = [];
+    for (var i = 0; i < beats.length - 1; i++) {
+        lines.push('  B' + (parseInt(beats[i].order, 10) || i + 1) + ' --> B' + (parseInt(beats[i + 1].order, 10) || i + 2));
+        styles.push('  linkStyle ' + linkIndex + ' stroke-width:2px');
+        linkIndex++;
+    }
+    threads.forEach(function (th, ti) {
+        var color = THREAD_PALETTE[ti % THREAD_PALETTE.length];
+        for (var k = 0; k < th.beats.length - 1; k++) {
+            var text = k === 0 ? '|' + label(th.name) + '|' : '';
+            lines.push('  B' + th.beats[k] + ' -.-' + text + ' B' + th.beats[k + 1]);
+            styles.push('  linkStyle ' + linkIndex + ' stroke:' + color + ',stroke-width:2px,color:' + color);
+            linkIndex++;
+        }
+    });
+    var turning = beats.filter(function (b) { return b.is_turning_point; }).map(function (b) { return 'B' + (parseInt(b.order, 10) || 1); });
+    lines.push('  classDef turn stroke:#dd635f,stroke-width:2px,stroke-dasharray: 6 3');
+    if (turning.length) lines.push('  class ' + turning.join(',') + ' turn');
+    return lines.concat(styles).join('\n');
+}
+
+// The thread whose beats are lit in the diagram, by index, or -1.
+var _beatMapActiveThread = -1;
+
+// The open thread's card under the legend: what the thread is, then each
+// beat it touches with what happens to it there. Older maps have no summary
+// or notes, so the beat titles stand in.
+function renderBeatMapThreadDetailHtml() {
+    var th = ((_beatMapData && _beatMapData.threads) || [])[_beatMapActiveThread];
+    if (!th) return '';
+    var color = THREAD_PALETTE[_beatMapActiveThread % THREAD_PALETTE.length];
+    var notes = th.notes || {};
+    var stops = (th.beats || []).map(function (o) {
+        var note = notes[o] || notes[String(o)];
+        return '<li><button type="button" class="bm-thread-stop' + (o === _beatMapSelectedBeat ? ' active' : '') + '" data-beat-order="' + o + '">' +
+            '<span class="bm-thread-stop-num">' + o + '</span>' +
+            '<span class="bm-thread-stop-text">' + escHtml(note || beatTitleOf(o)) +
+            (note ? '<span class="bm-thread-stop-beat">' + escHtml(beatTitleOf(o)) + '</span>' : '') + '</span>' +
+            '</button></li>';
+    }).join('');
+    return '<div class="bm-thread-detail" style="--thread-color:' + color + ';" role="region" aria-label="Thread: ' + escHtml(th.name) + '">' +
+        '<div class="bm-thread-detail-head"><span class="beatmap-diagram-swatch" style="background:' + color + ';"></span>' +
+        '<span class="bm-thread-detail-name">' + escHtml(th.name) + '</span>' +
+        '<span class="bm-thread-detail-count">' + (th.beats || []).length + ' beats</span>' +
+        '<button type="button" class="bm-thread-close" aria-label="Close thread" title="Close (Esc)">&times;</button></div>' +
+        (th.summary ? '<p class="bm-thread-detail-summary">' + escHtml(th.summary) + '</p>'
+            : '<p class="bm-thread-detail-summary is-missing">No description saved for this thread. Thread descriptions need Proseview restarted after its latest update; then click Update to make a new map.</p>') +
+        '<ol class="bm-thread-trail">' + stops + '</ol></div>';
+}
+
+function renderBeatMapDiagramShellHtml() {
+    var threads = (_beatMapData && _beatMapData.threads) || [];
+    if (_beatMapActiveThread >= threads.length) _beatMapActiveThread = -1;
+    var info = '<span class="tension-info-btn bm-threads-info" tabindex="0" role="button" aria-label="What threads are">' +
+        '<svg class="tension-info-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>' +
+        '<div class="tension-tooltip-popover">' +
+        '<div class="tension-tooltip-title">Threads</div>' +
+        '<div class="tension-tooltip-desc">A thread is a storyline running in the background through several beats, apart from the scene\'s main action: an errand in progress, a debt piling up, another character\'s agenda. The beat map agent finds up to four.</div>' +
+        '<div class="tension-tooltip-desc">In the diagram, each thread is a dotted line in its color joining the beats it touches. Click a thread\'s name to light up its beats; click it again to clear.</div>' +
+        '</div></span>';
+    var legend = threads.length
+        ? '<div class="beatmap-diagram-legend"><span class="bm-threads-label">Threads' + info + '</span>' + threads.map(function (th, i) {
+            var on = i === _beatMapActiveThread;
+            return '<button type="button" class="bm-thread-chip' + (on ? ' active' : '') + '" data-thread="' + i + '" aria-pressed="' + on + '" title="Beats ' + escHtml((th.beats || []).join(', ')) + '">' +
+                '<span class="beatmap-diagram-swatch" style="background:' + THREAD_PALETTE[i % THREAD_PALETTE.length] + ';"></span>' + escHtml(th.name) + '</button>';
+        }).join('') + '</div>' + '<div class="bm-thread-detail-slot">' + renderBeatMapThreadDetailHtml() + '</div>'
+        : '<div class="beatmap-view-empty">This map has no threads yet. Click <strong>Update</strong> to add them; the diagram shows the beats in order meanwhile.</div>';
+    return '<div class="beatmap-view-intro">Beats top to bottom. Dotted colored lines join the beats each background thread touches; a dashed red border marks a turning point. Click a beat to jump to it.</div>' +
+        legend + '<div class="beatmap-diagram-host"></div>';
+}
+
+// Scrolls a split column just enough to bring the selected item into view,
+// without moving anything outside the column.
+function revealInBeatMapColumn(col, el) {
+    if (!col || !el || !col.offsetParent) return;
+    var cr = col.getBoundingClientRect();
+    var er = el.getBoundingClientRect();
+    if (er.top >= cr.top && er.bottom <= cr.bottom) return;
+    col.scrollTop += (er.top - cr.top) - Math.max(12, (cr.height - er.height) / 3);
+}
+
+var _beatMapRefocusNode = 0;
+// The drawn diagram, kept across pane redraws. Selecting a beat redraws the
+// pane; drawing the diagram again started it empty, so the scroll position
+// was lost and the view jumped. The same diagram is moved into the new pane
+// instead, with only its selection updated.
+var _beatMapDiagramCache = null;
+
+function mountBeatMapDiagram(pane, beats) {
+    var host = pane.querySelector('.beatmap-diagram-host');
+    if (!host || typeof renderDiscussMermaidCard !== 'function') return;
+    var src = buildBeatMapMermaid(beats);
+    var cached = _beatMapDiagramCache;
+    if (cached && cached.src === src && cached.el !== host && cached.el.querySelector('.md-mermaid-diagram > svg')) {
+        host.replaceWith(cached.el);
+        host = cached.el;
+    } else if (!(cached && cached.el === host && cached.src === src)) {
+        renderDiscussMermaidCard(src, host);
+        _beatMapDiagramCache = { src: src, el: host };
+    }
+    function wire() {
+        var svg = host.querySelector('.md-mermaid-diagram > svg');
+        if (!svg) return false;
+        svg.querySelectorAll('g.node').forEach(function (node) {
+            var m = /(?:^|-)B(\d+)(?:-|$)/.exec(node.getAttribute('data-id') || node.id || '');
+            if (!m) return;
+            var order = parseInt(m[1], 10);
+            node.classList.toggle('is-selected-beat', order === _beatMapSelectedBeat);
+            var th = ((_beatMapData && _beatMapData.threads) || [])[_beatMapActiveThread];
+            var inThread = !!th && (th.beats || []).indexOf(order) !== -1;
+            node.classList.toggle('is-thread-beat', inThread);
+            node.classList.toggle('is-thread-dim', !!th && !inThread);
+            if (inThread) node.style.setProperty('--thread-color', THREAD_PALETTE[_beatMapActiveThread % THREAD_PALETTE.length]);
+            if (order === _beatMapRefocusNode) {
+                _beatMapRefocusNode = 0;
+                node.focus({ preventScroll: true });
+            }
+            if (node.dataset.bmWired) return;
+            node.dataset.bmWired = '1';
+            node.classList.add('md-mermaid-beat-link');
+            node.setAttribute('tabindex', '0');
+            node.setAttribute('role', 'button');
+            node.setAttribute('aria-label', 'Beat ' + order + ': ' + beatTitleOf(order));
+            node.addEventListener('click', function () { selectBeat(order, false); });
+            node.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Enter' || ev.key === ' ') {
+                    ev.preventDefault();
+                    _beatMapRefocusNode = order; // the pane redraws; keep keyboard focus here
+                    selectBeat(order, false);
+                }
+            });
+        });
+        return true;
+    }
+    function setThread(i, focusChip) {
+        _beatMapActiveThread = i;
+        pane.querySelectorAll('.bm-thread-chip').forEach(function (c) {
+            var on = parseInt(c.dataset.thread, 10) === _beatMapActiveThread;
+            c.classList.toggle('active', on);
+            c.setAttribute('aria-pressed', on);
+        });
+        var slot = pane.querySelector('.bm-thread-detail-slot');
+        if (slot) slot.innerHTML = renderBeatMapThreadDetailHtml();
+        bindThreadDetail();
+        wire();
+        if (focusChip) {
+            var chip = pane.querySelector('.bm-thread-chip[data-thread="' + focusChip + '"]');
+            if (chip) chip.focus();
+        }
+    }
+    function bindThreadDetail() {
+        var detail = pane.querySelector('.bm-thread-detail');
+        if (!detail) return;
+        var open = String(_beatMapActiveThread);
+        detail.querySelector('.bm-thread-close').onclick = function () { setThread(-1, open); };
+        detail.querySelectorAll('.bm-thread-stop').forEach(function (btn) {
+            btn.onclick = function () { selectBeat(parseInt(btn.dataset.beatOrder, 10), false); };
+        });
+    }
+    pane.querySelectorAll('.bm-thread-chip').forEach(function (chip) {
+        chip.onclick = function () {
+            var i = parseInt(chip.dataset.thread, 10);
+            setThread(_beatMapActiveThread === i ? -1 : i);
+        };
+    });
+    var legendArea = pane.querySelector('.beatmap-diagram-legend');
+    [legendArea, pane.querySelector('.bm-thread-detail-slot')].forEach(function (el) {
+        if (el) el.addEventListener('keydown', function (ev) {
+            if (ev.key !== 'Escape' || _beatMapActiveThread < 0 || ev.target.closest('.bm-threads-info')) return;
+            ev.stopPropagation();
+            setThread(-1, String(_beatMapActiveThread));
+        });
+    });
+    bindThreadDetail();
+    var threadInfo = pane.querySelector('.bm-threads-info');
+    if (threadInfo) threadInfo.onkeydown = function (ev) {
+        if (ev.key === 'Escape') { ev.stopPropagation(); threadInfo.blur(); }
+    };
+    if (!wire()) {
+        var obs = new MutationObserver(function () { if (wire()) obs.disconnect(); });
+        obs.observe(host, { childList: true, subtree: true });
+        setTimeout(function () { obs.disconnect(); }, 15000);
+    }
+}
+
+function bindBeatMapViews(pane, beats, view) {
+    pane.querySelectorAll('.beatmap-view-tab').forEach(function (btn) {
+        btn.onclick = function () { setBeatMapPaneView(btn.dataset.view); };
+    });
+    pane.querySelectorAll('.beatmap-payoff-end').forEach(function (btn) {
+        btn.onclick = function () { selectBeat(parseInt(btn.dataset.beatOrder, 10), false); };
+    });
+    if (view === 'payoffs') {
+        bindBeatMapPayoffs(pane);
+    } else if (view === 'diagram') {
+        mountBeatMapDiagram(pane, beats);
+    } else if (view === 'beats') {
+        // The side-by-side diagram loads Mermaid only once the pane is wide
+        // enough to show it.
+        var col = pane.querySelector('.beatmap-split-diagram');
+        if (!col) return;
+        if (col.offsetParent) { mountBeatMapDiagram(pane, beats); return; }
+        if (typeof ResizeObserver !== 'function') return;
+        var ro = new ResizeObserver(function () {
+            if (!col.isConnected) { ro.disconnect(); return; }
+            if (col.offsetParent) { ro.disconnect(); mountBeatMapDiagram(pane, beats); }
+        });
+        ro.observe(pane);
+    }
+}
+
+// ── Pinning beside the chat ─────────────────────────────────────────────
+// Pinned, the beat map leaves its dock tab for the dock's side column, so it
+// stays open while a chat runs. The side column is the one /btw uses; when
+// both are open they share it, the map above the side questions.
+// The pin's state (beatMapIsPinned, beatMapPinActive, ...) is answered by
+// 72-beatmap-loader.js, which stays in the page.
+
+// Moves the pane between its tab and the side column to match the setting.
+function placeBeatMapPane() {
+    var pane = document.getElementById('sceneBeatMapPane');
+    var host = document.getElementById('beatmapPinHost');
+    var panel = document.getElementById('discussPanel');
+    if (!pane || !host) return;
+    if (beatMapPinActive()) {
+        if (pane.parentNode !== host) {
+            host.appendChild(pane);
+            // The window grew while the map sat in its tab: give the dock back to the chat.
+            if (panel && panel.dataset.sceneTab === 'beats' && typeof showDiscussAgentTab === 'function') {
+                showDiscussAgentTab(typeof _discussAgent !== 'undefined' ? _discussAgent : 'codex');
+            }
+        }
+        pane.hidden = false;
+        return;
+    }
+    if (pane.parentNode === host) {
+        var anchor = document.getElementById('sceneGroupPane');
+        if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(pane, anchor.nextSibling);
+        pane.hidden = !(panel && panel.dataset.sceneTab === 'beats');
+    }
+}
+
+function beatMapPinTitle() {
+    if (!beatMapIsPinned()) return 'Keep the beat map open beside the chat';
+    if (!beatMapPinFits()) return 'Pinned: it opens beside the chat when the window is wider. Click to unpin.';
+    return 'Put the beat map back in its tab';
+}
+
+function setBeatMapPinned(on) {
+    var panel = document.getElementById('discussPanel');
+    try { localStorage.setItem(BEATMAP_PIN_KEY, on ? '1' : '0'); } catch (e) { }
+    if (on && beatMapPinActive()) {
+        placeBeatMapPane();
+        // The map moves out of the tab; the dock goes back to the chat.
+        if (panel && panel.dataset.sceneTab === 'beats' && typeof showDiscussAgentTab === 'function') {
+            showDiscussAgentTab(typeof _discussAgent !== 'undefined' ? _discussAgent : 'codex');
+        }
+        if (typeof renderBtwSplit === 'function') renderBtwSplit();
+        renderSceneBeatMapPane();
+        var btn = document.querySelector('#sceneBeatMapPane [data-beatmap-pin]');
+        if (btn) btn.focus({ preventScroll: true });
+    } else {
+        placeBeatMapPane();
+        if (typeof renderBtwSplit === 'function') renderBtwSplit();
+        if (typeof showScenePanelTab === 'function') showScenePanelTab('beats');
+    }
+}
+
+var _beatMapPinFitted = null;
+function syncBeatMapPinToWidth() {
+    if (!beatMapIsPinned()) return;
+    var fits = beatMapPinFits();
+    if (fits === _beatMapPinFitted) return;
+    _beatMapPinFitted = fits;
+    if (typeof renderBtwSplit === 'function') renderBtwSplit();
+    else placeBeatMapPane();
+    renderSceneBeatMapPane();
+}
+window.addEventListener('resize', syncBeatMapPinToWidth);
+window.addEventListener('proseview:workspace-metrics', syncBeatMapPinToWidth);
+
+document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest && ev.target.closest('[data-beatmap-pin]');
+    if (!btn) return;
+    ev.preventDefault();
+    setBeatMapPinned(!beatMapIsPinned());
+});
+
 function renderSceneBeatMapPane() {
     var pane = document.getElementById('sceneBeatMapPane');
     if (!pane) return;
     beatMapEnsureAvailability();
     if (!_beatMapCurrentScene && typeof paths !== 'undefined' && typeof curIdx !== 'undefined' && paths[curIdx]) {
         _beatMapCurrentScene = paths[curIdx];
+    }
+
+    if (!_beatMapCurrentScene) {
+        // A note or other file is on show: beat maps belong to scenes.
+        pane.innerHTML =
+            '<div class="beatmap-dock-header">' +
+            '<span style="font-weight:600; font-size:12px; color:var(--text-main);">Scene Beat Map</span>' +
+            (beatMapIsPinned() ? '<button type="button" class="beatmap-toggle-strip-btn active" data-beatmap-pin aria-pressed="true" title="Put the beat map back in its tab">Unpin</button>' : '') +
+            '</div>' +
+            '<div class="beatmap-empty-state"><div class="beatmap-empty-hero">' +
+            '<div class="beatmap-empty-title">No scene open</div>' +
+            '<div class="beatmap-empty-desc">Open a scene to see its beat map, or to make one.</div>' +
+            '</div></div>';
+        return;
     }
 
     var isGeneratingCurrent = (_beatMapUpdatingScene !== null && _beatMapUpdatingScene === _beatMapCurrentScene);
@@ -1449,6 +2225,7 @@ function renderSceneBeatMapPane() {
             '<button type="button" class="beatmap-toggle-strip-btn' + (isHorizontalStripVisible() ? ' active' : '') + '" id="emptyPaneToggleStripBtn" title="Toggle horizontal timeline strip at top of scene">' +
             '<span>⬌</span> Top Strip' +
             '</button>' +
+    '<button type="button" class="beatmap-toggle-strip-btn' + (beatMapIsPinned() ? ' active' : '') + '" data-beatmap-pin aria-pressed="' + (beatMapIsPinned() ? 'true' : 'false') + '" title="' + beatMapPinTitle() + '">' + (beatMapIsPinned() ? 'Unpin' : 'Pin') + '</button>' +
             '<button type="button" class="beatmap-toggle-strip-btn" id="emptyPaneSettingsBtn" title="Beat Map settings">' +
             '⚙ Settings' +
             '</button>' +
@@ -1497,18 +2274,19 @@ function renderSceneBeatMapPane() {
             'Map narrative trajectory, dramatic tension, and sequential dialogue and moments across this scene without reading the entire text.' +
             '</div>' +
             progressPanelHtml +
-            '<div class="beatmap-empty-ghosts">' +
+            (isGeneratingCurrent ? '' : '<div class="beatmap-empty-ghosts">' +
             '<div class="beatmap-ghost-row"><span>BEAT 1 &bull; Opening</span><span>Tension 25%</span></div>' +
             '<div class="beatmap-ghost-row"><span>BEAT 2 &bull; Complication</span><span>Tension 60%</span></div>' +
             '<div class="beatmap-ghost-row"><span>BEAT 3 &bull; Turning point</span><span style="color:var(--primary, #dd635f); font-weight:700;">Tension 95%</span></div>' +
-            '</div>' +
+            '</div>') +
             '<div class="beatmap-action-group">' +
             '<select id="paneAgentSelect" class="beatmap-agent-picker"' + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
             beatMapAgentOptionsHtml() +
             '</select>' +
             '<button type="button" class="beatmap-generate-btn' + (isGeneratingCurrent ? ' is-generating' : '') + '" id="paneGenerateBtn"' + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
             (isGeneratingCurrent
-                ? '<span class="beatmap-spinner"></span> Generating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span>'
+                // The progress panel above shows the elapsed time.
+                ? '<span class="beatmap-spinner"></span> Generating…'
                 : '↻ Generate Beat Map') +
             '</button>' +
             '</div>' +
@@ -1527,6 +2305,11 @@ function renderSceneBeatMapPane() {
 
         var genBtn = pane.querySelector('#paneGenerateBtn');
         var agentSel = pane.querySelector('#paneAgentSelect');
+        // Keep the pick at once, so a redraw before Generate doesn't reset it.
+        if (agentSel) agentSel.onchange = function () {
+            _beatMapAgent = agentSel.value;
+            try { localStorage.setItem('proseview_beatmap_agent', _beatMapAgent); } catch (e) { }
+        };
         if (genBtn) genBtn.onclick = function () {
             if (agentSel) {
                 _beatMapAgent = agentSel.value;
@@ -1549,6 +2332,7 @@ function renderSceneBeatMapPane() {
         '<button type="button" class="beatmap-toggle-strip-btn' + (isStripOn ? ' active' : '') + '" id="paneToggleStripBtn" title="Toggle horizontal timeline strip at top of scene">' +
         '<span>⬌</span> Top Strip' +
         '</button>' +
+'<button type="button" class="beatmap-toggle-strip-btn' + (beatMapIsPinned() ? ' active' : '') + '" data-beatmap-pin aria-pressed="' + (beatMapIsPinned() ? 'true' : 'false') + '" title="' + beatMapPinTitle() + '">' + (beatMapIsPinned() ? 'Unpin' : 'Pin') + '</button>' +
         '<button type="button" class="beatmap-toggle-strip-btn" id="paneSettingsBtn" title="Beat Map settings">' +
         '⚙ Settings' +
         '</button>' +
@@ -1560,12 +2344,13 @@ function renderSceneBeatMapPane() {
         '<span style="font-weight:600; font-size:12px; color:var(--text-main);">Scene Beat Map</span>' +
         (isGeneratingCurrent
             ? '<span class="status-saved-tag" style="font-size:10.5px; color:var(--text-muted);"><span class="beatmap-pulse-dot"></span> Updating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span></span>'
-            : '<span class="status-saved-tag" style="font-size:10.5px; color:var(--text-muted);"><span class="' + statusDotCls + '"></span> ' + statusLabel + '</span>') +
+            : '<span class="status-saved-tag" style="font-size:10.5px; color:var(--text-muted);"><span class="' + statusDotCls + '"></span> ' + statusLabel + beatMapAgeHtml() + '</span>') +
         '</div>' +
         stripToggleBtn +
         '</div>';
 
     // 2. Control Toolbar
+    var paneView = beatMapPaneView();
     var toolbarHtml =
         '<div style="padding:6px 14px; border-bottom:1px solid var(--border); background:var(--bg-app); display:flex; justify-content:space-between; align-items:center;">' +
         '<div style="display:inline-flex; align-items:center; gap:4px; font-size:11px;">' +
@@ -1614,15 +2399,18 @@ function renderSceneBeatMapPane() {
 
     // 4. Beat Groups & Moments Walkthrough
     var prevScrollDiv = pane.querySelector('#beatmapDockScroll');
-    var savedScroll = prevScrollDiv ? prevScrollDiv.scrollTop : 0;
+    var savedScroll = prevScrollDiv && prevScrollDiv.dataset.view === beatMapPaneView() ? prevScrollDiv.scrollTop : 0;
+    // On a wide pane the Beats view scrolls its two columns separately.
+    var prevSplit = pane.querySelector('.beatmap-split-diagram');
+    var savedSplitDiagram = prevSplit ? prevSplit.scrollTop : 0;
+    var prevSplitList = pane.querySelector('.beatmap-split-list');
+    var savedSplitList = prevSplitList ? prevSplitList.scrollTop : 0;
 
     var groupsHtml = beats.map(function (b) {
         var bOrder = parseInt(b.order, 10) || 1;
         var isSelected = (activeBeat && bOrder === (parseInt(activeBeat.order, 10) || 1));
         var isCollapsed = !!_beatMapCollapsedBeats[bOrder];
         var cls = 'sidebar-beat-group' + (isSelected ? ' selected' : '');
-        var tpBadge = b.is_turning_point ? '<span class="turning-point-badge">Turning point</span>' : '';
-
         var collapseIcon = (isSelected && !isCollapsed) ? '&#9662;' : '&#9656;';
         var collapseTitle = (isSelected && !isCollapsed) ? 'Collapse moments' : 'Expand moments';
         var collapseBtn = '<button type="button" class="beat-collapse-btn" data-beat-order="' + escHtml(String(bOrder)) + '" title="' + collapseTitle + '" aria-label="' + collapseTitle + '">' + collapseIcon + '</button>';
@@ -1633,20 +2421,8 @@ function renderSceneBeatMapPane() {
                 var mOrder = parseInt(m.order, 10) || 1;
                 var isActive = (mOrder === _beatMapSelectedMoment);
                 var mCls = 'sidebar-moment-card' + (isActive ? ' active-sidebar-moment' : '');
-                var speakerHtml = m.speaker ? '<strong style="color:var(--text-main); font-size:11px;">' + escHtml(m.speaker) + ':</strong> ' : '';
-                var quote = (m.source_ref && m.source_ref.exact_quote) ? m.source_ref.exact_quote : m.text;
-                var sType = safeMomentType(m.type);
-                var isAnchorValid = isMomentAnchorValid(m);
-                var unverifiedBadge = !isAnchorValid ? ' <span style="font-size:9.5px; opacity:0.65; color:var(--text-muted);">(unverified)</span>' : '';
-                return '<div class="' + mCls + '" data-moment-order="' + escHtml(String(mOrder)) + '"' + (!isAnchorValid ? ' data-unverified="true"' : '') + '>' +
-                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">' +
-                    '<span style="font-family:var(--font-mono); font-size:10px; font-weight:700; color:var(--text-muted);">#' + escHtml(mOrder.toString().padStart(2, '0')) + unverifiedBadge + '</span>' +
-                    '<span class="moment-type-tag type-' + sType + '">' + escHtml(sType.replace(/_/g, ' ')) + '</span>' +
-                    '</div>' +
-                    '<div style="font-size:11px; line-height:1.35; color:var(--text-main); font-style:italic;">' +
-                    speakerHtml + quotedMoment(quote) +
-                    '</div>' +
-                    '</div>';
+                return '<div class="' + mCls + '" data-moment-order="' + escHtml(String(mOrder)) + '"' + (!isMomentAnchorValid(m) ? ' data-unverified="true"' : '') + '>' +
+                    beatMapMomentCardInner(m) + '</div>';
             }).join('');
 
             momentsHtml = '<div class="sidebar-moments-list">' + items + '</div>';
@@ -1654,16 +2430,7 @@ function renderSceneBeatMapPane() {
 
         return '<div class="' + cls + '">' +
             '<div class="sidebar-beat-header" data-beat-order="' + escHtml(String(bOrder)) + '">' +
-            '<div style="display:flex; justify-content:space-between; align-items:center;">' +
-            '<div style="display:inline-flex; align-items:center; gap:6px;">' +
-            '<span class="beat-color-dot" style="background:' + getBeatColor(bOrder) + ';"></span>' +
-            '<span style="font-family:var(--font-mono); font-size:10px; font-weight:700; color:' + (isSelected ? 'var(--primary)' : 'var(--text-muted)') + ';">BEAT ' + escHtml(String(bOrder)) + '</span>' +
-            tpBadge +
-            '</div>' +
-            collapseBtn +
-            '</div>' +
-            '<div style="font-size:12px; font-weight:600; color:var(--text-main);">' + escHtml(b.title) + '</div>' +
-            '<div style="font-size:11px; color:var(--text-muted); line-height:1.3;">' + escHtml(b.summary) + '</div>' +
+            beatMapBeatHeaderInner(b, collapseBtn) +
             '</div>' +
             momentsHtml +
             '</div>';
@@ -1673,11 +2440,34 @@ function renderSceneBeatMapPane() {
         headerHtml +
         toolbarHtml +
         tensionHtml +
-        '<div id="beatmapDockScroll" style="padding:12px 14px; overflow-y:auto; flex:1;">' + groupsHtml + '</div>';
+        renderBeatMapViewTabsHtml(paneView) +
+        '<div id="beatmapDockScroll" class="beatmap-list-scroll" data-view="' + paneView + '">' +
+        (paneView === 'payoffs' ? renderBeatMapPayoffsHtml()
+            : paneView === 'diagram' ? renderBeatMapDiagramShellHtml()
+            // Wide panes show the diagram beside the list; narrow ones hide it.
+            : '<div class="beatmap-split-diagram">' + renderBeatMapDiagramShellHtml() + '</div>' +
+              '<div class="beatmap-split-list">' + groupsHtml + '</div>') +
+        '</div>';
 
     var newScrollDiv = pane.querySelector('#beatmapDockScroll');
     if (newScrollDiv) {
         newScrollDiv.scrollTop = savedScroll;
+    }
+    var newSplit = pane.querySelector('.beatmap-split-diagram');
+    if (newSplit) newSplit.scrollTop = savedSplitDiagram;
+    var newSplitList = pane.querySelector('.beatmap-split-list');
+    if (newSplitList) {
+        newSplitList.scrollTop = savedSplitList;
+        revealInBeatMapColumn(newSplitList, newSplitList.querySelector('.sidebar-beat-group.selected, .sidebar-beat-group.active'));
+    }
+    bindBeatMapViews(pane, beats, paneView);
+    // A kept diagram is back at full height now, so the saved scroll
+    // positions hold; the side column scrolls only when the selected beat is
+    // out of sight.
+    if (newScrollDiv) newScrollDiv.scrollTop = savedScroll;
+    if (newSplit) {
+        newSplit.scrollTop = savedSplitDiagram;
+        revealInBeatMapColumn(newSplit, newSplit.querySelector('g.node.is-selected-beat'));
     }
 
     // Attach listeners
@@ -1688,6 +2478,10 @@ function renderSceneBeatMapPane() {
 
     var updateBtn = pane.querySelector('#paneUpdateBtn');
     var activeAgentSel = pane.querySelector('#paneActiveAgent');
+    if (activeAgentSel) activeAgentSel.onchange = function () {
+        _beatMapAgent = activeAgentSel.value;
+        try { localStorage.setItem('proseview_beatmap_agent', _beatMapAgent); } catch (e) { }
+    };
     if (updateBtn) updateBtn.onclick = function () {
         if (activeAgentSel) {
             _beatMapAgent = activeAgentSel.value;
@@ -1712,7 +2506,7 @@ function renderSceneBeatMapPane() {
         };
     });
 
-    pane.querySelectorAll('.beat-collapse-btn').forEach(function (btn) {
+    pane.querySelectorAll('.beat-collapse-btn:not([data-side])').forEach(function (btn) {
         btn.onclick = function (e) {
             e.stopPropagation();
             var order = parseInt(btn.dataset.beatOrder, 10);
@@ -1726,7 +2520,7 @@ function renderSceneBeatMapPane() {
         };
     });
 
-    pane.querySelectorAll('.sidebar-beat-header').forEach(function (hdr) {
+    pane.querySelectorAll('.sidebar-beat-header:not([data-side])').forEach(function (hdr) {
         hdr.onclick = function (e) {
             if (e && e.target && e.target.closest && e.target.closest('.beat-collapse-btn')) return;
             var order = parseInt(hdr.dataset.beatOrder, 10);
@@ -1739,7 +2533,7 @@ function renderSceneBeatMapPane() {
         };
     });
 
-    pane.querySelectorAll('.sidebar-moment-card').forEach(function (card) {
+    pane.querySelectorAll('.sidebar-moment-card:not([data-side])').forEach(function (card) {
         card.onclick = function () {
             var order = parseInt(card.dataset.momentOrder, 10);
             selectMoment(order);
@@ -1773,6 +2567,11 @@ function updateBeatMapState(data) {
 window.loadSceneBeatMap = loadSceneBeatMap;
 window.updateBeatMapState = updateBeatMapState;
 window.renderSceneBeatMapPane = renderSceneBeatMapPane;
+window.beatMapIsPinned = beatMapIsPinned;
+window.beatMapPinVisible = beatMapPinVisible;
+window.beatMapPinActive = beatMapPinActive;
+window.placeBeatMapPane = placeBeatMapPane;
+window.setBeatMapPinned = setBeatMapPinned;
 window.renderHorizontalStrip = renderHorizontalStrip;
 window.showHorizontalStrip = showHorizontalStrip;
 window.hideHorizontalStrip = hideHorizontalStrip;
@@ -1835,6 +2634,67 @@ window.addEventListener('beatmap-updated', function (evt) {
     }
 });
 
+// When the map was last made or changed, as a quiet "· 12 min ago" with the
+// full date, time and agent on hover. generated_at is reset by every update
+// and applied chat patch.
+function beatMapAgeHtml() {
+    var at = _beatMapData && _beatMapData.generated_at ? new Date(_beatMapData.generated_at) : null;
+    if (!at || isNaN(at)) return '';
+    var mins = Math.floor((Date.now() - at.getTime()) / 60000);
+    var now = new Date();
+    var rel;
+    if (mins < 1) rel = 'just now';
+    else if (mins < 60) rel = mins + ' min ago';
+    else if (mins < 24 * 60 && at.getDate() === now.getDate()) rel = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    else if (now.getTime() - at.getTime() < 7 * 86400000) rel = at.toLocaleDateString([], { weekday: 'short' }) + ' ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    else rel = at.toLocaleDateString([], { month: 'short', day: 'numeric', year: at.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+    var full = at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    var agent = _beatMapData.agent_used ? ' by ' + String(_beatMapData.agent_used).replace(/^./, function (c) { return c.toUpperCase(); }) : '';
+    return ' <time class="beatmap-age" datetime="' + escHtml(at.toISOString()) + '" title="' + escHtml('Map last made or updated ' + full + agent) + '">· ' + escHtml(rel) + '</time>';
+}
+
+// Keeps "· 12 min ago" current while the pane stays open.
+setInterval(function () {
+    var html = null;
+    document.querySelectorAll('.beatmap-age').forEach(function (el) {
+        if (html === null) html = beatMapAgeHtml();
+        var tmp = document.createElement('span');
+        tmp.innerHTML = html;
+        var fresh = tmp.querySelector('.beatmap-age');
+        if (fresh) el.textContent = fresh.textContent;
+    });
+}, 60000);
+
+// Removes the beat band and moment highlight from the prose.
+function clearBeatProseHighlight() {
+    var had = false;
+    document.querySelectorAll('.para-beat-active, .para-beat-range').forEach(function (el) {
+        had = true;
+        el.classList.remove('para-beat-active', 'para-beat-range', 'para-beat-range-first', 'para-beat-range-last');
+        el.style.removeProperty('--beat-color');
+        el.style.removeProperty('--moment-color');
+    });
+    document.querySelectorAll('.moment-active-highlight').forEach(function (el) {
+        had = true;
+        var parent = el.parentNode;
+        if (parent) {
+            parent.replaceChild(document.createTextNode(el.textContent), el);
+            parent.normalize();
+        }
+    });
+    return had;
+}
+
+// Escape clears the beat highlight in the prose, once anything that Escape
+// closes first (menus, popovers, the scene's other modes) has had its turn.
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || document.documentElement.dataset.view !== 'scene') return;
+    if (typeof sceneToolbarMenuIsOpen === 'function' && sceneToolbarMenuIsOpen()) return;
+    if (!document.querySelector('.para-beat-active, .moment-active-highlight')) return;
+    clearBeatProseHighlight();
+    e.preventDefault();
+});
+
 // Close moments view and return to all beats on Escape key
 document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && _beatMapIsZoomed) {
@@ -1847,6 +2707,7 @@ document.addEventListener('keydown', function (e) {
 
 // Auto-load on initial boot / refresh if a scene is open in modal or URL hash
 function initOnBoot() {
+    if (window._beatMapLoadedOnDemand) return;
     var currentPath = null;
     if (typeof paths !== 'undefined' && typeof curIdx !== 'undefined' && curIdx >= 0 && paths[curIdx]) {
         currentPath = paths[curIdx];

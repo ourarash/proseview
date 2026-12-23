@@ -114,7 +114,11 @@ class CodexFakeClient:
             if parent is None:
                 raise CodexRequestError(f"thread not found: {params.get('threadId')}", code=-32004)
             self.next_thread += 1
-            thread = {"id": f"thread-{self.next_thread}", "turns": list(parent.get("turns") or []), "forkedFrom": parent["id"]}
+            turns = list(parent.get("turns") or [])
+            if params.get("lastTurnId"):
+                ids = [turn.get("id") for turn in turns]
+                turns = turns[:ids.index(params["lastTurnId"]) + 1]
+            thread = {"id": f"thread-{self.next_thread}", "turns": turns, "forkedFrom": parent["id"]}
             self.threads[thread["id"]] = thread
             return {"thread": thread}
         if method == "turn/start":

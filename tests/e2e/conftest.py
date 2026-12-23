@@ -518,7 +518,10 @@ for line in sys.stdin:
             continue
         next_thread += 1
         thread_id = f'thread-{next_thread}'
-        threads[thread_id] = {'id': thread_id, 'turns': list(parent.get('turns') or [])}
+        forked_turns = list(parent.get('turns') or [])
+        if params.get('lastTurnId'):
+            forked_turns = forked_turns[:[turn['id'] for turn in forked_turns].index(params['lastTurnId']) + 1]
+        threads[thread_id] = {'id': thread_id, 'turns': forked_turns}
         if not params.get('ephemeral'):
             save_state()
         emit({'id': request_id, 'result': {'thread': threads[thread_id]}})
@@ -656,6 +659,7 @@ for line in sys.stdin:
                 'item_id': item_id, 'path': str(target), 'updated': updated,
                 'rel': 'manuscript/ch01/01-opening.md', 'diff': diff,
                 'then': 'CHAIN_FILE_CHANGE' in prompt,
+                'multiple': 'MULTI_FILE_CHANGE' in prompt,
             })
             emit({'method': 'item/started', 'params': {'threadId': thread_id, 'turnId': turn_id, 'item': {'id': item_id, 'type': 'fileChange', 'status': 'inProgress', 'changes': [{'path': str(target), 'kind': {'update': {}}, 'diff': diff}]}}})
             emit({'id': approval_id, 'method': 'item/fileChange/requestApproval', 'params': {'threadId': thread_id, 'turnId': turn_id, 'itemId': item_id, 'reason': 'Two edits you can answer separately', 'availableDecisions': ['accept', 'decline', 'cancel']}})
@@ -821,8 +825,10 @@ for line in sys.stdin:
             pathlib.Path(file_change['path']).write_text(file_change['updated'], encoding='utf-8')
             emit({'method': 'item/completed', 'params': {'threadId': thread_id, 'turnId': turn_id, 'item': {'id': file_change['item_id'], 'type': 'fileChange', 'status': 'completed', 'changes': [{'path': file_change['path'], 'kind': {'update': {}}, 'diff': file_change['diff']}]}}})
             target = pathlib.Path(file_change['path'])
+            if file_change.get('multiple'):
+                target = pathlib.Path.cwd() / 'manuscript' / 'ch01' / '02-walk.md'
             original = target.read_text(encoding='utf-8')
-            second = original.replace('"You said that yesterday."', '"You said that on Tuesday."', 1)
+            second = (original + '\\nA new ending for the walk.\\n') if file_change.get('multiple') else original.replace('"You said that yesterday."', '"You said that on Tuesday."', 1)
             diff2 = ''.join(difflib.unified_diff(original.splitlines(True), second.splitlines(True), n=1))
             approval2 = 9500 + len(pending) + 1
             item2 = file_change['item_id'] + '-b'

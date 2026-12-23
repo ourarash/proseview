@@ -29,6 +29,7 @@ def test_ghost_tab_accepts_and_enter_sends_as_an_ordinary_message(page, server, 
             if request.method == "POST" and request.url.endswith("/questions") else None)
     if agent == "codex":
         # Run the whole HTTP -> native app-server sampling path for Codex.
+        (server.home / "fake-codex-received.jsonl").unlink(missing_ok=True)
         marker = server.root / ".proseview" / "fake-follow-ups"
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.touch()

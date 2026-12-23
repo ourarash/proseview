@@ -1361,6 +1361,28 @@ def test_group_uses_the_large_chat_review_and_applies_its_per_change_choices(pag
     assert pane.locator(".group-tool-review").count() == 0
 
 
+def test_group_combines_files_with_one_review_action(page: Page, server: ProseviewServer):
+    open_scene(page, server, SCENE_REL)
+    page.evaluate("showScenePanelTab('group')")
+    pane = page.locator("#sceneGroupPane")
+    pane.locator("#groupInput").fill("@Codex SELECT_FILE_CHANGE CHAIN_FILE_CHANGE MULTI_FILE_CHANGE")
+    pane.locator("#groupSendBtn").click()
+    review = pane.locator(".group-tool-review")
+    _wait_until(lambda: review.locator(".discuss-review-file").count() == 2, timeout=20)
+    _group_idle(page)
+    assert review.locator(".discuss-review").count() == 1
+    assert "2 files · 3 changes · saved" in review.inner_text()
+    review.locator(".discuss-review-file").nth(1).get_by_role("button", name="Expand view", exact=True).click()
+    page.locator("#discussDiffModalContent .discuss-review-choice input").uncheck()
+    page.get_by_role("button", name="Close diff viewer", exact=True).click()
+    review.get_by_role("button", name="Undo 1 change", exact=True).click()
+    _wait_until(lambda: review.count() == 0)
+    assert "A new ending for the walk." not in (server.root / "manuscript/ch01/02-walk.md").read_text()
+    from .test_browser_e2e import CHANGED_SENTENCE, CHANGED_SECOND
+    first = (server.root / "manuscript" / SCENE_REL).read_text()
+    assert CHANGED_SENTENCE in first and CHANGED_SECOND in first
+
+
 def test_group_looks_good_settles_the_review_before_continuing(page: Page, server: ProseviewServer):
     from .test_browser_e2e import CHANGED_SECOND, CHANGED_SENTENCE
     open_scene(page, server, SCENE_REL)
@@ -1432,8 +1454,11 @@ def test_group_composer_models_apply_to_this_group_without_changing_profiles_or_
     chip.click()
     picker = pane.get_by_role("dialog", name="Choose model for Story Editor", exact=True)
     picker.get_by_role("radio", name=re.compile("GPT-5.6-Luna")).click()
-    picker.get_by_role("button", name="high", exact=True).click()
-    assert picker.get_by_role("button", name="max", exact=True).is_disabled()
+    effort = picker.get_by_role("slider", name="Reasoning effort")
+    assert effort.get_attribute("max") == "2", "one stop per level Luna offers, so no max"
+    effort.focus()
+    page.keyboard.press("End")
+    assert effort.get_attribute("aria-valuetext") == "high"
     picker.get_by_role("button", name="Close model picker", exact=True).click()
     assert "GPT-5.6-Luna" in chip.inner_text() and "high" in chip.inner_text()
     assert page.evaluate("_groupSettings.library.profiles[0].model") == ""

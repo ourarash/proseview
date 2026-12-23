@@ -7,7 +7,7 @@ pytest.importorskip("playwright.sync_api", reason="pip install -e '.[e2e]'")
 from playwright.sync_api import Page  # noqa: E402
 
 from .conftest import ProseviewServer  # noqa: E402
-from .test_browser_e2e import open_scene, open_discuss, wait_for_discuss_answer, wait_for_discuss_idle, wait_for_discuss_quiet  # noqa: E402
+from .test_browser_e2e import open_scene, open_discuss, wait_for_discuss_answer, wait_for_discuss_idle, wait_for_discuss_quiet, confirm_new_discuss_conversation  # noqa: E402
 
 pytestmark = pytest.mark.e2e_browser
 
@@ -89,7 +89,8 @@ def test_optional_story_context_survives_render_lens_switch_and_reload(page: Pag
     # Notes belong to the scene and are shared by providers.
     page.goto(server.base_url + '#/scene/ch01/02-walk.md', wait_until='load')
     page.wait_for_function("() => discussCraftActivePath() === 'ch01/02-walk.md'")
-    page.locator('#discussCraftButton').click()
+    page.locator('#discussNewConversation').click()
+    confirm_new_discuss_conversation(page)
     page.get_by_role('button', name='Customize Craft review', exact=True).click()
     assert page.locator('#discussCraftContext').input_value() == ''
 

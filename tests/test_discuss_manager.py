@@ -523,6 +523,69 @@ def test_managed_skill_is_discovered_and_sent_as_a_real_skill_input(tmp_path: Pa
     manager.close()
 
 
+def test_packaged_proseview_skill_is_listed_and_injected_into_prompt(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    clients: list[_FakeClient] = []
+    manager = DiscussManager(_repo(tmp_path), client_factory=lambda callback, _agent=None: clients.append(_FakeClient(callback)) or clients[-1])
+    skills = manager.list_skills()
+    # Workspace skills stay first; packaged Proseview skills are appended without touching the repo.
+    assert skills[0]["name"] == "scene-review"
+    packaged = next(s for s in skills if s["name"] == "flat_working_diagram")
+    assert packaged["scope"] == "Proseview"
+    assert packaged["path"] == "proseview:flat_working_diagram"
+    assert not (tmp_path / ".proseview" / "skills" / "flat_working_diagram").exists()
+
+    cid = manager.open({"kind": "scene", "path": "one.md"})["conversation_id"]
+    manager.submit(
+        cid, client_request_id="skill-pkg-1", question="Explain this move", selection="First document.",
+        skill={"name": packaged["name"], "path": packaged["path"]},
+    )
+    _wait_for(lambda: bool(clients[0].turn_params))
+    turn_input = clients[0].turn_params[0]["input"]
+    assert all(item.get("type") != "skill" for item in turn_input)
+    assert "BEGIN PROSEVIEW SKILL (flat_working_diagram)" in turn_input[0]["text"]
+    assert "flowchart LR" in turn_input[0]["text"]
+    manager.close()
+
+
+def test_beat_map_skill_builds_in_chat_and_keeps_the_map_for_later_turns(tmp_path: Path, monkeypatch):
+    from proseview.beatmap import BEATMAP_SCHEMA_VERSION, save_cached_beatmap
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    root = _repo(tmp_path)
+    clients: list[_FakeClient] = []
+    manager = DiscussManager(root, client_factory=lambda callback, _agent=None: clients.append(_FakeClient(callback)) or clients[-1])
+    skill = next(s for s in manager.list_skills() if s["name"] == "beat_map")
+    assert skill["path"] == "proseview:beat_map"
+
+    cid = manager.open({"kind": "scene", "path": "one.md"})["conversation_id"]
+    manager.submit(cid, client_request_id="bm-1", question="Map this scene",
+                   skill={"name": skill["name"], "path": skill["path"]})
+    _wait_for(lambda: bool(clients and clients[0].prompts))
+    first = clients[0].turn_params[0]["input"][0]["text"]
+    assert "BEGIN PROSEVIEW SKILL (beat_map)" in first
+    assert "BEGIN BEAT MAP SKILL CONTEXT" in first
+    assert "[Paragraph 0]" in first
+
+    # The writer applies the map; the next plain turn carries it without the toggle.
+    save_cached_beatmap(root, "one.md", {
+        "schema_version": BEATMAP_SCHEMA_VERSION, "map_version": "bm_test", "analyzed_revision_hash": "",
+        "beats": [{"order": 1, "title": "ONLY_BEAT_TITLE", "summary": "", "moments": []}],
+        "threads": [], "links": [{"from": 1, "to": 1, "label": "x"}],
+    })
+    manager.submit(cid, client_request_id="bm-2", question="Raise beat 1 to 60")
+    _wait_for(lambda: len(clients[0].prompts) >= 2)
+    second = clients[0].turn_params[1]["input"][0]["text"]
+    assert "ONLY_BEAT_TITLE" in second
+    assert "BEGIN BEAT MAP SKILL CONTEXT" not in second
+
+    # A different scene in the same chat is not pulled in.
+    manager.submit(cid, client_request_id="bm-3", question="Hi", document={"kind": "scene", "path": "two.md"})
+    _wait_for(lambda: len(clients[0].prompts) >= 3)
+    assert "BEGIN SCENE BEAT MAP" not in clients[0].turn_params[2]["input"][0]["text"]
+    manager.close()
+
+
 def test_structured_result_rejects_annotation_injection_and_unquoted_critique_evidence():
     rewrite_task = {
         "kind": "alternatives", "max_results": 2, "action_id": "tighten",
@@ -1318,6 +1381,8 @@ def test_conversation_history_survives_new_conversation_and_can_be_reopened(tmp_
         "created_at": rows[0]["created_at"],
         "updated_at": rows[0]["updated_at"],
         "current": False,
+        "archived": False,
+        "forked_from": "",
     }]
 
     reopened = manager.open_conversation(conversation_id, old_thread_id)
@@ -2613,6 +2678,55 @@ def test_a_file_that_moved_since_you_looked_is_refused(tmp_path: Path):
     manager.close()
 
 
+def _combined_review(tmp_path: Path):
+    root, manager, cid, first = _turn_touching(tmp_path)
+    second = root / "manuscript/two.md"
+    second.write_text(_SCENE_BEFORE, encoding="utf-8")
+    manager._capture_before(manager._get(cid), [{"path": "manuscript/two.md"}])
+    first.write_text(_SCENE_AFTER, encoding="utf-8")
+    second.write_text(_SCENE_AFTER, encoding="utf-8")
+    selections = [
+        {"path": file["path"], "fingerprint": file["fingerprint"], "keep": [1]}
+        for file in manager.turn_file_changes(cid)["files"]
+    ]
+    return manager, cid, first, second, selections
+
+
+def test_combined_review_applies_each_files_own_choices(tmp_path: Path):
+    manager, cid, first, second, selections = _combined_review(tmp_path)
+    selections[1]["keep"] = [2]
+    try:
+        results = manager.apply_file_selections(cid, selections)
+        assert [result["kept"] for result in results] == [[1], [2]]
+        assert "First draft." in first.read_text() and "Second document." in first.read_text()
+        assert "First document." in second.read_text() and "Second draft." in second.read_text()
+        assert manager.turn_file_changes(cid)["files"] == []
+    finally:
+        manager.close()
+
+
+@pytest.mark.parametrize("invalid", ["stale", "duplicate", "unknown block", "missing fingerprint"])
+def test_combined_review_checks_every_file_before_changing_any(tmp_path: Path, invalid: str):
+    manager, cid, first, second, selections = _combined_review(tmp_path)
+    if invalid == "stale":
+        second.write_text(_SCENE_AFTER + "\nA later edit.\n", encoding="utf-8")
+    elif invalid == "duplicate":
+        selections[1] = selections[0]
+    elif invalid == "unknown block":
+        selections[1]["keep"] = [999]
+    else:
+        selections[1].pop("fingerprint")
+    second_before = second.read_text()
+    try:
+        with pytest.raises(ContextError):
+            manager.apply_file_selections(cid, selections)
+        assert first.read_text() == _SCENE_AFTER
+        assert second.read_text() == second_before
+        assert len(manager.turn_file_changes(cid)["files"]) == 2
+    finally:
+        manager.close()
+
+
 def test_dropping_changes_tells_the_agent_and_keeping_them_all_does_not(tmp_path: Path):
     root, manager, cid, target = _turn_touching(tmp_path)
     target.write_text(_SCENE_AFTER, encoding="utf-8")
@@ -3538,3 +3652,122 @@ def test_token_usage_and_cost_tracking_across_transports(tmp_path: Path, monkeyp
         assert manager.get_snapshot(cid)["usage"] == {}
     finally:
         manager.close()
+
+
+def _two_turn_thread(manager, client, conversation_id):
+    conversation = manager._get(conversation_id)
+    thread_id = manager._start_thread(conversation, client)
+    client.threads[thread_id]["turns"] = [
+        {"id": "turn-a", "items": [
+            {"type": "userMessage", "content": [{"type": "text", "text": "Context\n\nUSER QUESTION\nFirst question?"}]},
+            {"type": "agentMessage", "phase": "final_answer", "text": "First answer."},
+        ]},
+        {"id": "turn-b", "items": [
+            {"type": "userMessage", "content": [{"type": "text", "text": "Context\n\nUSER QUESTION\nSecond question?"}]},
+            {"type": "agentMessage", "phase": "final_answer", "text": "Second answer."},
+        ]},
+    ]
+    manager.state.touch("scene", "one.md", thread_id, title="First question?", preview="First question?")
+    manager.open_conversation(conversation_id, thread_id)
+    return thread_id
+
+
+def test_fork_branches_through_a_reply_and_keeps_the_original(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    clients: list[_FakeClient] = []
+    manager = DiscussManager(
+        _repo(tmp_path),
+        client_factory=lambda callback, _agent=None: clients.append(_FakeClient(callback)) or clients[-1],
+    )
+    conversation_id = manager.open({"kind": "scene", "path": "one.md"})["conversation_id"]
+    client = clients[0]
+    client.capabilities["thread_fork"] = True
+    parent = _two_turn_thread(manager, client, conversation_id)
+
+    result = manager.fork_conversation(conversation_id, turn_id="turn-a")
+    assert result["mode"] == "native"
+    assert client.forks[-1]["lastTurnId"] == "turn-a"
+    assert [m["text"] for m in result["snapshot"]["messages"]] == ["First question?", "First answer."]
+    rows = {row["thread_id"]: row for row in manager.list_conversations(conversation_id)["conversations"]}
+    forked = manager._get(conversation_id).thread_id
+    assert forked != parent and rows[forked]["current"] and rows[forked]["forked_from"] == parent
+    assert rows[forked]["title"] == "First question? · fork"
+    assert not rows[parent]["archived"]
+    manager.close()
+
+
+def test_editing_the_last_message_branches_before_it_and_archives_the_original(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    clients: list[_FakeClient] = []
+    manager = DiscussManager(
+        _repo(tmp_path),
+        client_factory=lambda callback, _agent=None: clients.append(_FakeClient(callback)) or clients[-1],
+    )
+    conversation_id = manager.open({"kind": "scene", "path": "one.md"})["conversation_id"]
+    client = clients[0]
+    client.capabilities["thread_fork"] = True
+    parent = _two_turn_thread(manager, client, conversation_id)
+
+    result = manager.fork_conversation(conversation_id, drop_last_turn=True)
+    assert [m["text"] for m in result["snapshot"]["messages"]] == ["First question?", "First answer."]
+    rows = {row["thread_id"]: row for row in manager.list_conversations(conversation_id)["conversations"]}
+    forked = manager._get(conversation_id).thread_id
+    assert rows[parent]["archived"] and rows[forked]["title"] == "First question?"
+    # The original comes back when it is opened again.
+    manager.open_conversation(conversation_id, parent)
+    rows = {row["thread_id"]: row for row in manager.list_conversations(conversation_id)["conversations"]}
+    assert not rows[parent]["archived"]
+    manager.close()
+
+
+def test_fork_without_native_support_carries_the_transcript_into_a_new_thread(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    clients: list[_FakeClient] = []
+    manager = DiscussManager(
+        _repo(tmp_path),
+        client_factory=lambda callback, _agent=None: clients.append(_FakeClient(callback)) or clients[-1],
+    )
+    conversation_id = manager.open({"kind": "scene", "path": "one.md"})["conversation_id"]
+    client = clients[0]
+    parent = _two_turn_thread(manager, client, conversation_id)
+
+    result = manager.fork_conversation(conversation_id, drop_last_turn=True)
+    assert result["mode"] == "seeded"
+    conversation = manager._get(conversation_id)
+    assert conversation.thread_id is None
+    assert "Writer: First question?" in conversation.seed["history"]
+    assert "Second question" not in conversation.seed["history"]
+    assert [m["text"] for m in result["snapshot"]["messages"]] == ["First question?", "First answer."]
+    assert client.forks == []
+    rows = {row["thread_id"]: row for row in manager.list_conversations(conversation_id)["conversations"]}
+    assert rows[parent]["archived"]
+
+    manager.submit(conversation_id, client_request_id="edited-1", question="Second question, sharper?")
+    _wait_for(lambda: len(client.prompts) == 1)
+    assert client.prompts[0].startswith("EARLIER IN THIS CONVERSATION")
+    assert "Writer: First question?" in client.prompts[0]
+    _wait_for(lambda: manager._get(conversation_id).thread_id is not None)
+    rows = {row["thread_id"]: row for row in manager.list_conversations(conversation_id)["conversations"]}
+    new_row = rows[manager._get(conversation_id).thread_id]
+    assert new_row["title"] == "First question?" and new_row["forked_from"] == parent
+    manager.close()
+
+
+def test_archiving_the_current_conversation_leaves_a_blank_one(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    clients: list[_FakeClient] = []
+    manager = DiscussManager(
+        _repo(tmp_path),
+        client_factory=lambda callback, _agent=None: clients.append(_FakeClient(callback)) or clients[-1],
+    )
+    conversation_id = manager.open({"kind": "scene", "path": "one.md"})["conversation_id"]
+    parent = _two_turn_thread(manager, clients[0], conversation_id)
+
+    result = manager.archive_conversation(conversation_id, parent)
+    assert result["archived"] and result["snapshot"]["messages"] == []
+    rows = manager.list_conversations(conversation_id)["conversations"]
+    assert rows[0]["thread_id"] == parent and rows[0]["archived"] and not rows[0]["current"]
+    restored = manager.archive_conversation(conversation_id, parent, False)
+    assert restored["snapshot"] is None
+    assert not manager.list_conversations(conversation_id)["conversations"][0]["archived"]
+    manager.close()

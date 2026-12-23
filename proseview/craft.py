@@ -56,8 +56,20 @@ def selected_lanes_instruction(selected_lanes: list[dict], *, total_lanes: int, 
 # (the quote/link order, the Lane line, the rewrite lead-in) and one line for
 # each failure a real review showed. Add a rule back only when a test of real
 # reviews shows it is missing. See plans/review-prompt-rewrite.md.
+@lru_cache(maxsize=1)
+def diagram_rule() -> str:
+    """Shared Flat vs. Working Mermaid diagram instruction from the built-in skill."""
+    raw = (Path(__file__).parent / "skills" / "flat_working_diagram" / "SKILL.md").read_text(encoding="utf-8")
+    if raw.startswith("---"):
+        parts = raw.split("---", 2)
+        if len(parts) == 3:
+            return parts[2].strip()
+    return raw.strip()
+
+
 def review_contract(
     *, scene_count: int, max_findings: int, check_plan: bool, include_keep: bool,
+    include_diagram: bool = False,
     goal: str = "", item: str = "finding", open_critique: bool = False,
 ) -> str:
     """The shared goal, output format, and rules for a review card."""
@@ -127,6 +139,8 @@ def review_contract(
         lines.append(_PLAN_CHECK_ON)
     if include_keep:
         lines.append(KEEP_RULE)
+    if include_diagram:
+        lines.append(diagram_rule())
     return "\n\n".join(lines)
 
 
@@ -146,7 +160,7 @@ Assess this gap against the writer's stated plan; a note is not a rule from the 
 def craft_review_contract(
     action_id: str, *, focus: str = "", scene_count: int = 1, check_plan: bool = False,
     lane_ids: list[str] | None = None, max_findings: int = DEFAULT_MAX_FINDINGS,
-    include_keep: bool = False, open_critique: bool = False,
+    include_keep: bool = False, include_diagram: bool = False, open_critique: bool = False,
 ) -> str:
     guide = craft_guide(action_id)
     if not guide:
@@ -169,10 +183,13 @@ def craft_review_contract(
         ]
         if check_plan:
             lines.append(_PLAN_CHECK_ON)
+        if include_diagram:
+            lines.append(diagram_rule())
         lines.append(selected_lanes_instruction(selected_lanes, total_lanes=len(guide["lanes"])))
     else:
         lines = [review_contract(scene_count=scene_count, max_findings=max_findings,
                                  check_plan=check_plan, include_keep=include_keep,
+                                 include_diagram=include_diagram,
                                  open_critique=open_critique)]
         lines.append(selected_lanes_instruction(selected_lanes, total_lanes=len(guide["lanes"]),
                                                 open_critique=open_critique))

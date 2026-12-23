@@ -42,6 +42,7 @@ def _fake_agy(
     tmp_path: Path,
     *,
     authenticated: bool = True,
+    images: bool = False,
     malformed: bool = False,
     cancel_on_prompt: bool = False,
     unsolicited_cancel: bool = False,
@@ -81,6 +82,7 @@ for line in sys.stdin:
                 "agentInfo": {{"name": "Antigravity ACP Server", "version": "1.5.10"}},
                 "agentCapabilities": {{
                     "loadSession": True,
+                    "promptCapabilities": {{"image": {images!r}}},
                     "sessionCapabilities": {{"resume": {{}}, "load": {{}}, "list": {{}}, "close": {{}}}},
                     "_meta": {{"antigravity": {{"systemPrompt": {{"append": True}}}}}},
                 }},
@@ -340,6 +342,34 @@ def test_missing_executable_fails_capability_inspection(tmp_path: Path, monkeypa
     client = AgyAcpClient(cwd=tmp_path)
     with pytest.raises(AgyUnavailableError, match="not installed"):
         client.inspect_capabilities()
+
+
+@pytest.mark.parametrize("images", [False, True])
+def test_images_use_native_content_only_when_advertised(tmp_path, images):
+    from proseview.chat_images import image_path, store_image
+    data = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK1sAAAAASUVORK5CYII="
+    uploaded = store_image(tmp_path, data)
+    path = image_path(tmp_path, uploaded["url"].rsplit("/", 1)[-1])
+    client = AgyAcpClient(executable=str(_fake_agy(tmp_path, images=images)), cwd=tmp_path)
+    try:
+        client.start()
+        sid = client.request("thread/start", {"cwd": str(tmp_path)})["thread"]["id"]
+        params = {"threadId": sid, "input": [
+            {"type": "text", "text": "Describe this."}, {"type": "localImage", "path": str(path)},
+        ]}
+        if not images:
+            with pytest.raises(AgyRequestError, match="cannot receive images"):
+                client.request("turn/start", params)
+            assert not client._sessions[sid].busy
+        else:
+            client.request("turn/start", params)
+            def image_call():
+                calls = [json.loads(line) for line in (tmp_path / "acp_calls.jsonl").read_text().splitlines()]
+                return next((call for call in calls if call.get("method") == "session/prompt"), None)
+            _wait_until(image_call)
+            assert image_call()["params"]["prompt"][1] == {"type": "image", "mimeType": "image/png", "data": data}
+    finally:
+        client.close()
 
 
 def test_client_starts_enforces_default_mode_and_appends_instructions(tmp_path: Path):

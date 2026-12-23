@@ -38,6 +38,8 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable
 
+from .local_skills import agy_skill_dirs, skill_prompt_text, skills_list_result
+
 APPROVAL_DECISIONS = ["accept", "acceptForSession", "decline", "cancel"]
 APPROVAL_METHODS = {
     "command": "item/commandExecution/requestApproval",
@@ -1022,6 +1024,7 @@ class AgyAcpClient:
             for item in (params.get("input") or [])
             if isinstance(item, dict) and item.get("type") == "text"
         ]
+        prompt_parts.append(skill_prompt_text(params.get("input") or []))
         prompt = "\n\n".join(part for part in prompt_parts if part)
         if not prompt:
             raise AgyRequestError("turn input is empty", code=-32602)
@@ -1038,6 +1041,14 @@ class AgyAcpClient:
                 f"{json.dumps(schema, ensure_ascii=False, separators=(',', ':'))}"
             )
 
+        image_blocks = []
+        for item in params.get("input") or []:
+            if isinstance(item, dict) and item.get("type") == "localImage":
+                from .chat_images import image_content
+                mime, data = image_content(item["path"])
+                image_blocks.append({"type": "image", "mimeType": mime, "data": data})
+        if image_blocks and not (self._agent_capabilities.get("promptCapabilities") or {}).get("image"):
+            raise AgyRequestError("This Agy version cannot receive images; choose Codex or Claude for this message.", code=-32602)
         auto_approve = {
             str(name).strip() for name in (params.get("autoApproveTools") or []) if str(name).strip()
         }
@@ -1059,7 +1070,7 @@ class AgyAcpClient:
         })
         worker = threading.Thread(
             target=self._run_prompt_turn,
-            args=(session, turn_id, prompt, expects_structured),
+            args=(session, turn_id, prompt, expects_structured, image_blocks),
             name=f"proseview-agy-turn-{turn_id[:8]}",
             daemon=True,
         )
@@ -1106,7 +1117,8 @@ class AgyAcpClient:
         session.effort = req_effort
 
     def _run_prompt_turn(
-        self, session: _Session, turn_id: str, prompt: str, expects_structured: bool = False
+        self, session: _Session, turn_id: str, prompt: str, expects_structured: bool = False,
+        image_blocks: list[dict[str, str]] | None = None,
     ) -> None:
         session_id = session.session_id
         common = {"sessionId": session_id, "threadId": session_id, "turnId": turn_id}
@@ -1116,7 +1128,7 @@ class AgyAcpClient:
             # Wait indefinitely (until turn completes, is cancelled, or transport stops)
             result = self._acp_request(
                 "session/prompt",
-                {"sessionId": session_id, "prompt": [{"type": "text", "text": prompt}]},
+                {"sessionId": session_id, "prompt": [{"type": "text", "text": prompt}, *(image_blocks or [])]},
                 timeout=None,
             )
             stop_reason = str(result.get("stopReason") or "end_turn")
@@ -1175,7 +1187,8 @@ class AgyAcpClient:
         return {}
 
     def _handle_skills_list(self, params: dict[str, Any], timeout: float) -> dict[str, Any]:
-        return {"skills": []}
+        cwds = [str(c) for c in (params.get("cwds") or [self.cwd]) if str(c)]
+        return skills_list_result(cwds, agy_skill_dirs)
 
     def _handle_model_list(self, params: dict[str, Any], timeout: float) -> dict[str, Any]:
         with self._state_lock:

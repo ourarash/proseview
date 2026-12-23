@@ -667,7 +667,7 @@ def test_format_beatmap_for_context_includes_stale_warning_and_rubric():
 
     # Prompt includes Dramatic Tension rubric
     prompt = build_beatmap_prompt(SAMPLE_SCENE, "ch01/01-test.md")
-    assert "estimated_tension: integer between 0 and 100" in prompt
+    assert "**estimated_tension**: an integer from 0 to 100" in prompt
     assert "0-25: Low" in prompt
     assert "76-100: Peak" in prompt
 
@@ -984,6 +984,8 @@ def test_beatmap_settings_load_and_save(tmp_path):
             "agent": "codex",
             "model": "gpt-5-preview",
             "target_beats": "detailed",
+            "moments_per_beat": "2-4",
+            "title_style": "descriptive",
             "instructions": False,
             "prompt": "Custom beat map prompt for {rel_path}.",
             "tension_rubric": "Custom tension rubric 0-100.",
@@ -1002,6 +1004,9 @@ def test_beatmap_settings_load_and_save(tmp_path):
     assert cfg.beatmap.agent == "codex"
     assert cfg.beatmap.model == "gpt-5-preview"
     assert cfg.beatmap.target_beats == "detailed"
+    assert cfg.beatmap.moments_per_beat == "2-4"
+    assert cfg.beatmap.title_style == "descriptive"
+    assert saved["book"]["moments_per_beat"] == "2-4"
     assert cfg.beatmap.instructions is False
     assert cfg.beatmap.prompt == "Custom beat map prompt for {rel_path}."
     assert cfg.beatmap.tension_rubric == "Custom tension rubric 0-100."
@@ -1108,3 +1113,165 @@ def test_beatmap_supports_agy_generation_and_settings(tmp_path: Path):
     assert calls["turn"]["model"] == "gemini-4-argon"
     assert calls["turn"]["sandboxPolicy"] == {"type": "readOnly", "networkAccess": False}
     assert calls["discarded"] == ["agy-bm-1"]
+
+
+def test_threads_and_links_keep_only_real_beats():
+    from proseview.beatmap import _sanitize_threads_and_links
+
+    bm = {
+        "beats": [{"order": 1}, {"order": 2}, {"order": 3}],
+        "threads": [
+            {"name": "Linux install", "beats": [3, "1", 9]},
+            {"name": "", "beats": [1]},
+            {"name": "Nowhere", "beats": [7]},
+            "junk",
+        ],
+        "links": [
+            {"from": 3, "to": 1, "label": "echoed"},
+            {"from": 2, "to": 2},
+            {"from": 1, "to": 8},
+        ],
+    }
+    _sanitize_threads_and_links(bm)
+    assert bm["threads"] == [{"name": "Linux install", "beats": [1, 3]}]
+    assert bm["links"] == [{"from": 1, "to": 3, "label": "echoed"}]
+
+
+def test_maps_without_threads_get_empty_lists():
+    from proseview.beatmap import _sanitize_threads_and_links
+
+    bm = {"beats": [{"order": 1}]}
+    _sanitize_threads_and_links(bm)
+    assert bm["threads"] == [] and bm["links"] == []
+
+
+def _write_sample_scene(tmp_path: Path) -> str:
+    scene_rel = "ch01/01-test.md"
+    scene_file = tmp_path / "manuscript" / scene_rel
+    scene_file.parent.mkdir(parents=True, exist_ok=True)
+    scene_file.write_text(SAMPLE_SCENE, encoding="utf-8")
+    return scene_rel
+
+
+def test_full_map_from_chat_saves_without_generating(tmp_path: Path, monkeypatch):
+    import proseview.beatmap as bm
+
+    scene_rel = _write_sample_scene(tmp_path)
+
+    def no_generation(*_a, **_k):
+        raise AssertionError("a chat-supplied map must not start another agent run")
+
+    monkeypatch.setattr(bm, "generate_scene_beatmap", no_generation)
+    res = patch_scene_beatmap(tmp_path, scene_rel, {
+        "replace": True,
+        "overall_scene_summary": "Alice and Ben over tea.",
+        "beats": [
+            {"title": "Tea", "summary": "s", "start_paragraph": 0, "end_paragraph": 1, "estimated_tension": 30, "moments": []},
+            {"title": "Ash", "summary": "s", "start_paragraph": 2, "end_paragraph": 4, "estimated_tension": 70, "moments": []},
+        ],
+        "threads": [{"name": "The letter", "beats": [1, 2]}],
+        "links": [{"from": 1, "to": 2, "label": "paper"}],
+    })
+    saved = res["beatmap"]
+    assert [b["title"] for b in saved["beats"]] == ["Tea", "Ash"]
+    assert saved["threads"] == [{"name": "The letter", "beats": [1, 2]}]
+    assert saved["links"] == [{"from": 1, "to": 2, "label": "paper"}]
+    assert saved["stale"] is False
+    assert load_cached_beatmap(tmp_path, scene_rel)["agent_used"] == "chat"
+
+
+def test_patch_can_replace_threads_and_links_alone(tmp_path: Path):
+    scene_rel = _write_sample_scene(tmp_path)
+    generate_scene_beatmap(tmp_path, scene_rel)
+    res = patch_scene_beatmap(tmp_path, scene_rel, {"links": [{"from": 2, "to": 1, "label": "echo"}]})
+    assert res["beatmap"]["links"] == [{"from": 1, "to": 2, "label": "echo"}]
+    # Beats are untouched by a list-only change.
+    assert res["beatmap"]["beats"] == load_cached_beatmap(tmp_path, scene_rel)["beats"]
+
+
+def test_beatmap_chat_context_uses_settings_prompt_and_card_format(tmp_path: Path):
+    from proseview.beatmap import build_beatmap_chat_context
+
+    (tmp_path / ".proseview.yaml").write_text("beatmap:\n  prompt: Split only at scene turns.\n", encoding="utf-8")
+    text = build_beatmap_chat_context(tmp_path, "ch01/01-test.md", SAMPLE_SCENE)
+    assert "Split only at scene turns." in text
+    assert "[Paragraph 0]" in text
+    assert "proseview:beatmap-patch" in text and '"replace": true' in text
+
+
+def test_context_lists_threads_and_links():
+    text = format_beatmap_for_context({
+        "beats": [{"order": 1, "title": "A"}, {"order": 2, "title": "B"}],
+        "threads": [{"name": "Errand", "beats": [1, 2]}],
+        "links": [{"from": 1, "to": 2, "label": "promise"}],
+    })
+    assert "Errand: beats 1, 2" in text
+    assert "Beat 1 -> Beat 2: promise" in text
+    assert "expected_map_version" not in text
+
+
+def test_beatmap_prompt_carries_count_and_title_settings():
+    from proseview.beatmap import build_beatmap_prompt
+    prompt = build_beatmap_prompt(
+        SAMPLE_SCENE, "ch01/01-test.md",
+        target_beats="10", moments_per_beat="2-4", title_style="descriptive",
+    )
+    assert "Divide this scene into exactly 10 beats." in prompt
+    assert "- Moments: 2 to 4 moments in each beat" in prompt
+    assert "- Beat titles: a descriptive phrase of 4-7 words" in prompt
+    preset = build_beatmap_prompt(SAMPLE_SCENE, "ch01/01-test.md", target_beats="balanced")
+    assert "between 5 and 8 beats" in preset
+    assert "approximately balanced" not in preset
+    auto = build_beatmap_prompt(SAMPLE_SCENE, "ch01/01-test.md")
+    assert "- Beats: as many as the scene genuinely has" in auto
+    assert "- Moments: 3 to 6 moments in each beat" in auto
+
+
+def test_links_keep_moments_that_belong_to_their_beats():
+    from proseview.beatmap import _sanitize_threads_and_links, format_beatmap_for_context
+    bm = {
+        "beats": [
+            {"order": 1, "title": "A", "moments": [{"order": 1}, {"order": 2}]},
+            {"order": 2, "title": "B", "moments": [{"order": 3}]},
+            {"order": 3, "title": "C", "moments": [{"order": 4}, {"order": 5}]},
+        ],
+        "links": [
+            {"from": 1, "from_moment": 2, "to": 3, "to_moment": 5, "label": "promise"},
+            {"from": 1, "from_moment": 4, "to": 2, "to_moment": 3, "label": "wrong beat"},
+            {"from_moment": 1, "to_moment": 3, "label": "beats from moments"},
+            {"from": 3, "from_moment": 4, "to": 2, "to_moment": 3, "label": "reversed"},
+        ],
+    }
+    _sanitize_threads_and_links(bm)
+    assert bm["links"] == [
+        {"from": 1, "to": 3, "label": "promise", "from_moment": 2, "to_moment": 5},
+        {"from": 1, "to": 2, "label": "wrong beat", "to_moment": 3},
+        {"from": 1, "to": 2, "label": "beats from moments", "from_moment": 1, "to_moment": 3},
+        {"from": 2, "to": 3, "label": "reversed", "from_moment": 3, "to_moment": 4},
+    ]
+    bm["scene_path"] = "x.md"
+    assert "- Beat 1 (moment 2) -> Beat 3 (moment 5): promise" in format_beatmap_for_context(bm)
+
+
+def test_threads_keep_summary_and_notes_for_their_beats():
+    from proseview.beatmap import _sanitize_threads_and_links, format_beatmap_for_context
+    bm = {
+        "scene_path": "x.md",
+        "beats": [{"order": 1, "title": "A"}, {"order": 2, "title": "B"}, {"order": 3, "title": "C"}],
+        "threads": [{
+            "name": "Office key",
+            "summary": "  The key she lends him comes back to bite.  ",
+            "beats": [1, 3],
+            "notes": {"1": "She hands it over", "2": "not a thread beat", "3": " He keeps it ", "9": "no beat"},
+        }],
+    }
+    _sanitize_threads_and_links(bm)
+    assert bm["threads"] == [{
+        "name": "Office key",
+        "beats": [1, 3],
+        "summary": "The key she lends him comes back to bite.",
+        "notes": {"1": "She hands it over", "3": "He keeps it"},
+    }]
+    ctx = format_beatmap_for_context(bm)
+    assert "- Office key: beats 1, 3. The key she lends him comes back to bite." in ctx
+    assert "  - Beat 3: He keeps it" in ctx

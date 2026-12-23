@@ -307,10 +307,7 @@
                 attachments: discussMentionsIn(questionText).concat(_discussAttachments.filter(function(item) {
                     return questionText.indexOf('@' + item.path) < 0;
                 })),
-                skill: _discussSelectedSkill || (function() {
-                    var named = discussSkillsIn(questionText)[0];
-                    return named ? {name: named.name, path: named.path} : null;
-                })()
+                skill: discussTurnSkill(questionText)
             };
         }
 
@@ -438,7 +435,7 @@
             st.activeId = blank.id;
             renderBtwSplit();
             _saveBtwState(cid);
-            if (btwInput) { btwInput.value = ''; btwInput.focus(); syncBtwComposerState(); }
+            if (btwInput) { btwInput.value = ''; focusChatInput(btwInput); syncBtwComposerState(); }
         }
 
         function openBtwPane() {
@@ -449,7 +446,7 @@
             if (activeTab && !activeTab.exchanges.length && !activeTab.draft) {
                 renderBtwSplit();
                 var btwInput = document.getElementById('btwInput');
-                if (btwInput) { btwInput.focus(); syncBtwComposerState(); }
+                if (btwInput) { focusChatInput(btwInput); syncBtwComposerState(); }
                 return;
             }
             newBtwTab();
@@ -459,6 +456,7 @@
             var btwInput = document.getElementById('btwInput');
             var cid = _discussConversationId;
             if (!btwInput || !cid) return;
+            if (!chatInputReady(btwInput)) return;
             var text = btwInput.value.trim();
             if (!text) return;
             var st = _btwState(cid);
@@ -467,7 +465,7 @@
             if (activeTab) activeTab.draft = '';
             btwInput.value = '';
             sendDiscussSideQuestion(text, {targetTab: activeTab, fromBtwInput: true});
-            btwInput.focus();
+            focusChatInput(btwInput);
             syncBtwComposerState();
         }
 
@@ -485,6 +483,7 @@
                 : 'Ask an off-the-record side question… (Enter to ask)';
             if (hintEl) hintEl.textContent = busy ? 'Waiting for reply…' : 'Off the record · Can edit files';
             sendBtn.disabled = busy || !btwInput.value.trim();
+            if (btwInput._chatRich && btwInput._chatRich.pending()) sendBtn.disabled = true;
             sendBtn.textContent = busy ? 'Asking…' : 'Ask';
         }
 
@@ -531,7 +530,7 @@
             renderBtwSplit();
             _saveBtwState(cid);
             var input = document.getElementById('discussInput');
-            if (input) input.focus();
+            if (input) focusChatInput(input);
         }
 
         function closeActiveBtwTab() {
@@ -554,7 +553,7 @@
         function closeAllBtwTabs() {
             _clearBtwTabs(_discussConversationId);
             var input = document.getElementById('discussInput');
-            if (input) input.focus();
+            if (input) focusChatInput(input);
         }
 
         function retryBtwExchange(tabId, exId) {
@@ -648,7 +647,9 @@
                 var kicker = elementWith('btw-question-kicker');
                 var agentName = _btwAgentLabel(ex.agent);
                 kicker.appendChild(elementWith('', agentName + ' · Off the record'));
-                qBox.append(kicker, elementWith('btw-question-text', ex.question));
+                var questionBody = elementWith('btw-question-text discuss-message');
+                renderDiscussMarkdown(questionBody, ex.question);
+                qBox.append(kicker, questionBody);
                 block.appendChild(qBox);
 
                 var card = elementWith('btw-answer-card' + (ex.status === 'error' ? ' is-error' : ''));
@@ -719,6 +720,13 @@
             return {stacked: available < 468, maxCombined: Math.max(468, available)};
         }
 
+        // A pinned case or beat map has no width cap: it can take all the
+        // room the chat's minimum and the prose's reading width leave.
+        function _btwSplitUncapped(panel) {
+            return (typeof casePinVisible === 'function' && casePinVisible(panel))
+                || (typeof beatMapPinVisible === 'function' && beatMapPinVisible(panel));
+        }
+
         function _applyBtwSplitDimensions(mainW, splitW) {
             var budget = _btwTotalBudget();
             var panel = document.getElementById('discussPanel');
@@ -727,7 +735,8 @@
             if (budget.stacked) return;
             var root = document.documentElement.style;
             var usable = Math.max(460, budget.maxCombined - 8);
-            var clampedSplit = Math.max(220, Math.min(Math.min(420, usable - 240), Math.round(splitW)));
+            var splitCap = _btwSplitUncapped(panel) ? Infinity : 420;
+            var clampedSplit = Math.max(220, Math.min(Math.min(splitCap, usable - 240), Math.round(splitW)));
             var clampedMain = Math.max(240, Math.min(usable - clampedSplit, Math.round(mainW)));
             root.setProperty('--btw-main-w', clampedMain + 'px');
             root.setProperty('--btw-split-w', clampedSplit + 'px');
@@ -746,6 +755,9 @@
             var usable = Math.max(460, budget.maxCombined - 8);
             var idleMain = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--utility-dock-w')) || 420;
             var defaultBtw = Math.min(300, Math.max(230, Math.round(vw * 0.21)));
+            if (typeof beatMapPinVisible === 'function' && beatMapPinVisible(panel)) {
+                defaultBtw = Math.min(420, Math.max(320, Math.round(vw * 0.24)));
+            }
             // Keep main chat comfortable (~56% of split budget max) so opening /btw
             // never crushes the manuscript editor even if idle chat was wide.
             var defaultMain = Math.min(idleMain, Math.max(280, Math.floor(usable * 0.56)));
@@ -769,7 +781,18 @@
             var isSingleAgent = DISCUSS_AGENTS.indexOf(_discussAgent) >= 0;
             var inSceneTab = !!panel.dataset.sceneTab;
             var st = (_discussConversationId && isSingleAgent) ? _btwState(_discussConversationId) : null;
-            var visible = !!(panel && !panel.hidden && !inSceneTab && isSingleAgent && st && st.tabs.length);
+            var btwVisible = !!(panel && !panel.hidden && !inSceneTab && isSingleAgent && st && st.tabs.length);
+            // A pinned beat map shares this column, above any side questions.
+            if (typeof placeBeatMapPane === 'function') placeBeatMapPane();
+            var pinVisible = typeof beatMapPinVisible === 'function' && beatMapPinVisible(panel);
+            // So does a pinned case (71-cases-loader.js), at the top.
+            var casePin = typeof casePinVisible === 'function' && casePinVisible(panel);
+            var visible = btwVisible || pinVisible || casePin;
+            split.classList.toggle('has-btw', btwVisible);
+            split.classList.toggle('has-beatmap-pin', pinVisible);
+            split.classList.toggle('has-case-pin', casePin);
+            split.setAttribute('aria-label', btwVisible ? 'Side questions' : pinVisible ? 'Beat map' : 'Pinned case');
+            if (casePin) renderCasePin();
             document.body.classList.toggle('btw-split-open', visible);
             panel.classList.toggle('has-btw-split', visible);
             handle.hidden = !visible;
@@ -795,6 +818,7 @@
                 var curSplit = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--btw-split-w')) || 280;
                 _applyBtwSplitDimensions(curMain, curSplit);
             }
+            if (!btwVisible) return;
             if (!st.activeId || !st.tabs.some(function(t) { return t.id === st.activeId; })) {
                 st.activeId = st.tabs[0].id;
             }
@@ -803,7 +827,7 @@
             if (activeTab) {
                 renderBtwActivePanel(activeTab);
                 var btwInput = document.getElementById('btwInput');
-                if (btwInput && document.activeElement !== btwInput) btwInput.value = activeTab.draft || '';
+                if (btwInput && !chatInputHasFocus(btwInput)) btwInput.value = activeTab.draft || '';
             }
             syncBtwComposerState();
         }
@@ -814,7 +838,7 @@
                 panel.addEventListener('keydown', function(event) {
                     if (event.key !== 'Escape') return;
                     var split = document.getElementById('btwSplitPane');
-                    if (!split || split.hidden) return;
+                    if (!split || split.hidden || !split.classList.contains('has-btw')) return;
                     if (!document.getElementById('discussContextPicker').hidden) return;
                     if (!document.getElementById('discussModelPicker').hidden) return;
                     if (!document.getElementById('discussSkillsPicker').hidden) return;
@@ -893,7 +917,8 @@
                 var budget = _btwTotalBudget();
                 if (budget.stacked) return;
                 var usable = Math.max(460, budget.maxCombined - 8);
-                var maxSplit = Math.max(220, Math.min(520, usable - 240));
+                var uncapped = _btwSplitUncapped(document.getElementById('discussPanel'));
+                var maxSplit = Math.max(220, Math.min(uncapped ? Infinity : 520, usable - 240));
                 var clampedSplit = Math.max(220, Math.min(maxSplit, Math.round(nextSplit)));
                 // Grow/shrink /btw pane against spare room first, or borrow cleanly
                 // from main chat when at the combined manuscript-protection cap.
@@ -926,7 +951,8 @@
                 startSplit = currentBtwWidth();
                 startMain = currentMainWidth();
                 var budget = _btwTotalBudget();
-                var maxSplit = Math.max(220, Math.min(520, budget.maxCombined - 248));
+                var wide = _btwSplitUncapped(document.getElementById('discussPanel'));
+                var maxSplit = Math.max(220, Math.min(wide ? Infinity : 520, budget.maxCombined - 248));
                 var next = startSplit;
                 if (event.key === 'Home') next = 220;
                 else if (event.key === 'End') next = maxSplit;

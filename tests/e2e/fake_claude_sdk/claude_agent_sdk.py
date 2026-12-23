@@ -293,5 +293,18 @@ def get_session_messages(session_id: str, *, directory: str):
     return list(_sessions.get(session_id, []))
 
 
+def fork_session(session_id: str, directory: str | None = None, up_to_message_id: str | None = None, title: str | None = None):
+    rows = list(_sessions.get(session_id, []))
+    if not rows:
+        raise FileNotFoundError(session_id)
+    if up_to_message_id:
+        ids = [row.uuid for row in rows]
+        rows = rows[:ids.index(up_to_message_id) + 1]
+    new_id = str(uuid.uuid4())
+    _sessions[new_id] = [SimpleNamespace(type=row.type, uuid=uuid.uuid4().hex, message=row.message) for row in rows]
+    _record_claude_event({"method": "fork_session", "session_id": session_id, "up_to": up_to_message_id, "new": new_id})
+    return SimpleNamespace(session_id=new_id)
+
+
 def list_sessions(*args, **kwargs):
     return [{"session_id": session_id} for session_id in _sessions]

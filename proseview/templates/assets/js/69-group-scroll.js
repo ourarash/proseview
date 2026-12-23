@@ -6,8 +6,10 @@ function groupScrollViewportTop(body) {
     var nav = body.querySelector('.group-conversation-navigation');
     return body.getBoundingClientRect().top + (nav ? nav.offsetHeight : 0);
 }
-function groupRememberScroll(body) {
-    if (!body || !body.isConnected || !body.clientHeight || body._groupRestoring || body._groupFollowLatest || !body._groupScrollSession) return;
+function groupRememberScroll(body, resizing) {
+    if (!body || !body.isConnected || !body.clientHeight || !body._groupScrollSession) return;
+    // Commit composer adjustments before its resize observer restores the anchor.
+    if (!resizing && (body._groupRestoring || body._groupFollowLatest)) return;
     var anchors = Array.from(body.querySelectorAll('[data-group-reading-anchor]')).filter(function(node) {
         return (node.classList.contains('is-message-collapsed') || !node.querySelector('[data-group-reading-anchor]')) && node.getClientRects().length;
     });
@@ -44,7 +46,10 @@ function groupInstallScroll(body, session) {
         if (saved.atBottom) body.scrollTop = body.scrollHeight;
         else {
             var anchor = Array.from(body.querySelectorAll('[data-group-reading-anchor]')).find(function(node) { return node.dataset.groupReadingAnchor === saved.anchor; });
-            if (anchor && anchor.getClientRects().length) body.scrollTop += anchor.getBoundingClientRect().top - groupScrollViewportTop(body) - saved.offset;
+            if (anchor && anchor.getClientRects().length) {
+                // The anchor is measured on screen; scrollTop uses unzoomed pixels.
+                body.scrollTop += (anchor.getBoundingClientRect().top - groupScrollViewportTop(body) - saved.offset) / workspaceZoomFactor();
+            }
             else body.scrollTop = saved.top || 0;
         }
         requestAnimationFrame(function() {

@@ -396,13 +396,15 @@ def test_beatmap_settings_modal_ui(page: Page, server: ProseviewServer, tmp_path
     """)
     assert "Default Agent" in labels
     assert "Model" in labels
-    assert "Target Pacing" in labels
+    assert "Beats per scene" in labels
+    assert "Moments per beat" in labels
+    assert "Beat titles" in labels
     assert "Project Instructions" in labels
     assert "Narrative Structure Prompt" in labels
     assert "Dramatic Tension Rubric" in labels
 
     # Check reset buttons initial state (disabled because defaults match)
-    reset_btn_first = page.locator("#beatmapSettingsBody .suggestion-prompt button").first
+    reset_btn_first = page.locator("#beatmapSettingsBody .suggestion-prompt button", has_text="Reset to default").first
     assert reset_btn_first.is_disabled() is True
 
     # Type into the prompt textarea

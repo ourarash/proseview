@@ -114,7 +114,12 @@ def _load_app_css() -> str:
     return "\n".join(parts)
 
 
-def _load_app_js() -> str:
+# Features served from ``assets/lazy/`` and loaded on first use. A static copy
+# of the book has no server to fetch them from, so it carries these inline.
+STATIC_INLINE_LAZY_JS = ("assets/lazy/beatmap.js",)
+
+
+def _load_app_js(*, static_snapshot: bool = False) -> str:
     """Concatenate ``templates/assets/js/*.js`` in lexical order.
 
     The front-end is split into topical files for readability but emitted
@@ -129,6 +134,8 @@ def _load_app_js() -> str:
     rel_paths = sorted(p.relative_to(TEMPLATE_DIR).as_posix() for p in js_dir.glob("*.js"))
     from .craft import craft_guides
     from .reviews import review_guides
+    if static_snapshot:
+        rel_paths += list(STATIC_INLINE_LAZY_JS)
     return "\n".join(
         _load_asset(rel).replace("__PROSEVIEW_CRAFT_GUIDES__", _js_json(craft_guides()), 1)
         .replace("__PROSEVIEW_REVIEW_GUIDES__", _js_json(review_guides()), 1)
@@ -1696,7 +1703,7 @@ def render_html_report(
 
     context = {
         "app_css": _load_app_css(),
-        "app_js": _load_app_js(),
+        "app_js": _load_app_js(static_snapshot=bool(static_snapshot)),
         "scene_count": len(scenes),
         "reading_room_enabled": rr_enabled,
         "progress_card": progress_card,

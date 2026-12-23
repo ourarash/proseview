@@ -3057,6 +3057,26 @@ class _Handler(BaseHTTPRequestHandler):
         if discuss_path == "/api/privacy":
             self._send_json({"ok": True, **self.privacy.state()})
             return
+        if discuss_path.startswith("/api/discuss/chat-images/"):
+            from .chat_images import image_path
+            from .scene_image import detect_image_format
+            try:
+                target = image_path(Path(self.repo_root), discuss_path.rsplit("/", 1)[-1])
+                data = target.read_bytes()
+                detected = detect_image_format(data)
+                if detected is None:
+                    raise ValueError("Invalid chat image.")
+            except (ValueError, OSError):
+                self.send_error(404, "Chat image not found")
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", detected[1])
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "private, max-age=31536000, immutable")
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if discuss_path == "/api/discuss/beatmap-settings":
             try:
                 settings = self.discuss_manager.beatmap_settings()
@@ -3706,6 +3726,17 @@ class _Handler(BaseHTTPRequestHandler):
         if path in {"/api/read-aloud/audio", "/api/read-aloud/cancel"}:
             self._handle_speech_post(path)
             return
+        if path == "/api/discuss/chat-images":
+            from .chat_images import store_image
+            try:
+                body = self._read_json_limited(8 * 1024 * 1024)
+                image = store_image(Path(self.repo_root), body.get("data"), body.get("name"))
+                self._send_json({"ok": True, "image": image})
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            except OSError:
+                self._send_json({"ok": False, "error": "Could not save the image. Try again."}, 500)
+            return
         if path == "/api/scene/paragraph/write":
             self._handle_paragraph_source()
             return
@@ -4278,8 +4309,9 @@ class _Handler(BaseHTTPRequestHandler):
                 send_now_queue_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/queue/([^/]+)/send-now", path)
                 history_list_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/history/list", path)
                 history_action_match = re.fullmatch(
-                    r"/api/discuss/conversations/([^/]+)/history/([^/]+)/(open|rename|remove|export)", path
+                    r"/api/discuss/conversations/([^/]+)/history/([^/]+)/(open|rename|remove|export|archive|unarchive)", path
                 )
+                fork_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/fork", path)
                 model_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/model", path)
                 new_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/new", path)
                 stop_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/turns/([^/]+)/stop", path)
@@ -4365,6 +4397,7 @@ class _Handler(BaseHTTPRequestHandler):
                         comedy_goals=body.get("comedy_goals"),
                         review_max_findings=body.get("review_max_findings"),
                         review_include_keep=body.get("review_include_keep"),
+                        review_include_diagram=body.get("review_include_diagram"),
                         review_open_critique=body.get("review_open_critique"),
                         skill=body.get("skill") if isinstance(body.get("skill"), dict) else None,
                         retry_of_task_id=str(body.get("retry_of_task_id") or ""),
@@ -4452,6 +4485,15 @@ class _Handler(BaseHTTPRequestHandler):
                     self._send_json({"ok": True, **result})
                     return
                 if apply_changes_match:
+                    if "files" in body:
+                        selections = body["files"]
+                        if not isinstance(selections, list) or not selections:
+                            raise ContextError("Choose at least one file to review")
+                        results = self.discuss_manager.apply_file_selections(
+                            apply_changes_match.group(1), selections
+                        )
+                        self._send_json({"ok": True, "files": results})
+                        return
                     raw_keep = body.get("keep")
                     result = self.discuss_manager.apply_file_selection(
                         apply_changes_match.group(1),
@@ -4517,9 +4559,27 @@ class _Handler(BaseHTTPRequestHandler):
                     elif action == "remove":
                         result = self.discuss_manager.remove_conversation(conversation_id, thread_id)
                         self._send_json({"ok": True, **result})
+                    elif action in {"archive", "unarchive"}:
+                        result = self.discuss_manager.archive_conversation(
+                            conversation_id, thread_id, action == "archive"
+                        )
+                        self._send_json({"ok": True, **result})
                     else:
                         result = self.discuss_manager.export_conversation(conversation_id, thread_id)
                         self._send_json({"ok": True, "export": result})
+                    return
+                if fork_match:
+                    try:
+                        user_messages = int(body["user_messages"]) if body.get("user_messages") is not None else None
+                    except (TypeError, ValueError):
+                        user_messages = None
+                    result = self.discuss_manager.fork_conversation(
+                        fork_match.group(1),
+                        turn_id=str(body.get("turn_id") or ""),
+                        user_messages=user_messages,
+                        drop_last_turn=body.get("drop_last_turn") is True,
+                    )
+                    self._send_json({"ok": True, **result})
                     return
                 if model_match:
                     result = self.discuss_manager.set_model(model_match.group(1), {

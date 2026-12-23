@@ -80,7 +80,7 @@ def test_dashboard_inlines_concatenated_bundle():
     """
     html = build_dashboard(FIXTURE, Config.load(FIXTURE))
     # From 00-state.js
-    assert "const VALID_TABS = ['overview', 'analysis', 'timeline', 'tasks', 'reading-room'];" in html
+    assert "const VALID_TABS = ['overview', 'analysis', 'timeline', 'tasks', 'cases', 'reading-room'];" in html
     # From 19-analysis.js
     assert "function buildAnalysisTab()" in html
     # From 30-router-modal.js
@@ -90,7 +90,7 @@ def test_dashboard_inlines_concatenated_bundle():
     # From 80-sidebar-init.js
     assert "function renderSidebarTree()" in html
     assert "body.innerHTML = marked.parse(node.body)" not in html
-    assert "renderSafeMarkdown(prose, parts.body, {basePath: node.path})" in html
+    assert "renderSafeMarkdown(prose, parts.body, {basePath: node.path, mermaid: true})" in html
 
 
 # ── Item 7: build_scene_data is the data source ──────────────────────────────

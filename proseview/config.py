@@ -114,6 +114,10 @@ class BeatMapConfig:
     model: str = ""
     placement: str = "vertical"
     target_beats: str = "auto"
+    # "auto" or a range such as "2-4"; see beatmap.MOMENT_COUNT_OPTIONS.
+    moments_per_beat: str = "auto"
+    # "short", "descriptive" or "sentence"; see beatmap.TITLE_STYLES.
+    title_style: str = "short"
     instructions: bool = True
     prompt: str = ""
     tension_rubric: str = ""
@@ -585,6 +589,8 @@ class Config:
                 ("model", self.beatmap.model),
                 ("placement", self.beatmap.placement),
                 ("target_beats", self.beatmap.target_beats),
+                ("moments_per_beat", self.beatmap.moments_per_beat),
+                ("title_style", self.beatmap.title_style),
                 ("instructions", self.beatmap.instructions),
                 ("prompt", self.beatmap.prompt),
                 ("tension_rubric", self.beatmap.tension_rubric),
@@ -852,7 +858,11 @@ def _coerce_beatmap(v: Any) -> BeatMapConfig:
     if placement not in {"vertical", "horizontal"}:
         placement = "vertical"
     model = str(v.get("model", "")).strip()
-    target_beats = str(v.get("target_beats", "auto")).strip()
+    target_beats = str(v.get("target_beats", "auto")).strip() or "auto"
+    moments_per_beat = str(v.get("moments_per_beat", "auto")).strip() or "auto"
+    title_style = str(v.get("title_style", "short")).strip().lower() or "short"
+    if title_style not in {"short", "descriptive", "sentence"}:
+        title_style = "short"
     instructions = bool(v.get("instructions", True)) if "instructions" in v else True
     prompt = str(v.get("prompt", "") or "").strip()
     tension_rubric = str(v.get("tension_rubric", "") or "").strip()
@@ -861,6 +871,8 @@ def _coerce_beatmap(v: Any) -> BeatMapConfig:
         model=model,
         placement=placement,
         target_beats=target_beats,
+        moments_per_beat=moments_per_beat,
+        title_style=title_style,
         instructions=instructions,
         prompt=prompt,
         tension_rubric=tension_rubric,

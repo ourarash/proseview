@@ -88,15 +88,16 @@ def scene_review_contract(
     action_id: str, lanes: list[dict], *, scene_count: int, check_plan: bool,
     comedy_styles: list[str] | None = None, comedy_goal: str | None = None,
     comedy_goals: list[str] | None = None, max_findings: int = DEFAULT_MAX_FINDINGS,
-    include_keep: bool = False, open_critique: bool = False,
+    include_keep: bool = False, include_diagram: bool = False, open_critique: bool = False,
 ) -> str:
     if action_id.startswith("craft_"):
         return craft_review_contract(action_id, focus=lanes[0]["id"] if len(lanes) == 1 else "",
                                      scene_count=scene_count, check_plan=check_plan,
                                      lane_ids=[lane["id"] for lane in lanes], max_findings=max_findings,
-                                     include_keep=include_keep, open_critique=open_critique)
+                                     include_keep=include_keep, include_diagram=include_diagram,
+                                     open_critique=open_critique)
     shared = {"scene_count": scene_count, "max_findings": max_findings, "check_plan": check_plan,
-              "open_critique": open_critique}
+              "include_diagram": include_diagram, "open_critique": open_critique}
     lines: list[str] = []
     if action_id == "comedy_review":
         styles, goals = comedy_review_options(comedy_styles, comedy_goal, goals=comedy_goals)

@@ -2523,3 +2523,46 @@ def test_issue_state_serves_partial_issue_while_building(tmp_path, monkeypatch):
     rr._atomic_write_json(store / "feeds.json", {"last_auto_build_attempt_at": NOW.isoformat()})
     after = rr.get_issue_state(state_dir=state_dir, now_dt=NOW)
     assert after["partial"] is False and after["ready_sections"] == []
+
+
+def test_issue_state_keeps_previous_issue_until_today_articles_arrive(tmp_path, monkeypatch):
+    state_dir = tmp_path / "rr"
+    store = rr.reading_room_dir(state_dir)
+    key = store.resolve()
+    today = NOW.astimezone().date()
+    yesterday = date.fromordinal(today.toordinal() - 1)
+    rr._atomic_write_json(store / "issues" / f"{yesterday.isoformat()}.json", {
+        "date": yesterday.isoformat(),
+        "built_at": NOW.isoformat(),
+        "mode": "rules",
+        "lead": {"id": "y1", "title": "Yesterday Lead", "url": "https://example.com/y1"},
+        "picks": [],
+        "extra_picks": [],
+        "craft_technique": rr.select_craft_technique(yesterday),
+    })
+    release = threading.Event()
+    worker = threading.Thread(target=release.wait, daemon=True)
+    worker.start()
+    monkeypatch.setitem(rr._ACTIVE_BUILDS, key, worker)
+    monkeypatch.setitem(rr._ACTIVE_BUILD_PARTIAL, key, {
+        "issue": {
+            "date": today.isoformat(),
+            "built_at": NOW.isoformat(),
+            "mode": "rules",
+            "lead": None,
+            "picks": [],
+            "extra_picks": [],
+            "craft_technique": rr.select_craft_technique(today),
+        },
+        "ready": ["craft"],
+        "rev": 1,
+    })
+    try:
+        state = rr.get_issue_state(state_dir=state_dir, now_dt=NOW)
+    finally:
+        release.set()
+        worker.join(timeout=2)
+    assert state["building"] is True
+    assert state["showing_previous"] is True
+    assert state["issue"]["lead"]["title"] == "Yesterday Lead"
+    assert state["partial"] is False

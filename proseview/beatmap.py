@@ -255,7 +255,97 @@ def validate_beatmap_anchors(beatmap: dict[str, Any], raw_scene_text: str) -> di
         if beats[-1]["end_paragraph"] < total_paras - 1:
             beats[-1]["end_paragraph"] = total_paras - 1
 
+    _sanitize_threads_and_links(beatmap)
     return beatmap
+
+
+def _sanitize_threads_and_links(beatmap: dict[str, Any]) -> None:
+    """Keep only well-formed threads and setup-payoff links that name real beats.
+
+    Both are optional: maps made before they existed have neither, and the
+    Flow view draws a plain line of beats.
+    - threads: [{"name": str, "beats": [order, ...], "summary": str,
+      "notes": {order: str}}], a storyline running through some beats (a
+      background errand, another character's agenda). summary and notes are
+      optional: one sentence on the thread, and a phrase per beat on what
+      happens to it there.
+    - links: [{"from": order, "to": order, "label": str, "from_moment": m,
+      "to_moment": m}], a setup in one beat paid off in a later one. The
+      moment numbers are optional and name the moments that plant and pay it
+      off; one that is not a moment of its beat is dropped.
+    """
+    orders = {b.get("order") for b in beatmap.get("beats") or [] if isinstance(b, dict)}
+    moment_beat: dict[int, int] = {}
+    for b in beatmap.get("beats") or []:
+        if not isinstance(b, dict):
+            continue
+        for m in b.get("moments") or []:
+            if isinstance(m, dict) and isinstance(m.get("order"), int):
+                moment_beat[m["order"]] = b.get("order")
+
+    def _moment(value: Any) -> int | None:
+        try:
+            num = int(value)
+        except (TypeError, ValueError):
+            return None
+        return num if num in moment_beat else None
+
+    def _order(value: Any) -> int | None:
+        try:
+            num = int(value)
+        except (TypeError, ValueError):
+            return None
+        return num if num in orders else None
+
+    threads: list[dict[str, Any]] = []
+    raw_threads = beatmap.get("threads")
+    for raw in raw_threads if isinstance(raw_threads, list) else []:
+        if not isinstance(raw, dict):
+            continue
+        name = str(raw.get("name") or "").strip()[:60]
+        raw_beats = raw.get("beats")
+        beat_orders = sorted({o for o in (_order(v) for v in (raw_beats if isinstance(raw_beats, list) else [])) if o is not None})
+        if name and beat_orders:
+            thread: dict[str, Any] = {"name": name, "beats": beat_orders}
+            summary = str(raw.get("summary") or "").strip()[:280]
+            if summary:
+                thread["summary"] = summary
+            raw_notes = raw.get("notes")
+            notes: dict[str, str] = {}
+            for key, text in (raw_notes.items() if isinstance(raw_notes, dict) else []):
+                order = _order(key)
+                text = str(text or "").strip()[:140]
+                if order in beat_orders and text:
+                    notes[str(order)] = text
+            if notes:
+                thread["notes"] = notes
+            threads.append(thread)
+        if len(threads) >= 6:
+            break
+    beatmap["threads"] = threads
+
+    links: list[dict[str, Any]] = []
+    raw_links = beatmap.get("links")
+    for raw in raw_links if isinstance(raw_links, list) else []:
+        if not isinstance(raw, dict):
+            continue
+        src_m, dst_m = _moment(raw.get("from_moment")), _moment(raw.get("to_moment"))
+        src = _order(raw.get("from")) or (moment_beat.get(src_m) if src_m else None)
+        dst = _order(raw.get("to")) or (moment_beat.get(dst_m) if dst_m else None)
+        if src is None or dst is None or src == dst:
+            continue
+        if src > dst:
+            src, dst = dst, src
+            src_m, dst_m = dst_m, src_m
+        link: dict[str, Any] = {"from": src, "to": dst, "label": str(raw.get("label") or "").strip()[:60]}
+        if src_m is not None and moment_beat.get(src_m) == src:
+            link["from_moment"] = src_m
+        if dst_m is not None and moment_beat.get(dst_m) == dst:
+            link["to_moment"] = dst_m
+        links.append(link)
+        if len(links) >= 12:
+            break
+    beatmap["links"] = links
 
 
 def heuristic_beatmap_extractor(rel_path: str, raw_scene_text: str, agent: str = "claude", guidance: str = "") -> dict[str, Any]:
@@ -404,15 +494,63 @@ def heuristic_beatmap_extractor(rel_path: str, raw_scene_text: str, agent: str =
     }
 
 
-DEFAULT_BEATMAP_PROMPT = """Divide this scene into chronological narrative beats based on genuine shifts in dramatic progression, conflict, or character dynamics (or adhere strictly to the Author Guidance if provided).
-For each beat, provide:
-- title: concise (2-4 words)
-- summary: 1 clear sentence summarizing the causal progression
-- start_paragraph: integer paragraph index
-- end_paragraph: integer paragraph index
-- estimated_tension: integer between 0 and 100 representing narrative dramatic tension (psychological stakes, conflict, uncertainty, and emotional intensity).
-- is_turning_point: boolean (mark true for pivotal shift, confrontation, or climax beats)
-- moments: ordered sequence of 3 to 6 key dramatic moments inside this beat."""
+DEFAULT_BEATMAP_PROMPT = """## What a beat is
+
+Divide this scene into chronological narrative beats. Start a new beat only at a genuine shift in dramatic progression, conflict, or character dynamics. If Author Guidance is given, follow it.
+
+## For each beat, provide
+
+- **title**: a short label for the beat
+- **summary**: one clear sentence on the causal progression
+- **start_paragraph** and **end_paragraph**: integer paragraph indexes
+- **estimated_tension**: an integer from 0 to 100 for the dramatic tension (psychological stakes, conflict, uncertainty, emotional intensity)
+- **is_turning_point**: true for a pivotal shift, confrontation, or climax
+- **moments**: the key dramatic moments inside this beat, in order
+
+The beat count, moments per beat and title length are set in Beat Map settings and listed below."""
+
+# Settings › Beat Map choices, and what each asks the agent for.
+BEAT_COUNT_PRESETS: dict[str, str] = {
+    "tight": "3-5",
+    "balanced": "5-8",
+    "detailed": "8-14",
+    "micro": "12-20",
+}
+MOMENT_COUNT_OPTIONS: tuple[str, ...] = ("auto", "1-3", "2-4", "3-6", "4-8")
+DEFAULT_MOMENTS_PER_BEAT = "3-6"
+TITLE_STYLES: dict[str, str] = {
+    "short": "concise, 2-4 words",
+    "descriptive": "a descriptive phrase of 4-7 words",
+    "sentence": "one short sentence that names what happens",
+}
+
+
+def _beat_count_rule(target_beats: str) -> str:
+    """The beat count the agent is asked for, or "" for Auto."""
+    value = str(target_beats or "").strip().lower()
+    if not value or value == "auto":
+        return ""
+    value = BEAT_COUNT_PRESETS.get(value, value)
+    if re.fullmatch(r"\d{1,3}", value):
+        return f"exactly {int(value)} beats"
+    m = re.fullmatch(r"(\d{1,3})\s*[-–]\s*(\d{1,3})", value)
+    if m:
+        lo, hi = sorted((int(m.group(1)), int(m.group(2))))
+        return f"between {lo} and {hi} beats"
+    return ""
+
+
+def _moment_count_rule(moments_per_beat: str) -> str:
+    value = str(moments_per_beat or "").strip().lower()
+    if not value or value == "auto":
+        value = DEFAULT_MOMENTS_PER_BEAT
+    m = re.fullmatch(r"(\d{1,2})\s*[-–]\s*(\d{1,2})", value)
+    if m:
+        lo, hi = sorted((int(m.group(1)), int(m.group(2))))
+        return f"{lo} to {hi} moments in each beat"
+    if re.fullmatch(r"\d{1,2}", value):
+        return f"exactly {int(value)} moments in each beat"
+    return "3 to 6 moments in each beat"
 
 DEFAULT_BEATMAP_TENSION_RUBRIC = """- 0-25: Low / Calm exposition, domestic routine, low external or internal conflict.
 - 26-50: Moderate / Simmering friction, subtle unease, curiosity, subtext.
@@ -427,6 +565,8 @@ def build_beatmap_prompt(
     custom_prompt: str = "",
     custom_rubric: str = "",
     target_beats: str = "",
+    moments_per_beat: str = "",
+    title_style: str = "",
 ) -> str:
     """Build the prompt instructing the AI agent to produce a structured beat map."""
     _fm, body = split_frontmatter(scene_text)
@@ -442,8 +582,16 @@ def build_beatmap_prompt(
     )
 
     pacing_note = ""
-    if target_beats and str(target_beats).strip().lower() != "auto":
-        pacing_note = f"\n   - Target Beat Count: Aim for approximately {str(target_beats).strip()} beats across this scene."
+    beat_rule = _beat_count_rule(target_beats)
+    if beat_rule:
+        pacing_note = f"\n   - Target Beat Count: Divide this scene into {beat_rule}."
+    title_rule = TITLE_STYLES.get(str(title_style or "").strip().lower(), TITLE_STYLES["short"])
+    settings_note = (
+        "\n\n   Settings (these take priority over any counts above):\n"
+        f"   - Beats: {beat_rule or 'as many as the scene genuinely has'}\n"
+        f"   - Moments: {_moment_count_rule(moments_per_beat)}\n"
+        f"   - Beat titles: {title_rule}"
+    )
 
     structure_instructions = custom_prompt.strip() if custom_prompt.strip() else DEFAULT_BEATMAP_PROMPT
     scoring_rubric = custom_rubric.strip() if custom_rubric.strip() else DEFAULT_BEATMAP_TENSION_RUBRIC
@@ -459,7 +607,7 @@ Instructions:
    - The final beat MUST end at paragraph {len(paras) - 1} (end_paragraph: {len(paras) - 1}).
    - You MUST analyze and map the entire scene all the way through to the final closing lines ([Paragraph {len(paras) - 1}]). Do NOT stop or truncate before the end of the manuscript text.{pacing_note}
 2. Structure & Pacing:
-{structure_instructions}
+{structure_instructions}{settings_note}
 
    Scoring Rubric for estimated_tension (0 to 100):
 {scoring_rubric}
@@ -470,6 +618,10 @@ Instructions:
    - text: concise description of the moment
    - source_ref: {{"paragraph": <int>, "exact_quote": "<EXACT VERBATIM SUBSTRING FROM MANUSCRIPT>"}}
    CRITICAL: "exact_quote" MUST be an exact character-for-character substring of that paragraph in the manuscript so Proseview can highlight and anchor to it. Do NOT paraphrase or invent quotes.
+4. Threads and setups (optional, include only what the scene really has):
+   - threads: storylines that run in the background through several beats, apart from the main action (an errand in progress, another character's agenda). Each: {{"name": "<2-4 words>", "summary": "<one sentence: what this storyline is and why it matters to the scene>", "beats": [<beat orders it touches>], "notes": {{"<beat order>": "<a short phrase on what happens to this thread in that beat>"}}}}, with a note for every beat it touches. At most 4.
+   - links: a setup planted in one beat and paid off in a later one (a promise later broken, an object that returns, a line that is echoed). Each: {{"from": <setup beat order>, "from_moment": <order of the moment that plants it>, "to": <payoff beat order>, "to_moment": <order of the moment that pays it off>, "label": "<1-3 words>"}}. The setup and the payoff must each be one of the moments you listed; add a moment for either if needed. At most 8.
+   Use empty lists when the scene has none.
    IMPORTANT: Ensure the output is strictly valid JSON. Any double quotes inside string fields (like dialogue quotes in "exact_quote" or "text") MUST be properly escaped with a backslash (\"). Do NOT include trailing commas.
 
 Numbered Scene Paragraphs:
@@ -500,9 +652,38 @@ Output valid JSON matching this schema:
         }}
       ]
     }}
-  ]
+  ],
+  "threads": [{{"name": "Miller's committee", "summary": "Nima's hunt for a committee member runs under every favor he does.", "beats": [1, 6], "notes": {{"1": "Miller names the missing seat", "6": "He finally asks"}}}}],
+  "links": [{{"from": 2, "from_moment": 4, "to": 5, "to_moment": 12, "label": "promise broken"}}]
 }}
 """
+
+
+def build_beatmap_chat_context(repo_root: Path, rel_path: str, raw_scene_text: str) -> str:
+    """What the Beat map chat skill sends with its turn.
+
+    The same instructions, rubric and numbered paragraphs the Update button
+    sends (including the writer's custom prompt from Beat Map settings), with
+    the answer wrapped in a card the writer applies instead of bare JSON.
+    """
+    cfg = Config.load(repo_root)
+    prompt = build_beatmap_prompt(
+        raw_scene_text,
+        rel_path,
+        custom_prompt=cfg.beatmap.prompt,
+        custom_rubric=cfg.beatmap.tension_rubric,
+        target_beats=cfg.beatmap.target_beats,
+        moments_per_beat=cfg.beatmap.moments_per_beat,
+        title_style=cfg.beatmap.title_style,
+    )
+    return (
+        "BEGIN BEAT MAP SKILL CONTEXT\n"
+        + prompt
+        + "\n\nIn this chat, do not answer with bare JSON. Put a complete map inside one "
+        "```proseview:beatmap-patch block as {\"replace\": true, ...the fields above...}; "
+        "for a change to an existing map, send only what changes, as the Beat map skill describes.\n"
+        "END BEAT MAP SKILL CONTEXT"
+    )
 
 
 def parse_agent_json(raw_text: str, agent: str = "agent") -> dict[str, Any]:
@@ -646,6 +827,8 @@ def extract_beatmap_with_agent(
             custom_prompt=cfg.beatmap.prompt,
             custom_rubric=cfg.beatmap.tension_rubric,
             target_beats=cfg.beatmap.target_beats,
+        moments_per_beat=cfg.beatmap.moments_per_beat,
+        title_style=cfg.beatmap.title_style,
         )
         # Ephemeral turn call
         thread_params: dict[str, Any] = {
@@ -836,7 +1019,20 @@ def patch_scene_beatmap(
 
     raw_text = read_repo_text(scene_path)
     beatmap = load_cached_beatmap(repo_root, rel_path)
-    if not beatmap:
+    is_full_map = (
+        patch_payload.get("replace") is True
+        and isinstance(patch_payload.get("beats"), list)
+        and bool(patch_payload["beats"])
+    )
+    if not beatmap and is_full_map:
+        # A complete map written in chat needs no separate agent run.
+        beatmap = {
+            "schema_version": BEATMAP_SCHEMA_VERSION,
+            "scene_path": str(Path(rel_path)).replace("\\", "/"),
+            "agent_used": "chat",
+            "model_used": "chat",
+        }
+    elif not beatmap:
         gen = generate_scene_beatmap(repo_root, rel_path)
         beatmap = gen["beatmap"]
 
@@ -885,6 +1081,9 @@ def patch_scene_beatmap(
         beatmap["beats"] = new_beats
         if "overall_scene_summary" in patch_payload and patch_payload["overall_scene_summary"]:
             beatmap["overall_scene_summary"] = str(patch_payload["overall_scene_summary"])[:2000]
+        # A full map is written against the scene as it is now.
+        beatmap["analyzed_revision_hash"] = compute_scene_hash(raw_text)
+        _apply_thread_and_link_lists(beatmap, patch_payload, replace=True)
         beatmap["generated_at"] = datetime.now(timezone.utc).isoformat()
         beatmap["map_version"] = f"bm_{uuid.uuid4().hex[:12]}"
         validated = validate_beatmap_anchors(beatmap, raw_text)
@@ -912,7 +1111,8 @@ def patch_scene_beatmap(
             fields["order"] = order
             patch_list.append(fields)
 
-    if not patch_list:
+    lists_only = not patch_list and _apply_thread_and_link_lists(beatmap, patch_payload)
+    if not patch_list and not lists_only:
         raise ValueError("No beat patches provided in payload.")
 
     beats_by_order = {b.get("order"): b for b in beats}
@@ -986,7 +1186,9 @@ def patch_scene_beatmap(
 
         updated_orders.append(order_int)
 
-    if not updated_orders:
+    if patch_list:
+        _apply_thread_and_link_lists(beatmap, patch_payload)
+    if not updated_orders and not lists_only:
         raise ValueError("No matching beats found to patch.")
 
     def _safe_sort_key(b: Any) -> int:
@@ -1009,6 +1211,22 @@ def patch_scene_beatmap(
         "patched_beats": updated_orders,
         "beatmap": validated,
     }
+
+
+def _apply_thread_and_link_lists(beatmap: dict[str, Any], payload: dict[str, Any], replace: bool = False) -> bool:
+    """Take the payload's complete threads and links lists, when it sends them.
+
+    A full map (replace) without them has none. Returns whether either list
+    was given. The lists are cleaned against the beats when the map is validated.
+    """
+    given = False
+    for key in ("threads", "links"):
+        if isinstance(payload.get(key), list):
+            beatmap[key] = payload[key]
+            given = True
+        elif replace:
+            beatmap[key] = []
+    return given
 
 
 def format_beatmap_for_context(beatmap: dict[str, Any]) -> str:
@@ -1054,6 +1272,22 @@ def format_beatmap_for_context(beatmap: dict[str, Any]) -> str:
             if len(moments) > 25:
                 lines.append(f"    ... [{len(moments) - 25} more moments in Beat {order}]")
 
+    threads = [t for t in (beatmap.get("threads") or []) if isinstance(t, dict)]
+    if threads:
+        lines.append("Threads (background storylines and the beats they touch):")
+        for t in threads:
+            beats_list = ", ".join(str(o) for o in (t.get("beats") or []))
+            lines.append(f"- {t.get('name', '')}: beats {beats_list}" + (f". {t['summary']}" if t.get("summary") else ""))
+            for order, note in (t.get("notes") or {}).items():
+                lines.append(f"  - Beat {order}: {note}")
+    links = [lk for lk in (beatmap.get("links") or []) if isinstance(lk, dict)]
+    if links:
+        lines.append("Setups and payoffs:")
+        for lk in links:
+            src = f"Beat {lk.get('from')}" + (f" (moment {lk['from_moment']})" if lk.get("from_moment") else "")
+            dst = f"Beat {lk.get('to')}" + (f" (moment {lk['to_moment']})" if lk.get("to_moment") else "")
+            lines.append(f"- {src} -> {dst}: {lk.get('label', '')}")
+
     lines.append("END SCENE BEAT MAP")
     lines.append(
         "\nBeat Map Modification Guidance for Agent:\n"
@@ -1061,7 +1295,6 @@ def format_beatmap_for_context(beatmap: dict[str, Any]) -> str:
         "explain your choices and provide a ```proseview:beatmap-patch block with the changes, for example:\n"
         "```proseview:beatmap-patch\n"
         "{\n"
-        f"  \"expected_map_version\": \"{beatmap.get('map_version', '')}\",\n"
         "  \"beat_order\": 3,\n"
         "  \"patch\": {\n"
         "    \"estimated_tension\": 85,\n"
@@ -1069,6 +1302,8 @@ def format_beatmap_for_context(beatmap: dict[str, Any]) -> str:
         "  }\n"
         "}\n"
         "```\n"
+        "- To change threads or setups and payoffs, send the complete new list in the same block: "
+        "{\"threads\": [{\"name\": \"...\", \"beats\": [2, 5]}]} or {\"links\": [{\"from\": 2, \"to\": 9, \"label\": \"...\"}]}.\n"
         "- If the user asks you to restructure or recreate the beat map (e.g. changing beat count, focus on a character), "
         "explain your choices and provide a ```proseview:beatmap-recreate block with guidance, for example:\n"
         "```proseview:beatmap-recreate\n"

@@ -3279,6 +3279,7 @@ def _build_companions(
     wiki_fetcher: Callable[[str], bytes] | None = None,
     image_fetcher: Callable[[str], Any] | None = None,
     curator_writer_title: str = "",
+    prefetched_on_this_day: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     from .writers import build_writer_card
 
@@ -3312,11 +3313,15 @@ def _build_companions(
             fetcher=wiki_fetcher,
         )
 
-    on_this_day = fetch_on_this_day(
-        issue_date,
-        store_dir=store_dir,
-        fetcher=wiki_fetcher,
-        image_fetcher=image_fetcher,
+    on_this_day = (
+        prefetched_on_this_day
+        if prefetched_on_this_day is not None
+        else fetch_on_this_day(
+            issue_date,
+            store_dir=store_dir,
+            fetcher=wiki_fetcher,
+            image_fetcher=image_fetcher,
+        )
     )
     return {
         "craft_technique": craft,
@@ -4815,6 +4820,8 @@ def build_issue(
         effective_model = normalize_curator_model(curator_model or settings.get("curator_model") or "")
         by_id = {str(c["id"]): c for c in candidates}
         excluded_writers = _prior_writer_titles(store_dir, before_date=target_date)
+        parallel_otd_future: concurrent.futures.Future[list[dict[str, Any]]] | None = None
+        parallel_otd_exec: concurrent.futures.ThreadPoolExecutor | None = None
 
         if not no_agent and (agent or compare) and candidates:
             chosen_agent = (agent or "claude").strip().lower()
@@ -4822,9 +4829,35 @@ def build_issue(
             if not capable and curator_runner is None:
                 fallback_reason = cap_reason
             else:
+                # Publish rules-based articles immediately so the user doesn't wait
+                # for the curator subprocess before seeing today's stories.
+                _publish({
+                    "date": target_date.isoformat(),
+                    "built_at": now_utc.isoformat(),
+                    "mode": "rules",
+                    "lead": rules_issue["lead"],
+                    "picks": rules_issue["picks"],
+                    "extra_picks": rules_issue.get("extra_picks") or [],
+                    "all_sources_disabled": all_sources_disabled,
+                    "craft_technique": select_craft_technique(target_date),
+                    "writer": None,
+                    "quote": None,
+                    "on_this_day": [],
+                    "literary_agents": {"handles": [], "posts": [], "deal": None, "errors": {}},
+                    "forums": {"enabled": False, "posts": [], "errors": {}},
+                }, "articles")
                 sliced = select_curator_candidates(candidates, now_dt=now_utc)
                 curator_pool_count = len(sliced)
                 _note(f"Curating {len(sliced)} of {len(candidates)} candidates with {chosen_agent}...")
+                if include_companions:
+                    parallel_otd_exec = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+                    parallel_otd_future = parallel_otd_exec.submit(
+                        fetch_on_this_day,
+                        target_date,
+                        store_dir=store_dir,
+                        fetcher=wiki_fetcher,
+                        image_fetcher=image_fetcher,
+                    )
                 prompt = build_curator_prompt(sliced, issue_date=target_date, now_dt=now_utc, excluded_writers=excluded_writers)
                 try:
                     if curator_runner is not None:
@@ -4906,6 +4939,15 @@ def build_issue(
         }
         _publish(issue_payload, "articles")
         if include_companions:
+            prefetched_otd: list[dict[str, Any]] | None = None
+            if parallel_otd_future is not None:
+                try:
+                    prefetched_otd = parallel_otd_future.result()
+                except Exception:
+                    prefetched_otd = None
+                finally:
+                    if parallel_otd_exec is not None:
+                        parallel_otd_exec.shutdown(wait=False)
             _note("Fetching Writer of the Day & On This Day...")
             companions = _build_companions(
                 store_dir,
@@ -4913,6 +4955,7 @@ def build_issue(
                 wiki_fetcher=wiki_fetcher,
                 image_fetcher=image_fetcher,
                 curator_writer_title=curator_writer_title,
+                prefetched_on_this_day=prefetched_otd,
             )
             issue_payload.update(companions)
             lead_obj = issue_payload.get("lead")
@@ -5279,13 +5322,28 @@ def get_issue_state(
 
     partial_ready: list[str] = []
     partial_rev = 0
+    showing_previous_while_building = False
     if building:
         with _ACTIVE_BUILDS_GUARD:
             partial = _ACTIVE_BUILD_PARTIAL.get(store_dir.resolve())
             if partial and isinstance(partial.get("issue"), dict) and partial["issue"].get("date") == req_date.isoformat():
-                stored = copy.deepcopy(partial["issue"])
-                partial_ready = [str(sec) for sec in partial.get("ready") or []]
-                partial_rev = int(partial.get("rev") or 0)
+                cand_ready = [str(sec) for sec in partial.get("ready") or []]
+                # If today's articles haven't arrived yet and we have a previous cached
+                # issue, keep showing that previous issue so the page isn't blank skeletons.
+                prev_cached = (
+                    _latest_stored_issue(store_dir, before_or_on=req_date)
+                    if (stored is None and req_date == today and "articles" not in cand_ready)
+                    else None
+                )
+                if prev_cached is not None:
+                    stored = prev_cached
+                    showing_previous_while_building = True
+                    partial_ready = []
+                    partial_rev = int(partial.get("rev") or 0)
+                else:
+                    stored = copy.deepcopy(partial["issue"])
+                    partial_ready = cand_ready
+                    partial_rev = int(partial.get("rev") or 0)
 
     fallback_issue = stored if stored is not None else (_latest_stored_issue(store_dir, before_or_on=req_date) if req_date == today else None)
     if fallback_issue is not None:
@@ -5373,6 +5431,7 @@ def get_issue_state(
         "partial": bool(partial_ready),
         "ready_sections": partial_ready,
         "partial_rev": partial_rev,
+        "showing_previous": showing_previous_while_building,
         "refresh_retry_after_s": refresh_retry_after_s,
         "forums_enabled": bool(settings.get("forums_enabled", False)),
         "max_articles": int(settings.get("max_articles") or DEFAULT_MAX_ARTICLES),

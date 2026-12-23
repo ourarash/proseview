@@ -806,15 +806,17 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     assert picker.is_visible()
     page.wait_for_selector('#rrCraftModelPicker [data-discuss-model="gpt-5.4"]')
     picker.locator('[data-discuss-model="gpt-5.4"]').click()
-    picker.locator('[data-discuss-effort="high"]').click()
+    picker.locator(".discuss-model-effort-slider").focus()
+    page.keyboard.press("End")
 
-    with page.expect_request("**/api/discuss/conversations/*/questions"):
-        page.locator(".rr-try-scene-btn").click()
+    # Like Catch me up, the workshop prompt waits in the chat box for the
+    # writer to read and send; nothing is asked yet.
+    page.locator(".rr-try-scene-btn").click()
     page.wait_for_selector("#discussPanel:not([hidden])")
-    page.wait_for_timeout(120)
+    page.wait_for_function("() => document.getElementById('discussInput').value.includes('Craft technique workshop:')")
     assert craft_models_set and craft_models_set[-1] == {"model": "gpt-5.4", "effort": "high"}
-    assert craft_questions and "Craft technique workshop:" in craft_questions[-1].get("question", "")
-    assert craft_questions[-1].get("include_current_document") is True
+    assert not craft_questions
+    assert page.evaluate("_discussIncludeCurrentDocument") is True
     page.locator("#discussPanel [aria-label='Close discussion'], #discussClose").first.click() if page.locator("#discussClose").count() else None
     # Restore default model choice before exercising real backend scene picker flow.
     page.locator(".rr-craft-model-chip").click()
@@ -1166,12 +1168,15 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     # Wait cleanly, then verify full-width middle container at 1440px and direct Agent sidebar toggle.
     page.set_viewport_size({"width": 1440, "height": 900})
     page.wait_for_timeout(100)
+    # The top bar now runs edge to edge, so the shell is measured against the
+    # tab's own content box: it fills the middle column, not a narrow measure.
     widths = page.evaluate(
-        "() => ({ shell: document.querySelector('#readingRoomContent').getBoundingClientRect().width, "
-        "banner: document.querySelector('.top-banner').getBoundingClientRect().width })"
+        """() => { const panel = document.querySelector('#tab-reading-room'); const cs = getComputedStyle(panel);
+            return { shell: document.querySelector('#readingRoomContent').getBoundingClientRect().width,
+                     column: panel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) }; }"""
     )
-    assert widths["shell"] > 1120 or widths["banner"] > 1050
-    assert abs(widths["shell"] - widths["banner"]) <= 4
+    assert widths["shell"] > 1050
+    assert abs(widths["shell"] - widths["column"]) <= 4
 
     # Toggle the Agent sidebar directly from the Reading Room dashboard (no scene viewer open)
     page.locator("#dashboardAgentBtn").click()
@@ -1250,7 +1255,9 @@ def test_reading_room_general_discuss_tools_off_gate(
     )
     page1.goto(server.base_url + "/#/tab/reading-room", wait_until="load")
     page1.wait_for_selector(".rr-lead-title")
-    assert page1.locator(".rr-discuss-btn").count() == 0
+    # The craft card's "Discuss in chat" opens ordinary chat, which the
+    # tools-off gate does not cover; only the article Discuss is gated.
+    assert page1.locator(".rr-discuss-btn:not(.rr-craft-discuss-btn)").count() == 0
     ctx1.close()
 
     # 2. When Claude (tools_off=True) IS available, Discuss appears & opens isolated reading-room dock.

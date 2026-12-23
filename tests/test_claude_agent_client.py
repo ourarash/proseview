@@ -160,6 +160,31 @@ def test_translator_drops_raw_thinking():
     assert sanitize_claude_message({"method": "assistant/thinkingDelta", "params": {}}) == []
 
 
+def test_local_image_is_sent_as_a_native_image_content_block(tmp_path):
+    import base64
+    from proseview.chat_images import image_path, store_image
+    data = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK1sAAAAASUVORK5CYII="
+    uploaded = store_image(tmp_path, data)
+    path = image_path(tmp_path, uploaded["url"].rsplit("/", 1)[-1])
+    client, seen, made = make_client()
+    try:
+        thread = client.request("thread/start", {})["thread"]["id"]
+        client.request("turn/start", {"threadId": thread, "input": [
+            {"type": "text", "text": "Describe this image."}, {"type": "localImage", "path": str(path)},
+        ]})
+        assert wait_for(lambda: bool(made and made[0].queries))
+        async def collect():
+            return [message async for message in made[0].queries[0]]
+        message = asyncio.run(collect())[0]
+        content = message["message"]["content"]
+        assert content[0]["type"] == "image"
+        assert content[0]["source"]["media_type"] == "image/png"
+        assert base64.b64decode(content[0]["source"]["data"]) == path.read_bytes()
+        assert content[1] == {"type": "text", "text": "Describe this image."}
+    finally:
+        client.close()
+
+
 def test_translator_emits_prosview_vocabulary():
     events = sanitize_claude_message({
         "method": "assistant/message",
@@ -1431,5 +1456,33 @@ def test_persistent_native_fork_second_turn_and_reconnect_use_child_history():
         assert made[-1].options['resume'] == 'child-session'
         assert not made[-1].options.get('fork_session')
         assert made[-1].queries == ['Recall the first child turn']
+    finally:
+        client.close()
+
+
+def test_copied_fork_writes_a_session_through_the_named_turn():
+    def row(uuid, role, text):
+        content = text if role == "user" else [{"type": "text", "text": text}]
+        return type("Row", (), {"uuid": uuid, "type": role, "message": {"role": role, "content": content}})()
+
+    rows = [
+        row("u1", "user", "First"), row("a1", "assistant", "One"),
+        row("t1", "user", ""), row("a1b", "assistant", "One more"),
+        row("u2", "user", "Second"), row("a2", "assistant", "Two"),
+    ]
+    forks = []
+    client, _, _made = make_client(
+        session_reader=lambda session_id, cwd: rows,
+        session_forker=lambda source, cwd, up_to: forks.append((source, up_to)) or "copied-session",
+    )
+    try:
+        forked = client.request("thread/fork", {"threadId": "parent", "copyTranscript": True, "lastTurnId": "u1"})
+        assert forked["thread"] == {"id": "copied-session", "forkedFrom": "parent"}
+        assert forks == [("parent", "a1b")]
+        assert client._sessions["copied-session"].started
+        client.request("thread/fork", {"threadId": "parent", "copyTranscript": True})
+        assert forks[-1] == ("parent", None)
+        with pytest.raises(ClaudeRequestError):
+            client.request("thread/fork", {"threadId": "parent", "copyTranscript": True, "lastTurnId": "nope"})
     finally:
         client.close()

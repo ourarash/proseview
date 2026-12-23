@@ -41,6 +41,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable
 
+from .local_skills import claude_skill_dirs, skill_prompt_text, skills_list_result
+
 # Approval requests reuse Codex's method names on purpose: they name the same
 # domain event, and DiscussManager's approval UI already understands them.
 APPROVAL_METHODS = {
@@ -515,6 +517,7 @@ class ClaudeAgentClient:
         options_factory: Callable[..., Any] | None = None,
         client_factory: Callable[[Any], Any] | None = None,
         session_reader: Callable[[str, str], Any] | None = None,
+        session_forker: Callable[[str, str, str | None], str] | None = None,
     ) -> None:
         self.cwd = str(Path(cwd).resolve())
         self.on_message = on_message or (lambda _message: None)
@@ -527,6 +530,7 @@ class ClaudeAgentClient:
         self._options_factory = options_factory
         self._client_factory = client_factory
         self._session_reader = session_reader
+        self._session_forker = session_forker
 
         self._loop: asyncio.AbstractEventLoop | None = None
         self._loop_thread: threading.Thread | None = None
@@ -745,10 +749,18 @@ class ClaudeAgentClient:
         return {"thread": {"id": thread_id}}
 
     def _handle_thread_fork(self, params: dict[str, Any], timeout: float) -> dict[str, Any]:
-        """Fork an existing Claude session into an isolated read-only branch."""
+        """Fork an existing Claude session into an isolated read-only branch.
+
+        With ``copyTranscript`` the branch is a conversation of its own: its
+        transcript is copied into a new session file at once (through
+        ``lastTurnId``, inclusive, when given), so its id is a real session id
+        that reopens after a restart like any other.
+        """
         parent_thread_id = str(params.get("threadId") or "").strip()
         if not parent_thread_id:
             raise ClaudeRequestError("thread not found", code=-32004)
+        if params.get("copyTranscript") and not params.get("ephemeral"):
+            return self._fork_persistent(parent_thread_id, params, timeout)
         with self._lock:
             parent = self._sessions.get(parent_thread_id)
             has_in_memory = bool(parent and parent.started)
@@ -770,6 +782,57 @@ class ClaudeAgentClient:
             self._evict_idle_locked()
         return {"thread": {"id": thread_id, "forkedFrom": parent_thread_id}}
 
+    def _fork_persistent(self, parent_thread_id: str, params: dict[str, Any], timeout: float) -> dict[str, Any]:
+        with self._lock:
+            parent = self._sessions.get(parent_thread_id)
+            source_id = (parent.session_id if parent and parent.forked and parent.session_id else "") or parent_thread_id
+        rows = self._submit(self._session_rows(source_id), timeout=timeout)
+        # A turn starts at each of the writer's messages, as _read_session reads it.
+        def is_prompt(row: Any) -> bool:
+            payload = getattr(row, "message", None) or {}
+            role = payload.get("role") if isinstance(payload, dict) else getattr(row, "type", "")
+            return role == "user" and bool(self._session_message_text(payload))
+
+        starts = [index for index, row in enumerate(rows) if is_prompt(row)]
+        if not starts:
+            raise ClaudeRequestError("thread not found", code=-32004)
+        up_to: str | None = None
+        last_turn_id = str(params.get("lastTurnId") or "")
+        if last_turn_id:
+            ids = [str(getattr(rows[index], "uuid", "") or "") for index in starts]
+            if last_turn_id not in ids:
+                raise ClaudeRequestError("turn not found in this conversation", code=-32602)
+            following = ids.index(last_turn_id) + 1
+            if following < len(starts):
+                up_to = str(getattr(rows[starts[following] - 1], "uuid", "") or "") or None
+        if self._session_forker is not None:
+            thread_id = self._session_forker(source_id, self.cwd, up_to)
+        else:
+            import claude_agent_sdk as sdk
+
+            thread_id = sdk.fork_session(source_id, directory=self.cwd, up_to_message_id=up_to).session_id
+        session = _Session(str(thread_id))
+        session.thread_params = {key: value for key, value in params.items() if key not in {"threadId", "lastTurnId", "copyTranscript"}}
+        session.started = True
+        with self._lock:
+            self._sessions[session.thread_id] = session
+            self._evict_idle_locked()
+        return {"thread": {"id": session.thread_id, "forkedFrom": parent_thread_id}}
+
+    async def _session_rows(self, session_id: str) -> list[Any]:
+        if self._session_reader is not None:
+            rows = self._session_reader(session_id, self.cwd)
+        else:
+            import claude_agent_sdk as sdk
+
+            try:
+                rows = sdk.get_session_messages(session_id, directory=self.cwd)
+            except Exception:
+                rows = []
+        if asyncio.iscoroutine(rows):
+            rows = await rows
+        return list(rows or [])
+
     def _handle_turn_start(self, params: dict[str, Any], timeout: float) -> dict[str, Any]:
         thread_id = str(params.get("threadId") or "")
         with self._lock:
@@ -782,6 +845,7 @@ class ClaudeAgentClient:
             for item in (params.get("input") or [])
             if isinstance(item, dict) and item.get("type") == "text"
         ]
+        prompt_parts.append(skill_prompt_text(params.get("input") or []))
         prompt = "\n\n".join(part for part in prompt_parts if part)
         if not prompt:
             raise ClaudeRequestError("turn input is empty", code=-32602)
@@ -887,9 +951,8 @@ class ClaudeAgentClient:
         return {"model": model, "effort": effort, "source": source}
 
     def _handle_skills_list(self, params: dict[str, Any], timeout: float) -> dict[str, Any]:
-        # Skills selection lands with the writer-facing milestone; advertising
-        # an empty list keeps the picker honest rather than showing stale data.
-        return {"skills": []}
+        cwds = [str(c) for c in (params.get("cwds") or [self.cwd]) if str(c)]
+        return skills_list_result(cwds, claude_skill_dirs)
 
     # --- session pool ------------------------------------------------------
 
@@ -1107,6 +1170,12 @@ class ClaudeAgentClient:
     async def _start_turn(
         self, session: _Session, turn_id: str, prompt: str, params: dict[str, Any]
     ) -> None:
+        image_blocks = []
+        for item in params.get("input") or []:
+            if isinstance(item, dict) and item.get("type") == "localImage":
+                from .chat_images import image_content
+                mime, data = image_content(item["path"])
+                image_blocks.append({"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}})
         # A fork's logical bootstrap id and persisted provider id can alias
         # the same live client. Route this turn's events to the requested id.
         session.thread_id = str(params.get("threadId") or session.thread_id)
@@ -1126,7 +1195,13 @@ class ClaudeAgentClient:
         session.busy = True
         session.last_used = time.monotonic()
         self._emit("turn/started", {"threadId": session.thread_id, "turnId": turn_id})
-        await client.query(prompt)
+        if image_blocks:
+            async def user_message():
+                yield {"type": "user", "message": {"role": "user", "content": [*image_blocks, {"type": "text", "text": prompt}]},
+                       "parent_tool_use_id": None, "session_id": "default"}
+            await client.query(user_message())
+        else:
+            await client.query(prompt)
         session.drain = asyncio.ensure_future(self._drain(session, turn_id, client))
 
     def _on_suggestion_frame(self, session: _Session, message: dict[str, Any]) -> None:

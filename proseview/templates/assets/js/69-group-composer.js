@@ -6,9 +6,7 @@ function renderChatModelOptions(config) {
     // Choosing anything rebuilds both rows, which would drop a keyboard
     // user back to the document. Remember where they were standing.
     var active = list.parentElement.contains(document.activeElement) ? document.activeElement : null;
-    var restore = active && active.dataset && (active.dataset.discussModel !== undefined
-        ? {kind: 'model', id: active.dataset.discussModel}
-        : (active.dataset.discussEffort ? {kind: 'effort', id: active.dataset.discussEffort} : null));
+    var restore = active && active.dataset && active.dataset.discussModel !== undefined ? active.dataset.discussModel : null;
     list.replaceChildren();
     var rows = [{
         id: '',
@@ -41,31 +39,33 @@ function renderChatModelOptions(config) {
         option.onclick = function() { config.chooseModel(row.id || ''); };
         list.appendChild(option);
     });
+    // One stop per level this model really offers. The slider is kept
+    // across renders so keyboard focus and an in-progress drag survive.
     var ladder = selection.model ? discussModelEfforts(catalog, selection.model) : [];
-    var describedBy = null;
-    efforts.replaceChildren();
-    // Always the full union, with this model's missing rungs greyed
-    // out: a row that silently loses its top entries hides the reason
-    // a cheaper model cannot think as hard.
-    discussModelEffortUnion(catalog).forEach(function(entry) {
-        var button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'discuss-model-effort-option';
-        button.textContent = entry.id;
-        var supported = !ladder.length ? false : ladder.some(function(row) { return row.id === entry.id; });
-        button.disabled = !supported;
-        var active = supported && selection.effort === entry.id;
-        button.setAttribute('aria-pressed', active ? 'true' : 'false');
-        if (active) describedBy = entry.description || '';
-        if (entry.description) button.title = entry.description;
-        button.dataset.discussEffort = entry.id;
-        button.onclick = function() { config.chooseEffort(entry.id); };
-        efforts.appendChild(button);
-    });
-    if (restore) {
-        var again = restore.kind === 'model'
-            ? list.querySelector('[data-discuss-model="' + CSS.escape(restore.id) + '"]')
-            : efforts.querySelector('[data-discuss-effort="' + CSS.escape(restore.id) + '"]:not(:disabled)');
+    var slider = efforts.querySelector('input'), output = efforts.querySelector('.discuss-model-effort-value');
+    if (!slider) {
+        slider = document.createElement('input');
+        slider.type = 'range'; slider.min = '0'; slider.step = '1';
+        slider.className = 'discuss-model-effort-slider';
+        slider.setAttribute('aria-label', 'Reasoning effort');
+        output = elementWith('discuss-model-effort-value');
+        efforts.replaceChildren(slider, output);
+    }
+    var ids = ladder.map(function(entry) { return entry.id; });
+    var row = discussModelRow(catalog, selection.model);
+    var index = ids.indexOf(selection.effort);
+    if (index < 0) index = ids.indexOf((row && row.default_effort) || '');
+    var name = function(i) { return ladder[i] ? ladder[i].id : (selection.model ? 'Default' : (selection.effort || catalog.default.effort || 'Default')); };
+    slider.max = String(Math.max(ids.length - 1, 0));
+    slider.disabled = !ids.length;
+    if (!slider.matches(':active')) slider.value = String(Math.max(index, 0));
+    var show = function(i) { output.textContent = name(i); slider.setAttribute('aria-valuetext', name(i)); };
+    show(index);
+    slider.oninput = function() { show(+slider.value); };
+    slider.onchange = function() { if (ids[+slider.value]) config.chooseEffort(ids[+slider.value]); };
+    var describedBy = index >= 0 ? ladder[index].description || '' : '';
+    if (restore !== null) {
+        var again = list.querySelector('[data-discuss-model="' + CSS.escape(restore) + '"]');
         if (again) again.focus();
     }
     config.description.textContent = selection.model
@@ -117,7 +117,8 @@ function _groupSaveDraft(path) {
             selectionScene: current ? _groupPendingSelectionScene : previous.selectionScene || '',
             groupId: session && session.id || '', participants: session && session.participants,
             providerChosen: !!(session && session.providerChosen),
-            pending: session && session.managed ? [] : session && session.pendingMessages || [], outbox: session && session.outbox || [], height: current && input ? input.style.height : previous.height || ''}));
+            pending: session && session.managed ? [] : session && session.pendingMessages || [], outbox: session && session.outbox || [], height: current && input ? input.style.height : previous.height || '',
+            autoHeight: current && input ? input._chatAutoHeight || '' : previous.autoHeight || ''}));
     } catch (error) { /* An unavailable draft store must not prevent sending. */ }
 }
 function _groupLoadDraft(path) {
@@ -149,6 +150,7 @@ function _groupLoadDraft(path) {
     }
     if (!session.pendingMessages && Array.isArray(saved.pending)) { session.pendingMessages = saved.pending; session.queuePaused = !!saved.pending.length; }
     session.composerHeight = saved.height || '';
+    session.composerAutoHeight = saved.autoHeight || '';
     if (!session.outbox && Array.isArray(saved.outbox)) session.outbox = saved.outbox;
     if (!session.id) session.id = session.outbox && session.outbox.length ? session.outbox[0].group_id : saved.groupId || '';
 }
@@ -176,10 +178,12 @@ function groupLoadSkills(agent) {
 function groupSkillForInvitation(participant, text) {
     if (!/(?:^|\s)\$/.test(text)) return Promise.resolve(null);
     return groupLoadSkills(participant.agent).then(function(skills) {
-        var match = skills.find(function(skill) {
-            return new RegExp('(?:^|\\s)\\$' + skill.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[\\s.,;:!?])').test(text);
-        });
-        return match ? {name: match.name, path: match.path} : null;
+        var named = skills.map(function(skill) {
+            var found = new RegExp('(?:^|\\s)\\$' + skill.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[\\s.,;:!?])').exec(text);
+            return found ? {name: skill.name, path: skill.path, at: found.index} : null;
+        }).filter(Boolean).sort(function(a, b) { return a.at - b.at; }).map(function(skill) { return {name: skill.name, path: skill.path}; });
+        if (!named.length) return null;
+        return named.length > 1 ? {name: named[0].name, path: named[0].path, also: named.slice(1)} : named[0];
     });
 }
 function groupLoadModelCatalog(agent) {
@@ -193,7 +197,7 @@ function groupLoadModelCatalog(agent) {
 function groupInsertContext(trigger) {
     var input = document.getElementById('groupInput');
     if (!input) return;
-    input.focus();
+    focusChatInput(input);
     var start = input.selectionStart;
     input.setRangeText((start && !/\s/.test(input.value.charAt(start - 1)) ? ' ' : '') + trigger, start, input.selectionEnd, 'end');
     input.dispatchEvent(new Event('input', {bubbles: true}));
@@ -344,6 +348,8 @@ function createGroupComposer(session) {
     var label = document.createElement('label'); label.className = 'sr-only'; label.htmlFor = 'groupInput'; label.textContent = 'Message the group'; composer.appendChild(label);
     var inputWrap = elementWith('group-input-wrap'), mirror = elementWith('group-input-mirror'); mirror.setAttribute('aria-hidden', 'true');
     var input = document.createElement('textarea'); input.id = 'groupInput'; input.className = 'group-input'; input.rows = 2; input.maxLength = 32768;
+    input._groupChatSession = session; input._chatRichSnapshot = session._composerRichSnapshot;
+    input._chatAutoHeight = session.composerAutoHeight || '';
     input.setAttribute('aria-describedby', 'groupMentionHint'); input.placeholder = _groupPendingSelection ? 'Ask about this selection…' : 'Message the group…';
     input.title = 'Enter to send · Shift+Enter for a new line';
     input.value = _groupDraftInput; if (session.composerHeight) input.style.height = session.composerHeight;
@@ -367,9 +373,16 @@ function createGroupComposer(session) {
     var hint = elementWith('sr-only'); hint.id = 'groupMentionHint'; hint.setAttribute('aria-live', 'polite'); composer.append(menu, hint);
     function syncGroupInputState() {
         _groupDraftInput = input.value; send.disabled = !_groupDraftInput.trim(); sendNow.disabled = !_groupDraftInput.trim(); _groupSaveDraft(session.scene);
+        if (input._chatRich && input._chatRich.pending()) { send.disabled = true; sendNow.disabled = true; }
         paintGroupMentions(input, mirror); renderGroupQuickSend(quick, session);
     }
     input.oninput = syncGroupInputState;
+    wireChatInputResize(input, 'Resize group message', function() {
+        session.composerHeight = input.style.height;
+        session.composerAutoHeight = input._chatAutoHeight || '';
+        groupRememberScroll(document.getElementById('groupBody'), true);
+        _groupSaveDraft(session.scene);
+    });
     input.addEventListener('scroll', function() { paintGroupMentions(input, mirror); });
     wireChatMentionReplacement(input, _groupMentionOptions);
     _wireGroupMentions(input, menu, target, hint, function(nextValue) {

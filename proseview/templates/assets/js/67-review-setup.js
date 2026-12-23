@@ -49,6 +49,12 @@
         function _readReviewIncludeKeepPref() {
             try { return localStorage.getItem(DISCUSS_INCLUDE_KEEP_PREF) === 'on'; } catch (e) { return false; }
         }
+        // Colorful Mermaid Flat vs. Working diagrams for craft reviews.
+        // Powered by proseview/skills/flat_working_diagram/SKILL.md.
+        const DISCUSS_INCLUDE_DIAGRAM_PREF = 'proseview-review-include-diagram';
+        function _readReviewIncludeDiagramPref() {
+            try { return localStorage.getItem(DISCUSS_INCLUDE_DIAGRAM_PREF) === 'on'; } catch (e) { return false; }
+        }
         // Open critique lets the reviewer choose what matters most without the
         // rigid lane-by-lane template. Off unless enabled.
         const DISCUSS_OPEN_CRITIQUE_PREF = 'proseview-review-open-critique';
@@ -72,6 +78,9 @@
         // format is the review itself.
         function discussReviewHasKeepChoice(id) {
             return id !== 'deepen_and_layer' && id !== 'craft_lamott';
+        }
+        function discussReviewHasDiagramChoice(id) {
+            return String(id || '').indexOf('craft_') === 0;
         }
         function discussReviewHasOpenCritiqueChoice(id) {
             return id !== 'deepen_and_layer' && id !== 'craft_lamott';
@@ -271,31 +280,13 @@
             );
         }
 
-        function toggleDiscussReviewCards() {
-            if (_discussCraftState.cardsOpen) closeDiscussReviewCards();
-            else openDiscussReviewCards();
-        }
-
-        function openDiscussReviewCards() {
-            closeDiscussCraftInfoDialog();
-            leaveDiscussReviewSetup();
-            saveDiscussDraft();
-            _discussCraftState.cardsOpen = true;
-            _discussRepositoryAction = null;
-            _discussPendingAction = null;
-            renderDiscussTaskMode();
-            renderDiscussSnapshot();
-            var picker = document.querySelector('.discuss-review-card-picker');
-            if (picker) picker.scrollIntoView({block: 'start'});
-            var first = document.getElementById('discussReviewRun-quick_critique');
-            if (first) first.focus({preventScroll: true});
-        }
-
+        // Review cards are offered on a new chat's empty screen; this closes
+        // them if a review setup left them open over an existing chat.
         function closeDiscussReviewCards() {
             _discussCraftState.cardsOpen = false;
             renderDiscussTaskMode();
             renderDiscussSnapshot();
-            document.getElementById('discussCraftButton').focus({preventScroll: true});
+            focusChatInput(document.getElementById('discussInput'));
         }
 
         function renderDiscussReviewCardPicker(container) {
@@ -673,6 +664,21 @@
                     }
                 );
             }
+            if (discussReviewHasDiagramChoice(guide.id)) {
+                addReviewOptionToggle(
+                    'discuss-review-diagram-toggle',
+                    'discussReviewIncludeDiagram',
+                    'discussReviewIncludeDiagramHelp',
+                    'Show Flat vs. Working diagrams',
+                    'Include a colorful Mermaid flowchart comparing Flat/Before and Working/After.',
+                    _discussCraftState.includeDiagram,
+                    function(on) {
+                        _discussCraftState.includeDiagram = on;
+                        try { localStorage.setItem(DISCUSS_INCLUDE_DIAGRAM_PREF, on ? 'on' : 'off'); } catch (e) {}
+                        renderDiscussTaskMode();
+                    }
+                );
+            }
             if (discussReviewHasOpenCritiqueChoice(guide.id)) {
                 addReviewOptionToggle(
                     'discuss-review-open-critique-toggle',
@@ -693,6 +699,9 @@
                     }
                 );
             }
+            // Reviews start from a new chat's cards, so the choice only
+            // matters if this chat already holds messages.
+            if (!(_discussSnapshot && (_discussSnapshot.messages || []).length)) return box;
             var chatRow = elementWith('discuss-review-chat-row');
             var chatLabel = document.createElement('label');
             chatLabel.htmlFor = 'discussReviewChatChoice';

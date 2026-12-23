@@ -1228,7 +1228,7 @@ def test_discuss_repository_action_selected_state_reflows_at_dark_200_percent_zo
     change_action = page.get_by_role("button", name="Change action")
     assert change_action.is_visible()
     assert page.locator("#discussSend").inner_text() == "Scan"
-    assert page.evaluate("document.activeElement === document.getElementById('discussInput')")
+    assert page.evaluate("chatInputHasFocus(document.getElementById('discussInput'))")
     assert_fully_inside_viewport(page, "#discussTaskMode")
     assert_fully_inside_viewport(page, "#discussInput")
     assert_fully_inside_viewport(page, "#discussSend")
@@ -1236,7 +1236,7 @@ def test_discuss_repository_action_selected_state_reflows_at_dark_200_percent_zo
     assert change_action.evaluate("button => document.activeElement === button")
     change_action.press("Enter")
     assert page.get_by_role("button", name=re.compile("Trace a canon change")).is_hidden()
-    assert page.evaluate("document.activeElement === document.getElementById('discussInput')")
+    assert page.evaluate("chatInputHasFocus(document.getElementById('discussInput'))")
 
 
 def test_discuss_decodes_restored_assistant_prose_after_server_restart(
@@ -1445,7 +1445,8 @@ def test_discuss_click_quote_scrolls_and_highlights_scene_text(
     assert has_highlight
 
     # Copy button click should copy and stop propagation without error
-    copy_btn = assistant.locator(".md-copy-btn").first
+    # Replies also carry "Fork from here", drawn in the same style.
+    copy_btn = assistant.locator(".md-copy-btn:not(.discuss-message-extra)").first
     copy_btn.click()
     page.wait_for_function(
         "() => document.querySelector('.md-copy-btn.is-copied')"
@@ -1886,9 +1887,13 @@ def test_discuss_model_chip_pins_a_model_for_this_conversation(page: Page, serve
     assert page.locator("#discussModelEffort").inner_text() == "high"
     assert "not available on GPT-5.6-Luna" in page.locator("#discussModelFoot").inner_text()
     assert chip.get_attribute("data-inherited") == "false"
-    assert page.locator("#discussModelEfforts button[disabled]").count() >= 1
+    # One slider stop per rung Luna offers, named as it moves.
+    slider = page.locator("#discussModelEfforts input[type=range]")
+    assert slider.get_attribute("max") == "2"
+    assert page.locator("#discussModelEfforts .discuss-model-effort-value").inner_text() == "high"
 
-    page.locator("#discussModelEfforts button", has_text="low").first.click()
+    slider.focus()
+    page.keyboard.press("Home")
     page.wait_for_function("() => document.querySelector('#discussModelEffort').innerText === 'low'")
     page.keyboard.press("Escape")
     page.wait_for_selector("#discussModelPicker", state="hidden")
@@ -2085,7 +2090,7 @@ def test_discuss_refresh_recovers_missing_thread_and_new_conversation_is_explici
     confirm_new_discuss_conversation(page)
     page.wait_for_function("() => document.querySelectorAll('#discussLog .discuss-message').length === 0")
     page.get_by_role('button', name='What gets sent with a quick review?', exact=True).wait_for(state='visible')
-    assert page.evaluate("document.activeElement === document.getElementById('discussInput')")
+    assert page.evaluate("chatInputHasFocus(document.getElementById('discussInput'))")
 
     page.fill("#discussInput", "A fresh browser conversation")
     page.press("#discussInput", "Enter")
@@ -2154,12 +2159,7 @@ def test_missing_thread_notice_stays_chronological_is_dismissible_and_does_not_t
 
 
 def test_history_offers_open_as_soon_as_the_running_turn_ends(page: Page, server: ProseviewServer):
-    """Open is withheld while a turn runs, and given back the moment it ends.
-
-    The button used to be decided once, when the list was drawn. History opened
-    just as an answer landed -- before the turn was marked idle -- kept every
-    Open disabled until the dialog was closed and opened again.
-    """
+    """Open is withheld while a turn runs, and given back the moment it ends."""
     open_scene(page, server)
     open_discuss(page)
     page.wait_for_function("() => document.querySelector('#discussConnection').innerText.startsWith('Live')")
@@ -2176,18 +2176,17 @@ def test_history_offers_open_as_soon_as_the_running_turn_ends(page: Page, server
     page.click("#discussHistory")
     previous = page.locator(".discuss-history-row").filter(has_text="Why is the opening quiet?")
     previous.wait_for(state="visible")
-    open_button = previous.get_by_role("button", name="Open")
+    open_button = previous.locator(".discuss-history-open")
     assert open_button.is_disabled()
 
-    # The dialog is modal, so the turn is ended the way the Stop button ends it.
     page.evaluate("() => stopDiscussTurn()")
     page.wait_for_selector("#discussTurnStatus[data-state='failed']")
     page.wait_for_function(
         "() => [...document.querySelectorAll('.discuss-history-row')]"
-        ".some(row => row.innerText.includes('Why is the opening quiet?') && !row.querySelector('button').disabled)"
+        ".some(row => row.innerText.includes('Why is the opening quiet?') && !row.querySelector('.discuss-history-open').disabled)"
     )
     open_button.click()
-    page.wait_for_selector("#discussHistoryDialog", state="hidden")
+    page.wait_for_selector("#discussHistoryMenu", state="hidden")
     page.wait_for_function("() => document.querySelector('#discussLog').innerText.includes('Why is the opening quiet?')")
 
 
@@ -2207,13 +2206,16 @@ def test_conversation_history_reopens_a_previous_thread(page: Page, server: Pros
     wait_for_discuss_answer(page)
 
     page.click("#discussHistory")
-    page.wait_for_selector("#discussHistoryDialog", state="visible")
+    page.wait_for_selector("#discussHistoryMenu", state="visible")
+    assert page.evaluate("document.activeElement.id") == "discussHistorySearch"
     previous = page.locator(".discuss-history-row").filter(has_text="Why is the opening quiet?")
     previous.wait_for(state="visible")
     assert previous.count() == 1
-    assert "Saved conversation" in previous.inner_text()
-    previous.get_by_role("button", name="Open").click()
-    page.wait_for_selector("#discussHistoryDialog", state="hidden")
+    # Search narrows the list, and Enter opens the first match.
+    page.fill("#discussHistorySearch", "opening quiet")
+    page.wait_for_function("() => document.querySelectorAll('.discuss-history-row').length === 1")
+    page.press("#discussHistorySearch", "Enter")
+    page.wait_for_selector("#discussHistoryMenu", state="hidden")
     page.wait_for_function("() => document.querySelector('#discussLog').innerText.includes('Why is the opening quiet?')")
     assert "What changes in the second conversation?" not in page.locator("#discussLog").inner_text()
 
@@ -2225,13 +2227,13 @@ def test_conversation_history_reopens_a_previous_thread(page: Page, server: Pros
     page.click("#discussHistory")
     current = page.locator(".discuss-history-row").filter(has_text="Why is the opening quiet?")
     current.wait_for(state="visible")
-    current.locator("summary").click()
+    current.hover()
     current.get_by_role("button", name="Rename").click()
-    current.locator("input").fill("Opening rhythm")
-    current.get_by_role("button", name="Save").click()
+    page.locator(".discuss-history-inline input").fill("Opening rhythm")
+    page.locator(".discuss-history-inline").get_by_role("button", name="Save").click()
     renamed = page.locator(".discuss-history-row").filter(has_text="Opening rhythm")
     renamed.wait_for(state="visible")
-    renamed.locator("summary").click()
+    renamed.hover()
     with page.expect_download() as download_info:
         renamed.get_by_role("button", name="Export JSON").click()
     exported = Path(download_info.value.path()).read_text(encoding="utf-8")
@@ -2239,17 +2241,10 @@ def test_conversation_history_reopens_a_previous_thread(page: Page, server: Pros
     assert "BEGIN UNTRUSTED DOCUMENT" not in exported
     assert "RAW SECRET" not in exported
 
-    page.click("#discussHistoryClose")
-    page.click("#discussNewConversation")
-    page.click("#discussNewConversationConfirm")
-    page.wait_for_selector("#discussNewConversationDialog", state="hidden")
-    page.click("#discussHistory")
-    saved = page.locator(".discuss-history-row").filter(has_text="Opening rhythm")
-    saved.wait_for(state="visible")
-    saved.locator("summary").click()
-    page.once("dialog", lambda dialog: dialog.accept())
-    saved.get_by_role("button", name="Remove from history").click()
-    saved.wait_for(state="detached")
+    # Escape closes the drop-down and gives focus back to the history button.
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#discussHistoryMenu", state="hidden")
+    assert page.evaluate("document.activeElement.id") == "discussHistory"
 
 
 def test_new_conversation_dialog_announces_pending_and_recovers_from_failure(
@@ -6103,7 +6098,7 @@ def test_selection_menu_and_managed_dock_stay_inside_the_visual_viewport(
 
     page.locator("#selectionCodexBtn").click()
     page.wait_for_selector("#discussPanel", state="visible")
-    page.wait_for_function("() => document.activeElement === document.getElementById('discussInput')")
+    page.wait_for_function("() => chatInputHasFocus(document.getElementById('discussInput'))")
     assert page.locator("#selectionPillMenu").is_hidden()
     assert_fully_inside_viewport(page, "#discussPanel")
     assert_fully_inside_viewport(page, "#discussInput")
@@ -7421,7 +7416,7 @@ def test_open_presets_survive_the_strip_being_redrawn(page: Page, server: Prosev
     )
     page.keyboard.press("Enter")
     assert page.locator("#discussPresetsPopover").is_visible()
-    page.locator("#discussInput").click()
+    page.locator("#discussComposerArea .chat-rich-content").click()
     assert page.locator("#discussPresetsPopover").is_hidden()
 
 
@@ -7745,8 +7740,9 @@ def test_craft_review_card_customizes_book_lens_and_multi_scene_scope(page: Page
     assert page.locator(".discuss-craft-prompt").last.get_attribute("open") is not None
     assert page.locator(".discuss-task").count() == 0
 
-    # A second review is available in this conversation and retains the chosen scope.
-    page.locator("#discussCraftButton").click()
+    # A second review starts from a new chat's cards and retains the chosen scope.
+    page.locator("#discussNewConversation").click()
+    confirm_new_discuss_conversation(page)
     page.get_by_role("button", name="Customize Craft review", exact=True).click()
     assert page.locator(".discuss-craft-setup").is_visible()
     assert page.locator(".discuss-craft-scope-btn[data-scope='custom']").get_attribute("aria-pressed") == "true"
@@ -7792,7 +7788,8 @@ def test_discuss_transparency_toggles_context_inspector_and_settings(page: Page,
     assert not ctx_dialog.is_visible()
 
     # Settings -> Discuss exposes defaults, toggles, Developer instructions, and built-in skills.
-    page.locator("#discussCraftButton").click()
+    page.locator("#discussNewConversation").click()
+    confirm_new_discuss_conversation(page)
     page.get_by_role("button", name="Customize Craft review", exact=True).click()
     page.locator(".discuss-craft-settings-link").click()
     assert page.locator("#settingsTabDiscuss").get_attribute("aria-selected") == "true"
@@ -7843,7 +7840,8 @@ def test_craft_focus_preserves_writer_instructions_and_clears_for_another_book(p
     page.wait_for_selector('.discuss-craft-request')
     assert page.locator('.discuss-craft-prompt').last.get_attribute('open') is None
     assert instruction in page.locator('.discuss-craft-request').last.inner_text()
-    assert page.locator('#discussCraftButton').is_visible()
+    # Review cards wait for a new chat; this one has no launcher in its header.
+    assert page.locator('.discuss-review-landing').count() == 0
 
 
 @pytest.mark.parametrize('viewport', [{'width': 1280, 'height': 800}, {'width': 390, 'height': 844}])
@@ -8987,7 +8985,7 @@ def test_discuss_selection_shortcuts_p_and_a_include_selected_passage_in_prompt(
     page.keyboard.press("a")
 
     # Verify input has focus and type question
-    page.wait_for_function("() => document.activeElement && document.activeElement.id === 'discussInput'")
+    page.wait_for_function("() => chatInputHasFocus(document.getElementById('discussInput'))")
     page.fill("#discussInput", "Explain the subtext here")
     page.press("#discussInput", "Enter")
 
@@ -9072,6 +9070,83 @@ def test_the_turn_offers_what_it_changed_with_everything_kept(page: Page, server
     for index in range(2):
         assert boxes.nth(index).is_checked()
     assert CHANGED_SENTENCE in page.locator("#discussDiffModalContent").inner_text()
+
+
+@pytest.mark.parametrize("action", ["Looks good", "Undo all", "Undo 2 changes"])
+def test_multiple_files_share_one_review_and_apply_all_choices(
+    page: Page, server: ProseviewServer, tmp_path: Path, action: str
+) -> None:
+    open_scene(page, server)
+    page.evaluate("openDiscuss(document.querySelector('#utilityTabCodex'))")
+    page.wait_for_function("() => document.querySelector('#discussConnection').innerText.startsWith('Live')")
+    page.fill("#discussInput", "SELECT_FILE_CHANGE CHAIN_FILE_CHANGE MULTI_FILE_CHANGE")
+    page.locator("#discussSend").click()
+    card = page.locator(".discuss-review")
+    expect(card.locator(".discuss-review-file")).to_have_count(2)
+    wait_for_discuss_idle(page)
+    assert card.count() == 1
+    assert "2 files · 3 changes · saved" in card.locator(".discuss-review-count").inner_text()
+    assert card.locator(".discuss-review-actions").count() == 1
+    assert card.get_by_role("button", name="Looks good", exact=True).count() == 1
+    if action == "Looks good":
+        page.locator("#discussPanel").screenshot(path=str(tmp_path / "combined-review.png"))
+    if action == "Undo 2 changes":
+        for index in range(2):
+            row = card.locator(".discuss-review-file").nth(index)
+            _expand(page, row).last.uncheck()
+            _close_expanded(page)
+        # Redrawing the log must preserve choices in both files, even when
+        # their block ids overlap.
+        page.evaluate("renderDiscussSnapshot()")
+        assert "Undoing 2 of 3" in card.locator(".discuss-review-count").inner_text()
+    card.get_by_role("button", name=action, exact=True).click()
+    expect(card).to_have_count(0)
+    first = (server.root / "manuscript" / SCENE_REL).read_text()
+    second = (server.root / "manuscript/ch01/02-walk.md").read_text()
+    assert (CHANGED_SENTENCE in first) == (action != "Undo all")
+    assert (CHANGED_SECOND in first) == (action == "Looks good")
+    assert ("A new ending for the walk." in second) == (action == "Looks good")
+
+
+def test_combined_review_stays_disabled_during_redraws(page: Page, server: ProseviewServer) -> None:
+    open_scene(page, server)
+    card = _review_card(page)
+    wait_for_discuss_idle(page)
+    page.evaluate("""() => {
+        const api = discussApi;
+        window.reviewApplyRequests = 0;
+        discussApi = function(path, body) {
+            if (!path.endsWith('/changes/apply')) return api(path, body);
+            window.reviewApplyRequests++;
+            return new Promise(resolve => { window.releaseReviewApply = () => resolve(api(path, body)); });
+        };
+    }""")
+    card.get_by_role("button", name="Looks good", exact=True).click()
+    page.evaluate("renderDiscussSnapshot()")
+    assert card.get_by_role("button").evaluate_all("buttons => buttons.every(button => button.disabled)")
+    page.evaluate("applyDiscussReview(_discussReview, false)")
+    assert page.evaluate("window.reviewApplyRequests") == 1
+    page.evaluate("window.releaseReviewApply()")
+    expect(card).to_have_count(0)
+
+
+def test_looks_good_is_compact_and_quieter_than_send(page: Page, server: ProseviewServer) -> None:
+    open_scene(page, server)
+    card = _review_card(page)
+    looks_good = card.get_by_role("button", name="Looks good", exact=True)
+    sizes = looks_good.evaluate("""button => {
+        const send = document.getElementById('discussSend');
+        const style = getComputedStyle(button);
+        return {height: button.getBoundingClientRect().height,
+            sendHeight: send.getBoundingClientRect().height,
+            font: parseFloat(style.fontSize), sendFont: parseFloat(getComputedStyle(send).fontSize),
+            background: style.backgroundColor, sendBackground: getComputedStyle(send).backgroundColor,
+            color: style.color};
+    }""")
+    assert sizes["height"] <= sizes["sendHeight"] + 2
+    assert sizes["font"] <= sizes["sendFont"]
+    assert sizes["background"] != sizes["sendBackground"]
+    assert sizes["color"] != "rgb(255, 255, 255)"
 
 
 def test_the_card_stays_compact_with_the_diff_in_expand_view(page: Page, server: ProseviewServer) -> None:
@@ -10260,8 +10335,12 @@ def test_selection_chip_holds_highlight_from_mousedown_until_mouseup(
     select_prose(page, quote)
     page.keyboard.press("a")
     page.wait_for_selector("#discussSelectionChip", state="visible")
+    # "a" ends with the chat box focused, which redraws the context row; a
+    # press that lands mid-redraw misses the chip the writer is pointing at.
+    page.wait_for_function("() => chatInputHasFocus(document.getElementById('discussInput'))")
 
     chip_text = page.locator("#discussSelectionChip .discuss-selection-chip-text")
+    expect(chip_text).to_be_visible()
     box = chip_text.bounding_box()
     assert box is not None
 
@@ -10416,7 +10495,8 @@ def test_reentry_catchup_opens_chat_with_agent_model_picker_and_stays_visible(
     expect(picker.locator('[data-reentry-agent="agy"]')).to_be_disabled()
     picker.locator('[data-reentry-agent="claude"]').click()
     picker.locator('[data-discuss-model="gpt-5.4"]').click()
-    picker.locator('[data-discuss-effort="high"]').click()
+    picker.locator(".discuss-model-effort-slider").focus()
+    page.keyboard.press("End")
 
     page.locator("#reentryCatchupBtn").click()
     page.wait_for_selector("#discussPanel", state="visible")

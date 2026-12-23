@@ -57,6 +57,9 @@
             // Whether a custom review lists moments to keep, remembered across
             // reloads. Run now leaves it off.
             includeKeep: _readReviewIncludeKeepPref(),
+            // Whether a custom craft review includes Mermaid Flat vs. Working
+            // diagrams (from flat_working_diagram skill).
+            includeDiagram: _readReviewIncludeDiagramPref(),
             // Whether a custom review runs in open critique mode without the fixed
             // template, remembered across reloads.
             openCritique: _readReviewOpenCritiquePref(),
@@ -228,8 +231,10 @@
                 ? String(m.abs_path).replace(String(repoRoot).replace(/\/+$/, '') + '/', '')
                 : scenePath;
             return 'Update the YAML frontmatter in `' + targetLabel + '` using the drafted scene prose as the single source of truth.\n\n'
-                + '- Preserve structural keys (`chapter`, `scene`, `timeline`, `status`, `source`, `todos`, `notes`).\n'
+                + '- Preserve structural keys (`chapter`, `scene`, `timeline`, `status`, `source`, `todos`).\n'
                 + '- Rewrite semantic story fields (`title`, `summary`, `pov`, `when`, `where`, `characters`, `goal`, `conflict`, `outcome`) strictly from what happens on the page.\n'
+                + '- Write in plain, clear language and keep fields brief: `summary` is one sentence of at most 30 words; `goal`, `conflict`, and `outcome` are one short sentence each and do not repeat the summary; `when` and `where` are short phrases. Leave beat-by-beat detail to the beat map.\n'
+                + '- If `note` or `notes` exists, keep every fact and scene reference in it, but rewrite it as a YAML list with one short, plain point per item.\n'
                 + '- Set `frontmatter_updated: ' + todayIso + '` and edit only the YAML frontmatter header.';
         }
 
@@ -254,7 +259,7 @@
                     input.value = promptText;
                     saveDiscussDraft();
                     syncDiscussSendEmpty();
-                    input.focus();
+                    focusChatInput(input);
                 }
                 return;
             }
@@ -319,6 +324,9 @@
             if (live && agent === _discussAgent) { _showDiscussBody(); return; }
             resetChatHistoryCursor(_discussAgent);
             resetChatHistoryCursor(agent);
+            closeDiscussHistoryMenu();
+            closeDiscussArchiveConfirm();
+            _discussEditing = null;
             if (panel && !panel.hidden) {
                 saveDiscussDraft();
                 _saveDiscussAgentLocal();
@@ -643,7 +651,7 @@
                 return el && el.getClientRects && el.getClientRects().length ? el : null;
             };
             return visible(modal) || visible(preview)
-                || document.querySelector('#sceneModal .scene-back-btn');
+                || document.querySelector('#sceneModal .brand-home-link, #sceneModal .scene-back-btn');
         }
 
         function openDiscuss(trigger, options) {
@@ -699,7 +707,7 @@
             _discussOpenFailed = false;
             _discussConversationId = null;
             _discussLastLogSignature = '';
-            document.body.classList.add('discuss-open');
+            keepPageScroll(function() { document.body.classList.add('discuss-open'); });
             try { sessionStorage.setItem('proseview-panel-open', 'true'); } catch(e) {}
             renderDiscussTaskMode();
             setDiscussConnection('Restoring conversation', '');
@@ -790,11 +798,11 @@
                 }
                 else if (requestedScenePass) {
                     runDiscussScenePass(requestedScenePass);
-                    input.focus();
+                    focusChatInput(input);
                 }
                 else if (options.reentryBrief) _runReentryBriefInOpenConversation(options.reentryBrief);
                 else if (options.sendInstruction) chooseDiscussInstruction(options.sendInstruction);
-                else input.focus();
+                else focusChatInput(input);
             }).catch(function(error) {
                 if (_discussOpeningKey === key) _discussOpeningKey = '';
                 if (typeof syncDiscussGroupFork === 'function') syncDiscussGroupFork();
@@ -839,7 +847,7 @@
             var doc = discussDocument();
             if (panel && !panel.hidden && doc && _discussConversationId && _discussDocumentKey === discussDocumentKey(doc)) {
                 _discussReturnFocus = (trigger && trigger.getClientRects && trigger.getClientRects().length)
-                    ? trigger : document.querySelector('#sceneModal .scene-back-btn');
+                    ? trigger : document.querySelector('#sceneModal .brand-home-link, #sceneModal .scene-back-btn');
                 _discussSelection = options.selection;
                 _discussDraftDocument = Object.assign({}, doc);
                 _discussIncludeCurrentDocument = !!options.selection;
@@ -868,7 +876,7 @@
                         document.getElementById('discussInput').value = options.prefill;
                         syncDiscussSendEmpty();
                     }
-                    document.getElementById('discussInput').focus();
+                    focusChatInput(document.getElementById('discussInput'));
                 }
                 return;
             }
@@ -883,10 +891,13 @@
             closeDiscussPromptContextPicker();
             closeDiscussModelPicker();
             closeDiscussUsagePopover();
+            closeDiscussHistoryMenu();
+            closeDiscussArchiveConfirm();
+            _discussEditing = null;
             if (typeof closeDiscussSendMenu === 'function') closeDiscussSendMenu();
             var panel = document.getElementById('discussPanel');
             panel.hidden = true;
-            document.body.classList.remove('discuss-open');
+            keepPageScroll(function() { document.body.classList.remove('discuss-open'); });
             renderBtwSplit();
             try { sessionStorage.setItem('proseview-panel-open', 'false'); } catch(e) {}
             if (_discussEventSource) { _discussEventSource.close(); _discussEventSource = null; }
@@ -1006,6 +1017,12 @@
             return away;
         }
 
+        // A pinned beat map lives in the dock's side column, not its tab, so
+        // tab switches leave it alone.
+        function _scenePaneIsPinned(key) {
+            return key === 'beats' && typeof beatMapPinActive === 'function' && beatMapPinActive();
+        }
+
         // Over the dashboard a scene tab keeps its place in the strip and, if
         // it was the one open, stays selected -- it just has nothing to show.
         function _showScenePanelAway(name) {
@@ -1013,7 +1030,7 @@
             if (!away) return;
             Object.keys(SCENE_PANEL_PANES).forEach(function(key) {
                 const pane = document.getElementById(SCENE_PANEL_PANES[key].id);
-                if (pane) pane.hidden = true;
+                if (pane && !_scenePaneIsPinned(key)) pane.hidden = true;
             });
             away.replaceChildren(_scenePanelEmpty(SCENE_PANEL_AWAY[name]));
             away.dataset.tab = name;
@@ -1045,6 +1062,15 @@
             const spec = SCENE_PANEL_PANES[name];
             const panel = document.getElementById('discussPanel');
             if (!spec || !panel) return;
+            if (_scenePaneIsPinned(name)) {
+                // Already open beside the chat: open the dock and point there.
+                if (panel.hidden && typeof showDiscussAgentTab === 'function') showDiscussAgentTab(_discussAgent);
+                renderBtwSplit();
+                var pinned = document.getElementById(spec.id);
+                var focusTarget = pinned && (pinned.querySelector('[data-beatmap-pin]') || pinned.querySelector('button'));
+                if (focusTarget) focusTarget.focus({ preventScroll: true });
+                return;
+            }
             const pane = document.getElementById(spec.id);
             if (!pane) return;
             const away = !_sceneScopedViewIsOpen();
@@ -1052,7 +1078,7 @@
             // The chat keeps updating its own status and composer while
             // another tab is up; this keeps them out of that tab whatever they do.
             panel.dataset.sceneTab = name;
-            document.body.classList.add('discuss-open');
+            keepPageScroll(function() { document.body.classList.add('discuss-open'); });
             try { sessionStorage.setItem('proseview-panel-open', 'true'); } catch(e) {}
             _discussBodyEls().forEach(function(el) { el.hidden = true; });
             // "Codex / Live" names the Discuss connection; it has no business
@@ -1064,7 +1090,7 @@
             _hideScenePanelAway();
             Object.keys(SCENE_PANEL_PANES).forEach(function(key) {
                 const other = document.getElementById(SCENE_PANEL_PANES[key].id);
-                if (other) other.hidden = key !== name;
+                if (other && !_scenePaneIsPinned(key)) other.hidden = key !== name;
             });
             spec.render();
         }
@@ -1078,7 +1104,7 @@
             _hideScenePanelAway();
             Object.keys(SCENE_PANEL_PANES).forEach(function(key) {
                 const pane = document.getElementById(SCENE_PANEL_PANES[key].id);
-                if (pane) pane.hidden = true;
+                if (pane && !_scenePaneIsPinned(key)) pane.hidden = true;
             });
             _discussVisibleEls().forEach(function(el) { el.hidden = false; });
             _setDockHeading(null, true);
@@ -1110,7 +1136,7 @@
                 else if (openPanel && !openPanel.hidden) {
                     var shown = Object.keys(SCENE_PANEL_PANES).filter(function(key) {
                         var pane = document.getElementById(SCENE_PANEL_PANES[key].id);
-                        return pane && !pane.hidden;
+                        return pane && !pane.hidden && !_scenePaneIsPinned(key);
                     })[0];
                     if (shown) _showScenePanelAway(shown);
                 }
@@ -1143,6 +1169,20 @@
             {attributes: true, attributeFilter: ['data-view']}
         );
         document.addEventListener('DOMContentLoaded', syncScenePanelScope);
+
+        // A reload on a dashboard tab (Timeline, Cases, …) brings back a dock
+        // that was open, as a reload on a scene already does above.
+        document.addEventListener('DOMContentLoaded', function() {
+            if (_sceneScopedViewIsOpen() || document.documentElement.dataset.view) return;
+            if (document.documentElement.classList.contains('pv-phone')) return;
+            var panel = document.getElementById('discussPanel');
+            var shouldBeOpen = false;
+            try { shouldBeOpen = sessionStorage.getItem('proseview-panel-open') === 'true'; } catch (e) {}
+            if (!shouldBeOpen || !panel || !panel.hidden) return;
+            var tab = _readScenePanelTab();
+            if (DISCUSS_AGENTS.indexOf(tab) >= 0) showDiscussAgentTab(tab);
+            else _showScenePanelAway(tab);
+        });
 
         function toggleScenePanel(trigger) {
             const panel = document.getElementById('discussPanel');
@@ -1551,7 +1591,7 @@
                 if (!box.isConnected) return;
                 content.replaceChildren();
                 if (!review.loaded) content.textContent = review.error ? '' : 'Loading changes…';
-                review.files.forEach(function(file) { content.appendChild(renderDiscussReviewCard(file, review)); });
+                if (review.files.length) content.appendChild(renderDiscussReviewCard(review.files, review));
                 review.unreviewable.forEach(function(path) {
                     content.appendChild(elementWith('group-error-text', path + ': the agent changed this without a prior snapshot. Use file history to review it.'));
                 });
@@ -1560,7 +1600,7 @@
                 if (focusPath) {
                     var card = Array.from(content.querySelectorAll('[data-review-path]')).find(function(node) { return node.dataset.reviewPath === focusPath; });
                     if (card) card.querySelector('button').focus({preventScroll: true});
-                    else document.getElementById('groupInput').focus({preventScroll: true});
+                    else focusChatInput(document.getElementById('groupInput'), {preventScroll: true});
                 }
             };
             queueMicrotask(function() { review.render(); review.refresh(); });
@@ -1742,6 +1782,7 @@
 
         function _isCaretOnTextareaEdgeLine(input, edge) {
             if (!input || input.selectionStart !== input.selectionEnd) return false;
+            if (input._chatRich && chatInputHasFocus(input) && document.activeElement !== input) return input._chatRich.visualBoundary(edge);
             var value = input.value;
             if (!value) return true;
             var pos = input.selectionStart;
@@ -1976,7 +2017,7 @@
                 input.setRangeText(token + ' ', range.start, range.end, 'end');
                 close();
                 input.dispatchEvent(new Event('input', {bubbles: true}));
-                input.focus();
+                focusChatInput(input);
             }
             function paint() {
                 menu.replaceChildren();
@@ -2034,8 +2075,8 @@
                         var skills = _groupSkillCatalogs[profile.agent];
                         if (!skills) {
                             pending = true;
-                            groupLoadSkills(profile.agent).then(function() { if (input.isConnected && document.activeElement === input) render(); })
-                                .catch(function(error) { if (input.isConnected && document.activeElement === input) { menu.textContent = 'Skills unavailable: ' + error.message; menu.hidden = false; } });
+                            groupLoadSkills(profile.agent).then(function() { if (input.isConnected && chatInputHasFocus(input)) render(); })
+                                .catch(function(error) { if (input.isConnected && chatInputHasFocus(input)) { menu.textContent = 'Skills unavailable: ' + error.message; menu.hidden = false; } });
                             return;
                         }
                         skills.filter(function(skill) { return (skill.name + ' ' + (skill.display_name || '') + ' ' + (skill.description || '')).toLowerCase().includes(query); }).forEach(function(skill) { choices.push(Object.assign({kind: 'skill', participant: profile}, skill)); });
@@ -2156,7 +2197,7 @@
             if (instruction && !session.busy) { sendGroupComposerMessage(); return; }
             renderSceneGroupPane();
             input = document.getElementById('groupInput');
-            if (input) input.focus();
+            if (input) focusChatInput(input);
         }
 
         function getSelectionLineRange(text) {
@@ -2832,7 +2873,10 @@
             groupRuntimeControl(session, 'submit', {message_id: _groupNewId(), text: '@' + session.participants[seat - 1].handle + ' continue the discussion.', seats: [seat]}).catch(function() {});
         }
 
-        function sendGroupComposerMessage(options) { return submitGroupComposerMessage(options); }
+        function sendGroupComposerMessage(options) {
+            if (!chatInputReady(document.getElementById('groupInput'))) return;
+            return submitGroupComposerMessage(options);
+        }
 
         function insertGroupPlanTodo(item) {
             var path = _groupCurrentScenePath();
@@ -3004,13 +3048,31 @@
             }
 
             var prevInput = document.getElementById('groupInput');
-            var inputFocus = prevInput && document.activeElement === prevInput ? {start: prevInput.selectionStart, end: prevInput.selectionEnd} : null;
+            if (prevInput && prevInput._chatResizing) {
+                if (!prevInput._groupRenderAfterResize) {
+                    prevInput._groupRenderAfterResize = true;
+                    prevInput.addEventListener('proseview:chat-resize-end', function() {
+                        queueMicrotask(renderSceneGroupPane);
+                    }, {once: true});
+                }
+                return;
+            }
+            var inputFocus = chatInputHasFocus(prevInput) ? {start: prevInput.selectionStart, end: prevInput.selectionEnd} : null;
             if (prevInput) { _groupDraftInput = prevInput.value; _groupSaveDraft(_groupDraftScene); }
             _groupLoadDraft(path);
 
             var oldBody = document.getElementById('groupBody');
             groupRememberScroll(oldBody);
             if (oldBody && oldBody._groupDisconnectScroll) oldBody._groupDisconnectScroll();
+            if (prevInput && prevInput._chatRich) {
+                if (prevInput._groupChatSession) {
+                    prevInput._groupChatSession.composerHeight = prevInput.style.height;
+                    prevInput._groupChatSession.composerAutoHeight = prevInput._chatAutoHeight || '';
+                }
+                if (prevInput._groupChatSession) Object.defineProperty(prevInput._groupChatSession, '_composerRichSnapshot',
+                    {value: prevInput._chatRich.snapshot(), writable: true, configurable: true, enumerable: false});
+                prevInput._chatRich.destroy();
+            }
             pane.replaceChildren();
             var session = _groupSessionFor(path);
             _restoreLatestGroupSession(path);
@@ -3306,7 +3368,7 @@
             if (inputFocus) {
                 var restoredInput = document.getElementById('groupInput');
                 if (restoredInput) {
-                    restoredInput.focus({preventScroll: true});
+                    focusChatInput(restoredInput, {preventScroll: true});
                     restoredInput.setSelectionRange(inputFocus.start, inputFocus.end);
                 }
             }
@@ -5643,10 +5705,33 @@
             return '/repo-asset/' + parts.map(encodeURIComponent).join('/');
         }
 
+        // Replacing a generated image keeps its portable Markdown filename.
+        // Keep its display version across redraws so a later editor mount
+        // cannot bring back the browser's cached bitmap for that filename.
+        var _repoAssetVersions = Object.create(null);
+        var _repoAssetVersionCounter = 0;
+
+        function versionedRepoAssetUrl(url) {
+            var version = url && _repoAssetVersions[url];
+            return version ? url + '?v=' + version : url;
+        }
+
+        function reloadRepoAssetImages(src) {
+            var url = repoAssetUrl(src);
+            if (!url) return;
+            _repoAssetVersions[url] = Date.now() + '-' + (++_repoAssetVersionCounter);
+            document.querySelectorAll('img[src]').forEach(function(img) {
+                if ((img.getAttribute('src') || '').split('?')[0] === url) {
+                    img.src = versionedRepoAssetUrl(url);
+                }
+            });
+        }
+
         function resolveImageSrc(src, ctx) {
             var mode = (typeof imagesConfig === 'object' && imagesConfig ? imagesConfig.mode : 'all');
             if (mode === 'off') return null;
             var raw = String(src || '').trim();
+            if (/^\/api\/discuss\/chat-images\/[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/.test(raw)) return raw;
 
             if (/^data:image\//i.test(raw)) return raw;   // inline bytes reach nobody
             if (/^(?:https?:)?\/\//i.test(raw)) {
@@ -5655,7 +5740,7 @@
                     && !(imagesConfig && imagesConfig.remoteInAgentOutput)) return null;
                 return safeDiscussUrl(raw);
             }
-            return repoAssetUrl(raw, ctx && ctx.basePath);
+            return versionedRepoAssetUrl(repoAssetUrl(raw, ctx && ctx.basePath));
         }
 
         function imageNode(src, alt, title, ctx) {
@@ -5760,13 +5845,16 @@
 
             var title = document.createElement('span');
             title.className = 'discuss-beatmap-title';
-            title.textContent = isPatch ? 'BEAT MAP UPDATE PROPOSAL' : 'BEAT MAP RECREATION PROPOSAL';
+            var isFullMap = isPatch && payload && payload.replace === true;
+            title.textContent = isFullMap ? 'NEW BEAT MAP' : (isPatch ? 'BEAT MAP UPDATE PROPOSAL' : 'BEAT MAP RECREATION PROPOSAL');
             headerLeft.appendChild(title);
             header.appendChild(headerLeft);
 
             var badge = document.createElement('span');
             badge.className = 'discuss-beatmap-badge';
-            badge.textContent = isPatch ? 'Targeted Patch' : 'Structural Re-creation';
+            badge.textContent = isFullMap
+                ? ((Array.isArray(payload.beats) ? payload.beats.length : 0) + ' beats')
+                : (isPatch ? 'Targeted Patch' : 'Structural Re-creation');
             header.appendChild(badge);
             card.appendChild(header);
 
@@ -5878,7 +5966,40 @@
                         row.appendChild(detailsDiv);
                         body.appendChild(row);
                     });
-                } else {
+                }
+                // Threads and setups/payoffs arrive as complete lists.
+                var listRows = [];
+                if (payload && Array.isArray(payload.threads) && (payload.threads.length || !isFullMap)) {
+                    listRows.push(['Threads', payload.threads.length
+                        ? payload.threads.map(function(t) {
+                            return (t && t.name ? t.name : 'Thread') + ' (beats ' + ((t && t.beats) || []).join(', ') + ')';
+                        }).join(' • ')
+                        : 'None']);
+                }
+                if (payload && Array.isArray(payload.links) && (payload.links.length || !isFullMap)) {
+                    listRows.push(['Setups', payload.links.length
+                        ? payload.links.map(function(lk) {
+                            return (lk && lk.from) + ' → ' + (lk && lk.to) + (lk && lk.label ? ' ' + lk.label : '');
+                        }).join(' • ')
+                        : 'None']);
+                }
+                listRows.forEach(function(pair) {
+                    var row = document.createElement('div');
+                    row.className = 'discuss-beatmap-patch-row';
+                    var label = document.createElement('span');
+                    label.className = 'patch-beat-label';
+                    label.textContent = pair[0];
+                    row.appendChild(label);
+                    var details = document.createElement('div');
+                    details.className = 'patch-details';
+                    var text = document.createElement('span');
+                    text.className = 'patch-summary';
+                    text.textContent = pair[1];
+                    details.appendChild(text);
+                    row.appendChild(details);
+                    body.appendChild(row);
+                });
+                if (!patches.length && !listRows.length) {
                     var rawPre = document.createElement('pre');
                     rawPre.className = 'discuss-beatmap-raw';
                     rawPre.textContent = JSON.stringify(payload, null, 2);
@@ -5919,6 +6040,25 @@
 
             var statusSpan = document.createElement('span');
             statusSpan.className = 'discuss-beatmap-status';
+
+            // The chat redraws its messages, so remember which cards were
+            // applied; an old card left clickable could undo later changes.
+            var appliedKey = boundScenePath + '\n' + String(rawText || '').trim();
+            function appliedCards() {
+                try { return JSON.parse(localStorage.getItem('proseview_beatmap_applied') || '[]'); } catch (e) { return []; }
+            }
+            function rememberApplied() {
+                try {
+                    var list = appliedCards().filter(function(k) { return k !== appliedKey; });
+                    list.push(appliedKey);
+                    localStorage.setItem('proseview_beatmap_applied', JSON.stringify(list.slice(-100)));
+                } catch (e) {}
+            }
+            if (appliedCards().indexOf(appliedKey) !== -1) {
+                btn.style.display = 'none';
+                statusSpan.textContent = isPatch ? '✓ Applied to Beat Map' : '✓ Beat Map Recreated';
+                statusSpan.classList.add('success');
+            }
 
             function getProposalStageInfo(elapsedSec, status, agent) {
                 var agentName = (agent === 'codex' ? 'Codex CLI' : (agent === 'agy' ? 'Agy CLI' : 'Claude CLI'));
@@ -6095,6 +6235,7 @@
                         throw new Error(data.error || 'Server error');
                     }
                     btn.style.display = 'none';
+                    rememberApplied();
                     var totalSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
                     var durationText = formatDurationBadge(totalSec);
                     statusSpan.textContent = (isPatch ? '✓ Applied to Beat Map in ' : '✓ Beat Map Recreated in ') + durationText;
@@ -6246,6 +6387,10 @@
                     }
                     if (token.lang === 'proseview:scene-image' && typeof renderDiscussSceneImageCard === 'function') {
                         renderDiscussSceneImageCard(token.text, parent, ctx);
+                        return;
+                    }
+                    if (ctx && (ctx.agentOutput || ctx.mermaid) && String(token.lang || '').trim().toLowerCase() === 'mermaid' && typeof renderDiscussMermaidCard === 'function') {
+                        renderDiscussMermaidCard(token.text, parent);
                         return;
                     }
                     node = document.createElement('pre'); var code = document.createElement('code'); code.textContent = decodeMarkdownText(token.text || ''); node.appendChild(code);
@@ -6446,21 +6591,25 @@
             var button = document.createElement('button');
             button.type = 'button';
             button.className = 'md-copy-btn';
-            button.title = 'Copy';
+            // A chat reply shows its own instant tooltip (data-tip); elsewhere
+            // the browser's title does.
+            var chatCard = container.classList.contains('chat-message-card');
+            function tip(text) { button.dataset.tip = text; if (chatCard) button.removeAttribute('title'); else button.title = text; }
+            tip('Copy');
             button.setAttribute('aria-label', label);
             button.innerHTML = CODE_COPY_ICON;
             button.onclick = function(event) {
                 if (event && event.stopPropagation) event.stopPropagation();
                 sidebarWriteClipboard(getText()).then(function() {
                     button.innerHTML = CODE_COPIED_ICON;
-                    button.title = 'Copied';
+                    tip('Copied');
                     button.classList.add('is-copied');
                     setTimeout(function() {
                         button.innerHTML = CODE_COPY_ICON;
-                        button.title = 'Copy';
+                        tip('Copy');
                         button.classList.remove('is-copied');
                     }, 1500);
-                }, function() { button.title = 'Could not copy'; });
+                }, function() { tip('Could not copy'); });
             };
             button.onmousedown = function(event) {
                 if (event && event.stopPropagation) event.stopPropagation();
@@ -7402,6 +7551,8 @@
         function renderDiscussSnapshot() {
             var snapshot = _discussSnapshot;
             if (!snapshot) return;
+            // Cases: the Case | Global switch follows the conversation shown.
+            if (typeof discussCaseScopeSync === 'function') discussCaseScopeSync();
             syncDiscussHistoryOpenButtons();
             syncDiscussGroupFork();
             // The agent has stopped, so the file has stopped moving: the first
@@ -7636,6 +7787,9 @@
                     wrap.appendChild(_buildQueuedMessageBar(queuedEntry.item, queuedEntry.index, queueItems.length, sent, isPlainEditableUserMessage));
                 }
                 addCopyButton(wrap, function() { return sent; }, 'Copy message');
+                decorateDiscussMessageActions(wrap, message, mIdx, messages, snapshot, {
+                    isUser: isUser, editable: isPlainEditableUserMessage && !queuedEntry
+                });
                 log.appendChild(wrap);
                 if (message.role === 'user') appendNoticesForRequest(message.client_request_id);
             });
@@ -7681,9 +7835,7 @@
             notices.forEach(function(notice, index) {
                 if (!renderedNotices[index]) log.appendChild(renderDiscussNotice(notice));
             });
-            (_discussReview || []).forEach(function(file) {
-                log.appendChild(renderDiscussReviewCard(file));
-            });
+            if ((_discussReview || []).length) log.appendChild(renderDiscussReviewCard(_discussReview));
             // Said plainly rather than left out: a file changed with no warning
             // has no earlier version to offer, and silence would read as though
             // nothing had happened to it.
@@ -8061,7 +8213,7 @@
                         _discussPendingAction = 'rephrase';
                         _discussRetryOfTaskId = null;
                         var input = document.getElementById('discussInput'); input.value = 'Address the critique while preserving the passage’s facts, point of view, and tense.';
-                        renderDiscussContext(); renderDiscussTaskMode(); saveDiscussDraft(); input.focus();
+                        renderDiscussContext(); renderDiscussTaskMode(); saveDiscussDraft(); focusChatInput(input);
                     };
                     card.appendChild(propose);
                 }
@@ -8091,7 +8243,7 @@
                     input.value = task.instruction || '';
                     renderDiscussContext(); renderDiscussTaskMode(); saveDiscussDraft();
                     if (task.action_id === 'custom_rewrite' || task.instruction) {
-                        input.focus();
+                        focusChatInput(input);
                         document.getElementById('discussAnnouncement').textContent = 'Review the restored instruction, then run the action again';
                     } else runDiscussSelectionAction(
                         task.action_id, target.selection || '', target.range || null, _discussLiveDocument,
@@ -8142,110 +8294,8 @@
             ));
         }
 
-        // Opening another conversation waits for the running turn, and has to
-        // be offered again the moment that turn ends -- not only the next time
-        // the list happens to be drawn.
-        function syncDiscussHistoryOpenButtons() {
-            var dialog = document.getElementById('discussHistoryDialog');
-            if (!dialog || !dialog.open) return;
-            var busy = discussWorkInProgress();
-            dialog.querySelectorAll('button[data-history-open="saved"]').forEach(function(button) {
-                if (button.dataset.historyOpening) return;
-                button.disabled = busy;
-            });
-        }
-
-        function historyActionButton(label, handler) {
-            var button = document.createElement('button');
-            button.type = 'button'; button.textContent = label; button.onclick = handler;
-            return button;
-        }
-
-        function renderDiscussHistoryRows(rows) {
-            var list = document.getElementById('discussHistoryList');
-            var status = document.getElementById('discussHistoryStatus');
-            list.replaceChildren();
-            if (!rows.length) {
-                status.textContent = 'No saved conversations for this project yet.'; status.hidden = false;
-                return;
-            }
-            status.hidden = true;
-            rows.forEach(function(item) {
-                var row = elementWith('discuss-history-row');
-                var copy = elementWith('discuss-history-copy');
-                var title = document.createElement('strong'); title.textContent = item.title || 'Previous conversation'; copy.appendChild(title);
-                if (item.preview) { var preview = document.createElement('span'); preview.textContent = item.preview; copy.appendChild(preview); }
-                var meta = document.createElement('span');
-                var stamp = item.updated_at ? new Date(item.updated_at * 1000).toLocaleString() : '';
-                meta.textContent = (item.current ? 'Current conversation' : 'Saved conversation') + (stamp ? ' · ' + stamp : ''); copy.appendChild(meta);
-                row.appendChild(copy);
-
-                var actions = elementWith('discuss-history-actions');
-                var openButton = historyActionButton(item.current ? 'Current' : 'Open', function() {
-                    openButton.disabled = true; openButton.dataset.historyOpening = 'true';
-                    discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/history/' + encodeURIComponent(item.thread_id) + '/open', {})
-                        .then(function(data) {
-                            resetChatHistoryCursor(_discussAgent);
-                            _discussSnapshot = data.snapshot; renderDiscussSnapshot();
-                            document.getElementById('discussHistoryDialog').close('opened');
-                            document.getElementById('discussAnnouncement').textContent = 'Conversation opened';
-                            document.getElementById('discussInput').focus();
-                        })
-                        .catch(function(error) {
-                            delete openButton.dataset.historyOpening; syncDiscussHistoryOpenButtons();
-                            status.textContent = error.message; status.hidden = false;
-                        });
-                });
-                openButton.dataset.historyOpen = item.current ? 'current' : 'saved';
-                openButton.disabled = !!item.current || discussWorkInProgress(); actions.appendChild(openButton);
-                var more = document.createElement('details');
-                var summary = document.createElement('summary'); summary.textContent = 'More'; more.appendChild(summary);
-                var menu = elementWith('discuss-history-menu');
-                var renameForm = elementWith('discuss-history-rename'); renameForm.hidden = true;
-                var renameLabel = document.createElement('label'); renameLabel.className = 'sr-only'; renameLabel.textContent = 'Conversation title';
-                var renameInput = document.createElement('input'); renameInput.type = 'text'; renameInput.maxLength = 200; renameInput.value = item.title || '';
-                renameLabel.appendChild(renameInput); renameForm.appendChild(renameLabel);
-                menu.appendChild(historyActionButton('Rename', function() { more.open = false; renameForm.hidden = false; renameInput.focus(); renameInput.select(); }));
-                menu.appendChild(historyActionButton('Export JSON', function() {
-                    discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/history/' + encodeURIComponent(item.thread_id) + '/export', {})
-                        .then(function(data) { downloadDiscussHistory(data.export, item.title); })
-                        .catch(function(error) { status.textContent = error.message; status.hidden = false; });
-                }));
-                var removeButton = historyActionButton('Remove from history', function() {
-                    if (!window.confirm('Remove this conversation from Prosview history? It will remain in Codex history.')) return;
-                    removeButton.disabled = true;
-                    discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/history/' + encodeURIComponent(item.thread_id) + '/remove', {})
-                        .then(loadDiscussHistory)
-                        .then(function() { document.getElementById('discussAnnouncement').textContent = 'Conversation removed from Prosview history'; })
-                        .catch(function(error) { removeButton.disabled = false; status.textContent = error.message; status.hidden = false; });
-                });
-                removeButton.disabled = !!item.current; menu.appendChild(removeButton);
-                more.appendChild(menu); actions.appendChild(more); row.appendChild(actions);
-                renameForm.appendChild(historyActionButton('Save', function() {
-                    var clean = renameInput.value.trim(); if (!clean) { renameInput.focus(); return; }
-                    discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/history/' + encodeURIComponent(item.thread_id) + '/rename', {title: clean})
-                        .then(loadDiscussHistory)
-                        .catch(function(error) { status.textContent = error.message; status.hidden = false; });
-                }));
-                renameForm.appendChild(historyActionButton('Cancel', function() { renameForm.hidden = true; summary.focus(); }));
-                row.appendChild(renameForm); list.appendChild(row);
-            });
-        }
-
-        function loadDiscussHistory() {
-            var status = document.getElementById('discussHistoryStatus');
-            status.textContent = 'Loading conversations…'; status.hidden = false;
-            return discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/history/list', {})
-                .then(function(data) { renderDiscussHistoryRows(data.conversations || []); })
-                .catch(function(error) { status.textContent = error.message; status.hidden = false; });
-        }
-
-        function openDiscussHistoryDialog() {
-            if (!_discussConversationId) return;
-            var dialog = document.getElementById('discussHistoryDialog');
-            document.getElementById('discussHistoryList').replaceChildren();
-            dialog.showModal(); loadDiscussHistory(); document.getElementById('discussHistoryClose').focus();
-        }
+        // The history drop-down, archive, fork and edit-and-resend live in
+        // 69-discuss-history.js.
 
         function clearDiscussHistory() {
             if (!_discussConversationId) return;
@@ -8600,6 +8650,7 @@ function loadDiscussDiffMode(mode) {
         var _discussReviewMode = 'side-by-side';
         var _discussReviewUnreviewable = [];
         var _discussReviewKeep = {};
+        var _discussReviewsApplying = new Set();
 
         function discussReviewKeep(path, review) {
             if (review) { if (!review.keep[path]) review.keep[path] = {}; return review.keep[path]; }
@@ -8708,107 +8759,142 @@ function loadDiscussDiffMode(mode) {
             return {row: row, box: box};
         }
 
-        function renderDiscussReviewCard(file, review) {
+        function renderDiscussReviewCard(files, review) {
             var card = elementWith('discuss-review');
-            card.dataset.reviewPath = file.path;
-
-            // A compact receipt: the diff itself opens in Expand view, so a
-            // long edit never fills the chat.
-            var head = elementWith('discuss-review-head');
-            var name = document.createElement('code');
-            name.className = 'discuss-review-path';
-            name.textContent = file.path;
-            head.appendChild(name);
-            var blocks = file.blocks || [];
-            var wrapBlocks = blocks.filter(function(block) { return !!block.whitespace_only; });
-            if (wrapBlocks.length) {
-                var allSpacesOnly = wrapBlocks.every(function(block) { return block.whitespace_kind === 'spaces'; });
-                var wrapPillText = wrapBlocks.length === blocks.length
-                    ? (allSpacesOnly ? 'Spaces only' : 'Wrapping only')
-                    : (wrapBlocks.length + ' wrapping only');
-                head.appendChild(elementWith('discuss-review-wrap-pill', wrapPillText));
-            }
-            var count = elementWith('discuss-review-count');
-            head.appendChild(count);
-            card.appendChild(head);
-
-            // The changes are already in the file. The card says so, and its
-            // one decision is what, if anything, to undo. Ticks are made in
-            // Expand view; the card reads them back.
-            var keep = discussReviewKeep(file.path, review);
-            var kept = blocks.filter(function(block) { return keep[block.id] !== false; });
-            var off = blocks.length - kept.length;
+            var conversationId = review ? review.conversationId : _discussConversationId;
+            var multiple = files.length > 1;
+            var blocks = files.flatMap(function(file) { return file.blocks || []; });
+            var totalKept = files.reduce(function(total, file) {
+                var keep = discussReviewKeep(file.path, review);
+                return total + (file.blocks || []).filter(function(block) { return keep[block.id] !== false; }).length;
+            }, 0);
+            var off = blocks.length - totalKept;
             var plural = function(n) { return n + (n === 1 ? ' change' : ' changes'); };
+            var head = elementWith('discuss-review-head');
+            var count = elementWith('discuss-review-count');
             count.textContent = off
                 ? 'Undoing ' + off + ' of ' + blocks.length
-                : (review ? review.agentLabel : discussAgentLabel()) + ' changed this file · ' + plural(blocks.length) + ' · saved';
+                : (review ? review.agentLabel : discussAgentLabel()) + ' changed '
+                    + (multiple ? files.length + ' files' : 'this file') + ' · ' + plural(blocks.length) + ' · saved';
+            if (multiple) head.appendChild(elementWith('discuss-review-title', 'Changes to review'));
+            card.appendChild(head);
+
+            function expandButton(file) {
+                var expand = document.createElement('button');
+                expand.type = 'button';
+                expand.className = 'discuss-chip discuss-chip-outline';
+                expand.textContent = 'Expand view';
+                expand.onclick = function(event) { event.preventDefault(); openDiscussReviewModal(file.path, review); };
+                return expand;
+            }
+
+            files.forEach(function(file) {
+                var row = multiple ? elementWith('discuss-review-file') : head;
+                if (multiple) row.dataset.reviewPath = file.path;
+                else card.dataset.reviewPath = file.path;
+                var name = document.createElement('code');
+                name.className = 'discuss-review-path';
+                name.textContent = file.path;
+                row.appendChild(name);
+                var blocks = file.blocks || [];
+                var wrapBlocks = blocks.filter(function(block) { return !!block.whitespace_only; });
+                if (wrapBlocks.length) {
+                    var allSpacesOnly = wrapBlocks.every(function(block) { return block.whitespace_kind === 'spaces'; });
+                    var wrapPillText = wrapBlocks.length === blocks.length
+                        ? (allSpacesOnly ? 'Spaces only' : 'Wrapping only')
+                        : (wrapBlocks.length + ' wrapping only');
+                    row.appendChild(elementWith('discuss-review-wrap-pill', wrapPillText));
+                }
+                if (multiple) {
+                    row.appendChild(elementWith('discuss-review-file-count', plural(blocks.length)));
+                    row.appendChild(expandButton(file));
+                    card.appendChild(row);
+                }
+            });
+            head.appendChild(count);
 
             var actions = elementWith('discuss-review-actions');
-            var expand = document.createElement('button');
-            expand.type = 'button';
-            expand.className = 'discuss-chip discuss-chip-outline';
-            expand.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: text-bottom;"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg> Expand view';
-            expand.onclick = function(event) { event.preventDefault(); openDiscussReviewModal(file.path, review); };
-            actions.appendChild(expand);
+            if (!multiple) actions.appendChild(expandButton(files[0]));
             actions.appendChild(elementWith('discuss-review-hint', 'Kept when you ask your next question.'));
             var undoAll = document.createElement('button');
             undoAll.type = 'button';
             undoAll.className = 'discuss-review-undo-all';
             undoAll.textContent = 'Undo all';
-            undoAll.hidden = !kept.length;
-            undoAll.onclick = function() { applyDiscussReview(file, [], undoAll, review); };
+            undoAll.hidden = !totalKept;
+            undoAll.onclick = function() { applyDiscussReview(files, true, review); };
             actions.appendChild(undoAll);
             var apply = document.createElement('button');
             apply.type = 'button';
-            apply.className = 'discuss-primary';
-            apply.textContent = !off ? 'Looks good' : (kept.length ? 'Undo ' + plural(off) : 'Undo all');
+            apply.className = 'discuss-primary discuss-review-apply';
+            apply.textContent = !off ? 'Looks good' : (totalKept ? 'Undo ' + plural(off) : 'Undo all');
             apply.onclick = function() {
-                applyDiscussReview(file, kept.map(function(block) { return block.id; }), apply, review);
+                applyDiscussReview(files, false, review);
             };
             actions.appendChild(apply);
             card.appendChild(actions);
-            if (review && review.applying) card.querySelectorAll('button').forEach(function(button) { button.disabled = true; });
+            if (_discussReviewsApplying.has(conversationId)) card.querySelectorAll('button').forEach(function(button) { button.disabled = true; });
             return card;
         }
 
-        function applyDiscussReview(file, keep, button, review) {
-            if (review && review.applying) return;
-            button.disabled = true;
-            if (review) { review.applying = true; review.error = ''; review.render(); }
+        function applyDiscussReview(files, undoAll, review) {
             var conversationId = review ? review.conversationId : _discussConversationId;
+            if (_discussReviewsApplying.has(conversationId)) return;
+            _discussReviewsApplying.add(conversationId);
+            var selections = files.map(function(file) {
+                var keep = discussReviewKeep(file.path, review);
+                return {path: file.path, fingerprint: file.fingerprint || '', keep: undoAll ? [] : (file.blocks || [])
+                    .filter(function(block) { return keep[block.id] !== false; })
+                    .map(function(block) { return block.id; })};
+            });
+            if (review) { review.applying = true; review.error = ''; review.render(); }
+            else renderDiscussSnapshot();
             discussApi('/api/discuss/conversations/' + encodeURIComponent(conversationId) + '/changes/apply', {
-                path: file.path,
-                keep: keep,
-                fingerprint: file.fingerprint || ''
+                files: selections
             })
                 .then(function(res) {
+                    _discussReviewsApplying.delete(conversationId);
+                    var settledPaths = new Set(files.map(function(file) { return file.path; }));
                     if (review) {
-                        delete review.keep[file.path]; review.applying = false;
+                        files.forEach(function(file) { delete review.keep[file.path]; });
+                        review.files = review.files.filter(function(file) { return !settledPaths.has(file.path); });
+                        review.applying = false;
+                        review.render();
                         return review.refresh().then(function() {
                             if (!review.files.length && !review.unreviewable.length && review.onSettled) return review.onSettled();
                         });
                     }
-                    document.getElementById('discussAnnouncement').textContent = res.dropped
-                        ? 'Undid ' + (res.total - res.kept.length) + ' of ' + res.total + ' changes in ' + file.path
-                        : 'Kept every change in ' + file.path;
-                    delete _discussReviewKeep[file.path];
+                    if (conversationId !== _discussConversationId) return;
+                    var results = res.files || [];
+                    var dropped = results.reduce(function(total, file) { return total + file.dropped; }, 0);
+                    var total = results.reduce(function(total, file) { return total + file.total; }, 0);
+                    var label = files.length === 1 ? files[0].path : files.length + ' files';
+                    document.getElementById('discussAnnouncement').textContent = dropped
+                        ? 'Undid ' + dropped + ' of ' + total + ' changes in ' + label
+                        : 'Kept every change in ' + label;
+                    files.forEach(function(file) { delete _discussReviewKeep[file.path]; });
+                    _discussReview = (_discussReview || []).filter(function(file) { return !settledPaths.has(file.path); });
+                    renderDiscussSnapshot();
                     refreshDiscussReview();
-                    var activeTarget = prosviewTargetForRepositoryPath(file.path);
-                    if (activeTarget && activeTarget.kind === 'scene'
-                        && document.documentElement.dataset.view === 'scene'
-                        && typeof curIdx === 'number' && paths[curIdx] === activeTarget.path
-                        && typeof refreshContent === 'function'
-                        && !(_pmEditMode && _pmDirty)) {
-                        refreshContent([activeTarget.path]);
-                    }
+                    files.forEach(function(file) {
+                        var activeTarget = prosviewTargetForRepositoryPath(file.path);
+                        if (activeTarget && activeTarget.kind === 'scene'
+                            && document.documentElement.dataset.view === 'scene'
+                            && typeof curIdx === 'number' && paths[curIdx] === activeTarget.path
+                            && typeof refreshContent === 'function'
+                            && !(_pmEditMode && _pmDirty)) {
+                            refreshContent([activeTarget.path]);
+                        }
+                    });
                     scheduleDiscussSnapshot();
                 })
                 .catch(function(error) {
+                    _discussReviewsApplying.delete(conversationId);
                     if (review) {
                         review.applying = false;
                         return review.refresh().then(function() { review.error = error.message; review.render(); });
                     }
-                    button.disabled = false;
+                    if (conversationId !== _discussConversationId) return;
+                    renderDiscussSnapshot();
                     renderDiscussError(error.message);
                     // The file moved underneath the writer; show them what it
                     // says now rather than leaving a stale offer on screen.
@@ -8860,7 +8946,7 @@ function loadDiscussDiffMode(mode) {
             discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/approvals/' + encodeURIComponent(requestId), payload)
                 .then(function() { document.getElementById('discussAnnouncement').textContent = 'Approval ' + decision.replace('_', ' '); scheduleDiscussSnapshot(); })
                 .catch(function(error) { renderDiscussError(error.message); scheduleDiscussSnapshot(); })
-                .finally(function() { document.getElementById('discussInput').focus(); });
+                .finally(function() { focusChatInput(document.getElementById('discussInput')); });
         }
 
         function appendDiscussLocalError(log) {
@@ -9199,7 +9285,7 @@ function loadDiscussDiffMode(mode) {
                             input.value = existing ? (restored + '\n\n' + existing) : restored;
                             saveDiscussDraft();
                             syncDiscussSendEmpty();
-                            input.focus();
+                            focusChatInput(input);
                             try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
                         }
                         document.getElementById('discussAnnouncement').textContent = 'Queued message moved to composer';
@@ -9952,7 +10038,7 @@ function loadDiscussDiffMode(mode) {
             document.getElementById('discussInput').value = value;
             saveDiscussDraft();
             if (details) details.open = false;
-            document.getElementById('discussInput').focus();
+            focusChatInput(document.getElementById('discussInput'));
             // A preset is a whole message: choosing it sends it. While a turn
             // is running Send is unavailable and the text waits in the box.
             syncDiscussSendEmpty();
@@ -10044,13 +10130,6 @@ function loadDiscussDiffMode(mode) {
             var btwHint = document.getElementById('discussBtwHint');
             var input = document.getElementById('discussInput');
             if (!button || !input) return;
-            var craftButton = document.getElementById('discussCraftButton');
-            var doc = discussTurnDocument();
-            if (craftButton) {
-                craftButton.hidden = !doc || doc.kind !== 'scene' || _discussCraftState.active
-                    || !(_discussSnapshot && (_discussSnapshot.messages || []).length);
-                craftButton.setAttribute('aria-expanded', String(!!_discussCraftState.cardsOpen));
-            }
             var ordinary = !_discussPendingAction && !_discussRepositoryAction && !_discussCraftState.active && !_discussOpenFailed;
             var busy = !!(_discussSnapshot && (_discussSnapshot.active_turn_id || _discussSnapshot.active_request_id));
             var btwDraft = ordinary ? parseDiscussBtwDraft(input.value) : null;
@@ -10059,6 +10138,7 @@ function loadDiscussDiffMode(mode) {
             var reviewNoLanes = _discussCraftState.active && !discussReviewSelectedLanes().length;
             var comedyNoGoals = _discussCraftState.active && _discussCraftState.modeId === 'comedy_review' && !_discussCraftState.comedyGoals.length;
             var empty = btwDraft ? false : ((craftNoScenes || reviewNoLanes || comedyNoGoals) ? true : (!input.value.trim() && ordinary));
+            if (input._chatRich && input._chatRich.pending()) empty = true;
             button.dataset.empty = empty ? 'true' : 'false';
             button.setAttribute('aria-disabled', empty || button.disabled ? 'true' : 'false');
             if (ordinary && !button.disabled) {
@@ -10151,6 +10231,7 @@ function loadDiscussDiffMode(mode) {
                     + (craftLens.id === 'craft_lamott' ? '' : ' · Up to ' + discussReviewMaxFindings(craftLens.id)
                         + (craftLens.id === 'deepen_and_layer' ? ' opportunities' : ' priorities'))
                     + (_discussCraftState.includeKeep && discussReviewHasKeepChoice(craftLens.id) ? ' · Keep list' : '')
+                    + (_discussCraftState.includeDiagram && discussReviewHasDiagramChoice(craftLens.id) ? ' · Diagrams' : '')
                     + (_discussCraftState.openCritique && discussReviewHasOpenCritiqueChoice(craftLens.id) ? ' · Open critique' : '');
                 node.appendChild(craftHelp);
                 if (_discussCraftState.modeId === 'comedy_review') {
@@ -10254,7 +10335,7 @@ function loadDiscussDiffMode(mode) {
                         _discussSelectedSkill = {name: skill.name, path: skill.path};
                         picker.hidden = true;
                         var input = document.getElementById('discussInput');
-                        input.placeholder = 'Tell ' + (skill.display_name || skill.name) + ' what to do with this selection…'; input.focus();
+                        input.placeholder = 'Tell ' + (skill.display_name || skill.name) + ' what to do with this selection…'; focusChatInput(input);
                         document.getElementById('discussAnnouncement').textContent = (skill.display_name || skill.name) + ' selected';
                     };
                     results.appendChild(button);
@@ -10262,7 +10343,7 @@ function loadDiscussDiffMode(mode) {
             }
             search.oninput = showSkills; showSkills();
             var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'discuss-secondary'; cancel.textContent = 'Cancel';
-            cancel.onclick = function() { picker.hidden = true; document.getElementById('discussInput').focus(); };
+            cancel.onclick = function() { picker.hidden = true; focusChatInput(document.getElementById('discussInput')); };
             picker.appendChild(cancel); search.focus();
         }
 
@@ -10363,21 +10444,6 @@ function loadDiscussDiffMode(mode) {
                 list: document.getElementById('discussModelList'), efforts: document.getElementById('discussModelEfforts'),
                 description: document.getElementById('discussModelEffortDesc'), foot: document.getElementById('discussModelFoot'),
                 chooseModel: chooseDiscussModel, chooseEffort: chooseDiscussEffort, note: _discussModelNote});
-        }
-
-        // Codex advertises a different ladder per model, so the row shows every
-        // rung any model offers and greys out the ones this model does not.
-        function discussModelEffortUnion(catalog) {
-            var seen = Object.create(null);
-            var union = [];
-            (catalog.models || []).forEach(function(row) {
-                (row.efforts || []).forEach(function(entry) {
-                    if (seen[entry.id]) return;
-                    seen[entry.id] = true;
-                    union.push(entry);
-                });
-            });
-            return union;
         }
 
         var _discussModelNote = '';
@@ -10497,7 +10563,7 @@ function loadDiscussDiffMode(mode) {
         document.getElementById('discussModelPicker').addEventListener('keydown', function(event) {
             if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
             var options = Array.prototype.slice.call(
-                this.querySelectorAll('.discuss-model-option, .discuss-model-effort-option:not(:disabled)')
+                this.querySelectorAll('.discuss-model-option')
             );
             var index = options.indexOf(document.activeElement);
             if (index < 0) return;
@@ -10649,7 +10715,7 @@ function loadDiscussDiffMode(mode) {
             closeDiscussContextPicker();
             saveDiscussDraft();
             document.getElementById('discussAnnouncement').textContent = (choice.kind === 'skill' ? 'Using skill ' + choice.name : 'Mentioned ' + choice.path);
-            input.focus();
+            focusChatInput(input);
         }
 
         // Where the question @-mentions a file or folder, longest path first
@@ -10701,6 +10767,16 @@ function loadDiscussDiffMode(mode) {
                 seen[skill.name] = true;
                 return true;
             });
+        }
+
+        // The skill a turn runs: the picked one, else the first $skill typed,
+        // with any further typed $skills riding along as `also`.
+        function discussTurnSkill(text) {
+            var named = discussSkillsIn(text).map(function(skill) { return {name: skill.name, path: skill.path}; });
+            var primary = _discussSelectedSkill || named.shift();
+            if (!primary) return null;
+            var also = named.filter(function(skill) { return skill.name !== primary.name; });
+            return also.length ? {name: primary.name, path: primary.path, also: also} : primary;
         }
 
         var _discussSkillsLoaded = false;
@@ -10768,7 +10844,7 @@ function loadDiscussDiffMode(mode) {
                 input.setRangeText(token, start, input.selectionEnd, 'end');
                 paintDiscussMentions();
                 saveDiscussDraft();
-                input.focus();
+                focusChatInput(input);
                 document.getElementById('discussAnnouncement').textContent = 'Mentioned ' + path;
             };
             var input = document.getElementById('discussInput');
@@ -10813,7 +10889,7 @@ function loadDiscussDiffMode(mode) {
 
         function openDiscussContextPicker() {
             var input = document.getElementById('discussInput');
-            input.focus();
+            focusChatInput(input);
             var mention = discussMentionAtCaret();
             if (!mention) {
                 var start = input.selectionStart;
@@ -10967,7 +11043,7 @@ function loadDiscussDiffMode(mode) {
                     resetDiscussForNewConversation(data.snapshot, false);
                     dialog.close('confirmed');
                     document.getElementById('discussAnnouncement').textContent = 'New conversation started';
-                    document.getElementById('discussInput').focus();
+                    focusChatInput(document.getElementById('discussInput'));
                 })
                 .catch(function(requestError) {
                     status.hidden = true; status.textContent = '';
@@ -10993,9 +11069,6 @@ function loadDiscussDiffMode(mode) {
             event.preventDefault();
             document.getElementById('discussAnnouncement').textContent = 'Wait for the conversation reset to finish';
         });
-        document.getElementById('discussHistoryDialog').addEventListener('close', function() {
-            if (this.returnValue !== 'opened') document.getElementById('discussHistory').focus();
-        });
 
         function _discussWithSelection(text) {
             if (!_discussSelection) return text;
@@ -11015,15 +11088,18 @@ function loadDiscussDiffMode(mode) {
 
         function sendDiscussQuestion(options) {
             var input = document.getElementById('discussInput');
-            var question = input.value.trim();
+            // An edited message is sent as written, leaving the composer's draft alone.
+            var override = options && typeof options.text === 'string' ? options.text : null;
+            if (override === null && !chatInputReady(input)) return Promise.resolve(false);
+            var question = override !== null ? override.trim() : input.value.trim();
             var button = document.getElementById('discussSend');
             var sendNow = document.getElementById('discussSendNow');
             var immediate = !!(options && options.mode === 'now');
-            if (_discussOpenFailed) { openDiscuss(_discussReturnFocus); return; }
-            if (_discussPendingAction) { runDiscussSelectionAction(); return; }
-            if (_discussRepositoryAction) { runDiscussRepositoryAction(); return; }
-            if (_discussCraftState.active) { runDiscussCraftReview(); return; }
-            var btwDraft = parseDiscussBtwDraft(input.value);
+            if (override === null && _discussOpenFailed) { openDiscuss(_discussReturnFocus); return; }
+            if (override === null && _discussPendingAction) { runDiscussSelectionAction(); return; }
+            if (override === null && _discussRepositoryAction) { runDiscussRepositoryAction(); return; }
+            if (override === null && _discussCraftState.active) { runDiscussCraftReview(); return; }
+            var btwDraft = override === null ? parseDiscussBtwDraft(input.value) : null;
             if (btwDraft && _discussConversationId) {
                 if (btwDraft.question) {
                     sendDiscussSideQuestion(btwDraft.question);
@@ -11036,9 +11112,9 @@ function loadDiscussDiffMode(mode) {
                 }
                 return;
             }
-            if (!question || !_discussConversationId || button.disabled) return;
+            if (!question || !_discussConversationId || button.disabled) return Promise.resolve(false);
             var turnDocument = discussTurnDocument();
-            if (!turnDocument) return;
+            if (!turnDocument) return Promise.resolve(false);
             var requestId = (crypto.randomUUID ? crypto.randomUUID() : 'pv-' + Date.now() + '-' + Math.random().toString(36).slice(2));
             clearDiscussError();
             button.disabled = true;
@@ -11049,7 +11125,7 @@ function loadDiscussDiffMode(mode) {
             var authored = question;
             var selectedScope = editSelectionChatScope();
             var selectedRequest = editSelectionOutgoing(selectedScope, authored);
-            if (!selectedRequest) { button.disabled = false; if (sendNow) sendNow.disabled = false; renderDiscussTaskMode(); return; }
+            if (!selectedRequest) { button.disabled = false; if (sendNow) sendNow.disabled = false; renderDiscussTaskMode(); return Promise.resolve(false); }
             authored = selectedRequest.authored;
             var sentSelection = _discussSelection;
             var sentSelectionRange = _discussSelectionRange;
@@ -11057,7 +11133,7 @@ function loadDiscussDiffMode(mode) {
             editSelectionQueue(selectedScope, requestId, selectedRequest.edits);
             var isReadingRoomDoc = turnDocument.kind === 'reading-room';
             dismissDiscussFollowUp();
-            discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/questions', {
+            return discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/questions', {
                 client_request_id: requestId,
                 prompt_suggestions: discussFollowUpsEnabled(),
                 question: fullQuestion,
@@ -11073,16 +11149,13 @@ function loadDiscussDiffMode(mode) {
                 prompt_context: isReadingRoomDoc ? { reading_room_item: _discussReadingRoomItem } : _normalizePromptContext(discussPromptContextState()),
                 immediate: immediate,
                 // A $skill typed in the question is the skill the turn runs.
-                skill: isReadingRoomDoc ? null : (_discussSelectedSkill || (function() {
-                    var named = discussSkillsIn(authored)[0];
-                    return named ? {name: named.name, path: named.path} : null;
-                })())
+                skill: isReadingRoomDoc ? null : discussTurnSkill(authored)
             }).then(function(data) {
                 editSelectionAccepted(selectedScope, requestId);
                 _discussAttachments = [];
                 rememberDiscussInstruction(authored);
                 recordChatMessageHistory(_discussAgent, authored);
-                input.value = '';
+                if (override === null) input.value = '';
                 if (!isReadingRoomDoc && _discussSelection === sentSelection && _discussSelectionRange === sentSelectionRange) {
                     if (_discussSelection) clearDiscussSelection();
                     _discussIncludeCurrentDocument = false;
@@ -11098,15 +11171,17 @@ function loadDiscussDiffMode(mode) {
                 document.getElementById('discussAnnouncement').textContent = restoredLegacyDraft
                     ? verb + ' Restored another saved draft for this file.'
                     : verb;
+                return true;
             }).catch(function(error) {
                 renderDiscussError(error.message, {kind: error.name === 'NetworkError' ? 'transport' : 'request'});
                 document.getElementById('discussAnnouncement').textContent = 'Question was not confirmed. ' + error.message;
+                return false;
             }).finally(function() {
                 button.disabled = false;
                 if (sendNow) { sendNow.disabled = false; sendNow.textContent = 'Send now'; }
                 renderDiscussTaskMode();
                 var active = document.activeElement;
-                if (active === input || active === button || active === sendNow || active === document.body) input.focus();
+                if (active === input || active === button || active === sendNow || active === document.body) focusChatInput(input);
             });
         }
 
@@ -11120,7 +11195,7 @@ function loadDiscussDiffMode(mode) {
             renderDiscussTaskMode();
             renderDiscussSnapshot();
             var input = document.getElementById('discussInput');
-            input.focus();
+            focusChatInput(input);
             document.getElementById('discussAnnouncement').textContent = selectionActionLabel(actionId) + ' selected';
         }
 
@@ -11130,7 +11205,7 @@ function loadDiscussDiffMode(mode) {
             if (!_discussSelection && !_discussPendingAction) _discussDraftDocument = null;
             renderDiscussTaskMode();
             renderDiscussSnapshot();
-            document.getElementById('discussInput').focus();
+            focusChatInput(document.getElementById('discussInput'));
             document.getElementById('discussAnnouncement').textContent = 'Choose a story-aware action';
         }
 
@@ -11143,7 +11218,7 @@ function loadDiscussDiffMode(mode) {
             var turnDocument = discussTurnDocument();
             if (!turnDocument) return;
             if (actionId === 'canon_refactor' && !question) {
-                input.focus();
+                focusChatInput(input);
                 document.getElementById('discussAnnouncement').textContent = 'Describe the old and new canon fact first';
                 return;
             }
@@ -11176,7 +11251,7 @@ function loadDiscussDiffMode(mode) {
                 button.disabled = false;
                 document.getElementById('discussLog').setAttribute('aria-busy', 'false');
                 renderDiscussTaskMode();
-                input.focus();
+                focusChatInput(input);
             });
         }
 
@@ -11251,7 +11326,7 @@ function loadDiscussDiffMode(mode) {
                 button.disabled = false;
                 var proposalPanel = document.getElementById('aiProposalPanel');
                 if (proposalPanel && !proposalPanel.hidden) proposalPanel.focus({preventScroll: true});
-                else input.focus();
+                else focusChatInput(input);
             });
         }
 
@@ -11422,7 +11497,7 @@ function loadDiscussDiffMode(mode) {
             renderDiscussSnapshot();
             var setup = document.querySelector('.discuss-craft-setup');
             if (setup) setup.scrollIntoView({block: 'start'});
-            document.getElementById('discussInput').focus();
+            focusChatInput(document.getElementById('discussInput'));
             document.getElementById('discussAnnouncement').textContent = discussReviewMode().label + ' selected';
         }
 
@@ -11433,7 +11508,7 @@ function loadDiscussDiffMode(mode) {
             saveDiscussDraft();
             renderDiscussTaskMode();
             renderDiscussSnapshot();
-            document.getElementById('discussInput').focus();
+            focusChatInput(document.getElementById('discussInput'));
             document.getElementById('discussAnnouncement').textContent = 'Choose a story-aware action';
         }
 
@@ -11617,7 +11692,7 @@ function loadDiscussDiffMode(mode) {
                         if (!_discussCraftState.active) startDiscussCraftReview(_discussCraftState.modeId);
                         renderDiscussTaskMode();
                         renderDiscussSnapshot();
-                        if (input) input.focus();
+                        if (input) focusChatInput(input);
                     };
                     laneHead.append(lTitle, focusBtn);
                     bodyEl.appendChild(laneHead);
@@ -11794,6 +11869,9 @@ function loadDiscussDiffMode(mode) {
             if (ctx.include_keep === true || ctx.include_keep === false) {
                 addPill('Keep list: ' + (ctx.include_keep ? 'On' : 'Off'), ctx.include_keep);
             }
+            if (ctx.include_diagram === true || ctx.include_diagram === false) {
+                addPill('Diagrams: ' + (ctx.include_diagram ? 'On' : 'Off'), ctx.include_diagram);
+            }
             if (ctx.open_critique === true || ctx.open_critique === false) {
                 addPill('Open critique: ' + (ctx.open_critique ? 'On' : 'Off'), ctx.open_critique);
             }
@@ -11941,6 +12019,7 @@ function loadDiscussDiffMode(mode) {
                 craft_check_plan: !defaults && !!_discussCraftState.checkPlan,
                 review_max_findings: defaults ? DISCUSS_DEFAULT_MAX_FINDINGS : discussReviewMaxFindings(lens.id),
                 review_include_keep: !defaults && !!_discussCraftState.includeKeep,
+                review_include_diagram: !defaults && !!_discussCraftState.includeDiagram,
                 review_open_critique: !defaults && !!_discussCraftState.openCritique,
                 craft_lanes: lanes.map(discussCraftLaneName),
                 review_lanes: lanes.map(function(lane) { return lane.id; }),
@@ -12234,7 +12313,16 @@ function loadDiscussDiffMode(mode) {
                 pc.adjacent = true;
                 pc.frontmatter = true;
                 renderDiscussContext();
-                chooseDiscussInstruction(briefOpts.prompt);
+                // The brief waits in the box: the writer reads it, edits it if
+                // they like, and sends it themselves.
+                var input = document.getElementById('discussInput');
+                resetChatHistoryCursor(_discussAgent);
+                input.value = input.value.trim()
+                    ? input.value.replace(/\s+$/, '') + '\n\n' + briefOpts.prompt
+                    : briefOpts.prompt;
+                saveDiscussDraft();
+                syncDiscussSendEmpty();
+                focusChatInput(input);
             }).catch(function(error) {
                 renderDiscussError((error && error.message) || 'Could not start the brief.');
             });

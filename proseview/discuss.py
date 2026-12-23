@@ -325,6 +325,76 @@ def style_observations(text: str, repeat_terms: Iterable[str] = ()) -> list[dict
 #: the Prosview repository, and they are the only copy of what an action says --
 #: the definitions below carry no prompt of their own.
 DEFAULT_SKILLS_DIR = Path(__file__).resolve().parent / "skills"
+
+#: Packaged Proseview skills exposed directly in every chat's skill picker
+#: without writing anything to the book repo or the user's global skills folder.
+PROSEVIEW_CHAT_SKILLS: tuple[str, ...] = ("flat_working_diagram", "beat_map")
+#: The chat skill that builds and revises the open scene's beat map.
+BEAT_MAP_SKILL = "beat_map"
+_PACKAGED_SKILL_PREFIX = "proseview:"
+
+
+def _packaged_skill_display_name(skill_dir: Path, fallback: str) -> str:
+    yaml_path = skill_dir / "agents" / "openai.yaml"
+    if yaml_path.is_file():
+        try:
+            for line in yaml_path.read_text(encoding="utf-8").splitlines():
+                m = re.match(r'^\s*display_name:\s*"?(.*?)"?\s*$', line)
+                if m and m.group(1):
+                    return m.group(1)
+        except OSError:
+            pass
+    return fallback
+
+
+def _packaged_chat_skills() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for name in PROSEVIEW_CHAT_SKILLS:
+        skill_dir = DEFAULT_SKILLS_DIR / name
+        skill_md = skill_dir / "SKILL.md"
+        if not skill_md.is_file():
+            continue
+        rows.append({
+            "name": name,
+            "path": f"{_PACKAGED_SKILL_PREFIX}{name}",
+            "display_name": _bounded_text(_packaged_skill_display_name(skill_dir, name), 200),
+            "description": _bounded_text(_skill_description(skill_md), 1000),
+            "scope": "Proseview",
+            "dependencies": {},
+        })
+    return rows
+
+
+def _attach_skill_input(turn_input: list[dict[str, Any]], skill_item: dict[str, str] | None) -> None:
+    """Attach a selected skill to *turn_input*.
+
+    Packaged ``proseview:`` skills are injected directly into the prompt text so
+    they work across Codex, Claude, and Agy without copying files into the book
+    repo or global skills folder. Workspace/global skills use native skill input.
+    """
+    if not skill_item:
+        return
+    if skill_item.get("also"):
+        _attach_skill_input(turn_input, {k: v for k, v in skill_item.items() if k != "also"})
+        for extra in skill_item["also"]:
+            _attach_skill_input(turn_input, extra)
+        return
+    path = str(skill_item.get("path") or "")
+    name = str(skill_item.get("name") or "")
+    if path.startswith(_PACKAGED_SKILL_PREFIX):
+        pkg_name = path[len(_PACKAGED_SKILL_PREFIX):]
+        if pkg_name not in PROSEVIEW_CHAT_SKILLS:
+            return
+        body = _skill_body(DEFAULT_SKILLS_DIR / pkg_name / "SKILL.md").strip()
+        if not body:
+            return
+        block = f"\n\nBEGIN PROSEVIEW SKILL ({name or pkg_name})\n{body}\nEND PROSEVIEW SKILL"
+        if turn_input and turn_input[0].get("type") == "text":
+            turn_input[0] = {**turn_input[0], "text": str(turn_input[0].get("text") or "") + block}
+        else:
+            turn_input.insert(0, {"type": "text", "text": block.lstrip()})
+        return
+    turn_input.append({"type": "skill", **skill_item})
 SKILL_BODY_MAX = 8000
 #: What a button says about itself sits under it in a card, above the next
 #: button. A sentence or two; anything longer stops being a label.
@@ -1290,6 +1360,8 @@ class DiscussStateStore:
                 "created_at": created_at,
                 "updated_at": updated_at,
                 "renamed": bool(raw.get("renamed")),
+                "archived": bool(raw.get("archived")),
+                **({"forked_from": str(raw["forked_from"])[:200]} if raw.get("forked_from") else {}),
                 "model": model,
                 **({"message_models": {str(k): _bounded_text(v, MODEL_ID_MAX) for k, v in raw["message_models"].items()
                                         if isinstance(v, str)}} if isinstance(raw.get("message_models"), dict) else {}),
@@ -1454,9 +1526,46 @@ class DiscussStateStore:
             data = self._load()
             _agents, entry, _migrated = self._entry(data, kind, path, agent)
             thread_id = str(thread_id)
-            if not any(row["thread_id"] == thread_id for row in entry["threads"]):
+            row = next((row for row in entry["threads"] if row["thread_id"] == thread_id), None)
+            if row is None:
                 raise ContextError("conversation was not found in this project's history")
+            # Opening an archived conversation brings it back into the list.
+            row["archived"] = False
             entry["active"] = thread_id
+            self._write(data)
+
+    def set_archived(
+        self, kind: str, path: str, thread_id: str, archived: bool, agent: str = DEFAULT_AGENT
+    ) -> dict[str, Any]:
+        """Hide a conversation from the list, or bring it back, keeping its row."""
+        with self._lock:
+            data = self._load()
+            _agents, entry, _migrated = self._entry(data, kind, path, agent)
+            row = next((row for row in entry["threads"] if row["thread_id"] == thread_id), None)
+            if row is None:
+                raise ContextError("conversation was not found in this project's history")
+            row["archived"] = bool(archived)
+            if archived and entry["active"] == thread_id:
+                entry["active"] = None
+            self._write(data)
+            return dict(row)
+
+    def describe_fork(
+        self, kind: str, path: str, thread_id: str, *, title: str, renamed: bool, forked_from: str,
+        model: dict[str, str] | None = None, agent: str = DEFAULT_AGENT,
+    ) -> None:
+        """Name a forked conversation after the one it came from."""
+        with self._lock:
+            data = self._load()
+            _agents, entry, _migrated = self._entry(data, kind, path, agent)
+            row = next((row for row in entry["threads"] if row["thread_id"] == thread_id), None)
+            if row is None:
+                return
+            row["title"] = _bounded_text(title, 200)
+            row["renamed"] = bool(renamed)
+            row["forked_from"] = str(forked_from)[:200]
+            if model:
+                row["model"] = dict(model)
             self._write(data)
 
     def touch(self, kind: str, path: str, thread_id: str, *, title: str, preview: str, agent: str = DEFAULT_AGENT) -> dict[str, Any]:
@@ -1991,6 +2100,15 @@ def _review_include_keep(value: Any) -> bool:
     return value
 
 
+def _review_include_diagram(value: Any) -> bool:
+    """Whether a review includes Flat vs. Working Mermaid diagrams. Off unless turned on."""
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise ContextError("the Diagram choice must be on or off")
+    return value
+
+
 def _review_open_critique(value: Any) -> bool:
     """Whether a review runs in open critique mode without the fixed template."""
     if value is None:
@@ -2337,6 +2455,10 @@ class _Conversation:
         self.model_selection: dict[str, str] = {"model": "", "effort": ""}
         self.active_model = ""
         self.forking = False
+        #: A fork the agent could not branch natively: the transcript it
+        #: carries into the first turn of its new thread, and the name that
+        #: thread takes once it exists.
+        self.seed: dict[str, Any] | None = None
         self.group_forks: list[dict[str, Any]] = []
         self.connection = "Restoring conversation"
         self.unavailable_reason = ""
@@ -3569,6 +3691,7 @@ class DiscussManager:
         comedy_goals: list[str] | None = None,
         review_max_findings: Any = None,
         review_include_keep: Any = None,
+        review_include_diagram: Any = None,
         review_open_critique: Any = None,
         include_frontmatter: bool = True,
         include_adjacent: bool = True,
@@ -3637,6 +3760,7 @@ class DiscussManager:
             count = len(analyzed_paths) if analyzed_paths else 1
             max_findings = _review_max_findings(review_max_findings)
             include_keep = _review_include_keep(review_include_keep)
+            include_diagram = _review_include_diagram(review_include_diagram)
             open_critique = _review_open_critique(review_open_critique) if _keeps_list(action_id) else False
             try:
                 lanes = selected_review_lanes(action_id, review_lanes, focus=focus)
@@ -3684,6 +3808,8 @@ class DiscussManager:
                 receipt += "\n\nKeep: " + ("list what to preserve" if include_keep else "off")
                 if open_critique:
                     receipt += "\n\nFormat: open critique"
+            if is_craft and include_diagram:
+                receipt += "\n\nDiagrams: Mermaid Flat vs. Working"
             if action_id == "comedy_review":
                 receipt += "\n\nComic styles: " + (", ".join(style["label"] for style in comic_styles) or "Follow the draft")
                 receipt += "\n\nReview goals: " + ", ".join(goal["label"] for goal in comic_goals)
@@ -3705,6 +3831,7 @@ class DiscussManager:
                 action_id, lanes, scene_count=count, check_plan=craft_check_plan,
                 comedy_styles=comedy_styles, comedy_goal=comedy_goal, comedy_goals=comedy_goals,
                 max_findings=max_findings, include_keep=include_keep and _keeps_list(action_id),
+                include_diagram=include_diagram and is_craft,
                 open_critique=open_critique,
             )
             question = receipt + f"\n\n{divider}:\n" + contract + "\n\nReview guide:\n" + question
@@ -3827,7 +3954,7 @@ class DiscussManager:
             target_path = self.context._document_target(target_doc)
             rel_scene_path = target_path.relative_to(self.root).as_posix()
             fm, _body = split_frontmatter(raw)
-            structural_keys = ("chapter", "scene", "timeline", "status", "source", "todos", "notes")
+            structural_keys = ("chapter", "scene", "timeline", "status", "source", "todos")
             preserved: list[str] = []
             if isinstance(fm, dict):
                 for key in structural_keys:
@@ -3847,6 +3974,19 @@ class DiscussManager:
                 note_lines.append(
                     "Existing frontmatter keys (rewrite semantic fields fresh from drafted prose; "
                     "ignore stale semantic values): " + ", ".join(existing_keys)
+                )
+            note_lines.append(
+                "Write every field in plain, clear language. Length limits: `summary` is one sentence "
+                "of at most 30 words; `goal`, `conflict`, and `outcome` are one short sentence each and "
+                "do not repeat the summary; `when` and `where` are short phrases. Leave beat-by-beat "
+                "detail to the beat map."
+            )
+            note_keys = [k for k in ("note", "notes") if isinstance(fm, dict) and fm.get(k) not in (None, "", [])]
+            if note_keys:
+                note_lines.append(
+                    "Keep every fact and scene reference in " + ", ".join(f"`{k}`" for k in note_keys)
+                    + ", but rewrite it as a YAML list with one short, plain point per item. "
+                    "Do not add new points or drop existing ones."
                 )
             notes = "\n".join(note_lines)
             receipt = (
@@ -4098,6 +4238,7 @@ class DiscussManager:
         result = client.request("skills/list", {"cwds": [str(self.root)], "forceReload": bool(force_reload)})
         rows = result.get("data") if isinstance(result, dict) else None
         skills: list[dict[str, Any]] = []
+        seen_names: set[str] = set()
         for group in rows or []:
             if not isinstance(group, dict) or str(group.get("cwd") or "") != str(self.root):
                 continue
@@ -4118,6 +4259,11 @@ class DiscussManager:
                     "scope": _bounded_text(raw.get("scope") or "Codex", 100),
                     "dependencies": dependencies or {},
                 })
+                seen_names.add(name)
+        for pkg in _packaged_chat_skills():
+            if pkg["name"] not in seen_names:
+                skills.append(pkg)
+                seen_names.add(pkg["name"])
         return skills[:200]
 
     def _resolve_action_target(
@@ -4544,14 +4690,69 @@ class DiscussManager:
             raise ContextError("The scene changed externally. Reopen it before asking the agent to use unsaved edits.")
         return content
 
+    def _beatmap_skill_note(
+        self,
+        conversation: _Conversation,
+        document: dict[str, str],
+        skill_item: dict[str, str] | None,
+        live_content: str | None,
+        new_context_hashes: dict[str, str],
+    ) -> str | None:
+        """What the Beat map skill adds to a turn.
+
+        None when the skill is not in play; "" on a later turn of a scene the
+        skill already mapped (the map itself rides along); otherwise the
+        numbered scene and instructions to build or revise the map.
+        """
+        invoked = bool(
+            skill_item
+            and skill_item.get("name") == BEAT_MAP_SKILL
+            and str(skill_item.get("path") or "").startswith(_PACKAGED_SKILL_PREFIX)
+        )
+        is_scene = document.get("kind") == "scene"
+        path = str(document.get("path") or "")
+        if not invoked:
+            with conversation.lock:
+                active = conversation.sent_context_hashes.get("beatmap_skill") == path
+            return "" if (is_scene and active) else None
+        if not is_scene:
+            return (
+                "BEAT MAP SKILL NOTE\nThe Beat map skill works on a manuscript scene, and none is open. "
+                "Tell the writer to open the scene they want mapped and ask again."
+            )
+        raw = live_content
+        if raw is None:
+            try:
+                raw = self.context._read_file(self.context._document_target(document)).content
+            except Exception:
+                raw = ""
+        if not raw.strip():
+            return "BEAT MAP SKILL NOTE\nThe open scene is empty, so there is nothing to map yet."
+        from .beatmap import build_beatmap_chat_context
+        new_context_hashes["beatmap_skill"] = path
+        return build_beatmap_chat_context(self.root, path, raw)
+
     def _validated_skill(self, skill: dict[str, Any] | None, agent: str = DEFAULT_AGENT) -> dict[str, str] | None:
         if not skill:
             return None
         available = {row["name"]: row for row in self.list_skills(agent=agent)}
-        chosen = available.get(str(skill.get("name") or ""))
-        if chosen is None or chosen["path"] != str(skill.get("path") or ""):
-            raise ContextError("selected skill is unavailable or stale")
-        return {"name": chosen["name"], "path": chosen["path"]}
+
+        def check(item: Any) -> dict[str, str]:
+            chosen = available.get(str(item.get("name") or "")) if isinstance(item, dict) else None
+            if chosen is None or chosen["path"] != str(item.get("path") or ""):
+                raise ContextError("selected skill is unavailable or stale")
+            return {"name": chosen["name"], "path": chosen["path"]}
+
+        primary: dict[str, Any] = check(skill)
+        # Further $skills named in the same message run alongside the first.
+        also = []
+        for extra in (skill.get("also") or [])[:8] if isinstance(skill.get("also"), list) else []:
+            item = check(extra)
+            if item["name"] != primary["name"] and item not in also:
+                also.append(item)
+        if also:
+            primary["also"] = also
+        return primary
 
     def _resolve_prompt_context_parts(
         self,
@@ -4784,6 +4985,7 @@ class DiscussManager:
         comedy_goals: list[str] | None = None,
         review_max_findings: Any = None,
         review_include_keep: Any = None,
+        review_include_diagram: Any = None,
         review_open_critique: Any = None,
         skill: dict[str, Any] | None = None,
         retry_of_task_id: str = "",
@@ -4929,6 +5131,7 @@ class DiscussManager:
                 comedy_goals=comedy_goals,
                 review_max_findings=review_max_findings,
                 review_include_keep=review_include_keep,
+                review_include_diagram=review_include_diagram,
                 review_open_critique=review_open_critique,
                 include_frontmatter=eff_frontmatter,
                 include_adjacent=eff_adjacent,
@@ -5000,6 +5203,16 @@ class DiscussManager:
             # are sent only when enabled and deduplicated per thread by hash.
             pc = prompt_context if isinstance(prompt_context, dict) else {}
             want_beatmap = bool(pc["beatmap"]) if "beatmap" in pc else (bool(include_beatmap) if include_beatmap is not None else False)
+            # The Beat map skill builds the map in this chat. Once it has run
+            # on a scene, later turns there keep getting the latest map, so the
+            # writer can go back and forth without turning the beat map on.
+            beatmap_skill_note = self._beatmap_skill_note(
+                conversation, turn_document, skill_item, live_content, new_context_hashes,
+            )
+            if beatmap_skill_note is not None:
+                want_beatmap = True
+                if beatmap_skill_note:
+                    action_notes = "\n\n".join([action_notes, beatmap_skill_note]) if action_notes else beatmap_skill_note
             want_full_scene = bool(pc.get("full_scene", False))
             want_frontmatter = bool(pc.get("frontmatter", False))
             want_adjacent = bool(pc.get("adjacent", False))
@@ -5102,6 +5315,7 @@ class DiscussManager:
                 ),
                 strip_frontmatter_paths=strip_paths,
             )
+        self._chat_image_inputs(bundle.question)
         context_sent = self._build_context_sent(
             cfg=cfg,
             agent=conversation.agent,
@@ -5119,6 +5333,8 @@ class DiscussManager:
                           if review_guide(action_id) and not selection and action_id != "craft_lamott" else None),
             include_keep=(_review_include_keep(review_include_keep)
                           if review_guide(action_id) and not selection and _keeps_list(action_id) else None),
+            include_diagram=(_review_include_diagram(review_include_diagram)
+                             if action_id.startswith("craft_") and not selection else None),
             open_critique=(_review_open_critique(review_open_critique)
                            if review_guide(action_id) and not selection and _keeps_list(action_id) else None),
         )
@@ -5153,8 +5369,8 @@ class DiscussManager:
         if steer_target is not None:
             steer_client, steer_thread_id, steer_turn_id = steer_target
             steer_input: list[dict[str, Any]] = [{"type": "text", "text": bundle.prompt}]
-            if skill_item:
-                steer_input.append({"type": "skill", **skill_item})
+            steer_input.extend(self._chat_image_inputs(bundle.question))
+            _attach_skill_input(steer_input, skill_item)
             steer_params = {
                 "threadId": steer_thread_id,
                 "expectedTurnId": steer_turn_id,
@@ -5385,6 +5601,7 @@ class DiscussManager:
             mentions=attachments or [],
             unsaved_content=live_content,
         )
+        self._chat_image_inputs(bundle.question)
         side_id = f"btw-{uuid.uuid4().hex[:12]}"
         request_id = str(client_request_id or "").strip() or side_id
         tab_history = self._format_side_prior_turns(prior_turns)
@@ -5521,8 +5738,8 @@ class DiscussManager:
                 "question": question, "agent": agent, "mode": mode, "fallback_reason": fallback_reason,
             })
         turn_input: list[dict[str, Any]] = [{"type": "text", "text": prompt_text}]
-        if skill_item:
-            turn_input.append({"type": "skill", **skill_item})
+        turn_input.extend(self._chat_image_inputs(question))
+        _attach_skill_input(turn_input, skill_item)
         return self._run_ephemeral_attempt(client=client, one_off=one_off, agent=agent,
             method=method, thread_params=thread_params, timeout=self.SIDE_TIMEOUT, on_started=on_started,
             turn_params={"input": turn_input, "approvalPolicy": CODEX_APPROVAL_POLICY,
@@ -5770,8 +5987,7 @@ class DiscussManager:
         if steer_target is not None:
             steer_client, steer_thread_id, steer_turn_id = steer_target
             steer_input: list[dict[str, Any]] = [{"type": "text", "text": promoted.bundle.prompt}]
-            if promoted.skill:
-                steer_input.append({"type": "skill", **promoted.skill})
+            _attach_skill_input(steer_input, promoted.skill)
             steer_params = {
                 "threadId": steer_thread_id,
                 "expectedTurnId": steer_turn_id,
@@ -6026,6 +6242,13 @@ class DiscussManager:
             conversation.thread_usage = {}
             conversation._pending_turn_usage = None
 
+    def any_busy(self) -> bool:
+        """True while any agent turn, approval or one-off request is unfinished."""
+        if any(self._conversation_busy(c) for c in list(self._conversations.values())):
+            return True
+        one_offs = list(self._one_offs.values()) + list(self._side_runs.values())
+        return any(not one_off.done.is_set() for one_off in one_offs)
+
     @staticmethod
     def _conversation_busy(conversation: _Conversation) -> bool:
         turn_running = conversation.active_done is not None and not conversation.active_done.is_set()
@@ -6066,6 +6289,7 @@ class DiscussManager:
         conversation._pending_turn_usage = None
         conversation.connection = "Live"
         conversation.unavailable_reason = ""
+        conversation.seed = None
 
     def _history_row(self, conversation: _Conversation, thread_id: str) -> dict[str, Any]:
         row = next((
@@ -6107,6 +6331,8 @@ class DiscussManager:
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                     "current": row["thread_id"] == conversation.thread_id,
+                    "archived": bool(row.get("archived")),
+                    "forked_from": row.get("forked_from") or "",
                 }.items()
             } for row in rows],
         }
@@ -6205,6 +6431,179 @@ class DiscussManager:
             "tasks": projected.snapshot()["tasks"],
         }
 
+    def archive_conversation(self, conversation_id: str, thread_id: str, archived: bool = True) -> dict[str, Any]:
+        """Hide a conversation from the list, or restore it.
+
+        Archiving keeps the row and the agent's own copy, so it can be brought
+        back. Archiving the conversation on screen leaves a blank one in its place.
+        """
+        conversation = self._get(conversation_id)
+        thread_id = str(thread_id or "").strip()
+        self._history_row(conversation, thread_id)
+        kind, path, agent = conversation.document["kind"], conversation.document["path"], conversation.agent
+        if not archived or conversation.thread_id != thread_id:
+            self.state.set_archived(kind, path, thread_id, archived, agent)
+            return {"thread_id": thread_id, "archived": bool(archived), "snapshot": None}
+        if not conversation.lock.acquire(timeout=CONVERSATION_RESET_LOCK_TIMEOUT):
+            raise ContextError("Prosview is still finishing conversation work for this project. Wait a moment and try again.")
+        try:
+            if self._conversation_busy(conversation):
+                raise ContextError("Stop the running reply before archiving this conversation")
+            self.state.set_archived(kind, path, thread_id, True, agent)
+            self._clear_active_thread(conversation)
+            self._clear_projection(conversation)
+            conversation.model_selection = {"model": "", "effort": ""}
+        finally:
+            conversation.lock.release()
+        conversation.publish("conversation.reset", {"document": dict(conversation.document)})
+        return {"thread_id": thread_id, "archived": True, "snapshot": conversation.snapshot()}
+
+    @staticmethod
+    def _transcript_text(rows: list[dict[str, Any]], intro: str) -> str:
+        lines: list[str] = []
+        budget = 48_000
+        for row in reversed([row for row in rows if str(row.get("text") or "").strip()]):
+            who = "Writer" if row.get("role") == "user" else "You"
+            line = f"{who}: {str(row.get('text') or '').strip()}"
+            if len(line) > budget:
+                break
+            lines.insert(0, line)
+            budget -= len(line)
+        return (intro + "\n\n" + "\n\n".join(lines) + "\n\n") if lines else ""
+
+    def fork_conversation(
+        self,
+        conversation_id: str,
+        *,
+        turn_id: str = "",
+        user_messages: int | None = None,
+        drop_last_turn: bool = False,
+    ) -> dict[str, Any]:
+        """Branch the conversation on screen into a new one, and open it.
+
+        With nothing named the whole conversation is copied. ``turn_id`` (or,
+        where the agent's turn ids are not the ones on screen, the count of the
+        writer's messages to keep) forks through that reply. ``drop_last_turn``
+        is how a last message is edited: the branch ends before it, takes the
+        original's place in the list, and the original is archived rather than
+        lost.
+
+        Codex and Claude branch their own history. An agent that cannot fork
+        (Agy) gets a new thread that is handed the conversation so far as text
+        with its first message.
+        """
+        conversation = self._get(conversation_id)
+        if not conversation.lock.acquire(timeout=CONVERSATION_RESET_LOCK_TIMEOUT):
+            raise ContextError("Prosview is still finishing conversation work for this project. Wait a moment and try again.")
+        try:
+            if self._conversation_busy(conversation):
+                raise ContextError("Wait for the reply to finish before forking or editing")
+            parent_id = conversation.thread_id
+            if not parent_id or not conversation.messages:
+                raise ContextError("There is nothing in this conversation to fork yet")
+            kind, path, agent = conversation.document["kind"], conversation.document["path"], conversation.agent
+            parent_row = next((row for row in self.state.list(kind, path, agent) if row["thread_id"] == parent_id), None)
+            parent_title = (parent_row or {}).get("title") or "Conversation"
+            meta = {
+                "title": parent_title if drop_last_turn else _bounded_text(f"{parent_title} · fork", 200),
+                "renamed": bool((parent_row or {}).get("renamed")) if drop_last_turn else True,
+                "forked_from": parent_id,
+                "model": dict(conversation.model_selection),
+            }
+            # Which of the writer's messages the branch keeps, as shown.
+            user_rows = [index for index, row in enumerate(conversation.messages) if row.get("role") == "user"]
+            if drop_last_turn:
+                keep_users = max(0, len(user_rows) - 1)
+            elif turn_id or user_messages is not None:
+                matched = [row for row in conversation.messages if turn_id and row.get("turn_id") == turn_id]
+                if matched:
+                    last_index = conversation.messages.index(matched[-1])
+                    keep_users = sum(1 for index in user_rows if index <= last_index)
+                else:
+                    keep_users = max(0, min(int(user_messages or 0), len(user_rows)))
+            else:
+                keep_users = len(user_rows)
+            cut = user_rows[keep_users] if keep_users < len(user_rows) else len(conversation.messages)
+            kept_messages = [dict(row) for row in conversation.messages[:cut]]
+
+            client = self._client_for(agent)
+            native = (
+                agent in {"codex", "claude"}
+                and kind != "reading-room"
+                and bool(client.capabilities.get("thread_fork"))
+            )
+            new_thread: dict[str, Any] | None = None
+            if native and keep_users:
+                history = self._read_thread_history(client, parent_id)
+                turns = [turn for turn in (history.get("thread") or {}).get("turns") or [] if isinstance(turn, dict)]
+                if drop_last_turn:
+                    keep_turns = len(turns) - 1
+                elif turn_id and any(turn.get("id") == turn_id for turn in turns):
+                    keep_turns = next(index for index, turn in enumerate(turns) if turn.get("id") == turn_id) + 1
+                else:
+                    keep_turns = min(keep_users, len(turns))
+                if keep_turns > 0:
+                    params: dict[str, Any] = {
+                        "threadId": parent_id,
+                        "cwd": str(self.root),
+                        "approvalPolicy": CODEX_APPROVAL_POLICY,
+                        "approvalsReviewer": "user",
+                        "developerInstructions": self._effective_developer_instructions(),
+                        "config": dict(self.THREAD_CONFIG),
+                    }
+                    if agent == "claude":
+                        params["copyTranscript"] = True
+                    if keep_turns < len(turns):
+                        params["lastTurnId"] = str(turns[keep_turns - 1].get("id") or "")
+                    result = client.request("thread/fork", params)
+                    forked_id = str(((result.get("thread") or {}) if isinstance(result, dict) else {}).get("id") or "")
+                    if not forked_id:
+                        raise ContextError(f"{agent.title()} did not return the forked conversation")
+                    restored = self._read_thread_history(client, forked_id)
+                    new_thread = restored.get("thread") if isinstance(restored.get("thread"), dict) else {"id": forked_id}
+                    new_thread["id"] = forked_id
+                else:
+                    keep_users = 0
+
+            if drop_last_turn:
+                self.state.set_archived(kind, path, parent_id, True, agent)
+            self._clear_active_thread(conversation)
+            self._clear_projection(conversation)
+            if new_thread is not None:
+                forked_id = str(new_thread["id"])
+                conversation.thread_id = forked_id
+                conversation.thread_restored = False
+                self._threads[self._thread_key(agent, forked_id)] = conversation
+                self.state.set(kind, path, forked_id, agent)
+                self.state.describe_fork(kind, path, forked_id, agent=agent, **meta)
+                self._restore_thread(conversation, new_thread)
+                conversation.model_selection = dict(meta["model"])
+                mode = "native"
+            else:
+                # Nothing to branch from (the only message is being edited), or
+                # an agent without forks: the new thread starts on the next
+                # message, carrying what the writer can see.
+                conversation.messages = kept_messages if keep_users else []
+                history = self._transcript_text(
+                    kept_messages,
+                    "EARLIER IN THIS CONVERSATION\nThis conversation continues one the writer branched from. "
+                    "This is the conversation so far, as the writer saw it.",
+                ) if keep_users else ""
+                conversation.seed = {"history": history, "meta": meta}
+                conversation.model_selection = dict(meta["model"])
+                mode = "seeded" if keep_users else "fresh"
+        finally:
+            conversation.lock.release()
+        conversation.publish("conversation.opened", {"thread_id": conversation.thread_id or "", "document": dict(conversation.document)})
+        return {"mode": mode, "snapshot": conversation.snapshot()}
+
+    def _chat_image_inputs(self, prompt: str, *, recent: bool = False) -> list[dict[str, str]]:
+        from .chat_images import prompt_image_inputs
+        try:
+            return prompt_image_inputs(self.root, prompt, recent=recent)
+        except (ValueError, OSError) as exc:
+            raise ContextError(str(exc)) from exc
+
     def _run_queue(self, conversation: _Conversation) -> None:
         while not self._closed:
             with conversation.lock:
@@ -6234,7 +6633,20 @@ class DiscussManager:
                 resumed_thread = False
                 carried_history = ""
                 while True:
+                    seed = None
+                    if not conversation.thread_id:
+                        with conversation.lock:
+                            seed, conversation.seed = conversation.seed, None
                     thread_id = conversation.thread_id or self._start_thread(conversation, client, queued.document)
+                    if seed:
+                        carried_history = str(seed.get("history") or "")
+                        meta = seed.get("meta") or {}
+                        if meta:
+                            self.state.describe_fork(
+                                queued.document["kind"], queued.document["path"], thread_id,
+                                title=meta["title"], renamed=meta["renamed"], forked_from=meta["forked_from"],
+                                model=meta.get("model"), agent=conversation.agent,
+                            )
                     task = conversation.tasks.get(queued.task_id or "")
                     if task is not None:
                         title = str(task.get("label") or "Selection assistance")
@@ -6249,10 +6661,10 @@ class DiscussManager:
                         title=title, preview=preview, agent=conversation.agent,
                     )
                     turn_input: list[dict[str, Any]] = [{"type": "text", "text": carried_history + queued.bundle.prompt}]
+                    turn_input.extend(self._chat_image_inputs(queued.bundle.question))
                     if queued.local_image_path and conversation.agent == "codex" and Path(queued.local_image_path).is_file():
                         turn_input.append({"type": "localImage", "path": queued.local_image_path})
-                    if queued.skill:
-                        turn_input.append({"type": "skill", **queued.skill})
+                    _attach_skill_input(turn_input, queued.skill)
                     turn_params = {
                         "threadId": thread_id,
                         "input": turn_input,
@@ -7093,7 +7505,16 @@ class DiscussManager:
     def _effective_developer_instructions(self, cfg: Config | None = None) -> str:
         config = cfg or Config.load(self.root)
         custom = (config.discuss.developer_instructions or "").strip()
-        return custom or self.DEVELOPER_INSTRUCTIONS
+        instructions = custom or self.DEVELOPER_INSTRUCTIONS
+        if config.wrap_on_save:
+            instructions += (
+                "\n\nThis book enables deterministic source wrapping. After editing a manuscript "
+                "Markdown file, finish by running `proseview format <repo-relative-file> --root <book-root>` "
+                "for that file, using this project's root. The command uses the book's wrap_width, "
+                "preserves prose and Markdown structure, and creates a backup. Do not manually "
+                "rephrase text to fit the width or format files you did not edit."
+            )
+        return instructions
 
     def _instruction_files_for(self, agent: str) -> list[str]:
         if agent == "claude":
@@ -7120,6 +7541,7 @@ class DiscussManager:
         check_plan: bool | None = None,
         max_findings: int | None = None,
         include_keep: bool | None = None,
+        include_diagram: bool | None = None,
         open_critique: bool | None = None,
     ) -> dict[str, Any]:
         skill_prompt = ""
@@ -7185,6 +7607,8 @@ class DiscussManager:
             "max_findings": max_findings,
             # Whether the review lists moments to keep; other turns omit it.
             "include_keep": include_keep,
+            # Whether a craft review adds Mermaid Flat vs. Working diagrams.
+            "include_diagram": include_diagram,
             # Whether the review runs in open critique mode; other turns omit it.
             "open_critique": open_critique,
             "notes": _bounded_text(notes, 8000) if notes else "",
@@ -7416,6 +7840,8 @@ class DiscussManager:
                 "agent": bm.agent,
                 "model": bm.model,
                 "target_beats": bm.target_beats,
+                "moments_per_beat": bm.moments_per_beat,
+                "title_style": bm.title_style,
                 "instructions": bm.instructions,
                 "prompt": bm.prompt or DEFAULT_BEATMAP_PROMPT,
                 "tension_rubric": bm.tension_rubric or DEFAULT_BEATMAP_TENSION_RUBRIC,
@@ -7424,6 +7850,8 @@ class DiscussManager:
                 "agent": "claude",
                 "model": "",
                 "target_beats": "auto",
+                "moments_per_beat": "auto",
+                "title_style": "short",
                 "instructions": True,
                 "prompt": DEFAULT_BEATMAP_PROMPT,
                 "tension_rubric": DEFAULT_BEATMAP_TENSION_RUBRIC,
@@ -7449,6 +7877,10 @@ class DiscussManager:
                 agent = "claude"
             model = str(raw_book.get("model") or "").strip()
             target_beats = str(raw_book.get("target_beats") or "auto").strip()
+            moments_per_beat = str(raw_book.get("moments_per_beat") or "auto").strip()
+            title_style = str(raw_book.get("title_style") or "short").strip().lower()
+            if title_style not in {"short", "descriptive", "sentence"}:
+                title_style = "short"
             instructions = bool(raw_book.get("instructions", True))
 
             if len(prompt) > SUGGESTION_PROMPT_MAX or len(tension_rubric) > SUGGESTION_PROMPT_MAX:
@@ -7460,6 +7892,8 @@ class DiscussManager:
                     model=model,
                     placement=cfg.beatmap.placement,
                     target_beats=target_beats,
+                    moments_per_beat=moments_per_beat,
+                    title_style=title_style,
                     instructions=instructions,
                     prompt="" if prompt == DEFAULT_BEATMAP_PROMPT.strip() else prompt,
                     tension_rubric="" if tension_rubric == DEFAULT_BEATMAP_TENSION_RUBRIC.strip() else tension_rubric,
@@ -8015,14 +8449,13 @@ class DiscussManager:
         try:
             turn_params: dict[str, Any] = {
                 "threadId": thread_id,
-                "input": [{"type": "text", "text": prompt}],
+                "input": [{"type": "text", "text": prompt}, *self._chat_image_inputs(prompt, recent=True)],
                 "cwd": str(self.root),
                 "approvalPolicy": CODEX_APPROVAL_POLICY if regular else "never",
                 "sandboxPolicy": {"type": "readOnly", "networkAccess": False},
                 "mayWrite": regular,
             }
-            if skill:
-                turn_params["input"].append({"type": "skill", **skill})
+            _attach_skill_input(turn_params["input"], skill)
             if regular:
                 turn_params["approvalsReviewer"] = "user"
             if schema:
@@ -8136,10 +8569,15 @@ class DiscussManager:
     def _group_skill_from_text(self, agent: str, text: str) -> dict[str, str] | None:
         if not re.search(r"(?:^|\s)\$", text):
             return None
-        for skill in self.list_skills(agent=agent):
-            if re.search(r"(?:^|\s)\$" + re.escape(skill["name"]) + r"(?=$|[\s.,;:!?])", text):
-                return {"name": skill["name"], "path": skill["path"]}
-        return None
+        named = [
+            {"name": skill["name"], "path": skill["path"]}
+            for skill in self.list_skills(agent=agent)
+            if re.search(r"(?:^|\s)\$" + re.escape(skill["name"]) + r"(?=$|[\s.,;:!?])", text)
+        ]
+        if not named:
+            return None
+        named.sort(key=lambda item: re.search(r"\$" + re.escape(item["name"]), text).start())
+        return {**named[0], "also": named[1:]} if len(named) > 1 else named[0]
 
     def _group_references(self, history: list[dict[str, Any]]) -> list[dict[str, str]]:
         found = []
@@ -8221,8 +8659,7 @@ class DiscussManager:
         )
         skill = self._group_skill_from_text(agent, authored or text)
         steer_input: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
-        if skill:
-            steer_input.append({"type": "skill", **skill})
+        _attach_skill_input(steer_input, skill)
         try:
             return bool(steer_fn(steer_input, client_user_message_id=message_id))
         except Exception:
@@ -8763,6 +9200,50 @@ class DiscussManager:
                 if rel not in captured and rel not in missing:
                     missing.append(rel)
         return sorted(missing)
+
+    def apply_file_selections(
+        self, conversation_id: str, selections: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Check every file in a combined review before applying any choices."""
+        conversation = self._get(conversation_id)
+        checked = []
+        seen = set()
+        for selection in selections:
+            if not isinstance(selection, dict):
+                raise ContextError("Each review selection must describe a file")
+            path = str(selection.get("path") or "")
+            if path in seen:
+                raise ContextError("A combined review cannot include the same file twice")
+            seen.add(path)
+            with conversation.lock:
+                before = conversation.file_before.get(path)
+            if before is None:
+                raise ContextError("This turn did not record a previous version of that file")
+            resolved = self._resolve_change_path(path)
+            try:
+                after = read_repo_text(resolved) if resolved.is_file() else ""
+            except OSError as exc:
+                raise ContextError(f"Cannot read {resolved.name}: {exc}") from None
+            fingerprint = str(selection.get("fingerprint") or "")
+            if not fingerprint or fingerprint != file_fingerprint(after):
+                raise ContextError(
+                    f"{resolved.name} changed since you looked at it. Reopen the review so you "
+                    "are choosing against what the file says now."
+                )
+            raw_keep = selection.get("keep")
+            if not isinstance(raw_keep, list):
+                raise ContextError("Choose which changes to keep for every reviewed file")
+            try:
+                keep = sorted({int(value) for value in raw_keep})
+            except (TypeError, ValueError):
+                raise ContextError("Change selections must be numbers") from None
+            if not set(keep).issubset({block.index for block in changed_blocks(before, after)}):
+                raise ContextError("The selected changes are no longer in this review. Reopen it.")
+            checked.append((path, keep, fingerprint))
+        return [
+            self.apply_file_selection(conversation_id, path, keep, fingerprint)
+            for path, keep, fingerprint in checked
+        ]
 
     def apply_file_selection(
         self,

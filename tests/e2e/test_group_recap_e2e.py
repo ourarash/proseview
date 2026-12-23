@@ -149,8 +149,10 @@ def test_linked_edit_replacements_are_never_copied_as_one_passage_and_unformatte
     assert 'Keep the weather line' in pane.inner_text()
 
 
-def test_group_reading_position_survives_reload_background_renders_and_history_switches(page, server):
+@pytest.mark.parametrize('zoom', [1, 2])
+def test_group_reading_position_survives_reload_background_renders_and_history_switches(page, server, zoom):
     page.set_viewport_size({'width': 1440, 'height': 850})
+    page.on('domcontentloaded', lambda: page.evaluate('zoom => { document.body.style.zoom = String(zoom); }', zoom))
     pane, _ = seed_recap(page, server, long=True)
     pane.get_by_role('button', name='Latest recap', exact=True).click()
     card = pane.locator('.group-edit-card').first

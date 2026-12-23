@@ -9,6 +9,7 @@ by the proseview server at `/vendor/<file>`.
 | chart.js                      | npm:chart.js                              | 4.5.0          |
 | chartjs-plugin-annotation.js  | npm:chartjs-plugin-annotation             | 3.0.1          |
 | marked.js                     | npm:marked                                | 14.1.4         |
+| mermaid.min.js                | npm:mermaid                               | 11.4.1         |
 | pdfjs/pdf.min.mjs, pdfjs/pdf.worker.min.mjs | npm:pdfjs-dist (`legacy/build/`, so Safari works; Apache-2.0, see pdfjs/LICENSE) | 6.4.299 |
 
 The ProseMirror modules are pulled from `esm.sh` at fixed versions in

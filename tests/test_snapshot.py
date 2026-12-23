@@ -57,6 +57,9 @@ def test_a_snapshot_is_a_page_its_data_and_the_editor_modules(tmp_path: Path):
     # would leave the host and find nothing.
     assert 'src="/vendor/' not in html
     assert "from '/vendor/" not in html
+    # The live app fetches the beat map on first use; a snapshot has no
+    # server to fetch it from, so it carries the script inline.
+    assert "window.loadSceneBeatMap = loadSceneBeatMap" in html
 
 
 def test_a_snapshot_publishes_no_path_from_the_machine_that_built_it(tmp_path: Path):

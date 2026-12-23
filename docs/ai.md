@@ -69,9 +69,15 @@ an agent is working or waiting on approval.
   **Looks good**.
 - **Progress & history:** A status strip shows the current step, elapsed time,
   **Details** (files read, searches, approvals), and **Stop**. Queued messages
-  can be edited, removed, or sent immediately. `History` lets you reopen,
-  rename, export, or delete past project conversations. Raw model reasoning is
-  never stored or shown.
+  can be edited, removed, or sent immediately. **History** is a searchable
+  drop-down for reopening, renaming, exporting, or archiving past project
+  conversations; archived ones can be restored or removed from the list (the
+  agent keeps its own copy). **Fork** branches the conversation, from the
+  header or from any reply, and the **Edit** pencil on your last message
+  rewrites and resends it, keeping the original in the archive. Codex and
+  Claude branch their own history; Agy cannot, so its fork carries the
+  conversation so far into the new thread with your next message. Raw model
+  reasoning is never stored or shown.
 - **Suggested follow-ups (Codex & Claude):** After a reply, a short suggestion
   may appear as ghost text in the empty composer. **Tab** accepts it into your
   draft; **Enter** then sends it. Typing hides it; clearing the box restores

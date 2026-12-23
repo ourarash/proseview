@@ -67,7 +67,7 @@ def _wait_until(predicate: Callable[[], bool], timeout: float = 10.0, message: s
 def open_dashboard(page: Page, server: ProseviewServer) -> None:
     # `networkidle` never fires: the page holds the /events SSE stream open.
     page.goto(server.base_url, wait_until="load")
-    page.wait_for_selector("#sceneTable tbody tr")
+    page.wait_for_selector("#sceneTable tbody tr", state="attached")
     page.wait_for_function("() => !!window._PM")
 
 
@@ -2872,6 +2872,7 @@ def test_analysis_tab_loads_on_demand_and_renders_every_panel(page: Page, server
 
 def test_deep_link_opens_a_scene_and_back_returns_to_the_dashboard(page: Page, server: ProseviewServer):
     open_dashboard(page, server)
+    page.locator('.tab-nav button[data-tab="outline"]').click()
     page.locator(f'#sceneTable .scene-table-link[data-scene-path="{SCENE_REL}"]').click()
     page.wait_for_selector("#sceneModal", state="visible")
     # The router percent-encodes the path segment, so compare decoded.
@@ -2928,6 +2929,7 @@ def test_todo_and_note_tabs_list_scene_annotations(page: Page, server: Proseview
 
 def test_scene_table_sorts_by_column(page: Page, server: ProseviewServer):
     open_dashboard(page, server)
+    page.locator('.tab-nav button[data-tab="outline"]').click()
     first_column = "#sceneTable tbody tr td:first-child"
 
     before = page.locator(first_column).all_inner_texts()
@@ -2941,6 +2943,7 @@ def test_scene_table_sorts_by_column(page: Page, server: ProseviewServer):
 def test_scene_table_third_click_returns_to_book_order(page: Page, server: ProseviewServer):
     """Ascending, descending, then back to chapters with their scenes under them."""
     open_dashboard(page, server)
+    page.locator('.tab-nav button[data-tab="outline"]').click()
     first_column = "#sceneTable tbody tr td:first-child"
     header = "#sceneTable thead th:has-text('Words')"
     book_order = page.locator(first_column).all_inner_texts()
@@ -2960,6 +2963,7 @@ def test_scene_table_sorting_is_keyboard_operable_and_announces_direction(
     server: ProseviewServer,
 ):
     open_dashboard(page, server)
+    page.locator('.tab-nav button[data-tab="outline"]').click()
     first_column = "#sceneTable tbody tr td:first-child"
     before = page.locator(first_column).all_inner_texts()
     button = page.get_by_role("button", name="Sort by Scene")
@@ -3374,7 +3378,7 @@ def test_switching_theme_does_not_raise(page: Page, server: ProseviewServer):
     # rather than being torn down by the re-theme.
     page.click("#sceneModal .modal-close")
     page.wait_for_selector("#sceneModal", state="hidden")
-    box = page.locator("#sceneTable").bounding_box()
+    box = page.locator("#tab-overview").bounding_box()
     assert box and box["width"] > 0, "dashboard did not survive the theme switch"
 
 
@@ -4492,7 +4496,7 @@ def test_guarded_browser_back_preserves_history_direction(
 ):
     open_dashboard(page, server)
     page.locator('.tab-nav button[data-tab="analysis"]').click()
-    page.locator('.tab-nav button[data-tab="overview"]').click()
+    page.locator('.tab-nav button[data-tab="outline"]').click()
     page.locator(f'.scene-table-link[data-scene-path="{SCENE_REL}"]').click()
     page.wait_for_function("() => document.documentElement.dataset.view === 'scene'")
     enter_edit_mode(page)
@@ -4503,7 +4507,7 @@ def test_guarded_browser_back_preserves_history_direction(
     dialog.get_by_role("button", name="Discard").click()
     page.wait_for_function(
         "() => !document.documentElement.dataset.view"
-        " && location.hash === '#/tab/overview'"
+        " && location.hash === '#/tab/outline'"
     )
 
     page.go_back(wait_until="commit")
@@ -4512,7 +4516,7 @@ def test_guarded_browser_back_preserves_history_direction(
     assert page.evaluate("document.documentElement.dataset.view") is None
 
     page.go_forward(wait_until="commit")
-    page.wait_for_function("() => location.hash === '#/tab/overview'")
+    page.wait_for_function("() => location.hash === '#/tab/outline'")
     page.go_forward(wait_until="commit")
     page.wait_for_function("() => document.documentElement.dataset.view === 'scene'")
     assert "Discarded history draft." not in _editor_text(page)
@@ -4582,6 +4586,7 @@ def test_scene_analysis_and_character_controls_are_keyboard_operable(
     server: ProseviewServer,
 ):
     open_dashboard(page, server)
+    page.locator('.tab-nav button[data-tab="outline"]').click()
     scene_link = page.locator(".scene-table-link").first
     scene_link.focus()
     page.keyboard.press("Enter")
@@ -6455,7 +6460,7 @@ def test_no_panel_is_ever_silently_empty(page: Page, bare_server: ProseviewServe
     how the character-name derivation bug survived review and the test suite.
     """
     page.goto(bare_server.base_url, wait_until="load")
-    page.wait_for_selector("#sceneTable tbody tr")
+    page.wait_for_selector("#sceneTable tbody tr", state="attached")
     page.click('.tab-nav button[data-tab="analysis"]')
     page.wait_for_selector("#analysisContent:not([hidden])")
     page.wait_for_function("() => typeof chartRefs === 'object'")
@@ -6488,7 +6493,7 @@ def test_a_manuscript_with_no_frontmatter_is_still_usable(
 ):
     """Reading, searching, and the scene table work on prose alone."""
     page.goto(bare_server.base_url, wait_until="load")
-    page.wait_for_selector("#sceneTable tbody tr")
+    page.wait_for_selector("#sceneTable tbody tr", state="attached")
 
     assert page.locator("#sceneTable tbody tr.scene-row").count() == 3
     assert page.locator('#sceneTable .scene-table-link[data-scene-path="one.md"]').count() == 1
@@ -6625,6 +6630,7 @@ def test_pwa_top_bar_nav_controls_navigate_and_stay_hidden_in_browser(
     assert refresh_btn.is_enabled()
 
     # Navigate to a scene -> scene top bar also shows the controls and Back enables.
+    page.locator('.tab-nav button[data-tab="outline"]').click()
     page.locator("#sceneTable .scene-table-link").first.click()
     page.wait_for_selector("#sceneModal", state="visible")
     scene_nav = page.locator("#sceneModal .pwa-nav-controls")
@@ -7392,10 +7398,14 @@ def test_discuss_presets_merge_configured_and_starred_prompts_without_inline_rec
 
     # "New activity" sits above the composer, however tall the presets make
     # it, rather than on top of the selection chip.
-    page.evaluate("document.getElementById('discussNewActivity').hidden = false")
-    pill = page.locator("#discussNewActivity").bounding_box()
-    composer = page.locator("#discussComposerArea").bounding_box()
-    assert pill["y"] + pill["height"] <= composer["y"]
+    # Shown and measured in one step: the reply arriving hides it again.
+    gap = page.evaluate("""() => {
+        const pill = document.getElementById('discussNewActivity');
+        pill.hidden = false;
+        const box = pill.getBoundingClientRect();
+        return {height: box.height, gap: document.getElementById('discussComposerArea').getBoundingClientRect().top - box.bottom};
+    }""")
+    assert gap["height"] > 0 and gap["gap"] >= 0
 
 
 def test_reply_presets_stay_on_offer_without_a_selection(page: Page, server: ProseviewServer):
@@ -10488,6 +10498,7 @@ def test_reentry_hook_nudge_writes_note_after_200_words(
 
 def test_overview_table_chapters_collapse_and_expand(page: Page, server: ProseviewServer):
     open_dashboard(page, server)
+    page.locator('.tab-nav button[data-tab="outline"]').click()
     first_ch_btn = page.locator("#sceneTable .ch-row .chapter-collapse-btn").first
     ch_key = first_ch_btn.get_attribute("data-chapter-key")
     assert ch_key

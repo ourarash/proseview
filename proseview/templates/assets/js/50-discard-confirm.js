@@ -446,7 +446,7 @@
         function _rerenderOverviewCard(p, focusField) {
             var grid = document.getElementById('sceneCardsGrid');
             if (!grid) return;
-            var old = Array.prototype.find.call(grid.children, function(c) { return c.dataset.scenePath === p; });
+            var old = Array.prototype.find.call(grid.querySelectorAll('.scene-overview-card'), function(c) { return c.dataset.scenePath === p; });
             if (!old) return;
             // Focus goes back to the field only if it has not moved on: a
             // save can finish after the writer clicked somewhere else.
@@ -558,6 +558,7 @@
 
             const head = document.createElement('div');
             head.className = 'scene-overview-card-head';
+            head.dataset.n = String(paths.indexOf(p) + 1);
             const link = document.createElement('a');
             link.href = 'javascript:void(0)';
             link.className = 'scene-overview-card-title scene-table-link';
@@ -581,7 +582,7 @@
                 more.setAttribute('aria-label', 'Scene actions for ' + (m.title || p));
                 more.setAttribute('aria-haspopup', 'dialog');
                 more.setAttribute('aria-expanded', 'false');
-                more.title = 'Scene actions: case, TODO, note, status, new scene';
+                more.title = 'Scene actions: plan, TODO, note, status, new scene';
                 more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
                 more.addEventListener('click', function() { withCardTools(function(tools) { tools.toggleMenu(more, p); }); });
                 wrap.appendChild(more);
@@ -668,15 +669,15 @@
                 nb.textContent = notes + ' note';
                 foot.appendChild(nb);
             }
-            const cases = _cardCasesFor(p);
-            if (cases.length) {
+            const plans = _cardPlansFor(p);
+            if (plans.length) {
                 const cb = document.createElement('a');
-                cb.className = 'badge scene-card-cases';
-                const open = cases.filter(function(c) { return c.status === 'open'; }).length;
-                cb.textContent = cases.length === 1 ? cases[0].number : cases.length + ' cases';
-                cb.title = cases.map(function(c) { return c.number + ' · ' + c.title + (c.status === 'open' ? '' : ' (closed)'); }).join('\n');
-                cb.href = cases.length === 1 ? '#/case/' + encodeURIComponent(cases[0].number) : 'javascript:void(0)';
-                if (cases.length > 1) cb.addEventListener('click', function(e) {
+                cb.className = 'badge scene-card-plans';
+                const open = plans.filter(function(c) { return c.status === 'open'; }).length;
+                cb.textContent = plans.length === 1 ? plans[0].number : plans.length + ' plans';
+                cb.title = plans.map(function(c) { return c.number + ' · ' + c.title + (c.status === 'open' ? '' : ' (closed)'); }).join('\n');
+                cb.href = plans.length === 1 ? '#/plan/' + encodeURIComponent(plans[0].number) : 'javascript:void(0)';
+                if (plans.length > 1) cb.addEventListener('click', function(e) {
                     e.preventDefault();
                     const more = card.querySelector('.scene-card-more');
                     if (more) withCardTools(function(tools) { tools.toggleMenu(more, p); });
@@ -697,12 +698,19 @@
             grid.replaceChildren();
             if (typeof paths === 'undefined' || typeof meta === 'undefined') return;
             // Grouped by chapter, as in the Table. A chapter's heading can add
-            // a planned scene at its end.
-            var chapter = null;
+            // a planned scene at its end. On the Board each chapter is a column.
+            var board = grid.classList.contains('is-board');
+            var chapter = null, into = grid;
             paths.forEach(function(p, i) {
                 var ch = String((meta[p] && meta[p].chapter) || '');
                 if (ch !== chapter) {
                     chapter = ch;
+                    if (board) {
+                        into = document.createElement('section');
+                        into.className = 'scene-board-col';
+                        into.style.setProperty('--chapter-color', _cardChapterColor(ch));
+                        grid.appendChild(into);
+                    }
                     var mine = paths.filter(function(q) { return String((meta[q] && meta[q].chapter) || '') === ch; });
                     var head = document.createElement('div');
                     head.className = 'scene-cards-chapter';
@@ -714,15 +722,22 @@
                     var h = document.createElement('h3');
                     h.textContent = _cardChapterLabel(ch);
                     var facts = document.createElement('span');
-                    facts.textContent = mine.length + (mine.length === 1 ? ' scene' : ' scenes');
+                    var chWords = mine.reduce(function(n, q) { return n + ((meta[q] && typeof meta[q].words === 'number') ? meta[q].words : 0); }, 0);
+                    facts.textContent = mine.length + (mine.length === 1 ? ' scene' : ' scenes') + ' · ' + chWords.toLocaleString() + ' words';
                     head.append(h, facts);
-                    if (_cardsEditable() && !window.PROSEVIEW_STATIC) head.appendChild(_cardAddButton(mine[mine.length - 1], h.textContent));
-                    grid.appendChild(head);
+                    into.appendChild(head);
+                    if (_cardsEditable() && !window.PROSEVIEW_STATIC) {
+                        var add = _cardAddButton(mine[mine.length - 1], h.textContent);
+                        if (board) into._addButton = add; else head.appendChild(add);
+                    }
                 }
-                grid.appendChild(_buildOverviewSceneCard(p));
+                into.appendChild(_buildOverviewSceneCard(p));
+                // On the Board, adding a scene sits at the foot of its column.
+                var next = paths[i + 1];
+                if (board && into._addButton && (!next || String((meta[next] && meta[next].chapter) || '') !== ch)) into.appendChild(into._addButton);
             });
             applyIssueFilter();
-            _cardCasesLoad(grid);
+            _cardPlansLoad(grid);
         };
 
         // Each chapter's color, as on the Timeline's book map: the chapters
@@ -753,23 +768,23 @@
             return btn;
         }
 
-        // Cases linked to the scene itself (not its chapter or the whole
-        // book), from the same list as the scene toolbar's Cases menu.
-        function _cardCasesFor(p) {
-            if (typeof _sceneCases === 'undefined' || !_sceneCases || !_sceneCases.list) return [];
-            return _sceneCases.list.filter(function(c) { return (c.scenes || []).indexOf(p) !== -1; });
+        // Plans linked to the scene itself (not its chapter or the whole
+        // book), from the same list as the scene toolbar's Plans menu.
+        function _cardPlansFor(p) {
+            if (typeof _scenePlans === 'undefined' || !_scenePlans || !_scenePlans.list) return [];
+            return _scenePlans.list.filter(function(c) { return (c.scenes || []).indexOf(p) !== -1; });
         }
 
-        function _cardCasesLoad(grid) {
-            if (window.PROSEVIEW_STATIC || typeof sceneCasesLoad !== 'function') return;
-            if (_sceneCases && _sceneCases.list) return;
-            sceneCasesLoad().then(function(list) {
+        function _cardPlansLoad(grid) {
+            if (window.PROSEVIEW_STATIC || typeof scenePlansLoad !== 'function') return;
+            if (_scenePlans && _scenePlans.list) return;
+            scenePlansLoad().then(function(list) {
                 if (!list || !list.length) return;
-                // Only the cards with a linked case are drawn again, and not
+                // Only the cards with a linked plan are drawn again, and not
                 // one being typed in or with its menu open.
                 Array.prototype.forEach.call(grid.querySelectorAll('.scene-overview-card'), function(card) {
                     var p = card.dataset.scenePath;
-                    if (!_cardCasesFor(p).length || card.querySelector('.scene-card-field-input, .scene-card-more[aria-expanded="true"]')) return;
+                    if (!_cardPlansFor(p).length || card.querySelector('.scene-card-field-input, .scene-card-more[aria-expanded="true"]')) return;
                     _rerenderOverviewCard(p);
                 });
             });
@@ -783,7 +798,7 @@
             _rerenderOverviewCard(p);
             delete _cardNoteOpen[p];
             var grid = document.getElementById('sceneCardsGrid');
-            var card = grid && Array.prototype.find.call(grid.children, function(c) { return c.dataset.scenePath === p; });
+            var card = grid && Array.prototype.find.call(grid.querySelectorAll('.scene-overview-card'), function(c) { return c.dataset.scenePath === p; });
             var control = card && card.querySelector('button.scene-card-field[data-field="note"]');
             if (control) control.click();
         };
@@ -794,24 +809,61 @@
         (function reopenCardsAfterPlan() {
             var planned = null, saved = null;
             try { planned = sessionStorage.getItem('proseview-planned-scene'); sessionStorage.removeItem('proseview-planned-scene'); } catch (e) {}
-            // Table or Cards, as the writer last left it.
+            // Table, Cards or Board, as the writer last left it.
             try { saved = localStorage.getItem('proseview.sceneView'); } catch (e) {}
             if (!planned) {
-                if (saved === 'cards') setTimeout(function() { window.setOverviewSceneView('cards'); }, 0);
+                if (saved === 'cards' || saved === 'board' || saved === 'grid') setTimeout(function() { window.setOverviewSceneView(saved); }, 0);
                 return;
             }
             setTimeout(function() {
                 if (typeof paths === 'undefined' || paths.indexOf(planned) === -1) return;
-                if (typeof showTab === 'function' && typeof currentTab !== 'undefined' && currentTab !== 'overview') showTab('overview');
-                window.setOverviewSceneView('cards');
+                if (typeof showTab === 'function' && typeof currentTab !== 'undefined' && currentTab !== 'outline') showTab('outline');
+                window.setOverviewSceneView(saved === 'board' || saved === 'grid' ? saved : 'cards');
                 var grid = document.getElementById('sceneCardsGrid');
-                var card = grid && Array.prototype.find.call(grid.children, function(c) { return c.dataset.scenePath === planned; });
+                var card = grid && Array.prototype.find.call(grid.querySelectorAll('.scene-overview-card'), function(c) { return c.dataset.scenePath === planned; });
                 if (!card) return;
                 card.scrollIntoView({ block: 'center' });
                 var summary = card.querySelector('button.scene-card-field[data-field="summary"]');
                 if (summary) summary.click();
             }, 0);
         })();
+
+        // Outline › Grid (lazy/grid.js): chapters across; storylines,
+        // characters and arcs down. The filter is for the scene list views.
+        var _gridLoading = null;
+        function _showOverviewGrid(show, after) {
+            var view = document.getElementById('sceneGridView');
+            var filter = document.getElementById('issueFilter');
+            if (filter) {
+                filter.disabled = show;
+                filter.title = show ? 'The filter applies to Table, Cards and Board' : filter.dataset.titleWas || filter.title;
+            }
+            if (!show) { if (view) view.hidden = true; return; }
+            if (!view && after) {
+                view = document.createElement('div');
+                view.id = 'sceneGridView';
+                view.className = 'scene-grid-view';
+                after.parentNode.insertBefore(view, after.nextSibling);
+            }
+            if (!view) return;
+            view.hidden = false;
+            if (window.proseviewGrid) { window.proseviewGrid.render(view); return; }
+            if (!view.firstChild) view.innerHTML = '<div class="analysis-skeleton" aria-hidden="true"></div><span class="sr-only" role="status">Loading the grid…</span>';
+            if (!_gridLoading) {
+                var load = function(tag, props) {
+                    return new Promise(function(resolve, reject) {
+                        document.head.appendChild(Object.assign(document.createElement(tag), props, {onload: resolve, onerror: reject}));
+                    });
+                };
+                _gridLoading = Promise.all([load('link', {rel: 'stylesheet', href: '/assets/lazy/grid.css'}), load('script', {src: '/assets/lazy/grid.js'})]);
+                _gridLoading.then(function() { var v = document.getElementById('sceneGridView'); if (v && !v.hidden) window.proseviewGrid.render(v); }, function() {
+                    _gridLoading = null;
+                    var v = document.getElementById('sceneGridView');
+                    if (v) v.innerHTML = '<p class="scene-grid-empty" role="alert">The grid could not load. Choose Grid again to retry.</p>';
+                });
+            }
+        }
+        (function() { var f = document.getElementById('issueFilter'); if (f) f.dataset.titleWas = f.title; })();
 
         // lazy/card-tools.js: the card menu, adding a TODO and adding a scene.
         var _cardTools = null;
@@ -834,21 +886,32 @@
         window.setOverviewSceneView = function(mode) {
             const table = document.getElementById('sceneTable');
             const grid = document.getElementById('sceneCardsGrid');
-            const tableBtn = document.getElementById('sceneViewTableBtn');
-            const cardsBtn = document.getElementById('sceneViewCardsBtn');
-            const showCards = mode === 'cards';
-            try { localStorage.setItem('proseview.sceneView', showCards ? 'cards' : 'table'); } catch (e) {}
+            if (mode !== 'cards' && mode !== 'board' && mode !== 'grid') mode = 'table';
+            const showCards = mode === 'cards' || mode === 'board';
+            const showGrid = mode === 'grid';
+            try { localStorage.setItem('proseview.sceneView', mode); } catch (e) {}
+            // The Board's styles load the first time it is shown.
+            if (mode === 'board' && !document.getElementById('sceneBoardCss')) {
+                const css = document.createElement('link');
+                css.id = 'sceneBoardCss';
+                css.rel = 'stylesheet';
+                css.href = '/assets/lazy/board.css';
+                // Unseen until then, so it never shows as unstyled cards.
+                if (grid) grid.style.visibility = 'hidden';
+                css.onload = css.onerror = function() { if (grid) grid.style.visibility = ''; };
+                document.head.appendChild(css);
+            }
+            if (grid) grid.classList.toggle('is-board', mode === 'board');
             // Drawn each time they are shown, from the scenes as they are now.
             if (showCards && grid) window.renderOverviewSceneCards();
-            if (table) table.hidden = showCards;
+            if (table) table.hidden = showCards || showGrid;
             if (grid) grid.hidden = !showCards;
-            if (tableBtn) {
-                tableBtn.classList.toggle('is-active', !showCards);
-                tableBtn.setAttribute('aria-pressed', showCards ? 'false' : 'true');
-            }
-            if (cardsBtn) {
-                cardsBtn.classList.toggle('is-active', showCards);
-                cardsBtn.setAttribute('aria-pressed', showCards ? 'true' : 'false');
-            }
+            _showOverviewGrid(showGrid, grid || table);
+            ['table', 'cards', 'board', 'grid'].forEach(function(m) {
+                const btn = document.getElementById('sceneView' + m.charAt(0).toUpperCase() + m.slice(1) + 'Btn');
+                if (!btn) return;
+                btn.classList.toggle('is-active', m === mode);
+                btn.setAttribute('aria-pressed', m === mode ? 'true' : 'false');
+            });
             applyIssueFilter();
         };

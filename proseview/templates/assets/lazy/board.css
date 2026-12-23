@@ -1,0 +1,103 @@
+/* Overview › Outline › Board: one column per chapter, a compact index card
+   per scene. Loaded the first time the Board is shown. */
+.scene-cards-grid.is-board {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 4px 2px 12px;
+    scroll-snap-type: x proximity;
+}
+
+.scene-board-col {
+    flex: 0 0 272px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-top: 3px solid color-mix(in srgb, var(--chapter-color) 70%, var(--border));
+    border-radius: var(--radius-md, 8px);
+    background: color-mix(in srgb, var(--chapter-color) 4%, transparent);
+    scroll-snap-align: start;
+}
+
+.is-board .scene-cards-chapter {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 2px 4px 4px;
+    margin: 0;
+}
+
+.is-board .scene-cards-chapter-dot {
+    display: none;
+}
+
+.is-board .scene-cards-chapter h3 {
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+.is-board .scene-cards-chapter span {
+    font-size: 11.5px;
+}
+
+/* Compact index card: number, title, summary and goal. */
+.is-board .scene-overview-card {
+    padding: 8px 10px;
+    gap: 6px;
+    border-left-width: 1px;
+}
+
+.is-board .scene-overview-card[data-label-color] {
+    border-left-width: 3px;
+}
+
+.is-board .scene-overview-card-head::before {
+    content: attr(data-n);
+    flex: none;
+    min-width: 1.6em;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.is-board .scene-overview-card-title {
+    font-size: 13.5px;
+    line-height: 1.3;
+}
+
+.is-board .scene-overview-card-words {
+    font-size: 11px;
+}
+
+.is-board .scene-overview-card-sub,
+.is-board .scene-overview-card-note,
+.is-board .scene-overview-card-beat:not(:first-child) {
+    display: none;
+}
+
+.is-board .scene-overview-card-summary {
+    font-size: 13px;
+}
+
+.is-board .scene-overview-card-beats {
+    font-size: 12.5px;
+}
+
+.is-board .scene-overview-card-beat {
+    grid-template-columns: 40px 1fr;
+}
+
+.is-board .scene-cards-add {
+    margin: 0;
+    align-self: stretch;
+    justify-content: center;
+    text-align: center;
+    padding: 6px;
+}
+
+.is-board .scene-cards-add-box {
+    width: 100%;
+}

@@ -1,6 +1,6 @@
 let currentTab = 'overview';
         let suppressHashWrite = false;
-        const VALID_TABS = ['overview', 'analysis', 'timeline', 'links', 'tasks', 'cases', 'reading-room'];
+        const VALID_TABS = ['overview', 'outline', 'analysis', 'timeline', 'links', 'arcs', 'tasks', 'plans', 'reading-room'];
 
         // TODOs and Notes were two tabs before they became Tasks; their old
         // links still land there. Settings is a dialog over the current tab,

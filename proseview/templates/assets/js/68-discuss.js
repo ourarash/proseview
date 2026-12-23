@@ -1171,7 +1171,7 @@
         );
         document.addEventListener('DOMContentLoaded', syncScenePanelScope);
 
-        // A reload on a dashboard tab (Timeline, Cases, …) brings back a dock
+        // A reload on a dashboard tab (Timeline, Plans, …) brings back a dock
         // that was open, as a reload on a scene already does above.
         document.addEventListener('DOMContentLoaded', function() {
             if (_sceneScopedViewIsOpen() || document.documentElement.dataset.view) return;
@@ -6430,6 +6430,7 @@
                         return;
                     }
                     if (token.lang === 'proseview:links-patch') { mountLinksCard(token.text, parent); return; }
+                    if (token.lang === 'proseview:arcs-patch' || token.lang === 'proseview:arc-whatif') { mountArcsCard(token.text, parent, token.lang === 'proseview:arcs-patch' ? 'patch' : 'whatif'); return; }
                     if (token.lang === 'proseview:scene-image' && typeof renderDiscussSceneImageCard === 'function') {
                         renderDiscussSceneImageCard(token.text, parent, ctx);
                         return;
@@ -7596,8 +7597,8 @@
         function renderDiscussSnapshot() {
             var snapshot = _discussSnapshot;
             if (!snapshot) return;
-            // Cases: the Case | Global switch follows the conversation shown.
-            if (typeof discussCaseScopeSync === 'function') discussCaseScopeSync();
+            // Plans: the Plan | Global switch follows the conversation shown.
+            if (typeof discussPlanScopeSync === 'function') discussPlanScopeSync();
             syncDiscussHistoryOpenButtons();
             syncDiscussGroupFork();
             // The agent has stopped, so the file has stopped moving: the first

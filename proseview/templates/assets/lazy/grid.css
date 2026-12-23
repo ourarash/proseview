@@ -1,0 +1,247 @@
+/* Overview › Outline › Grid. Loaded the first time the Grid is shown. */
+.scene-grid-view {
+    padding: 4px 0 8px;
+}
+
+.scene-grid-view[hidden] {
+    display: none !important;
+}
+
+.scene-grid-scroll {
+    overflow: auto;
+    max-height: min(78vh, 900px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md, 8px);
+}
+
+.scene-grid-scroll:focus-visible {
+    outline: 2px solid var(--focus-ring, var(--primary));
+    outline-offset: 2px;
+}
+
+.scene-grid {
+    display: grid;
+    grid-template-columns: 180px repeat(var(--grid-chapters), minmax(190px, 1fr));
+    min-width: max-content;
+    font-size: 13px;
+}
+
+.scene-grid-row,
+.scene-grid-section {
+    display: contents;
+}
+
+.scene-grid-rowhead,
+.scene-grid-corner,
+.scene-grid-section-head {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface-card);
+}
+
+.scene-grid-corner {
+    z-index: 3;
+    top: 0;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+}
+
+.scene-grid-colhead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 8px 10px 6px;
+    background: var(--surface-card);
+    border-bottom: 1px solid var(--border);
+    border-top: 3px solid color-mix(in srgb, var(--chapter-color) 70%, var(--border));
+    min-width: 0;
+}
+
+.scene-grid-colname {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scene-grid-colcount,
+.scene-grid-rowcount,
+.scene-grid-section-note {
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 400;
+}
+
+.scene-grid-section-head {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--primary) 70%, var(--text-muted));
+    width: max-content;
+    background: transparent;
+}
+
+.scene-grid-section-note {
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.scene-grid-rowhead {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-right: 1px solid var(--border);
+    border-top: 1px solid var(--border);
+    min-width: 0;
+}
+
+.scene-grid-rowname {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scene-grid-rowactions {
+    display: flex;
+    gap: 4px;
+    margin-top: 2px;
+}
+
+.scene-grid-rowbtn {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    border-radius: 6px;
+    font: inherit;
+    font-size: 11.5px;
+    padding: 1px 7px;
+    cursor: pointer;
+}
+
+.scene-grid-rowbtn:hover,
+.scene-grid-rowbtn:focus-visible {
+    color: var(--text-main);
+    border-color: var(--border-strong, var(--border));
+    background: var(--button-hover);
+}
+
+.scene-grid-add {
+    font: inherit;
+    font-size: 11.5px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1px 4px;
+}
+
+.scene-grid-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    border-top: 1px solid var(--border);
+    border-left: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+    min-width: 0;
+}
+
+.scene-grid-chip {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 7px 5px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-soft, var(--surface-card));
+    color: var(--text-main);
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.scene-grid-chip:hover,
+.scene-grid-chip:focus-visible {
+    border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+}
+
+.scene-grid-chip-n {
+    flex: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.scene-grid-chip-title {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scene-grid-chip.is-pov .scene-grid-chip-title {
+    font-weight: 600;
+}
+
+.scene-grid-chip.is-remote {
+    border-style: dashed;
+}
+
+.scene-grid-chip.is-remote .scene-grid-chip-title {
+    font-style: italic;
+    color: var(--text-muted);
+}
+
+.scene-grid-chip.is-sketch {
+    opacity: 0.7;
+}
+
+.scene-grid-chip-value {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    width: var(--v);
+    background: color-mix(in srgb, var(--primary) 75%, transparent);
+}
+
+.scene-grid-chip.is-turn {
+    border-color: color-mix(in srgb, var(--primary) 60%, var(--border));
+}
+
+.scene-grid-chip-turn {
+    margin-left: auto;
+    flex: none;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--primary);
+    font-size: 11px;
+}
+
+.scene-grid-chip-turn::before {
+    content: "◆ ";
+}
+
+.scene-grid-empty {
+    color: var(--text-muted);
+    margin: 8px 0;
+}

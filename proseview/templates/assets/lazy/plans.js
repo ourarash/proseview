@@ -1,21 +1,21 @@
-// Cases: private tickets for tracking work on a scene or plan.
-// Loaded by 71-cases-loader.js the first time Cases is opened. The layout
-// follows Holdview's cases: a filterable dashboard and a New case page in
-// the Cases tab, and each case on its own page at #/case/CS-1001 with status
+// Plans: private tickets for tracking work on scenes, chapters or the whole book.
+// Loaded by 71-plans-loader.js the first time Plans is opened. The layout
+// follows Holdview's plans: a filterable dashboard and a New plan page in
+// the Plans tab, and each plan on its own page at #/plan/PL-1001 with status
 // and priority pills, a description card and comments.
-// Each case is a Markdown file in the book's cases/ folder.
+// Each plan is a Markdown file in the book's plans/ folder.
 (function() {
     'use strict';
 
     var PRIORITY = {P0: 'High', P1: 'Medium', P2: 'Low'};
-    var STATE_KEY = 'proseview.cases.view';
+    var STATE_KEY = 'proseview.plans.view';
     var root = null;             // where the current view draws
-    var listRoot = null;         // the Cases tab: the dashboard and New case
-    var pageRoot = null;         // #/case/CS-1001: one case, on its own page
-    var cases = [];
+    var listRoot = null;         // the Plans tab: the dashboard and New plan
+    var pageRoot = null;         // #/plan/PL-1001: one plan, on its own page
+    var plans = [];
     var errors = [];
-    var current = null;          // the open case, with comments
-    var view = 'list';           // list | new | case
+    var current = null;          // the open plan, with comments
+    var view = 'list';           // list | new | plan
     var filters = {q: '', status: '', priority: '', sort: 'updated'};
     var commentSort = 'desc';
     var ui = {editing: null, linking: false};
@@ -24,7 +24,7 @@
     try {
         var saved = JSON.parse(sessionStorage.getItem(STATE_KEY) || '{}');
         // Keep only values this dashboard offers: filters saved by an earlier
-        // version (status "all", priority "all") would hide every case.
+        // version (status "all", priority "all") would hide every plan.
         var f = saved.filters || {};
         if (typeof f.q === 'string') filters.q = f.q;
         if (['', 'open', 'closed'].indexOf(f.status) !== -1) filters.status = f.status;
@@ -65,15 +65,15 @@
     }
 
     function pill(label, onclick, primary, extra) {
-        return el('button', Object.assign({type: 'button', className: primary ? 'case-primary-pill' : 'case-pill-btn', text: label, onclick: onclick}, extra || {}));
+        return el('button', Object.assign({type: 'button', className: primary ? 'plan-primary-pill' : 'plan-pill-btn', text: label, onclick: onclick}, extra || {}));
     }
 
     function textButton(label, onclick, extra) {
-        return el('button', Object.assign({type: 'button', className: 'case-text-button', text: label, onclick: onclick}, extra || {}));
+        return el('button', Object.assign({type: 'button', className: 'plan-text-button', text: label, onclick: onclick}, extra || {}));
     }
 
     function markdown(text) {
-        var node = el('div', {className: 'case-markdown'});
+        var node = el('div', {className: 'plan-markdown'});
         if (typeof renderSafeMarkdown === 'function') renderSafeMarkdown(node, text, {mermaid: true});
         else node.textContent = text;
         return node;
@@ -93,7 +93,7 @@
         return (typeof meta !== 'undefined' && meta[path] && meta[path].title) || path.split('/').pop();
     }
 
-    // What a case covers, kept in its `scenes` list: a scene path, a chapter
+    // What a plan covers, kept in its `scenes` list: a scene path, a chapter
     // folder ending in "/" (ch01/), or "*" for the whole book.
     var BOOK = '*';
     function bookScenes() { return typeof paths !== 'undefined' ? paths : []; }
@@ -196,8 +196,8 @@
                        'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'boxSizing'];
 
     function mdField(textarea) {
-        textarea.classList.add('case-md-input');
-        var pre = el('pre', {className: 'case-md-highlight', 'aria-hidden': 'true'});
+        textarea.classList.add('plan-md-input');
+        var pre = el('pre', {className: 'plan-md-highlight', 'aria-hidden': 'true'});
         function paint() {
             // A trailing newline needs a character after it to take up a line.
             pre.innerHTML = highlightMarkdown(textarea.value) + '\n ';
@@ -212,10 +212,10 @@
         textarea.addEventListener('input', paint);
         textarea.addEventListener('scroll', function() { pre.scrollTop = textarea.scrollTop; });
         requestAnimationFrame(function() {
-            if (!textarea.parentNode || textarea.parentNode.classList.contains('case-md-field')) return;
+            if (!textarea.parentNode || textarea.parentNode.classList.contains('plan-md-field')) return;
             var focused = document.activeElement === textarea;
             var start = textarea.selectionStart, end = textarea.selectionEnd;
-            var wrap = el('div', {className: 'case-md-field'});
+            var wrap = el('div', {className: 'plan-md-field'});
             textarea.parentNode.insertBefore(wrap, textarea);
             wrap.append(pre, textarea);
             mirror();
@@ -257,21 +257,21 @@
 
     function fail(error) {
         sidebarShowToast(error.message || String(error), true);
-        // A stale copy: reload whichever views show the case.
-        if (error.conflict && current && view === 'case') loadCase(current.number);
+        // A stale copy: reload whichever views show the plan.
+        if (error.conflict && current && view === 'plan') loadPlan(current.number);
         if (error.conflict && pinned.number && pinned.host) {
             var number = pinned.number;
-            api('/api/cases?number=' + encodeURIComponent(number)).then(function(data) {
+            api('/api/plans?number=' + encodeURIComponent(number)).then(function(data) {
                 if (pinned.number !== number) return;
-                pinned.case = data.case; pinned.ui = {editing: null, linking: false}; pinned.at = Date.now();
+                pinned.plan = data.plan; pinned.ui = {editing: null, linking: false}; pinned.at = Date.now();
                 drawPin();
             }, function() {});
         }
     }
 
     function loadList() {
-        return api('/api/cases').then(function(data) {
-            cases = data.cases || [];
+        return api('/api/plans').then(function(data) {
+            plans = data.plans || [];
             errors = data.errors || [];
         });
     }
@@ -283,40 +283,40 @@
         draw();
     }
 
-    // Opening a case goes to its own page (and its own URL).
+    // Opening a plan goes to its own page (and its own URL).
     // Through the router, like any page: it leaves an open scene or file
     // (asking first if it has unsaved edits) and adds a Back step.
-    function openCase(number) {
-        var hash = '#/case/' + encodeURIComponent(number);
-        if (location.hash === hash && !document.documentElement.dataset.view) showCasePage(number);
+    function openPlan(number) {
+        var hash = '#/plan/' + encodeURIComponent(number);
+        if (location.hash === hash && !document.documentElement.dataset.view) showPlanPage(number);
         else location.hash = hash;
     }
 
-    function loadCase(number) {
-        return api('/api/cases?number=' + encodeURIComponent(number)).then(function(data) {
-            current = data.case;
-            go('case');
+    function loadPlan(number) {
+        return api('/api/plans?number=' + encodeURIComponent(number)).then(function(data) {
+            current = data.plan;
+            go('plan');
         }, function(error) {
             current = null;
             view = 'missing';
             root = pageRoot;
-            put(pageRoot, [el('section', {className: 'case-create-page'}, [
-                el('header', {className: 'case-ticket-header'}, [textButton('← Cases', backToList), el('h1', {text: number})]),
-                el('p', {className: 'case-comments-empty', text: error.message}),
+            put(pageRoot, [el('section', {className: 'plan-create-page'}, [
+                el('header', {className: 'plan-ticket-header'}, [textButton('← Plans', backToList), el('h1', {text: number})]),
+                el('p', {className: 'plan-comments-empty', text: error.message}),
             ])]);
         });
     }
 
     function backToList() {
-        showCasesDashboard();
+        showPlansDashboard();
     }
 
 
     // ── List ─────────────────────────────────────────────────────────
-    function caseSummary(c) {
+    function planSummary(c) {
         if (c.resolution) return c.resolution;
         var text = String(c.description || '').replace(/[#*_`>]/g, '').replace(/\s+/g, ' ').trim();
-        return text ? text.slice(0, 180) : (c.status === 'open' ? 'Open case · Ready for notes' : 'Closed case');
+        return text ? text.slice(0, 180) : (c.status === 'open' ? 'Open plan · Ready for notes' : 'Closed plan');
     }
 
     function matches(item) {
@@ -342,11 +342,11 @@
             return el('option', {value: pair[0], text: pair[1], selected: pair[0] === value});
         }));
         select.addEventListener('change', function() { onchange(select.value); });
-        return el('label', {className: 'case-inline-select'}, [el('span', {text: label}), select]);
+        return el('label', {className: 'plan-inline-select'}, [el('span', {text: label}), select]);
     }
 
     function drawList() {
-        var search = el('input', {type: 'search', name: 'q', value: filters.q, placeholder: 'Search case ID, title, or notes…', 'aria-label': 'Search cases'});
+        var search = el('input', {type: 'search', name: 'q', value: filters.q, placeholder: 'Search plan ID, title, or notes…', 'aria-label': 'Search plans'});
         var timer;
         search.addEventListener('input', function() {
             clearTimeout(timer);
@@ -355,25 +355,25 @@
         search.addEventListener('keydown', function(event) {
             if (event.key === 'Escape' && search.value) { event.stopPropagation(); search.value = ''; filters.q = ''; drawRows(); }
         });
-        var toolbar = el('form', {className: 'case-toolbar case-card', role: 'search', onsubmit: function(e) { e.preventDefault(); }}, [
-            el('div', {className: 'case-toolbar-top'}, [
-                el('label', {className: 'case-search'}, [el('span', {className: 'sr-only', text: 'Search'}), search]),
+        var toolbar = el('form', {className: 'plan-toolbar plan-card', role: 'search', onsubmit: function(e) { e.preventDefault(); }}, [
+            el('div', {className: 'plan-toolbar-top'}, [
+                el('label', {className: 'plan-search'}, [el('span', {className: 'sr-only', text: 'Search'}), search]),
                 selectField('Priority', 'priority', [['', 'All priorities'], ['P0', 'P0 · High'], ['P1', 'P1 · Medium'], ['P2', 'P2 · Low']],
                             filters.priority, function(value) { filters.priority = value; saveViewState(); drawRows(); }),
                 selectField('Sort', 'sort', [['updated', 'Recently updated'], ['priority', 'Priority'], ['newest', 'Newest'], ['oldest', 'Oldest']],
                             filters.sort, function(value) { filters.sort = value; saveViewState(); drawRows(); }),
             ]),
-            el('div', {className: 'case-filter-pills', role: 'group', 'aria-label': 'Case status'}),
+            el('div', {className: 'plan-filter-pills', role: 'group', 'aria-label': 'Plan status'}),
         ]);
         put(root, [
-            el('div', {className: 'cases-page-header'}, [
-                el('h1', {text: 'Cases'}),
-                el('button', {type: 'button', className: 'case-primary-pill case-new-btn', 'aria-label': 'New case', onclick: function() { resetDraft(); go('new'); }},
-                   [el('span', {'aria-hidden': 'true', text: '+'}), ' New case']),
+            el('div', {className: 'plans-page-header'}, [
+                el('h1', {text: 'Plans'}),
+                el('button', {type: 'button', className: 'plan-primary-pill plan-new-btn', 'aria-label': 'New plan', onclick: function() { resetDraft(); go('new'); }},
+                   [el('span', {'aria-hidden': 'true', text: '+'}), ' New plan']),
             ]),
             toolbar,
-            el('section', {className: 'case-card case-list-card', 'aria-label': 'Case list'}),
-            errors.length ? el('div', {className: 'case-file-errors'}, errors.map(function(item) {
+            el('section', {className: 'plan-card plan-list-card', 'aria-label': 'Plan list'}),
+            errors.length ? el('div', {className: 'plan-file-errors'}, errors.map(function(item) {
                 return el('div', {}, [textButton(item.path, function() { previewRepoFile(item.path); }), ' ' + item.error]);
             })) : null,
         ]);
@@ -381,11 +381,11 @@
     }
 
     function drawStatusPills() {
-        var group = root.querySelector('.case-filter-pills');
+        var group = root.querySelector('.plan-filter-pills');
         if (!group) return;
         put(group, [['', 'All statuses'], ['open', 'Open'], ['closed', 'Closed']].map(function(pair) {
-            var count = cases.filter(function(c) { return !pair[0] || c.status === pair[0]; }).length;
-            return el('button', {type: 'button', className: 'case-filter-pill' + (filters.status === pair[0] ? ' active' : ''),
+            var count = plans.filter(function(c) { return !pair[0] || c.status === pair[0]; }).length;
+            return el('button', {type: 'button', className: 'plan-filter-pill' + (filters.status === pair[0] ? ' active' : ''),
                                  'aria-pressed': String(filters.status === pair[0]),
                                  onclick: function() { filters.status = pair[0]; saveViewState(); drawRows(); }},
                       [pair[1] + ' ', el('small', {text: String(count)})]);
@@ -393,37 +393,37 @@
     }
 
     function drawRows() {
-        var list = root.querySelector('.case-list-card');
+        var list = root.querySelector('.plan-list-card');
         if (!list) return;
         drawStatusPills();
-        var shown = sorted(cases.filter(matches));
+        var shown = sorted(plans.filter(matches));
         if (!shown.length) {
-            put(list, [el('p', {className: 'case-help', text: cases.length ? 'No cases match these filters.'
-                : 'No cases yet. Start one to track work on a scene or plan, and keep agent replies in it from any chat.'})]);
+            put(list, [el('p', {className: 'plan-help', text: plans.length ? 'No plans match these filters.'
+                : 'No plans yet. Start one to track work on a scene, a chapter or the whole book, and keep agent replies in it from any chat.'})]);
             return;
         }
         put(list, shown.map(function(c) {
             var count = Number(c.comment_count || 0);
             var scenes = (c.scenes || []).map(scopeLabel).join(', ');
-            function openRowCase(event) {
+            function openRowPlan(event) {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
                 event.preventDefault();
-                openCase(c.number);
+                openPlan(c.number);
             }
-            return el('article', {className: 'case-list-row', dataset: {number: c.number, status: c.status}}, [
-                el('div', {className: 'case-row-heading'}, [
-                    // A real link, so ⌘-click or middle-click opens the case in a new tab.
-                    el('a', {className: 'case-number case-number-link', href: '#/case/' + encodeURIComponent(c.number),
-                             'aria-label': 'Open ' + c.number, onclick: openRowCase, text: c.number}),
-                    el('span', {className: 'case-badge ' + (c.priority === 'P0' ? 'case-badge-warn' : 'case-badge-neutral'),
+            return el('article', {className: 'plan-list-row', dataset: {number: c.number, status: c.status}}, [
+                el('div', {className: 'plan-row-heading'}, [
+                    // A real link, so ⌘-click or middle-click opens the plan in a new tab.
+                    el('a', {className: 'plan-number plan-number-link', href: '#/plan/' + encodeURIComponent(c.number),
+                             'aria-label': 'Open ' + c.number, onclick: openRowPlan, text: c.number}),
+                    el('span', {className: 'plan-badge ' + (c.priority === 'P0' ? 'plan-badge-warn' : 'plan-badge-neutral'),
                                 title: 'Priority ' + c.priority + ' · ' + PRIORITY[c.priority], text: c.priority}),
-                    el('a', {className: 'case-text-button case-row-title', href: '#/case/' + encodeURIComponent(c.number), onclick: openRowCase},
+                    el('a', {className: 'plan-text-button plan-row-title', href: '#/plan/' + encodeURIComponent(c.number), onclick: openRowPlan},
                        [el('strong', {text: c.title})]),
-                    el('span', {className: 'case-badge ' + (c.status === 'open' ? 'case-badge-info' : 'case-badge-ok'),
+                    el('span', {className: 'plan-badge ' + (c.status === 'open' ? 'plan-badge-info' : 'plan-badge-ok'),
                                 text: c.status === 'open' ? 'Open' : 'Closed'}),
                 ]),
-                el('p', {className: 'case-row-summary', text: caseSummary(c)}),
-                el('div', {className: 'case-row-meta'}, [
+                el('p', {className: 'plan-row-summary', text: planSummary(c)}),
+                el('div', {className: 'plan-row-meta'}, [
                     scenes ? el('span', {text: scenes}) : null,
                     (c.threads || []).length ? el('span', {text: c.threads.length + (c.threads.length === 1 ? ' chat' : ' chats')}) : null,
                     el('span', {text: count ? count + (count === 1 ? ' comment' : ' comments') : 'No comments'}),
@@ -433,33 +433,33 @@
         }));
     }
 
-    // ── New case ─────────────────────────────────────────────────────
-    // New case: laid out like a case page (breadcrumb and Priority pill,
+    // ── New plan ─────────────────────────────────────────────────────
+    // New plan: laid out like a plan page (breadcrumb and Priority pill,
     // a large title, the Description card), across the full width.
     function drawNew() {
         var draft = newDraft;
         draft.force = false;
-        var status = el('span', {role: 'status', 'aria-live': 'polite', className: 'case-help'});
-        var title = el('input', {name: 'title', className: 'case-title-input', maxlength: '160', required: true, 'aria-label': 'Title',
+        var status = el('span', {role: 'status', 'aria-live': 'polite', className: 'plan-help'});
+        var title = el('input', {name: 'title', className: 'plan-title-input', maxlength: '160', required: true, 'aria-label': 'Title',
                                  placeholder: 'What do you want to work through?', value: draft.title || null});
         var description = mdField(autoGrow(el('textarea', {name: 'description', rows: '6', 'aria-label': 'Description',
-                                                   placeholder: 'Describe the scene, plan or question, and what you want to decide.'}), 600));
+                                                   placeholder: 'Describe what you want to change, and why.'}), 600));
         description.value = draft.description || '';
-        var priority = el('select', {name: 'priority', 'aria-label': 'Case priority'}, ['P0', 'P1', 'P2'].map(function(p) {
+        var priority = el('select', {name: 'priority', 'aria-label': 'Plan priority'}, ['P0', 'P1', 'P2'].map(function(p) {
             return el('option', {value: p, text: p + ' · ' + PRIORITY[p], selected: p === (draft.priority || 'P1')});
         }));
-        var priorityPill = el('label', {className: 'case-prop-pill case-priority-pill is-' + (draft.priority || 'P1').toLowerCase()}, [
-            el('span', {className: 'case-prop-label', text: 'Priority'}), priority]);
+        var priorityPill = el('label', {className: 'plan-prop-pill plan-priority-pill is-' + (draft.priority || 'P1').toLowerCase()}, [
+            el('span', {className: 'plan-prop-label', text: 'Priority'}), priority]);
         priority.addEventListener('change', function() {
-            priorityPill.className = 'case-prop-pill case-priority-pill is-' + priority.value.toLowerCase();
+            priorityPill.className = 'plan-prop-pill plan-priority-pill is-' + priority.value.toLowerCase();
         });
         function keepTyping() { draft.title = title.value; draft.description = description.value; draft.priority = priority.value; }
-        // Scenes the case starts linked to: "New case for this scene" fills this.
-        var scenes = draft.scenes.length ? el('div', {className: 'case-linked-scope'}, [
-            el('div', {className: 'case-prop-group', role: 'group', 'aria-label': 'Covers'}, draft.scenes.map(function(path) {
-                return el('span', {className: 'case-chip'}, [
-                    el('span', {className: 'case-chip-link', title: scopeDetail(path), text: scopeLabel(path)}),
-                    el('button', {type: 'button', className: 'case-chip-remove', 'aria-label': 'Unlink ' + path, text: '×', onclick: function() {
+        // Scenes the plan starts linked to: "New plan for this scene" fills this.
+        var scenes = draft.scenes.length ? el('div', {className: 'plan-linked-scope'}, [
+            el('div', {className: 'plan-prop-group', role: 'group', 'aria-label': 'Covers'}, draft.scenes.map(function(path) {
+                return el('span', {className: 'plan-chip'}, [
+                    el('span', {className: 'plan-chip-link', title: scopeDetail(path), text: scopeLabel(path)}),
+                    el('button', {type: 'button', className: 'plan-chip-remove', 'aria-label': 'Unlink ' + path, text: '×', onclick: function() {
                         keepTyping();
                         draft.scenes = draft.scenes.filter(function(p) { return p !== path; });
                         drawNew();
@@ -468,32 +468,32 @@
             })),
         ]) : null;
         function cancel() { resetDraft(); go('list'); }
-        var form = el('form', {id: 'caseCreate', className: 'case-ticket case-new'}, [
-            el('section', {className: 'case-metadata', 'aria-label': 'New case details'}, [
-                el('div', {className: 'case-topbar'}, [
-                    el('div', {className: 'case-topbar-left'}, [
-                        el('div', {className: 'case-breadcrumb'}, [
-                            textButton('← Cases', cancel),
-                            el('span', {className: 'case-crumb-sep', 'aria-hidden': 'true', text: '/'}),
-                            el('h1', {className: 'case-number', text: 'New case'}),
+        var form = el('form', {id: 'planCreate', className: 'plan-ticket plan-new'}, [
+            el('section', {className: 'plan-metadata', 'aria-label': 'New plan details'}, [
+                el('div', {className: 'plan-topbar'}, [
+                    el('div', {className: 'plan-topbar-left'}, [
+                        el('div', {className: 'plan-breadcrumb'}, [
+                            textButton('← Plans', cancel),
+                            el('span', {className: 'plan-crumb-sep', 'aria-hidden': 'true', text: '/'}),
+                            el('h1', {className: 'plan-number', text: 'New plan'}),
                         ]),
-                        el('div', {className: 'case-props-row'}, [priorityPill]),
+                        el('div', {className: 'plan-props-row'}, [priorityPill]),
                     ]),
                 ]),
             ]),
-            el('header', {className: 'case-ticket-header'}, [title, scenes]),
-            el('section', {className: 'case-card case-content'}, [
-                el('section', {className: 'case-description'}, [
-                    el('div', {className: 'case-description-heading'}, [
-                        el('h2', {}, ['Description ', el('span', {className: 'case-optional', text: 'Optional'})]),
+            el('header', {className: 'plan-ticket-header'}, [title, scenes]),
+            el('section', {className: 'plan-card plan-content'}, [
+                el('section', {className: 'plan-description'}, [
+                    el('div', {className: 'plan-description-heading'}, [
+                        el('h2', {}, ['Description ', el('span', {className: 'plan-optional', text: 'Optional'})]),
                     ]),
                     description,
                 ]),
             ]),
-            el('div', {className: 'case-button-row case-new-actions'}, [
-                el('button', {type: 'submit', className: 'case-primary-pill', text: 'Create case'}),
+            el('div', {className: 'plan-button-row plan-new-actions'}, [
+                el('button', {type: 'submit', className: 'plan-primary-pill', text: 'Create plan'}),
                 pill('Cancel', cancel),
-                el('span', {className: 'case-hint', text: '⌘↵ to create'}),
+                el('span', {className: 'plan-hint', text: '⌘↵ to create'}),
                 status,
             ]),
         ]);
@@ -503,19 +503,19 @@
             event.preventDefault();
             if (form.dataset.submitting) return;
             if (!title.value.trim()) {
-                title.setCustomValidity('Give the case a title.');
+                title.setCustomValidity('Give the plan a title.');
                 title.reportValidity();
                 return;
             }
             submitting(form, true);
-            status.textContent = 'Creating case…';
-            api('/api/cases/create', {title: title.value.trim(), description: description.value.trim(), priority: priority.value,
+            status.textContent = 'Creating plan…';
+            api('/api/plans/create', {title: title.value.trim(), description: description.value.trim(), priority: priority.value,
                                       scenes: draft.scenes}).then(function(data) {
                 resetDraft();
-                current = data.case;
-                cases.push(data.case);
+                current = data.plan;
+                plans.push(data.plan);
                 view = 'list';
-                openCase(data.case.number);
+                openPlan(data.plan.number);
             }, function(error) {
                 submitting(form, false);
                 status.textContent = error.message;
@@ -529,10 +529,10 @@
         newDraft = {title: '', description: '', priority: 'P1', scenes: [], force: false};
     }
 
-    // Open New case with scenes already linked. A New case form still being
+    // Open New plan with scenes already linked. A New plan form still being
     // written keeps its text and gains the scene.
     function prepareNew(options) {
-        var form = view === 'new' && listRoot && listRoot.querySelector('#caseCreate');
+        var form = view === 'new' && listRoot && listRoot.querySelector('#planCreate');
         if (form) {
             newDraft.title = form.elements.title.value;
             newDraft.description = form.elements.description.value;
@@ -547,41 +547,41 @@
         view = 'new';
     }
 
-    // ── One case ─────────────────────────────────────────────────────
-    // ── One case, drawn in full ─────────────────────────────────────
-    // The case page and the pinned case are two of these: the same view and
-    // controls, each with its own place, case and in-progress edit. cv holds
+    // ── One plan ─────────────────────────────────────────────────────
+    // ── One plan, drawn in full ─────────────────────────────────────
+    // The plan page and the pinned plan are two of these: the same view and
+    // controls, each with its own place, plan and in-progress edit. cv holds
     // them: current, ui, root, draw(), set(c) (save it and update the other
     // view), back(), and compact (true in the side column).
-    function makeCaseView(cv) {
+    function makePlanView(cv) {
         function save(fields) {
-            return api('/api/cases/save', Object.assign({number: cv.current.number, hash: cv.current.hash}, fields)).then(function(data) {
-                cv.set(data.case);
-                return data.case;
+            return api('/api/plans/save', Object.assign({number: cv.current.number, hash: cv.current.hash}, fields)).then(function(data) {
+                cv.set(data.plan);
+                return data.plan;
             });
         }
 
         function propPill(label, name, options, value, tone) {
-            var select = el('select', {name: name, 'aria-label': 'Case ' + label.toLowerCase()}, options.map(function(pair) {
+            var select = el('select', {name: name, 'aria-label': 'Plan ' + label.toLowerCase()}, options.map(function(pair) {
                 return el('option', {value: pair[0], text: pair[1], selected: pair[0] === value});
             }));
             select.addEventListener('change', function() {
-                var status = cv.root.querySelector('#' + cv.id('caseMetadataStatus'));
+                var status = cv.root.querySelector('#' + cv.id('planMetadataStatus'));
                 select.disabled = true;
                 if (status) { status.textContent = 'Saving…'; status.dataset.state = 'saving'; }
                 var fields = {};
                 fields[name] = select.value;
                 // Redrawing must not drop a comment being written.
-                var typed = Array.prototype.map.call(cv.root.querySelectorAll('.case-comment-composer textarea, .case-comment-edit-form textarea'),
+                var typed = Array.prototype.map.call(cv.root.querySelectorAll('.plan-comment-composer textarea, .plan-comment-edit-form textarea'),
                     function(node) { return [node.getAttribute('aria-label'), node.value]; });
                 save(fields).then(function() {
                     cv.draw();
                     typed.forEach(function(pair) {
-                        var node = Array.prototype.filter.call(cv.root.querySelectorAll('.case-comment-composer textarea, .case-comment-edit-form textarea'),
+                        var node = Array.prototype.filter.call(cv.root.querySelectorAll('.plan-comment-composer textarea, .plan-comment-edit-form textarea'),
                             function(n) { return n.getAttribute('aria-label') === pair[0]; })[0];
                         if (node && node.value !== pair[1]) { node.value = pair[1]; node.dispatchEvent(new Event('input')); }
                     });
-                    var again = cv.root.querySelector('#' + cv.id('caseMetadataStatus'));
+                    var again = cv.root.querySelector('#' + cv.id('planMetadataStatus'));
                     if (again) { again.textContent = 'Saved'; again.dataset.state = 'saved'; }
                     var focus = cv.root.querySelector('select[name="' + name + '"]');
                     if (focus) focus.focus();
@@ -592,68 +592,68 @@
                     fail(error);
                 });
             });
-            return el('label', {className: 'case-prop-pill ' + tone}, [
-                el('span', {className: 'case-prop-label', text: label}),
-                name === 'status' ? el('span', {className: 'case-status-dot', 'aria-hidden': 'true'}) : null,
+            return el('label', {className: 'plan-prop-pill ' + tone}, [
+                el('span', {className: 'plan-prop-label', text: label}),
+                name === 'status' ? el('span', {className: 'plan-status-dot', 'aria-hidden': 'true'}) : null,
                 select,
             ]);
         }
 
-        function drawCase() {
+        function drawPlan() {
             var c = cv.current;
             var editingTitle = cv.ui.editing === 'title';
-            var article = el('article', {className: 'case-ticket', dataset: {caseNumber: c.number}}, [
-                el('section', {className: 'case-metadata', 'aria-label': 'Case details'}, [
-                    el('div', {className: 'case-topbar'}, [
-                        el('div', {className: 'case-topbar-left'}, [
-                            cv.compact ? el('div', {className: 'case-breadcrumb'}, [caseNumberLink(c.number)]) : el('div', {className: 'case-breadcrumb'}, [
-                                textButton('← Cases', cv.back),
-                                el('span', {className: 'case-crumb-sep', 'aria-hidden': 'true', text: '/'}),
-                                el('span', {className: 'case-number', text: c.number}),
+            var article = el('article', {className: 'plan-ticket', dataset: {planNumber: c.number}}, [
+                el('section', {className: 'plan-metadata', 'aria-label': 'Plan details'}, [
+                    el('div', {className: 'plan-topbar'}, [
+                        el('div', {className: 'plan-topbar-left'}, [
+                            cv.compact ? el('div', {className: 'plan-breadcrumb'}, [planNumberLink(c.number)]) : el('div', {className: 'plan-breadcrumb'}, [
+                                textButton('← Plans', cv.back),
+                                el('span', {className: 'plan-crumb-sep', 'aria-hidden': 'true', text: '/'}),
+                                el('span', {className: 'plan-number', text: c.number}),
                             ]),
-                            el('form', {className: 'case-props-row', onsubmit: function(e) { e.preventDefault(); }}, [
+                            el('form', {className: 'plan-props-row', onsubmit: function(e) { e.preventDefault(); }}, [
                                 propPill('Status', 'status', [['open', 'Open'], ['closed', 'Closed']], c.status,
-                                         'case-status-pill ' + (c.status === 'open' ? 'is-open' : 'is-closed')),
+                                         'plan-status-pill ' + (c.status === 'open' ? 'is-open' : 'is-closed')),
                                 propPill('Priority', 'priority', [['P0', 'P0 · High'], ['P1', 'P1 · Medium'], ['P2', 'P2 · Low']], c.priority,
-                                         'case-priority-pill is-' + c.priority.toLowerCase()),
+                                         'plan-priority-pill is-' + c.priority.toLowerCase()),
                             ]),
                         ]),
-                        el('div', {className: 'case-topbar-actions'}, [
-                            pill('Case chat', function() { setChatScope('case'); }, false,
-                                 {className: 'case-pill-btn case-file-btn case-chat-btn', title: 'Chat with an agent inside this case'}),
+                        el('div', {className: 'plan-topbar-actions'}, [
+                            pill('Plan chat', function() { setChatScope('plan'); }, false,
+                                 {className: 'plan-pill-btn plan-file-btn plan-chat-btn', title: 'Chat with an agent inside this plan'}),
                             cv.compact ? null : pinButton(c),
-                            pill('Open file', function() { previewRepoFile(c.path); }, false, {className: 'case-pill-btn case-file-btn', title: c.path}),
-                            deleteCaseButton(),
-                            cv.compact ? el('button', {type: 'button', className: 'case-text-button case-pin-close', 'aria-label': 'Unpin ' + c.number,
-                                                       'data-tip': 'Unpin', title: 'Unpin', html: '&times;', onclick: function() { setCasePinned(''); }}) : null,
+                            pill('Open file', function() { previewRepoFile(c.path); }, false, {className: 'plan-pill-btn plan-file-btn', title: c.path}),
+                            deletePlanButton(),
+                            cv.compact ? el('button', {type: 'button', className: 'plan-text-button plan-pin-close', 'aria-label': 'Unpin ' + c.number,
+                                                       'data-tip': 'Unpin', title: 'Unpin', html: '&times;', onclick: function() { setPlanPinned(''); }}) : null,
                         ]),
                     ]),
                 ]),
-                el('header', {className: 'case-ticket-header'}, [
-                    el('div', {className: 'case-title-line'}, [
-                        editingTitle ? titleForm() : el('div', {className: 'case-title-heading'}, [
-                            el('h1', {className: 'case-title', text: c.title}),
-                            el('button', {type: 'button', className: 'case-title-edit case-text-button', 'aria-label': 'Edit case title', title: 'Edit title',
+                el('header', {className: 'plan-ticket-header'}, [
+                    el('div', {className: 'plan-title-line'}, [
+                        editingTitle ? titleForm() : el('div', {className: 'plan-title-heading'}, [
+                            el('h1', {className: 'plan-title', text: c.title}),
+                            el('button', {type: 'button', className: 'plan-title-edit plan-text-button', 'aria-label': 'Edit plan title', title: 'Edit title',
                                           html: PENCIL, onclick: function() { cv.ui.editing = 'title'; cv.draw(); }}),
                         ]),
-                        el('div', {className: 'case-prop-meta'}, [
+                        el('div', {className: 'plan-prop-meta'}, [
                             el('span', {text: 'Updated ' + displayDate(c.updated)}),
-                            el('span', {role: 'status', id: cv.id('caseMetadataStatus'), 'aria-live': 'polite'}),
+                            el('span', {role: 'status', id: cv.id('planMetadataStatus'), 'aria-live': 'polite'}),
                         ]),
                     ]),
                     linkedRow(),
                 ]),
-                el('section', {className: 'case-card case-content'}, [
-                    el('section', {className: 'case-description'}, [
-                        el('div', {className: 'case-description-heading'}, [
+                el('section', {className: 'plan-card plan-content'}, [
+                    el('section', {className: 'plan-description'}, [
+                        el('div', {className: 'plan-description-heading'}, [
                             el('h2', {text: 'Description'}),
                             cv.ui.editing === 'description' ? null : textButton('Edit', function() { cv.ui.editing = 'description'; cv.draw(); },
-                                                                             {className: 'case-text-button case-edit-trigger', 'aria-label': 'Edit case description'}),
+                                                                             {className: 'plan-text-button plan-edit-trigger', 'aria-label': 'Edit plan description'}),
                         ]),
                         cv.ui.editing === 'description' ? descriptionForm() : descriptionView(),
                     ]),
-                    c.resolution ? el('section', {className: 'case-conclusion'}, [
-                        el('div', {className: 'case-description-heading'}, [el('h2', {text: 'Conclusion'})]), markdown(c.resolution)]) : null,
+                    c.resolution ? el('section', {className: 'plan-conclusion'}, [
+                        el('div', {className: 'plan-description-heading'}, [el('h2', {text: 'Conclusion'})]), markdown(c.resolution)]) : null,
                 ]),
                 commentsSection(),
             ]);
@@ -664,8 +664,8 @@
 
         // Two steps, inline: Delete, then Confirm delete. The file moves to
         // Proseview's trash, so a slip can be recovered by hand.
-        function deleteCaseButton() {
-            var button = el('button', {type: 'button', className: 'case-pill-btn case-file-btn case-delete-btn', text: 'Delete'});
+        function deletePlanButton() {
+            var button = el('button', {type: 'button', className: 'plan-pill-btn plan-file-btn plan-delete-btn', text: 'Delete'});
             function disarm() {
                 delete button.dataset.armed;
                 button.textContent = 'Delete';
@@ -682,10 +682,10 @@
                 }
                 var number = cv.current.number;
                 button.disabled = true;
-                api('/api/cases/delete', {number: number, hash: cv.current.hash}).then(function(data) {
-                    cases = cases.filter(function(c) { return c.number !== number; });
-                    sidebarShowToast(number + ' deleted · moved to ' + data.case.trash_path);
-                    caseDeleted(number);
+                api('/api/plans/delete', {number: number, hash: cv.current.hash}).then(function(data) {
+                    plans = plans.filter(function(c) { return c.number !== number; });
+                    sidebarShowToast(number + ' deleted · moved to ' + data.plan.trash_path);
+                    planDeleted(number);
                 }, function(error) {
                     button.disabled = false;
                     disarm();
@@ -696,15 +696,15 @@
         }
 
         function titleForm() {
-            var input = el('input', {name: 'title', 'aria-label': 'Case title', value: cv.current.title, maxlength: '160', required: true, 'data-autofocus': true});
+            var input = el('input', {name: 'title', 'aria-label': 'Plan title', value: cv.current.title, maxlength: '160', required: true, 'data-autofocus': true});
             function cancel() {
                 cv.ui.editing = null;
                 cv.draw();
-                var again = cv.root.querySelector('.case-title-edit');
+                var again = cv.root.querySelector('.plan-title-edit');
                 if (again) again.focus();
             }
-            var form = el('form', {className: 'case-title-form'}, [input, el('div', {className: 'case-button-row'}, [
-                el('button', {type: 'submit', className: 'case-primary-pill', text: 'Save title'}),
+            var form = el('form', {className: 'plan-title-form'}, [input, el('div', {className: 'plan-button-row'}, [
+                el('button', {type: 'submit', className: 'plan-primary-pill', text: 'Save title'}),
                 pill('Cancel', cancel),
             ])]);
             formKeys(form, cancel);
@@ -712,7 +712,7 @@
             form.addEventListener('submit', function(event) {
                 event.preventDefault();
                 if (form.dataset.submitting) return;
-                if (!input.value.trim()) { input.setCustomValidity('Give the case a title.'); input.reportValidity(); return; }
+                if (!input.value.trim()) { input.setCustomValidity('Give the plan a title.'); input.reportValidity(); return; }
                 submitting(form, true);
                 save({title: input.value.trim()}).then(cancel, function(error) { submitting(form, false); fail(error); });
             });
@@ -721,7 +721,7 @@
 
         function descriptionView() {
             if (!cv.current.description) {
-                return el('p', {className: 'case-empty-field', role: 'button', tabindex: '0', text: 'Add a description…',
+                return el('p', {className: 'plan-empty-field', role: 'button', tabindex: '0', text: 'Add a description…',
                                 onclick: function() { cv.ui.editing = 'description'; cv.draw(); },
                                 onkeydown: function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cv.ui.editing = 'description'; cv.draw(); } }});
             }
@@ -734,11 +734,11 @@
             function cancel() {
                 cv.ui.editing = null;
                 cv.draw();
-                var again = cv.root.querySelector('.case-edit-trigger');
+                var again = cv.root.querySelector('.plan-edit-trigger');
                 if (again) again.focus();
             }
-            var form = el('form', {id: cv.id('caseNotes')}, [text, el('div', {className: 'case-button-row'}, [
-                el('button', {type: 'submit', className: 'case-primary-pill', text: 'Save description'}),
+            var form = el('form', {id: cv.id('planNotes')}, [text, el('div', {className: 'plan-button-row'}, [
+                el('button', {type: 'submit', className: 'plan-primary-pill', text: 'Save description'}),
                 pill('Cancel', cancel),
             ])]);
             formKeys(form, cancel);
@@ -751,37 +751,37 @@
             return form;
         }
 
-        // Scenes and chats linked to the case, as chips under the title.
+        // Scenes and chats linked to the plan, as chips under the title.
         function linkedRow() {
             var c = cv.current;
             var scenes = c.scenes.map(function(path) {
                 var kind = scopeKind(path);
-                return el('span', {className: 'case-chip case-scope-' + kind.toLowerCase()}, [
-                    el('button', {type: 'button', className: 'case-chip-link', title: kind + ' · ' + scopeDetail(path),
+                return el('span', {className: 'plan-chip plan-scope-' + kind.toLowerCase()}, [
+                    el('button', {type: 'button', className: 'plan-chip-link', title: kind + ' · ' + scopeDetail(path),
                                   onclick: function() { openScope(path); }},
-                       [kind === 'Scene' ? null : el('span', {className: 'case-chip-kind', text: kind}), (kind === 'Scene' ? '' : ' ') + scopeLabel(path)]),
-                    el('button', {type: 'button', className: 'case-chip-remove', 'aria-label': 'Unlink ' + scopeLabel(path), text: '×',
+                       [kind === 'Scene' ? null : el('span', {className: 'plan-chip-kind', text: kind}), (kind === 'Scene' ? '' : ' ') + scopeLabel(path)]),
+                    el('button', {type: 'button', className: 'plan-chip-remove', 'aria-label': 'Unlink ' + scopeLabel(path), text: '×',
                                   onclick: function() { save({scenes: c.scenes.filter(function(p) { return p !== path; })}).then(cv.draw, fail); }}),
                 ]);
             });
             var chats = c.threads.map(function(thread) {
                 var agent = capitalize(thread.agent);
-                return el('span', {className: 'case-chip'}, [
-                    el('button', {type: 'button', className: 'case-chip-link', title: 'Open in the ' + agent + ' chat',
+                return el('span', {className: 'plan-chip'}, [
+                    el('button', {type: 'button', className: 'plan-chip-link', title: 'Open in the ' + agent + ' chat',
                                   onclick: function() {
-                                      if (typeof openCaseThread === 'function') openCaseThread(thread.agent, thread.thread_id).catch(fail);
+                                      if (typeof openPlanThread === 'function') openPlanThread(thread.agent, thread.thread_id).catch(fail);
                                   }},
-                       [el('span', {className: 'case-chip-agent', text: agent}), ' ' + (thread.title || 'Conversation')]),
-                    el('button', {type: 'button', className: 'case-chip-remove', 'aria-label': 'Unlink ' + (thread.title || 'conversation'), text: '×',
+                       [el('span', {className: 'plan-chip-agent', text: agent}), ' ' + (thread.title || 'Conversation')]),
+                    el('button', {type: 'button', className: 'plan-chip-remove', 'aria-label': 'Unlink ' + (thread.title || 'conversation'), text: '×',
                                   onclick: function() { save({threads: c.threads.filter(function(t) { return t !== thread; })}).then(cv.draw, fail); }}),
                 ]);
             });
-            var add = el('button', {type: 'button', className: 'case-chip case-chip-add', 'aria-expanded': String(cv.ui.linking), 'aria-haspopup': 'dialog',
+            var add = el('button', {type: 'button', className: 'plan-chip plan-chip-add', 'aria-expanded': String(cv.ui.linking), 'aria-haspopup': 'dialog',
                                     text: c.scenes.length ? '+ Link' : '+ Link scenes, chapters or book', onclick: function() { cv.ui.linking = !cv.ui.linking; cv.draw(); }});
-            return el('div', {className: 'case-linked-scope'}, [
-                scenes.length ? el('div', {className: 'case-prop-group', role: 'group', 'aria-label': 'Covers'}, scenes) : null,
-                chats.length ? el('div', {className: 'case-prop-group', role: 'group', 'aria-label': 'Chats'}, chats) : null,
-                el('span', {className: 'case-picker-anchor'}, [add, cv.ui.linking ? scenePicker(add) : null]),
+            return el('div', {className: 'plan-linked-scope'}, [
+                scenes.length ? el('div', {className: 'plan-prop-group', role: 'group', 'aria-label': 'Covers'}, scenes) : null,
+                chats.length ? el('div', {className: 'plan-prop-group', role: 'group', 'aria-label': 'Chats'}, chats) : null,
+                el('span', {className: 'plan-picker-anchor'}, [add, cv.ui.linking ? scenePicker(add) : null]),
             ]);
         }
 
@@ -790,10 +790,10 @@
         // open so several can be linked in a row; Escape or a click outside
         // closes it.
         function scenePicker(opener) {
-            var input = el('input', {type: 'search', className: 'case-field', placeholder: 'Find a scene or chapter',
+            var input = el('input', {type: 'search', className: 'plan-field', placeholder: 'Find a scene or chapter',
                                      'aria-label': 'Find a scene or chapter', 'data-autofocus': true});
-            var list = el('div', {className: 'case-picker-list', role: 'listbox', 'aria-label': 'Scenes and chapters'});
-            var box = el('div', {className: 'case-picker case-scope-picker', role: 'dialog', 'aria-label': 'Link scenes, chapters or the book'}, [input, list]);
+            var list = el('div', {className: 'plan-picker-list', role: 'listbox', 'aria-label': 'Scenes and chapters'});
+            var box = el('div', {className: 'plan-picker plan-scope-picker', role: 'dialog', 'aria-label': 'Link scenes, chapters or the book'}, [input, list]);
             var busy = false;
             function stop() { document.removeEventListener('mousedown', outside, true); }
             function covered(entry) {
@@ -813,7 +813,7 @@
                     busy = false;
                     var q = input.value;
                     cv.draw();
-                    var again = cv.root.querySelector('.case-scope-picker input');
+                    var again = cv.root.querySelector('.plan-scope-picker input');
                     if (again) { again.value = q; again.dispatchEvent(new Event('input')); again.focus(); }
                 }, function(error) { busy = false; fail(error); });
             }
@@ -821,16 +821,16 @@
                 stop();
                 cv.ui.linking = false;
                 cv.draw();
-                if (restoreFocus) { var again = cv.root.querySelector('.case-chip-add'); if (again) again.focus(); }
+                if (restoreFocus) { var again = cv.root.querySelector('.plan-chip-add'); if (again) again.focus(); }
             }
             function outside(event) { if (!box.isConnected) { stop(); return; } if (!box.contains(event.target) && event.target !== opener) close(false); }
             function option(entry) {
                 var done = covered(entry), kind = scopeKind(entry);
-                return el('button', {type: 'button', role: 'option', className: 'case-picker-item is-' + kind.toLowerCase(), disabled: done,
+                return el('button', {type: 'button', role: 'option', className: 'plan-picker-item is-' + kind.toLowerCase(), disabled: done,
                                      'aria-selected': String(done), title: entry === BOOK ? 'The whole manuscript' : entry,
                                      onclick: function() { choose(entry); }},
-                          [el('span', {className: 'case-picker-label'}, [kind === 'Scene' ? null : el('span', {className: 'case-chip-kind', text: kind}), (kind === 'Scene' ? '' : ' ') + scopeLabel(entry)]),
-                           el('span', {className: 'case-picker-meta', text: done ? 'Linked' : kind === 'Scene' ? (entry.split('/').slice(-2, -1)[0] || '') : scopeDetail(entry)})]);
+                          [el('span', {className: 'plan-picker-label'}, [kind === 'Scene' ? null : el('span', {className: 'plan-chip-kind', text: kind}), (kind === 'Scene' ? '' : ' ') + scopeLabel(entry)]),
+                           el('span', {className: 'plan-picker-meta', text: done ? 'Linked' : kind === 'Scene' ? (entry.split('/').slice(-2, -1)[0] || '') : scopeDetail(entry)})]);
             }
             function fill() {
                 var q = input.value.toLowerCase().trim();
@@ -840,12 +840,12 @@
                 chapterList().forEach(function(f) { if (hit(f + ' ' + chapterTitle(f) + ' chapter')) entries.push(f); });
                 var scenes = bookScenes().filter(function(p) { return hit(p + ' ' + sceneTitle(p)); });
                 entries = entries.concat(scenes.slice(0, 40));
-                put(list, entries.length ? entries.map(option) : [el('div', {className: 'case-picker-meta', text: 'Nothing matches'})]);
+                put(list, entries.length ? entries.map(option) : [el('div', {className: 'plan-picker-meta', text: 'Nothing matches'})]);
             }
             input.addEventListener('input', fill);
             box.addEventListener('keydown', function(event) {
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return; }
-                var items = Array.prototype.slice.call(list.querySelectorAll('.case-picker-item:not(:disabled)'));
+                var items = Array.prototype.slice.call(list.querySelectorAll('.plan-picker-item:not(:disabled)'));
                 if (event.key === 'Enter' && event.target === input) {
                     event.preventDefault();
                     if (items[0]) items[0].click();
@@ -865,9 +865,9 @@
             var c = cv.current;
             var count = c.comments.length;
             var composer = mdField(el('textarea', {name: 'text', rows: '3', 'aria-label': 'New comment', placeholder: 'Add a comment…'}));
-            var form = el('form', {id: cv.id('caseComment'), className: 'case-comment-composer'}, [composer, el('div', {className: 'case-composer-bar'}, [
-                el('span', {className: 'case-hint', text: '⌘↵ to post'}),
-                el('button', {type: 'submit', className: 'case-primary-pill', text: 'Add comment'}),
+            var form = el('form', {id: cv.id('planComment'), className: 'plan-comment-composer'}, [composer, el('div', {className: 'plan-composer-bar'}, [
+                el('span', {className: 'plan-hint', text: '⌘↵ to post'}),
+                el('button', {type: 'submit', className: 'plan-primary-pill', text: 'Add comment'}),
             ])]);
             formKeys(form, function() { composer.blur(); });
             form.addEventListener('submit', function(event) {
@@ -875,24 +875,24 @@
                 if (form.dataset.submitting) return;
                 if (!composer.value.trim()) { composer.focus(); return; }
                 submitting(form, true);
-                api('/api/cases/comment', {number: c.number, text: composer.value}).then(function(data) {
-                    cv.set(data.case);
+                api('/api/plans/comment', {number: c.number, text: composer.value}).then(function(data) {
+                    cv.set(data.plan);
                     cv.draw();
-                    var again = cv.root.querySelector('#' + cv.id('caseComment') + ' textarea');
+                    var again = cv.root.querySelector('#' + cv.id('planComment') + ' textarea');
                     if (again) again.focus();
                 }, function(error) { submitting(form, false); fail(error); });
             });
-            return el('section', {className: 'case-comments', 'aria-label': 'Comments'}, [
-                el('div', {className: 'case-comments-head'}, [
+            return el('section', {className: 'plan-comments', 'aria-label': 'Comments'}, [
+                el('div', {className: 'plan-comments-head'}, [
                     el('h2', {text: 'Comments'}),
-                    el('span', {className: 'case-count-pill', text: String(count)}),
+                    el('span', {className: 'plan-count-pill', text: String(count)}),
                     textButton(commentSort === 'asc' ? 'Oldest first' : 'Newest first', function() {
                         commentSort = commentSort === 'desc' ? 'asc' : 'desc';
                         saveViewState();
                         cv.draw();
-                    }, {className: 'case-text-button case-comment-sort', 'aria-label': 'Toggle comment sort order'}),
+                    }, {className: 'plan-text-button plan-comment-sort', 'aria-label': 'Toggle comment sort order'}),
                 ]),
-                el('div', {className: 'case-comment-timeline'}, commentItems()),
+                el('div', {className: 'plan-comment-timeline'}, commentItems()),
                 form,
             ]);
         }
@@ -906,27 +906,27 @@
             return list.map(function(m) {
                 var isAgent = m.author === 'agent';
                 var thread = isAgent && m.source ? c.threads.filter(function(t) { return t.thread_id === m.source; })[0] : null;
-                var author = el('div', {className: 'case-comment-meta'}, [
-                    el('span', {className: 'case-comment-num', text: '#' + m.n}),
-                    el('strong', {className: 'case-comment-author', text: isAgent ? capitalize(m.agent || 'agent') : 'You'}),
-                    isAgent ? el('span', {className: 'case-role-pill', text: 'Agent'}) : null,
+                var author = el('div', {className: 'plan-comment-meta'}, [
+                    el('span', {className: 'plan-comment-num', text: '#' + m.n}),
+                    el('strong', {className: 'plan-comment-author', text: isAgent ? capitalize(m.agent || 'agent') : 'You'}),
+                    isAgent ? el('span', {className: 'plan-role-pill', text: 'Agent'}) : null,
                     el('time', {datetime: m.created, text: displayDate(m.created)}),
                     m.updated ? el('span', {text: 'edited'}) : null,
                     thread ? textButton('From chat', function() {
-                        if (typeof openCaseThread === 'function') openCaseThread(thread.agent, thread.thread_id).catch(fail);
-                    }, {className: 'case-text-button case-source-link', title: thread.title || ''}) : null,
+                        if (typeof openPlanThread === 'function') openPlanThread(thread.agent, thread.thread_id).catch(fail);
+                    }, {className: 'plan-text-button plan-source-link', title: thread.title || ''}) : null,
                 ]);
                 if (cv.ui.editing === 'comment-' + m.n) {
-                    return el('article', {className: 'case-comment is-editing', id: cv.id('case-comment-' + m.n)}, [
-                        el('div', {className: 'case-comment-card'}, [el('div', {className: 'case-comment-head'}, [author]), commentEditForm(m)]),
+                    return el('article', {className: 'plan-comment is-editing', id: cv.id('plan-comment-' + m.n)}, [
+                        el('div', {className: 'plan-comment-card'}, [el('div', {className: 'plan-comment-head'}, [author]), commentEditForm(m)]),
                     ]);
                 }
-                return el('article', {className: 'case-comment', id: cv.id('case-comment-' + m.n), dataset: {author: m.author}}, [
-                    el('div', {className: 'case-comment-card'}, [
-                        el('div', {className: 'case-comment-head'}, [author, el('div', {className: 'case-comment-actions'}, [
+                return el('article', {className: 'plan-comment', id: cv.id('plan-comment-' + m.n), dataset: {author: m.author}}, [
+                    el('div', {className: 'plan-comment-card'}, [
+                        el('div', {className: 'plan-comment-head'}, [author, el('div', {className: 'plan-comment-actions'}, [
                             commentCopy(c, m),
                             textButton('Edit', function() { cv.ui.editing = 'comment-' + m.n; cv.draw(); },
-                                       {className: 'case-text-button case-comment-edit', 'aria-label': 'Edit comment #' + m.n}),
+                                       {className: 'plan-text-button plan-comment-edit', 'aria-label': 'Edit comment #' + m.n}),
                             commentDeleteButton(m),
                         ])]),
                         markdown(m.body),
@@ -936,21 +936,21 @@
         }
 
         // Copy a reference to a comment: relative path (the default, as on the
-        // file toolbar), absolute path, or the URL that opens the case at it.
+        // file toolbar), absolute path, or the URL that opens the plan at it.
         var COPY_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
         var CHEVRON = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>';
 
         function commentReference(c, m, format) {
             var anchor = 'comment-' + m.n;
-            if (format === 'url') return new URL('#/case/' + encodeURIComponent(c.number) + '/' + anchor, window.location.href).href;
+            if (format === 'url') return new URL('#/plan/' + encodeURIComponent(c.number) + '/' + anchor, window.location.href).href;
             var path = format === 'absolute' && typeof sidebarAbsolutePath === 'function' ? sidebarAbsolutePath(c.path) : c.path;
             return path + '#' + anchor;
         }
 
         function commentCopy(c, m) {
             var labels = {relative: 'relative path', absolute: 'absolute path', url: 'URL'};
-            var menu = el('div', {className: 'case-copy-menu', role: 'menu', 'aria-label': 'Copy comment #' + m.n, hidden: true});
-            var chevron = el('button', {type: 'button', className: 'case-copy-chevron', html: CHEVRON, 'aria-label': 'Copy options for comment #' + m.n,
+            var menu = el('div', {className: 'plan-copy-menu', role: 'menu', 'aria-label': 'Copy comment #' + m.n, hidden: true});
+            var chevron = el('button', {type: 'button', className: 'plan-copy-chevron', html: CHEVRON, 'aria-label': 'Copy options for comment #' + m.n,
                                         'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-tip': 'Copy options'});
             function close(focus) {
                 if (menu.hidden) return;
@@ -969,11 +969,11 @@
                 });
                 if (from) main.focus({preventScroll: true});
             }
-            var main = el('button', {type: 'button', className: 'case-copy-main', html: COPY_ICON,
+            var main = el('button', {type: 'button', className: 'plan-copy-main', html: COPY_ICON,
                                      'aria-label': 'Copy relative path of comment #' + m.n, 'data-tip': 'Copy relative path',
                                      onclick: function() { copy('relative'); }});
             ['relative', 'absolute', 'url'].forEach(function(format) {
-                menu.appendChild(el('button', {type: 'button', role: 'menuitem', className: 'case-copy-item',
+                menu.appendChild(el('button', {type: 'button', role: 'menuitem', className: 'plan-copy-item',
                                                text: 'Copy ' + labels[format], onclick: function() { copy(format, true); }}));
             });
             chevron.addEventListener('click', function() {
@@ -991,7 +991,7 @@
                 else if (event.key === 'ArrowUp') { event.preventDefault(); items[(at - 1 + items.length) % items.length].focus(); }
                 else if (event.key === 'Tab') close(false);
             });
-            var wrap = el('div', {className: 'case-copy'}, [main, chevron, menu]);
+            var wrap = el('div', {className: 'plan-copy'}, [main, chevron, menu]);
             return wrap;
         }
 
@@ -1000,12 +1000,12 @@
         // Cancel right there; Escape, Cancel or clicking away backs out.
         var TRASH_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
         function commentDeleteButton(m) {
-            var wrap = el('span', {className: 'case-comment-delete-wrap'});
-            var icon = el('button', {type: 'button', className: 'case-icon-btn case-comment-delete', html: TRASH_ICON,
+            var wrap = el('span', {className: 'plan-comment-delete-wrap'});
+            var icon = el('button', {type: 'button', className: 'plan-icon-btn plan-comment-delete', html: TRASH_ICON,
                                      'aria-label': 'Delete comment #' + m.n, 'data-tip': 'Delete comment'});
-            var confirm = el('button', {type: 'button', className: 'case-confirm-delete', text: 'Confirm delete',
+            var confirm = el('button', {type: 'button', className: 'plan-confirm-delete', text: 'Confirm delete',
                                         'aria-label': 'Confirm delete comment #' + m.n});
-            var cancel = el('button', {type: 'button', className: 'case-text-button case-confirm-cancel', text: 'Cancel'});
+            var cancel = el('button', {type: 'button', className: 'plan-text-button plan-confirm-cancel', text: 'Cancel'});
             function outside(event) { if (!wrap.contains(event.target)) disarm(false); }
             function arm() {
                 put(wrap, [confirm, cancel]);
@@ -1028,8 +1028,8 @@
             confirm.addEventListener('click', function() {
                 confirm.disabled = true;
                 document.removeEventListener('mousedown', outside, true);
-                api('/api/cases/comment/delete', {number: cv.current.number, n: m.n, expected: m.body}).then(function(data) {
-                    cv.set(data.case);
+                api('/api/plans/comment/delete', {number: cv.current.number, n: m.n, expected: m.body}).then(function(data) {
+                    cv.set(data.plan);
                     cv.draw();
                     sidebarShowToast('Comment #' + m.n + ' deleted');
                 }, function(error) { disarm(false); fail(error); });
@@ -1042,7 +1042,7 @@
             var text = mdField(autoGrow(el('textarea', {name: 'text', rows: '4', 'aria-label': 'Edit comment #' + m.n, 'data-autofocus': true}), 600));
             text.value = text.dataset.saved = m.body;
             function cancel() { cv.ui.editing = null; cv.draw(); }
-            var remove = el('button', {type: 'button', className: 'case-text-button case-comment-delete', text: 'Delete'});
+            var remove = el('button', {type: 'button', className: 'plan-text-button plan-comment-delete', text: 'Delete'});
             function disarmRemove() {
                 if (!remove.dataset.armed || form.dataset.submitting) return;
                 delete remove.dataset.armed;
@@ -1059,19 +1059,19 @@
                     return;
                 }
                 submitting(form, true);
-                api('/api/cases/comment/delete', {number: cv.current.number, n: m.n, expected: m.body}).then(function(data) {
-                    cv.set(data.case);
+                api('/api/plans/comment/delete', {number: cv.current.number, n: m.n, expected: m.body}).then(function(data) {
+                    cv.set(data.plan);
                     cv.ui.editing = null;
                     cv.draw();
                     sidebarShowToast('Comment deleted');
                 }, function(error) { submitting(form, false); fail(error); });
             });
-            var form = el('form', {className: 'case-comment-edit-form'}, [text, el('div', {className: 'case-composer-bar'}, [
+            var form = el('form', {className: 'plan-comment-edit-form'}, [text, el('div', {className: 'plan-composer-bar'}, [
                 remove,
-                el('div', {className: 'case-button-row'}, [
-                    el('span', {className: 'case-hint', text: '⌘↵ to save'}),
+                el('div', {className: 'plan-button-row'}, [
+                    el('span', {className: 'plan-hint', text: '⌘↵ to save'}),
                     pill('Cancel', cancel),
-                    el('button', {type: 'submit', className: 'case-primary-pill', text: 'Save comment'}),
+                    el('button', {type: 'submit', className: 'plan-primary-pill', text: 'Save comment'}),
                 ]),
             ])]);
             formKeys(form, cancel);
@@ -1080,8 +1080,8 @@
                 if (form.dataset.submitting) return;
                 if (!text.value.trim()) { text.focus(); return; }
                 submitting(form, true);
-                api('/api/cases/comment/save', {number: cv.current.number, n: m.n, text: text.value, expected: m.body}).then(function(data) {
-                    cv.set(data.case);
+                api('/api/plans/comment/save', {number: cv.current.number, n: m.n, text: text.value, expected: m.body}).then(function(data) {
+                    cv.set(data.plan);
                     cancel();
                 }, function(error) { submitting(form, false); fail(error); });
             });
@@ -1091,9 +1091,9 @@
             function outside(event) {
                 if (!form.isConnected) { document.removeEventListener('mousedown', outside, true); return; }
                 var target = event.target;
-                var card = form.closest('.case-comment');
+                var card = form.closest('.plan-comment');
                 if (!target || (card && card.contains(target)) || !document.contains(target)) return;
-                if (target.closest && target.closest('.case-picker, .case-copy-menu, .sidebar-toast, dialog')) return;
+                if (target.closest && target.closest('.plan-picker, .plan-copy-menu, .sidebar-toast, dialog')) return;
                 if (form.dataset.submitting) return;
                 document.removeEventListener('mousedown', outside, true);
                 if (text.value === m.body || !text.value.trim()) cancel();
@@ -1103,11 +1103,11 @@
             return form;
         }
 
-        return {drawCase: drawCase};
+        return {drawPlan: drawPlan};
     }
 
     function showComment(n) {
-        var node = pageRoot && pageRoot.querySelector('#case-comment-' + n);
+        var node = pageRoot && pageRoot.querySelector('#plan-comment-' + n);
         if (!node) return;
         node.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
         node.classList.remove('is-flashing');
@@ -1117,36 +1117,36 @@
     }
 
 
-    // ── Case and global conversations ───────────────────────────────
-    // On a case page, a Case | Global switch sits above the chat. Case shows
-    // the case's own conversations (History lists only those, and a new or
-    // forked conversation started there joins the case); Global is the chat
+    // ── Plan and global conversations ───────────────────────────────
+    // On a plan page, a Plan | Global switch sits above the chat. Plan shows
+    // the plan's own conversations (History lists only those, and a new or
+    // forked conversation started there joins the plan); Global is the chat
     // as it always is. Which one is pressed follows the conversation shown.
     var chat = {lastOn: null, global: {}, linking: {}};
 
-    function chatCase() {
-        if (view === 'case' && current && document.documentElement.hasAttribute('data-case-page')) return current;
-        // Beside a scene, a pinned case is the case at hand.
+    function chatPlan() {
+        if (view === 'plan' && current && document.documentElement.hasAttribute('data-plan-page')) return current;
+        // Beside a scene, a pinned plan is the plan at hand.
         var panel = document.getElementById('discussPanel');
-        if (pinned.case && pinned.case.number === pinnedCaseNumber() && casePinVisible(panel)) return pinned.case;
+        if (pinned.plan && pinned.plan.number === pinnedPlanNumber() && planPinVisible(panel)) return pinned.plan;
         return null;
     }
     function chatAgent() { return typeof _discussAgent === 'string' ? _discussAgent : 'codex'; }
     function chatThread() { return (typeof _discussSnapshot !== 'undefined' && _discussSnapshot && _discussSnapshot.thread_id) || null; }
-    function caseHasThread(c, agent, id) {
+    function planHasThread(c, agent, id) {
         return !!id && c.threads.some(function(t) { return t.agent === agent && t.thread_id === id; });
     }
-    function chatInCase(c) {
+    function chatInPlan(c) {
         var agent = chatAgent();
-        return caseHasThread(c, agent, chatThread()) ||
+        return planHasThread(c, agent, chatThread()) ||
             !!(chat.lastOn && chat.lastOn.agent === agent && chat.lastOn.number === c.number);
     }
 
     function firstQuestion() {
         var messages = (typeof _discussSnapshot !== 'undefined' && _discussSnapshot && _discussSnapshot.messages) || [];
         var first = messages.filter(function(m) { return m.role === 'user'; })[0];
-        // The case's own @-mention says nothing about the conversation.
-        return first ? String(first.text || first.content || '').replace(/@cases\/CS-\d+\.md\s*/g, '')
+        // The plan's own @-mention says nothing about the conversation.
+        return first ? String(first.text || first.content || '').replace(/@plans\/PL-\d+\.md\s*/g, '')
             .replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     }
 
@@ -1156,12 +1156,12 @@
         var entry = {agent: agent, thread_id: id, title: firstQuestion() || 'Conversation'};
         var before = c.threads;
         c.threads = c.threads.concat([entry]);
-        api('/api/cases?number=' + encodeURIComponent(c.number)).then(function(data) {
-            var fresh = data.case;
-            if (caseHasThread(fresh, agent, id)) return {case: fresh};
-            return api('/api/cases/save', {number: fresh.number, hash: fresh.hash, threads: fresh.threads.concat([entry])});
-        }).then(function(data) { caseChanged(data.case, 'here'); }, function(error) {
-            // Not saved: the conversation is not in the case after all.
+        api('/api/plans?number=' + encodeURIComponent(c.number)).then(function(data) {
+            var fresh = data.plan;
+            if (planHasThread(fresh, agent, id)) return {plan: fresh};
+            return api('/api/plans/save', {number: fresh.number, hash: fresh.hash, threads: fresh.threads.concat([entry])});
+        }).then(function(data) { planChanged(data.plan, 'here'); }, function(error) {
+            // Not saved: the conversation is not in the plan after all.
             if (c.threads.indexOf(entry) !== -1) c.threads = before;
             if (chat.lastOn && chat.lastOn.number === c.number) chat.lastOn = null;
             chatSync();
@@ -1170,10 +1170,10 @@
     }
 
     // Whether the conversation now on screen continues the one that was in
-    // the case: a blank one, the first message of one started blank, or a
+    // the plan: a blank one, the first message of one started blank, or a
     // branch forked from it. Any other saved conversation opened here stays
     // where it is.
-    function joinsCase(id) {
+    function joinsPlan(id) {
         if (!id) return true;
         var fork = window._discussLastFork;
         window._discussLastFork = null;
@@ -1189,143 +1189,143 @@
     }
 
     function chatSync() {
-        var box = document.getElementById('discussCaseScope');
+        var box = document.getElementById('discussPlanScope');
         if (!box) return;
-        var c = chatCase();
+        var c = chatPlan();
         var log = document.getElementById('discussLog');
         box.hidden = !c || !log || log.hidden;
         if (!c) { chat.lastOn = null; return; }
         var agent = chatAgent(), id = chatThread();
-        var on = caseHasThread(c, agent, id);
-        if (!on && chat.lastOn && chat.lastOn.agent === agent && chat.lastOn.number === c.number && joinsCase(id)) {
-            // A new or forked conversation started in the case's scope joins
+        var on = planHasThread(c, agent, id);
+        if (!on && chat.lastOn && chat.lastOn.agent === agent && chat.lastOn.number === c.number && joinsPlan(id)) {
+            // A new or forked conversation started in the plan's scope joins
             // it once it exists (a blank one has no id until its first message).
             on = true;
             if (id) linkThread(c, agent, id);
         }
         chat.lastOn = on ? {agent: agent, number: c.number, thread: id} : null;
-        document.getElementById('discussCaseScopeNumber').textContent = c.number;
+        document.getElementById('discussPlanScopeNumber').textContent = c.number;
         box.querySelectorAll('[data-chat-scope]').forEach(function(button) {
-            button.setAttribute('aria-pressed', String((button.dataset.chatScope === 'case') === on));
+            button.setAttribute('aria-pressed', String((button.dataset.chatScope === 'plan') === on));
         });
     }
 
-    function startCaseChat(c, agent) {
+    function startPlanChat(c, agent) {
         return startDiscussConversation(agent).then(function() {
             chat.lastOn = {agent: agent, number: c.number};
             chatSync();
-            // The case file goes along as an @-mention, so the agent knows the
-            // case and can update it ("tighten the description").
+            // The plan file goes along as an @-mention, so the agent knows the
+            // plan and can update it ("tighten the description").
             var input = document.getElementById('discussInput');
             if (input && input.value.indexOf('@' + c.path) < 0 && typeof mentionInDiscuss === 'function') mentionInDiscuss(c.path);
         });
     }
 
-    // Case: the case's latest conversation with this agent, or a new one.
+    // Plan: the plan's latest conversation with this agent, or a new one.
     // Global: the conversation that was open before, or a new one.
     function setChatScope(scope) {
-        var c = chatCase();
+        var c = chatPlan();
         if (!c) return Promise.resolve();
         var agent = chatAgent();
         var work;
-        if (scope === 'case') {
-            if (chatInCase(c) && !document.getElementById('discussPanel').hidden) {
+        if (scope === 'plan') {
+            if (chatInPlan(c) && !document.getElementById('discussPanel').hidden) {
                 focusChatInput(document.getElementById('discussInput'));
                 return Promise.resolve();
             }
             work = whenDiscussReady(agent).then(function() {
-                if (chatInCase(c)) return;
+                if (chatInPlan(c)) return;
                 chat.global[agent] = chatThread();
                 // Newest first; a conversation the agent no longer has is
-                // skipped, and with none left the case gets a new one.
+                // skipped, and with none left the plan gets a new one.
                 var mine = c.threads.filter(function(t) { return t.agent === agent; }).reverse();
                 return (function next(i) {
-                    if (i >= mine.length) return startCaseChat(c, agent);
-                    return openCaseThread(agent, mine[i].thread_id).catch(function(error) {
+                    if (i >= mine.length) return startPlanChat(c, agent);
+                    return openPlanThread(agent, mine[i].thread_id).catch(function(error) {
                         if (/not found/i.test(error.message || '')) return next(i + 1);
                         throw error;
                     });
                 })(0);
             });
         } else {
-            if (!chatInCase(c)) return Promise.resolve();
+            if (!chatInPlan(c)) return Promise.resolve();
             var back = chat.global[agent];
             chat.lastOn = null;
-            work = back && !caseHasThread(c, agent, back) ? openCaseThread(agent, back) : startDiscussConversation(agent);
+            work = back && !planHasThread(c, agent, back) ? openPlanThread(agent, back) : startDiscussConversation(agent);
         }
         return work.then(chatSync, function(error) { chatSync(); fail(error); });
     }
 
     function historyFilter() {
-        var c = chatCase();
+        var c = chatPlan();
         var agent = chatAgent();
-        if (c && chatInCase(c)) {
+        if (c && chatInPlan(c)) {
             return {
-                test: function(row) { return caseHasThread(c, agent, row.thread_id); },
+                test: function(row) { return planHasThread(c, agent, row.thread_id); },
                 empty: 'No ' + capitalize(agent) + ' conversations in ' + c.number + ' yet.',
             };
         }
-        // Global: a conversation moved into a case is listed there instead
+        // Global: a conversation moved into a plan is listed there instead
         // (the one on screen stays, so the list never loses its place).
         var moved = threadIndex[agent] || {};
         if (!Object.keys(moved).length) return null;
         return {
             test: function(row) { return row.current || !moved[row.thread_id]; },
-            empty: 'Every ' + capitalize(agent) + ' conversation is in a case. Open one from its case page.',
+            empty: 'Every ' + capitalize(agent) + ' conversation is in a plan. Open one from its plan page.',
         };
     }
 
-    var pageView = makeCaseView({
+    var pageView = makePlanView({
         get current() { return current; },
         set current(c) { current = c; },
         get ui() { return ui; },
         set ui(v) { ui = v; },
         get root() { return root; },
         draw: function() { draw(); },
-        set: function(c) { current = c; caseChanged(c, 'page'); },
+        set: function(c) { current = c; planChanged(c, 'page'); },
         back: function() { backToList(); },
         id: function(name) { return name; },
         compact: false,
     });
 
-    // A case deleted from either view: the page goes back to the dashboard,
+    // A plan deleted from either view: the page goes back to the dashboard,
     // and a pinned copy is unpinned.
-    function caseDeleted(number) {
-        if (pinnedCaseNumber() === number) setCasePinned('');
+    function planDeleted(number) {
+        if (pinnedPlanNumber() === number) setPlanPinned('');
         if (current && current.number === number) {
             current = null;
-            if (view === 'case') showCasesDashboard();
+            if (view === 'plan') showPlansDashboard();
         }
     }
 
-    function caseNumberLink(number) {
-        return el('a', {className: 'case-number case-number-link', href: '#/case/' + encodeURIComponent(number), 'aria-label': 'Open ' + number,
+    function planNumberLink(number) {
+        return el('a', {className: 'plan-number plan-number-link', href: '#/plan/' + encodeURIComponent(number), 'aria-label': 'Open ' + number,
                         onclick: function(event) {
                             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
-                            event.preventDefault(); openCase(number);
+                            event.preventDefault(); openPlan(number);
                         }, text: number});
     }
 
-    // ── Keeping every view of a case current ────────────────────────
-    // A change from anywhere (Copy to case, a moved chat, an agent editing the
-    // file) redraws the open case page and the pinned case, unless you are
+    // ── Keeping every view of a plan current ────────────────────────
+    // A change from anywhere (Copy to plan, a moved chat, an agent editing the
+    // file) redraws the open plan page and the pinned plan, unless you are
     // typing in them.
     // `from` is the view that made the change and has drawn it already.
     var localWrites = 0;   // bumped by every change made here
-    function caseChanged(c, from) {
+    function planChanged(c, from) {
         if (from) localWrites++;
         // The echo of a change made here (the file watcher reports our own
         // writes too) is already on screen: keep focus where it is.
         if (from !== 'page' && current && current.number === c.number && current.hash !== c.hash) {
             current = c;
-            if (view === 'case' && pageRoot && !busyEditing(pageRoot, ui)) draw();
+            if (view === 'plan' && pageRoot && !busyEditing(pageRoot, ui)) draw();
         }
-        if (from !== 'pin' && pinned.number === c.number && !(pinned.case && pinned.case.hash === c.hash)) {
-            pinned.case = c; pinned.at = Date.now();
+        if (from !== 'pin' && pinned.number === c.number && !(pinned.plan && pinned.plan.hash === c.hash)) {
+            pinned.plan = c; pinned.at = Date.now();
             if (!busyEditing(pinned.host, pinned.ui) && !(pinned.host && pinned.host.contains(document.activeElement) &&
                 document.activeElement.matches('input, textarea, select'))) drawPin();
         }
-        // The dashboard row, as /api/cases lists it.
+        // The dashboard row, as /api/plans lists it.
         var comments = c.comments || [];
         var last = comments[comments.length - 1];
         var row = Object.assign({}, c, {
@@ -1335,11 +1335,11 @@
             latest_comment: last ? {n: last.n, author: last.author || '', agent: last.agent || '', created: last.created || ''} : null,
         });
         delete row.comments;
-        cases = cases.map(function(item) { return item.number === c.number ? row : item; });
+        plans = plans.map(function(item) { return item.number === c.number ? row : item; });
         indexThreads();
-        if (typeof _sceneCases !== 'undefined' && _sceneCases) {
-            _sceneCases.list = null;
-            if (typeof sceneCasesSync === 'function') sceneCasesSync();
+        if (typeof _scenePlans !== 'undefined' && _scenePlans) {
+            _scenePlans.list = null;
+            if (typeof scenePlansSync === 'function') scenePlansSync();
         }
         if (view === 'list' && listRoot && listRoot.isConnected) drawRows();
     }
@@ -1347,7 +1347,7 @@
     function filesChanged(paths) {
         var wanted = {};
         (paths || []).forEach(function(path) {
-            var match = /(?:^|\/)cases\/(CS-\d+)\.md$/.exec(String(path));
+            var match = /(?:^|\/)plans\/(PL-\d+)\.md$/.exec(String(path));
             if (match) wanted[match[1]] = true;
         });
         [current && current.number, pinned.number].forEach(function(number) {
@@ -1356,12 +1356,12 @@
             if (view !== 'list') delete wanted[number];
             // A read that raced a change made here may be older than it: drop it.
             var before = localWrites;
-            api('/api/cases?number=' + encodeURIComponent(number)).then(function(data) {
-                if (localWrites === before) caseChanged(data.case);
+            api('/api/plans?number=' + encodeURIComponent(number)).then(function(data) {
+                if (localWrites === before) planChanged(data.plan);
             }, function(error) {
                 // Deleted in another window: leave it everywhere here too.
                 if (!/not found/i.test(error.message || '')) return;
-                caseDeleted(number);
+                planDeleted(number);
                 sidebarShowToast(number + ' was deleted');
             });
         });
@@ -1372,80 +1372,80 @@
     }
 
     // ── Pinned beside a scene ───────────────────────────────────────
-    // Pin keeps a case in the dock's side column while you work on a scene:
+    // Pin keeps a plan in the dock's side column while you work on a scene:
     // its description, latest comments and a comment box.
-    var pinned = {host: null, number: '', case: null, at: 0, error: ''};
+    var pinned = {host: null, number: '', plan: null, at: 0, error: ''};
 
     pinned.ui = {editing: null, linking: false};
-    var pinView = makeCaseView({
-        get current() { return pinned.case; },
-        set current(c) { pinned.case = c; },
+    var pinView = makePlanView({
+        get current() { return pinned.plan; },
+        set current(c) { pinned.plan = c; },
         get ui() { return pinned.ui; },
         set ui(v) { pinned.ui = v; },
-        get root() { return pinned.host && pinned.host.querySelector(':scope > .case-pin') || pinned.host; },
+        get root() { return pinned.host && pinned.host.querySelector(':scope > .plan-pin') || pinned.host; },
         draw: function() { drawPin(); },
-        set: function(c) { pinned.case = c; pinned.at = Date.now(); caseChanged(c, 'pin'); },
-        back: function() { openCase(pinned.number); },
+        set: function(c) { pinned.plan = c; pinned.at = Date.now(); planChanged(c, 'pin'); },
+        back: function() { openPlan(pinned.number); },
         id: function(name) { return 'pin-' + name; },
         compact: true,
     });
 
     function pinButton(c) {
-        var on = pinnedCaseNumber() === c.number;
-        return pill(on ? 'Unpin' : 'Pin', function() { setCasePinned(on ? '' : c.number); draw(); }, false, {
-            className: 'case-pill-btn case-file-btn case-pin-btn', 'aria-pressed': String(on),
-            title: on ? 'Take this case out of the side column' : 'Keep this case beside the chat while you work on a scene',
+        var on = pinnedPlanNumber() === c.number;
+        return pill(on ? 'Unpin' : 'Pin', function() { setPlanPinned(on ? '' : c.number); draw(); }, false, {
+            className: 'plan-pill-btn plan-file-btn plan-pin-btn', 'aria-pressed': String(on),
+            title: on ? 'Take this plan out of the side column' : 'Keep this plan beside the chat while you work on a scene',
         });
     }
 
     function pin(host, number) {
         pinned.host = host;
-        if (!number) { host.replaceChildren(); pinned.number = ''; pinned.case = null; return; }
+        if (!number) { host.replaceChildren(); pinned.number = ''; pinned.plan = null; return; }
         var typing = busyEditing(host, pinned.ui) || host.contains(document.activeElement);
-        var fresh = pinned.number === number && (pinned.case || pinned.error) && Date.now() - pinned.at < 30000;
+        var fresh = pinned.number === number && (pinned.plan || pinned.error) && Date.now() - pinned.at < 30000;
         if (pinned.number === number && host.firstChild && (fresh || typing)) return;
-        if (pinned.number !== number) { pinned.case = null; pinned.error = ''; pinned.ui = {editing: null, linking: false}; }
+        if (pinned.number !== number) { pinned.plan = null; pinned.error = ''; pinned.ui = {editing: null, linking: false}; }
         pinned.number = number;
         pinned.at = Date.now();
-        if (!pinned.case) put(host, [el('div', {className: 'analysis-skeleton', 'aria-hidden': 'true'})]);
+        if (!pinned.plan) put(host, [el('div', {className: 'analysis-skeleton', 'aria-hidden': 'true'})]);
         var before = localWrites;
-        api('/api/cases?number=' + encodeURIComponent(number)).then(function(data) {
-            if (pinned.number !== number || (pinned.case && localWrites !== before)) return;
-            pinned.case = data.case; pinned.error = '';
+        api('/api/plans?number=' + encodeURIComponent(number)).then(function(data) {
+            if (pinned.number !== number || (pinned.plan && localWrites !== before)) return;
+            pinned.plan = data.plan; pinned.error = '';
             drawPin();
             chatSync();
         }, function(error) {
             if (pinned.number !== number) return;
-            pinned.case = null; pinned.error = error.message;
+            pinned.plan = null; pinned.error = error.message;
             drawPin();
         });
     }
 
     function drawPin() {
-        var host = pinned.host, c = pinned.case;
+        var host = pinned.host, c = pinned.plan;
         if (!host) return;
         if (!c) {
-            put(host, [el('section', {className: 'case-pin', 'aria-label': 'Pinned case'}, [
-                el('header', {className: 'case-pin-head'}, [el('span', {className: 'case-number', text: pinned.number}), el('span', {className: 'case-pin-spacer'}),
-                    el('button', {type: 'button', className: 'case-text-button case-pin-close', 'aria-label': 'Unpin ' + pinned.number,
-                                  title: 'Unpin', html: '&times;', onclick: function() { setCasePinned(''); }})]),
-                el('p', {className: 'case-help', text: pinned.error || 'Case not found'}),
+            put(host, [el('section', {className: 'plan-pin', 'aria-label': 'Pinned plan'}, [
+                el('header', {className: 'plan-pin-head'}, [el('span', {className: 'plan-number', text: pinned.number}), el('span', {className: 'plan-pin-spacer'}),
+                    el('button', {type: 'button', className: 'plan-text-button plan-pin-close', 'aria-label': 'Unpin ' + pinned.number,
+                                  title: 'Unpin', html: '&times;', onclick: function() { setPlanPinned(''); }})]),
+                el('p', {className: 'plan-help', text: pinned.error || 'Plan not found'}),
             ])]);
             return;
         }
-        // The whole case, as on its page, in a scrolling column.
-        var section = host.querySelector(':scope > .case-pin.is-full');
+        // The whole plan, as on its page, in a scrolling column.
+        var section = host.querySelector(':scope > .plan-pin.is-full');
         var scroll = section ? section.scrollTop : 0;
         if (!section) {
-            section = el('section', {className: 'case-pin is-full'});
+            section = el('section', {className: 'plan-pin is-full'});
             put(host, [section]);
         }
-        section.setAttribute('aria-label', 'Pinned case ' + c.number);
-        pinView.drawCase();
+        section.setAttribute('aria-label', 'Pinned plan ' + c.number);
+        pinView.drawPlan();
         section.scrollTop = scroll;
     }
 
-    // ── Copy to case (from an agent reply) ───────────────────────────
+    // ── Copy to plan (from an agent reply) ───────────────────────────
     var keepBox = null;
 
     function closeKeep(restoreFocus) {
@@ -1463,14 +1463,14 @@
         return line.length > 80 ? line.slice(0, 79).replace(/\s+\S*$/, '') + '…' : line;
     }
 
-    // An anchored case picker: find an open case, or start a new one.
-    function pickCase(opener, opts) {
+    // An anchored plan picker: find an open plan, or start a new one.
+    function pickPlan(opener, opts) {
         if (keepBox && keepBox.opener === opener) { closeKeep(true); return; }
         closeKeep(false);
-        var input = el('input', {type: 'search', className: 'case-field', placeholder: 'Find an open case', 'aria-label': 'Find an open case'});
-        var list = el('div', {className: 'case-picker-list', role: 'listbox', 'aria-label': 'Open cases'});
-        var box = el('div', {className: 'case-picker case-keep', role: 'dialog', 'aria-label': opts.label}, [
-            el('div', {className: 'case-picker-title', text: opts.title}), input, list]);
+        var input = el('input', {type: 'search', className: 'plan-field', placeholder: 'Find an open plan', 'aria-label': 'Find an open plan'});
+        var list = el('div', {className: 'plan-picker-list', role: 'listbox', 'aria-label': 'Open plans'});
+        var box = el('div', {className: 'plan-picker plan-keep', role: 'dialog', 'aria-label': opts.label}, [
+            el('div', {className: 'plan-picker-title', text: opts.title}), input, list]);
         var open = [];
         function lock(on) { box.querySelectorAll('button, input').forEach(function(node) { node.disabled = on; }); }
         function choose(number) {
@@ -1479,8 +1479,8 @@
         }
         function fresh() {
             lock(true);
-            api('/api/cases/create', {title: input.value.trim() || opts.newTitle}).then(function(data) {
-                choose(data.case.number);
+            api('/api/plans/create', {title: input.value.trim() || opts.newTitle}).then(function(data) {
+                choose(data.plan.number);
             }, function(error) { lock(false); fail(error); });
         }
         function fill() {
@@ -1488,13 +1488,13 @@
             var shown = open.filter(function(c) { return !q || (c.number + ' ' + c.title).toLowerCase().indexOf(q) !== -1; }).slice(0, 30);
             var items = shown.map(function(c) {
                 var here = opts.current && opts.current(c);
-                return el('button', {type: 'button', role: 'option', className: 'case-picker-item', disabled: here,
+                return el('button', {type: 'button', role: 'option', className: 'plan-picker-item', disabled: here,
                                      'aria-selected': here ? 'true' : 'false', onclick: function() { choose(c.number); }},
-                          [el('span', {className: 'case-picker-label', text: c.title}),
-                           el('span', {className: 'case-number', text: here ? c.number + ' · here' : c.number})]);
+                          [el('span', {className: 'plan-picker-label', text: c.title}),
+                           el('span', {className: 'plan-number', text: here ? c.number + ' · here' : c.number})]);
             });
-            items.push(el('button', {type: 'button', role: 'option', className: 'case-picker-item case-picker-new', onclick: fresh},
-                          [el('span', {className: 'case-picker-label', text: q ? 'New case: ' + input.value.trim() : opts.newLabel})]));
+            items.push(el('button', {type: 'button', role: 'option', className: 'plan-picker-item plan-picker-new', onclick: fresh},
+                          [el('span', {className: 'plan-picker-label', text: q ? 'New plan: ' + input.value.trim() : opts.newLabel})]));
             put(list, items);
         }
         input.addEventListener('input', fill);
@@ -1502,10 +1502,10 @@
             if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeKeep(true); }
             else if (event.key === 'Enter' && event.target === input) {
                 event.preventDefault();
-                var first = list.querySelector('.case-picker-item:not(:disabled)');
+                var first = list.querySelector('.plan-picker-item:not(:disabled)');
                 if (first) first.click();
             } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                var items = Array.prototype.slice.call(box.querySelectorAll('.case-picker-item:not(:disabled)'));
+                var items = Array.prototype.slice.call(box.querySelectorAll('.plan-picker-item:not(:disabled)'));
                 var at = items.indexOf(document.activeElement);
                 var next = items[event.key === 'ArrowDown' ? Math.min(at + 1, items.length - 1) : at - 1];
                 event.preventDefault();
@@ -1526,38 +1526,38 @@
         box.style.left = Math.max(8, Math.min(rect.right - boxWidth, window.innerWidth - boxWidth - 8)) / scale + 'px';
         keepBox = box;
         setTimeout(function() { document.addEventListener('mousedown', box.outside, true); });
-        put(list, [el('div', {className: 'reentry-skeleton case-picker-skeleton', 'aria-hidden': 'true'},
+        put(list, [el('div', {className: 'reentry-skeleton plan-picker-skeleton', 'aria-hidden': 'true'},
                        [el('span', {className: 'is-title'}), el('span'), el('span', {className: 'is-short'})]),
-                   el('span', {className: 'sr-only', role: 'status', text: 'Loading cases'})]);
+                   el('span', {className: 'sr-only', role: 'status', text: 'Loading plans'})]);
         input.focus();
         loadList().then(function() {
-            open = sorted(cases.filter(function(c) { return c.status === 'open'; }));
+            open = sorted(plans.filter(function(c) { return c.status === 'open'; }));
             fill();
         }, fail);
     }
 
     function keep(opener, reply) {
-        pickCase(opener, {
-            title: 'Copy to case', label: 'Copy reply to a case',
-            newLabel: 'New case from this reply', newTitle: replyTitle(reply.text),
+        pickPlan(opener, {
+            title: 'Copy to plan', label: 'Copy reply to a plan',
+            newLabel: 'New plan from this reply', newTitle: replyTitle(reply.text),
             pick: function(number) {
-                return api('/api/cases/comment', Object.assign({number: number}, reply)).then(function(data) {
-                    caseChanged(data.case, 'here');
-                    sidebarShowToast('Added comment to ' + number + ' · ' + data.case.title);
+                return api('/api/plans/comment', Object.assign({number: number}, reply)).then(function(data) {
+                    planChanged(data.plan, 'here');
+                    sidebarShowToast('Added comment to ' + number + ' · ' + data.plan.title);
                 });
             },
         });
     }
 
-    // ── Move a conversation into a case ─────────────────────────────
+    // ── Move a conversation into a plan ─────────────────────────────
     // From History: the conversation leaves the global list and joins the
-    // case (and leaves any case it was in). Unlinking it on the case page
+    // plan (and leaves any plan it was in). Unlinking it on the plan page
     // brings it back to the global list.
-    var threadIndex = {};   // agent -> {thread_id: case number}
+    var threadIndex = {};   // agent -> {thread_id: plan number}
 
     function indexThreads() {
         threadIndex = {};
-        cases.forEach(function(c) {
+        plans.forEach(function(c) {
             (c.threads || []).forEach(function(t) {
                 (threadIndex[t.agent] = threadIndex[t.agent] || {})[t.thread_id] = c.number;
             });
@@ -1567,24 +1567,24 @@
     function loadThreadIndex() { return loadList().then(indexThreads); }
 
     function saveThreads(number, change) {
-        return api('/api/cases?number=' + encodeURIComponent(number)).then(function(data) {
-            var c = data.case;
-            return api('/api/cases/save', {number: c.number, hash: c.hash, threads: change(c.threads)});
+        return api('/api/plans?number=' + encodeURIComponent(number)).then(function(data) {
+            var c = data.plan;
+            return api('/api/plans/save', {number: c.number, hash: c.hash, threads: change(c.threads)});
         }).then(function(data) {
-            caseChanged(data.case, 'here');
-            return data.case;
+            planChanged(data.plan, 'here');
+            return data.plan;
         });
     }
 
     function moveChat(opener, conversation) {
         var agent = conversation.agent, id = conversation.thread_id;
         var same = function(t) { return t.agent === agent && t.thread_id === id; };
-        pickCase(opener, {
-            title: 'Move to case', label: 'Move conversation to a case',
-            newLabel: 'New case from this conversation', newTitle: conversation.title || 'Conversation',
+        pickPlan(opener, {
+            title: 'Move to plan', label: 'Move conversation to a plan',
+            newLabel: 'New plan from this conversation', newTitle: conversation.title || 'Conversation',
             current: function(c) { return (c.threads || []).some(same); },
             pick: function(number) {
-                var others = cases.filter(function(c) { return c.number !== number && (c.threads || []).some(same); });
+                var others = plans.filter(function(c) { return c.number !== number && (c.threads || []).some(same); });
                 return Promise.all(others.map(function(c) {
                     return saveThreads(c.number, function(threads) { return threads.filter(function(t) { return !same(t); }); });
                 })).then(function() {
@@ -1592,7 +1592,7 @@
                         return threads.some(same) ? threads : threads.concat([{agent: agent, thread_id: id, title: conversation.title || 'Conversation'}]);
                     });
                 }).then(function(c) {
-                    sidebarShowToast('Moved to ' + c.number + ' · ' + c.title + '. Find it in the case’s chats.');
+                    sidebarShowToast('Moved to ' + c.number + ' · ' + c.title + '. Find it in the plan’s chats.');
                     return loadThreadIndex();
                 }).then(function() {
                     chatSync();
@@ -1605,24 +1605,24 @@
 
     // ── Entry points ─────────────────────────────────────────────────
     function draw() {
-        root = view === 'case' ? pageRoot : listRoot;
+        root = view === 'plan' ? pageRoot : listRoot;
         if (!root) return;
-        // New case, like a case, is a page of its own: the section tabs,
+        // New plan, like a plan, is a page of its own: the section tabs,
         // Read and Export step aside (see app.css).
-        if (view === 'new') document.documentElement.dataset.casePage = '';
-        else if (view === 'list') delete document.documentElement.dataset.casePage;
+        if (view === 'new') document.documentElement.dataset.planPage = '';
+        else if (view === 'list') delete document.documentElement.dataset.planPage;
         root.dataset.view = view;
-        if (view === 'case' && current) pageView.drawCase();
+        if (view === 'plan' && current) pageView.drawPlan();
         else if (view === 'new') drawNew();
         else drawList();
     }
 
     // Unsaved typing in a view survives leaving it and coming back.
-    // Leaving the page (or Restart) asks first while a case edit is unsaved:
+    // Leaving the page (or Restart) asks first while a plan edit is unsaved:
     // a written comment, or a description or comment changed in its editor.
     window.addEventListener('beforeunload', function(event) {
         var unsaved = Array.prototype.some.call(document.querySelectorAll(
-            '.case-comment-composer textarea, .case-comment-edit-form textarea, form[id$="caseNotes"] textarea'), function(t) {
+            '.plan-comment-composer textarea, .plan-comment-edit-form textarea, form[id$="planNotes"] textarea'), function(t) {
             return t.isConnected && t.value.trim() && t.value !== (t.dataset.saved || '');
         });
         if (unsaved) { event.preventDefault(); event.returnValue = ''; }
@@ -1635,7 +1635,7 @@
             }));
     }
 
-    window.proseviewCases = {
+    window.proseviewPlans = {
         keep: keep,
         prepareNew: prepareNew,
         chatSync: chatSync,
@@ -1646,22 +1646,22 @@
         showComment: showComment,
         moveChat: moveChat,
         pin: pin,
-        // The Cases tab: the dashboard, or a New case form still being written.
+        // The Plans tab: the dashboard, or a New plan form still being written.
         render: function(target) {
             listRoot = target;
             if (view === 'new' && busyEditing(listRoot) && !newDraft.force) return;
             loadList().then(function() { go(view === 'new' ? 'new' : 'list'); }, function(error) {
-                put(listRoot, [el('div', {className: 'case-help', text: error.message})]);
+                put(listRoot, [el('div', {className: 'plan-help', text: error.message})]);
             });
         },
-        // #/case/CS-1001
+        // #/plan/PL-1001
         page: function(target, number) {
             pageRoot = target;
-            if (view === 'case' && current && current.number === number && pageRoot.firstChild && busyEditing(pageRoot)) return;
+            if (view === 'plan' && current && current.number === number && pageRoot.firstChild && busyEditing(pageRoot)) return;
             if (!(current && current.number === number)) put(pageRoot, [el('div', {className: 'analysis-skeleton', 'aria-hidden': 'true'})]);
-            return loadCase(number);
+            return loadPlan(number);
         },
         count: function() { return loadList().catch(function() {}); },
-        open: openCase,
+        open: openPlan,
     };
 })();

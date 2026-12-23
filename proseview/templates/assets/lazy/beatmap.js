@@ -1707,42 +1707,8 @@ var BEATMAP_BADGE_TIPS = {
     interiority: 'Interiority: a thought or feeling we see only from inside the point-of-view character.',
     turning_point: 'Turning point: the beat where the scene changes direction and can\'t go back.'
 };
-// Badges sit in scrolling panes that would clip a CSS bubble, so one fixed
-// bubble follows the pointer or keyboard focus, styled like History's tips.
-(function initBeatMapBadgeTips() {
-    if (window._beatMapBadgeTips) return;
-    window._beatMapBadgeTips = true;
-    var bubble = null;
-    function hide() { if (bubble) bubble.hidden = true; }
-    function show(target) {
-        var text = target.getAttribute('data-bm-tip') || '';
-        if (!text) return hide();
-        if (!bubble) {
-            bubble = document.createElement('div');
-            bubble.className = 'discuss-history-tip';
-            bubble.setAttribute('role', 'tooltip');
-            document.body.appendChild(bubble);
-        }
-        bubble.textContent = text;
-        bubble.hidden = false;
-        var rect = target.getBoundingClientRect();
-        var width = bubble.offsetWidth, height = bubble.offsetHeight;
-        var left = Math.max(8, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 8));
-        var top = rect.bottom + 6;
-        if (top + height > window.innerHeight - 8) top = rect.top - height - 6;
-        bubble.style.left = Math.round(left) + 'px';
-        bubble.style.top = Math.round(top) + 'px';
-    }
-    function tipTarget(event) {
-        var node = event.target;
-        return node && node.closest ? node.closest('[data-bm-tip]') : null;
-    }
-    document.addEventListener('mouseover', function (event) { var t = tipTarget(event); if (t) show(t); else hide(); });
-    document.addEventListener('focusin', function (event) { var t = tipTarget(event); if (t && t.matches(':focus-visible')) show(t); else hide(); });
-    document.addEventListener('mousedown', hide, true);
-    document.addEventListener('scroll', hide, true);
-    document.addEventListener('keydown', function (event) { if (event.key === 'Escape') hide(); }, true);
-})();
+// Badges carry them in data-bm-tip; History's bubble shows them, since a CSS
+// one would be clipped by the scrolling panes (js/69-discuss-history.js).
 var BEATMAP_ECHO_TIP = 'Echo: a line, image or gesture that comes back later with a new meaning. Not the same as the Echoes check in Analysis, which flags nearby repeated words.';
 function beatMapPayoffFilter() {
     try { return localStorage.getItem('proseview_beatmap_link_filter') || 'all'; } catch (e) { return 'all'; }
@@ -1759,7 +1725,7 @@ function renderBeatMapOpenSetupsHtml() {
     var head = '<div class="bm-open-head">Left open in this scene' +
         '<span class="bm-open-sub">Planted here without a payoff in this scene. Many pay off later in the book.</span></div>';
     if (!Array.isArray(list)) {
-        return '<div class="bm-open">' + head + '<div class="bm-why-hint">This map doesn\'t list them yet. Restart Proseview after its latest update, then click Update.</div></div>';
+        return '<div class="bm-open">' + head + '<div class="bm-why-hint">This map doesn\'t list them yet. Update the map to add them.</div></div>';
     }
     if (!list.length) return '<div class="bm-open">' + head + '<div class="bm-why-hint">Nothing is left open in this scene.</div></div>';
     return '<div class="bm-open">' + head + '<ul class="bm-open-list">' + list.map(function (o) {
@@ -1834,7 +1800,7 @@ function renderBeatMapPayoffsHtml() {
         '<div class="bm-arcs-col"><div class="bm-arcs-colhead">' + (filter === 'echo' ? 'Returns' : 'Payoff') + '</div>' + column('payoff') + '</div>' +
         '</div>'
         : '<div class="bm-why-hint">' + (filter === 'echo'
-            ? (links.some(function (l) { return l.kind; }) || echoCount ? 'No echoes in this scene.' : 'This map doesn\'t mark echoes yet. Restart Proseview after its latest update, then click Update.')
+            ? (links.some(function (l) { return l.kind; }) || echoCount ? 'No echoes in this scene.' : 'This map doesn\'t mark echoes yet. Update the map to add them.')
             : 'No setups in this scene.') + '</div>';
     function filterBtn(value, text, count, tip) {
         return '<button type="button" class="bm-filter-btn' + (filter === value ? ' active' : '') + '" data-bm-link-filter="' + value + '" aria-pressed="' + (filter === value) + '"' +
@@ -1928,7 +1894,7 @@ function renderBeatMapPayoffWhy(box, links, lit) {
             '<span class="bm-why-label">' + escHtml(l.label || 'Setup and payoff') + '</span>' +
             '<span class="bm-why-ends">' + escHtml(end(l.from, l.from_moment) + ' → ' + end(l.to, l.to_moment)) + '</span></div>' +
             (l.reason ? '<div class="bm-why-reason">' + escHtml(l.reason) + '</div>'
-                : '<div class="bm-why-reason bm-why-missing">No reason saved with this map yet. Restart Proseview, then click Update.</div>') +
+                : '<div class="bm-why-reason bm-why-missing">No reason saved with this map yet. Update the map to add one.</div>') +
             '</div>';
     }).join('');
 }

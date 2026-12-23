@@ -1,11 +1,11 @@
-"""Cases: small Markdown tickets for tracking work on a scene or plan.
+"""Plans: small Markdown tickets for tracking work on a scene or plan.
 
-Each case is one Markdown file in the book's top-level ``cases/`` folder,
-named by its reference (``cases/CS-1001.md``). The file stays readable on its
+Each plan is one Markdown file in the book's top-level ``plans/`` folder,
+named by its reference (``plans/PL-1001.md``). The file stays readable on its
 own and in git:
 
     ---
-    number: CS-1001
+    number: PL-1001
     title: Chapter 3 pacing
     status: open
     priority: P1
@@ -17,23 +17,28 @@ own and in git:
 
     ## Progress
 
-    [//]: # (case-comment n=1 author=you created=2026-12-22T10:15:00-08:00)
+    [//]: # (plan-comment n=1 author=you created=2026-12-22T10:15:00-08:00)
     ### 1 · You · 2026-12-22 10:15
 
     Cut the second haggling exchange.
 
-Each comment starts at a marker line, ``[//]: # (case-comment n=1 ...)``. It
+Each comment starts at a marker line, ``[//]: # (plan-comment n=1 ...)``. It
 is a Markdown link reference definition, so every renderer shows nothing for
 it, and agent replies that contain their own headings cannot split a comment
 in two. The visible ``###`` line under each marker is written from the
 marker's data and dropped again when the file is read.
 
-Numbers are never reused: a case reference is the highest number in
-``cases/`` or Proseview's trash plus one, and each case remembers its last
-comment number so a deleted comment's number stays retired. Deleting a case
+The folder may hold the writer's own planning notes too: only files named
+``PL-<number>.md`` are plans, and the rest are never read or changed. Plans
+were once cases, kept as ``cases/CS-1001.md``; a book that still has those
+gets them moved here the first time its plans are listed.
+
+Numbers are never reused: a plan reference is the highest number in
+``plans/`` or Proseview's trash plus one, and each plan remembers its last
+comment number so a deleted comment's number stays retired. Deleting a plan
 moves its file to ``.proseview/trash/``, so it can be recovered by hand.
 
-Ported and slimmed from holdview's ``cases.py``: no findings, baselines or
+Ported and slimmed from holdview's ``plans.py``: no findings, baselines or
 snapshots.
 """
 from __future__ import annotations
@@ -50,7 +55,7 @@ from urllib.parse import quote, unquote
 from .lexical import FRONTMATTER_RE
 from .repo import atomic_write_text
 
-CASES_DIR = "cases"
+PLANS_DIR = "plans"
 FIRST_NUMBER = 1001
 PRIORITIES = ("P0", "P1", "P2")
 PRIORITY_LABELS = {"P0": "High", "P1": "Medium", "P2": "Low"}
@@ -58,12 +63,12 @@ STATUSES = ("open", "closed")
 TITLE_MAX = 160
 COMMENT_MAX = 200_000
 
-_NUMBER_RE = re.compile(r"CS-([0-9]{1,9})", re.IGNORECASE)
-_MARKER_RE = re.compile(r"^\[//\]: # \(case-comment([^()\n]*)\)[ \t]*$", re.MULTILINE)
+_NUMBER_RE = re.compile(r"PL-([0-9]{1,9})", re.IGNORECASE)
+_MARKER_RE = re.compile(r"^\[//\]: # \((?:plan|case)-comment([^()\n]*)\)[ \t]*$", re.MULTILINE)
 _PROGRESS_RE = re.compile(r"^## Progress[ \t]*$", re.MULTILINE)
-_MARKER_TEXT = "[//]: # (case-comment"
+_MARKER_TEXT = "[//]: # (plan-comment"
 # A line of text that would read back as a comment marker.
-_MARKER_LINE_RE = re.compile(r"^\[//\]: # \(case-comment", re.MULTILINE)
+_MARKER_LINE_RE = re.compile(r"^\[//\]: # \((?:plan|case)-comment", re.MULTILINE)
 # The heading Proseview writes under each marker: "### 3 · You · 2026-…".
 _COMMENT_HEADING_RE = re.compile(r"\A### \d+(?: · [^\n]*)?[ \t]*(?:\n|\Z)")
 _META_ORDER = ("number", "title", "status", "priority", "created", "updated",
@@ -74,8 +79,8 @@ _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
 
 
-class CaseError(ValueError):
-    """A request the user can fix: a missing case, a stale save, a bad field."""
+class PlanError(ValueError):
+    """A request the user can fix: a missing plan, a stale save, a bad field."""
 
 
 def _lock(root: Path) -> threading.Lock:
@@ -93,18 +98,18 @@ def _digest(raw: bytes) -> str:
 
 
 def normalize_number(value: Any) -> str:
-    """``cs-1001`` or ``1001`` -> ``CS-1001``; anything else is an error."""
+    """``pl-1001`` or ``1001`` -> ``PL-1001``; anything else is an error."""
     text = str(value or "").strip()
     if text.isdigit():
-        text = "CS-" + text
+        text = "PL-" + text
     match = _NUMBER_RE.fullmatch(text)
     if not match:
-        raise CaseError("Invalid case reference")
-    return f"CS-{int(match.group(1))}"
+        raise PlanError("Invalid plan reference")
+    return f"PL-{int(match.group(1))}"
 
 
-def case_path(root: Path, number: Any) -> Path:
-    return Path(root) / CASES_DIR / f"{normalize_number(number)}.md"
+def plan_path(root: Path, number: Any) -> Path:
+    return Path(root) / PLANS_DIR / f"{normalize_number(number)}.md"
 
 
 def _clean_title(value: Any) -> str:
@@ -130,7 +135,7 @@ def _clean_scenes(value: Any) -> list[str]:
 
 
 def _clean_threads(value: Any) -> list[dict[str, str]]:
-    """Chats that belong to the case: agent, thread id and a title to show."""
+    """Chats that belong to the plan: agent, thread id and a title to show."""
     if not isinstance(value, list):
         return []
     rows: list[dict[str, str]] = []
@@ -155,8 +160,12 @@ def _comment_heading(meta: dict[str, Any]) -> str:
 
 
 def _escape_markers(text: str) -> str:
-    """Keep a marker-like line in prose from splitting the file on reading."""
-    return _MARKER_LINE_RE.sub("[//]: # (case comment", text)
+    """Keep a marker-like line in prose from splitting the file on reading.
+
+    The old ``case-comment`` form is escaped too, on purpose and even in a code
+    block: ``_MARKER_RE`` still reads it, so left alone it would split the file.
+    """
+    return _MARKER_LINE_RE.sub("[//]: # (plan comment", text)
 
 
 def _render(meta: dict[str, Any], description: str, comments: list[dict[str, Any]]) -> str:
@@ -182,13 +191,13 @@ def _parse(raw: str) -> tuple[dict[str, Any], str, list[dict[str, Any]]]:
 
     match = FRONTMATTER_RE.match(raw)
     if not match:
-        raise CaseError("This case file has no frontmatter")
+        raise PlanError("This plan file has no frontmatter")
     try:
         meta = yaml.safe_load(match.group(1)) or {}
     except yaml.YAMLError as exc:
-        raise CaseError(f"This case file's frontmatter is not valid YAML: {exc}") from None
+        raise PlanError(f"This plan file's frontmatter is not valid YAML: {exc}") from None
     if not isinstance(meta, dict):
-        raise CaseError("This case file's frontmatter is not a mapping")
+        raise PlanError("This plan file's frontmatter is not a mapping")
     body = raw[match.end():]
     markers = list(_MARKER_RE.finditer(body))
     head = body[:markers[0].start()] if markers else body
@@ -235,20 +244,20 @@ def _normalized_meta(meta: dict[str, Any], number: str) -> dict[str, Any]:
 
 
 def _read(root: Path, number: str) -> tuple[dict[str, Any], str, list[dict[str, Any]], str]:
-    path = case_path(root, number)
+    path = plan_path(root, number)
     if not path.is_file():
-        raise CaseError("Case not found")
+        raise PlanError("Plan not found")
     raw_bytes = path.read_bytes()
     try:
         raw = raw_bytes.decode("utf-8")
     except UnicodeDecodeError:
-        raise CaseError("This case file is not UTF-8 text") from None
+        raise PlanError("This plan file is not UTF-8 text") from None
     meta, description, comments = _parse(raw)
     return _normalized_meta(meta, number), description, comments, _digest(raw_bytes)
 
 
 def _write(root: Path, meta: dict[str, Any], description: str, comments: list[dict[str, Any]]) -> None:
-    path = case_path(root, meta["number"])
+    path = plan_path(root, meta["number"])
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(path, _render(meta, description, comments))
 
@@ -260,47 +269,87 @@ def _view(root: Path, meta: dict[str, Any], description: str, comments: list[dic
         "description": description,
         "comments": comments,
         "comment_count": len(comments),
-        "path": f"{CASES_DIR}/{meta['number']}.md",
+        "path": f"{PLANS_DIR}/{meta['number']}.md",
         "hash": digest,
     }
 
 
 # --- Public API ----------------------------------------------------------------
 
-def _case_files(root: Path) -> list[tuple[int, Path]]:
-    folder = Path(root) / CASES_DIR
+def _plan_files(root: Path) -> list[tuple[int, Path]]:
+    folder = Path(root) / PLANS_DIR
     if not folder.is_dir():
         return []
     rows = []
     for path in folder.glob("*.md"):
         match = _NUMBER_RE.fullmatch(path.stem)
-        if match and path.stem == f"CS-{int(match.group(1))}":
+        if match and path.stem == f"PL-{int(match.group(1))}":
             rows.append((int(match.group(1)), path))
     return sorted(rows)
 
 
+def _adopt_cases(root: Path) -> None:
+    """Move ``cases/CS-1001.md`` files from before the rename to ``plans/``.
+
+    A case keeps its number unless a plan already has it. Only the ``number:``
+    line changes. A file that cannot be moved stays where it is.
+    """
+    folder = Path(root) / "cases"
+    if not folder.is_dir():
+        return
+    with _lock(root):
+        for path in sorted(folder.glob("CS-*.md")):
+            match = re.fullmatch(r"CS-([1-9][0-9]{0,8})", path.stem)
+            if not match:
+                continue
+            try:
+                raw = path.read_bytes().decode("utf-8")
+                front = FRONTMATTER_RE.match(raw)
+                if not front or not re.search(r"^number:", front.group(0), re.MULTILINE):
+                    continue
+                number = int(match.group(1))
+                taken = [n for n, _ in _plan_files(root)]
+                if number in taken:
+                    others = [int(p.stem[3:]) for p in folder.glob("CS-*.md") if p.stem[3:].isdigit()]
+                    number = max([*taken, *_trashed_numbers(root), *others]) + 1
+                head = re.sub(r"^number:.*$", f"number: PL-{number}", front.group(0), count=1, flags=re.MULTILINE)
+                target = plan_path(root, number)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                atomic_write_text(target, head + raw[front.end():])
+                path.unlink()
+            except (OSError, UnicodeDecodeError):
+                continue
+        try:
+            folder.rmdir()  # only when nothing else is in it
+        except OSError:
+            pass
+
+
 def _trashed_numbers(root: Path) -> list[int]:
     numbers = []
-    for path in (Path(root) / ".proseview" / "trash").glob(f"*/{CASES_DIR}/CS-*.md"):
-        match = _NUMBER_RE.fullmatch(path.stem)
+    trash = Path(root) / ".proseview" / "trash"
+    # Cases deleted before cases were renamed plans keep their numbers retired too.
+    for path in [*trash.glob(f"*/{PLANS_DIR}/PL-*.md"), *trash.glob("*/cases/CS-*.md")]:
+        match = re.fullmatch(r"(?:PL|CS)-([0-9]{1,9})", path.stem, re.IGNORECASE)
         if match:
             numbers.append(int(match.group(1)))
     return numbers
 
 
-def list_cases(root: Path) -> dict[str, Any]:
-    """Every readable case, most recently updated first.
+def list_plans(root: Path) -> dict[str, Any]:
+    """Every readable plan, most recently updated first.
 
     A file that cannot be parsed is reported in ``errors`` rather than hiding
-    the other cases.
+    the other plans.
     """
-    cases: list[dict[str, Any]] = []
+    _adopt_cases(root)
+    plans: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []
-    for _, path in _case_files(root):
+    for _, path in _plan_files(root):
         try:
             meta, description, comments, digest = _read(root, path.stem)
-        except CaseError as exc:
-            errors.append({"path": f"{CASES_DIR}/{path.name}", "error": str(exc)})
+        except PlanError as exc:
+            errors.append({"path": f"{PLANS_DIR}/{path.name}", "error": str(exc)})
             continue
         view = _view(root, meta, description, comments, digest)
         view["search_text"] = "\n".join([meta["number"], meta["title"], description, meta["resolution"],
@@ -308,26 +357,27 @@ def list_cases(root: Path) -> dict[str, Any]:
         last = comments[-1] if comments else None
         view["latest_comment"] = {k: last.get(k, "") for k in ("n", "author", "agent", "created")} if last else None
         view.pop("comments")
-        cases.append(view)
-    cases.sort(key=lambda c: (c["updated"], c["number"]), reverse=True)
-    return {"cases": cases, "errors": errors}
+        plans.append(view)
+    plans.sort(key=lambda c: (c["updated"], c["number"]), reverse=True)
+    return {"plans": plans, "errors": errors}
 
 
-def get_case(root: Path, number: Any) -> dict[str, Any]:
+def get_plan(root: Path, number: Any) -> dict[str, Any]:
     number = normalize_number(number)
     return _view(root, *_read(root, number))
 
 
-def create_case(root: Path, data: dict[str, Any]) -> dict[str, Any]:
+def create_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     title = _clean_title(data.get("title"))
     if not title:
-        raise CaseError("Give the case a title")
+        raise PlanError("Give the plan a title")
     priority = str(data.get("priority") or "P1").upper()
     if priority not in PRIORITIES:
-        raise CaseError("Choose P0, P1 or P2")
+        raise PlanError("Choose P0, P1 or P2")
+    _adopt_cases(root)
     with _lock(root):
-        taken = [n for n, _ in _case_files(root)] + _trashed_numbers(root)
-        number = f"CS-{max([FIRST_NUMBER - 1, *taken]) + 1}"
+        taken = [n for n, _ in _plan_files(root)] + _trashed_numbers(root)
+        number = f"PL-{max([FIRST_NUMBER - 1, *taken]) + 1}"
         stamp = _now()
         meta = {
             "number": number, "title": title, "status": "open", "priority": priority,
@@ -338,29 +388,29 @@ def create_case(root: Path, data: dict[str, Any]) -> dict[str, Any]:
         }
         description = str(data.get("description") or "").strip()
         _write(root, meta, description, [])
-        return get_case(root, number)
+        return get_plan(root, number)
 
 
-def save_case(root: Path, data: dict[str, Any]) -> dict[str, Any]:
-    """Update a case's fields. Refuses to overwrite a newer version."""
+def save_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
+    """Update a plan's fields. Refuses to overwrite a newer version."""
     number = normalize_number(data.get("number"))
     with _lock(root):
         meta, description, comments, digest = _read(root, number)
         if data.get("hash") != digest:
-            raise CaseError("This case changed since you opened it. Reload it before saving.")
+            raise PlanError("This plan changed since you opened it. Reload it before saving.")
         if "title" in data:
             title = _clean_title(data["title"])
             if not title:
-                raise CaseError("Give the case a title")
+                raise PlanError("Give the plan a title")
             meta["title"] = title
         if "status" in data:
             if data["status"] not in STATUSES:
-                raise CaseError("Choose open or closed")
+                raise PlanError("Choose open or closed")
             meta["status"] = data["status"]
         if "priority" in data:
             priority = str(data["priority"] or "").upper()
             if priority not in PRIORITIES:
-                raise CaseError("Choose P0, P1 or P2")
+                raise PlanError("Choose P0, P1 or P2")
             meta["priority"] = priority
         if "resolution" in data:
             meta["resolution"] = str(data["resolution"] or "").strip()
@@ -372,7 +422,7 @@ def save_case(root: Path, data: dict[str, Any]) -> dict[str, Any]:
             description = str(data["description"] or "").strip()
         meta["updated"] = _now()
         _write(root, meta, description, comments)
-        return get_case(root, number)
+        return get_plan(root, number)
 
 
 def _next_comment_number(meta: dict[str, Any], comments: list[dict[str, Any]]) -> int:
@@ -383,9 +433,9 @@ def _next_comment_number(meta: dict[str, Any], comments: list[dict[str, Any]]) -
     return max([last, *(c["n"] for c in comments)]) + 1
 
 
-# Comment changes take no ``hash``, unlike save_case(), on purpose: each one
+# Comment changes take no ``hash``, unlike save_plan(), on purpose: each one
 # re-reads the file under the lock and changes only its own comment, so it
-# cannot overwrite a newer edit to anything else in the case. An edit or
+# cannot overwrite a newer edit to anything else in the plan. An edit or
 # delete may send ``expected`` (the text the writer opened) so a comment
 # changed elsewhere since is not silently replaced.
 
@@ -394,9 +444,9 @@ def add_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     number = normalize_number(data.get("number"))
     text = str(data.get("text") or "").strip()
     if not text:
-        raise CaseError("Write a comment")
+        raise PlanError("Write a comment")
     if len(text) > COMMENT_MAX:
-        raise CaseError("This comment is too long")
+        raise PlanError("This comment is too long")
     agent = str(data.get("agent") or "").strip()[:40]
     with _lock(root):
         meta, description, comments, _ = _read(root, number)
@@ -410,29 +460,29 @@ def add_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
                     comment[key] = value
         comments.append(comment)
         if agent and comment.get("source"):
-            # A kept reply ties its conversation to the case.
+            # A kept reply ties its conversation to the plan.
             meta["threads"] = _clean_threads(meta["threads"] + [
                 {"agent": agent, "thread_id": comment["source"], "title": data.get("thread_title")}])
         meta["last_comment"] = n
         meta["updated"] = comment["created"]
         _write(root, meta, description, comments)
-        return get_case(root, number)
+        return get_plan(root, number)
 
 
 def _check_expected(comment: dict[str, Any], data: dict[str, Any]) -> None:
     expected = data.get("expected")
     if expected is not None and str(expected).strip() != comment["body"].strip():
-        raise CaseError("This comment changed since you opened it. Reload the case and try again.")
+        raise PlanError("This comment changed since you opened it. Reload the plan and try again.")
 
 
 def _find_comment(comments: list[dict[str, Any]], n: Any) -> dict[str, Any]:
     try:
         wanted = int(n)
     except (TypeError, ValueError):
-        raise CaseError("Choose a comment in this case") from None
+        raise PlanError("Choose a comment in this plan") from None
     comment = next((c for c in comments if c["n"] == wanted), None)
     if comment is None:
-        raise CaseError("Choose a comment in this case")
+        raise PlanError("Choose a comment in this plan")
     return comment
 
 
@@ -440,9 +490,9 @@ def edit_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     number = normalize_number(data.get("number"))
     text = str(data.get("text") or "").strip()
     if not text:
-        raise CaseError("Write a comment")
+        raise PlanError("Write a comment")
     if len(text) > COMMENT_MAX:
-        raise CaseError("This comment is too long")
+        raise PlanError("This comment is too long")
     with _lock(root):
         meta, description, comments, _ = _read(root, number)
         comment = _find_comment(comments, data.get("n"))
@@ -450,7 +500,7 @@ def edit_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
         comment["body"] = text
         comment["updated"] = meta["updated"] = _now()
         _write(root, meta, description, comments)
-        return get_case(root, number)
+        return get_plan(root, number)
 
 
 def delete_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
@@ -463,11 +513,11 @@ def delete_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
         comments.remove(comment)
         meta["updated"] = _now()
         _write(root, meta, description, comments)
-        return get_case(root, number)
+        return get_plan(root, number)
 
 
-def delete_case(root: Path, data: dict[str, Any]) -> dict[str, Any]:
-    """Move a case file to Proseview's trash; its number stays retired.
+def delete_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
+    """Move a plan file to Proseview's trash; its number stays retired.
 
     A broken file can be deleted too, so a stale ``hash`` is only checked
     when one is given.
@@ -475,19 +525,19 @@ def delete_case(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     number = normalize_number(data.get("number"))
     root = Path(root)
     with _lock(root):
-        source = case_path(root, number)
+        source = plan_path(root, number)
         if not source.is_file():
-            raise CaseError("Case not found")
+            raise PlanError("Plan not found")
         if data.get("hash") and _digest(source.read_bytes()) != data.get("hash"):
-            raise CaseError("This case changed since you opened it. Reload it before deleting.")
+            raise PlanError("This plan changed since you opened it. Reload it before deleting.")
         resolved = root.resolve()
         internal = resolved / ".proseview"
         trash = internal / "trash"
         if internal.is_symlink() or trash.is_symlink():
-            raise CaseError("Proseview Trash must not be a symlink")
+            raise PlanError("Proseview Trash must not be a symlink")
         stamp = datetime.now(tz=timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        destination = trash / f"{stamp}-{uuid.uuid4().hex[:8]}" / CASES_DIR / source.name
+        destination = trash / f"{stamp}-{uuid.uuid4().hex[:8]}" / PLANS_DIR / source.name
         destination.parent.mkdir(parents=True, exist_ok=False)
         source.rename(destination)
-        return {"number": number, "path": f"{CASES_DIR}/{source.name}",
+        return {"number": number, "path": f"{PLANS_DIR}/{source.name}",
                 "trash_path": destination.relative_to(resolved).as_posix()}

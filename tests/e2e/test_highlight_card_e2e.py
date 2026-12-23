@@ -652,6 +652,7 @@ def test_where_you_left_off_preview_and_overview_scene_cards_and_filters(page: P
 
     # Return to dashboard and switch the Overview scene list to Cards view + filters.
     page.evaluate("closeSceneModal()")
+    page.locator('.tab-nav button[data-tab="outline"]').click()
     page.wait_for_selector("#sceneViewCardsBtn", state="visible")
     page.click("#sceneViewCardsBtn")
     grid = page.locator("#sceneCardsGrid")

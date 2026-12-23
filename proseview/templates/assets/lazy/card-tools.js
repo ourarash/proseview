@@ -1,4 +1,4 @@
-// Overview scene cards: the per-card menu (cases, a TODO, the planning
+// Overview scene cards: the per-card menu (plans, a TODO, the planning
 // note, status, a new scene after this one) and the "+ Add a scene" tile
 // that ends each chapter. Loaded by 50-discard-confirm.js on first use.
 // The menu is a .scene-toolbar-popover inside a .scene-toolbar-menu-wrap,
@@ -37,7 +37,17 @@
             if (!key) continue;
             var inline = key[1].replace(/\s+#.*$/, '').trim();
             var end = i;
-            while (end + 1 < lines.length && /^(\s+\S|-(\s|$))/.test(lines[end + 1])) end++;
+            // Blank and comment lines inside the list belong to it; ones after
+            // its last item do not.
+            for (var j = i + 1; j < lines.length; j++) {
+                if (/^\s*(#.*)?$/.test(lines[j])) continue;
+                if (!/^(\s+\S|-(\s|$))/.test(lines[j])) break;
+                end = j;
+            }
+            if (/^\[\s*\]$/.test(inline) && end === i) {
+                lines.splice(i, 1, 'todos:', '  - ' + quote(todo));
+                return lines.join('\n');
+            }
             if (inline.charAt(0) === '[') {
                 throw new Error('its todos are written as [a, b]; add this one in the scene');
             }
@@ -55,11 +65,14 @@
     }
 
     // A card is drawn again after a change; keep the keyboard on its menu button.
+    function menuButton(p) {
+        var grid = document.getElementById('sceneCardsGrid');
+        var card = grid && Array.prototype.find.call(grid.querySelectorAll('.scene-overview-card'), function(c) { return c.dataset.scenePath === p; });
+        return card && card.querySelector('.scene-card-more');
+    }
     function redraw(p) {
         rerenderOverviewSceneCard(p);
-        var grid = document.getElementById('sceneCardsGrid');
-        var card = grid && Array.prototype.find.call(grid.children, function(c) { return c.dataset.scenePath === p; });
-        var more = card && card.querySelector('.scene-card-more');
+        var more = menuButton(p);
         if (more) more.focus({preventScroll: true});
     }
 
@@ -103,7 +116,11 @@
 
     // ── Adding a scene ───────────────────────────────────────────────
     function planScene(afterPath, title) {
-        if (typeof _pmEditMode !== 'undefined' && _pmEditMode && typeof _pmDirty !== 'undefined' && _pmDirty) {
+        // Adding a scene reloads the page, so ask whatever guards closing the
+        // tab (a scene, note, paragraph or plan draft) before making it.
+        var probe = new Event('beforeunload', {cancelable: true});
+        window.dispatchEvent(probe);
+        if (probe.defaultPrevented) {
             return Promise.reject(new Error('Save or cancel your open edits first'));
         }
         return fetch('/api/scenes/plan', {
@@ -177,19 +194,19 @@
     function fillMenu(menu, opener, p) {
         var m = meta[p] || {};
         var fm = _cardFm(m);
-        var linked = typeof _cardCasesFor === 'function' ? _cardCasesFor(p) : [];
-        var items = [el('div', {className: 'scene-toolbar-menu-heading', text: 'Cases'})];
+        var linked = typeof _cardPlansFor === 'function' ? _cardPlansFor(p) : [];
+        var items = [el('div', {className: 'scene-toolbar-menu-heading', text: 'Plans'})];
         linked.forEach(function(c) {
             items.push(el('a', {
-                className: 'scene-toolbar-menu-action scene-card-menu-case' + (c.status === 'open' ? '' : ' is-closed'),
-                href: '#/case/' + encodeURIComponent(c.number),
+                className: 'scene-toolbar-menu-action scene-card-menu-plan' + (c.status === 'open' ? '' : ' is-closed'),
+                href: '#/plan/' + encodeURIComponent(c.number),
                 text: c.number + '  ' + c.title,
                 onclick: function() { closeMenu(false); }
             }));
         });
-        items.push(action('+ New case for this scene', function() {
+        items.push(action('+ New plan for this scene', function() {
             closeMenu(false);
-            newCaseForScene(p);
+            newPlanForScene(p);
         }));
 
         items.push(el('div', {className: 'scene-toolbar-menu-heading', text: 'Plan'}));
@@ -229,6 +246,10 @@
     }
 
     function toggleMenu(opener, p) {
+        // The card may have been drawn again (its plans arrived) while this
+        // script was loading; open the menu on the card that is there now.
+        if (!opener.isConnected) opener = menuButton(p);
+        if (!opener) return;
         var existing = document.getElementById(MENU_ID);
         var openHere = existing && !existing.hidden && opener.getAttribute('aria-controls') === MENU_ID;
         closeMenu(false);

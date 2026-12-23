@@ -2009,15 +2009,15 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json({"ok": False, "error": str(exc)}, 500)
 
     def _handle_cases_get(self) -> None:
-        """List the book's cases, or return one with ``?number=CS-1001``."""
-        from . import cases
+        """List the book's plans, or return one with ``?number=PL-1001``."""
+        from . import plans
         query = parse_qs(urlparse(self.path).query)
         root = Path(self.repo_root)
         try:
             number = (query.get("number") or [""])[0]
-            self._send_json({"ok": True, "case": cases.get_case(root, number)} if number
-                            else {"ok": True, **cases.list_cases(root)})
-        except cases.CaseError as exc:
+            self._send_json({"ok": True, "plan": plans.get_plan(root, number)} if number
+                            else {"ok": True, **plans.list_plans(root)})
+        except plans.PlanError as exc:
             self._send_json({"ok": False, "error": str(exc)}, 404 if "not found" in str(exc) else 400)
 
     def _handle_setup_links(self, path: str) -> None:
@@ -2047,32 +2047,68 @@ class _Handler(BaseHTTPRequestHandler):
         except OSError:
             self._send_json({"ok": False, "error": "Could not save the links. Try again."}, 500)
 
-    _CASE_ACTIONS = {
-        "/api/cases/create": "create_case",
-        "/api/cases/save": "save_case",
-        "/api/cases/comment": "add_comment",
-        "/api/cases/comment/save": "edit_comment",
-        "/api/cases/comment/delete": "delete_comment",
-        "/api/cases/delete": "delete_case",
+    def _handle_arcs(self, path: str) -> None:
+        """Arcs: read them, read an arc's scenes with the agent, or edit one."""
+        from . import arcs
+        root = Path(self.repo_root)
+        try:
+            if self.command == "GET":
+                if path == "/api/arcs/scene":
+                    query = parse_qs(urlparse(self.path).query)
+                    self._send_json(arcs.read_scene(root, (query.get("arc") or [""])[0], (query.get("path") or [""])[0]))
+                elif path == "/api/arcs/passages":
+                    query = parse_qs(urlparse(self.path).query)
+                    first = lambda name: (query.get(name) or [""])[0]  # noqa: E731
+                    self._send_json(arcs.read_passages(root, first("arc"), first("turn"), first("id")))
+                else:
+                    self._send_json(arcs.get_arcs(root))
+                return
+            body = self._read_json_limited()
+            manager = getattr(self, "discuss_manager", None)
+            if path == "/api/arcs/run":
+                self._send_json(arcs.start_run(root, body, manager))
+            elif path == "/api/arcs/stop":
+                arcs.stop_run(root)
+                self._send_json(arcs.get_arcs(root))
+            elif path == "/api/arcs/edit":
+                self._send_json(arcs.edit_arcs(root, body))
+            elif path == "/api/arcs/ends":
+                self._send_json(arcs.suggest_ends(root, body, manager))
+            else:
+                self._send_json({"ok": False, "error": "unknown action"}, 404)
+        except (ContextError, ValueError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+        except RuntimeError as exc:
+            self._send_json({"ok": False, "error": str(exc)[:300]}, 502)
+        except OSError:
+            self._send_json({"ok": False, "error": "Could not save the arcs. Try again."}, 500)
+
+    _PLAN_ACTIONS = {
+        "/api/plans/create": "create_plan",
+        "/api/plans/save": "save_plan",
+        "/api/plans/comment": "add_comment",
+        "/api/plans/comment/save": "edit_comment",
+        "/api/plans/comment/delete": "delete_comment",
+        "/api/plans/delete": "delete_plan",
     }
 
     def _handle_cases_post(self, path: str) -> None:
-        from . import cases
-        action = self._CASE_ACTIONS.get(path)
+        from . import plans
+        action = self._PLAN_ACTIONS.get(path)
         if action is None:
-            self._send_json({"ok": False, "error": "unknown case action"}, 404)
+            self._send_json({"ok": False, "error": "unknown plan action"}, 404)
             return
         try:
-            case = getattr(cases, action)(Path(self.repo_root), self._read_json_limited())
-            self.invalidate("content", (case["path"],))
-            self._send_json({"ok": True, "case": case})
-        except cases.CaseError as exc:
+            plan = getattr(plans, action)(Path(self.repo_root), self._read_json_limited())
+            self.invalidate("content", (plan["path"],))
+            self._send_json({"ok": True, "plan": plan})
+        except plans.PlanError as exc:
             conflict = "changed since" in str(exc)
             self._send_json({"ok": False, "conflict": conflict, "error": str(exc)}, 409 if conflict else 400)
         except (ContextError, ValueError) as exc:
             self._send_json({"ok": False, "error": str(exc)}, 400)
         except OSError:
-            self._send_json({"ok": False, "error": "Could not save the case. Try again."}, 500)
+            self._send_json({"ok": False, "error": "Could not save the plan. Try again."}, 500)
 
     def _handle_lazy_asset(self) -> None:
         """Serve ``templates/assets/lazy/*.js|css``: features loaded on first use, kept out of the page."""
@@ -3160,7 +3196,10 @@ class _Handler(BaseHTTPRequestHandler):
         if discuss_path in ("/api/setup-links", "/api/setup-links/passages"):
             self._handle_setup_links(discuss_path)
             return
-        if discuss_path == "/api/cases":
+        if discuss_path in ("/api/arcs", "/api/arcs/passages", "/api/arcs/scene"):
+            self._handle_arcs(discuss_path)
+            return
+        if discuss_path == "/api/plans":
             self._handle_cases_get()
             return
         if discuss_path == "/api/discuss/discuss-settings":
@@ -3852,7 +3891,10 @@ class _Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/setup-links/"):
             self._handle_setup_links(path)
             return
-        if path.startswith("/api/cases/"):
+        if path.startswith("/api/arcs/"):
+            self._handle_arcs(path)
+            return
+        if path.startswith("/api/plans/"):
             self._handle_cases_post(path)
             return
         if path == "/api/files/save":

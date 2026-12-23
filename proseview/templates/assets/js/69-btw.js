@@ -720,10 +720,10 @@
             return {stacked: available < 468, maxCombined: Math.max(468, available)};
         }
 
-        // A pinned case or beat map has no width cap: it can take all the
+        // A pinned plan or beat map has no width cap: it can take all the
         // room the chat's minimum and the prose's reading width leave.
         function _btwSplitUncapped(panel) {
-            return (typeof casePinVisible === 'function' && casePinVisible(panel))
+            return (typeof planPinVisible === 'function' && planPinVisible(panel))
                 || (typeof beatMapPinVisible === 'function' && beatMapPinVisible(panel));
         }
 
@@ -785,14 +785,14 @@
             // A pinned beat map shares this column, above any side questions.
             if (typeof placeBeatMapPane === 'function') placeBeatMapPane();
             var pinVisible = typeof beatMapPinVisible === 'function' && beatMapPinVisible(panel);
-            // So does a pinned case (71-cases-loader.js), at the top.
-            var casePin = typeof casePinVisible === 'function' && casePinVisible(panel);
-            var visible = btwVisible || pinVisible || casePin;
+            // So does a pinned plan (71-plans-loader.js), at the top.
+            var planPin = typeof planPinVisible === 'function' && planPinVisible(panel);
+            var visible = btwVisible || pinVisible || planPin;
             split.classList.toggle('has-btw', btwVisible);
             split.classList.toggle('has-beatmap-pin', pinVisible);
-            split.classList.toggle('has-case-pin', casePin);
-            split.setAttribute('aria-label', btwVisible ? 'Side questions' : pinVisible ? 'Beat map' : 'Pinned case');
-            if (casePin) renderCasePin();
+            split.classList.toggle('has-plan-pin', planPin);
+            split.setAttribute('aria-label', btwVisible ? 'Side questions' : pinVisible ? 'Beat map' : 'Pinned plan');
+            if (planPin) renderPlanPin();
             document.body.classList.toggle('btw-split-open', visible);
             panel.classList.toggle('has-btw-split', visible);
             handle.hidden = !visible;

@@ -1,5 +1,5 @@
 """Browser tests for the Overview scene cards as a place to plan: chapter
-headings, the per-card menu (cases, a TODO, the planning note, status, a new
+headings, the per-card menu (plans, a TODO, the planning note, status, a new
 scene after this one) and adding a scene at the end of a chapter.
 
 Opt-in, like the rest of the browser tier: ``pytest -m e2e_browser``.
@@ -18,7 +18,7 @@ pytest.importorskip("playwright.sync_api", reason="pip install -e '.[e2e]'")
 
 from playwright.sync_api import Page, expect  # noqa: E402
 
-from proseview.cases import create_case  # noqa: E402
+from proseview.plans import create_plan  # noqa: E402
 
 from .conftest import (  # noqa: E402
     REPO_ROOT,
@@ -38,7 +38,7 @@ SCENE_A = "ch01/01-down-the-rabbit-hole.md"
 def cards_server(tmp_path: Path, agent_bin: Path, fake_home: Path) -> Iterator[ProseviewServer]:
     root = tmp_path / "alice"
     shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("exports", ".proseview"))
-    create_case(root, {"title": "Set up the key", "scenes": [SCENE_A]})
+    create_plan(root, {"title": "Set up the key", "scenes": [SCENE_A]})
     server = _start_server(root, agent_bin, fake_home)
     try:
         yield server
@@ -52,7 +52,7 @@ def _fm(path: Path) -> dict:
 
 
 def _open_cards(page: Page, server: ProseviewServer) -> None:
-    page.goto(server.url("/"), wait_until="load")
+    page.goto(server.url("/#/tab/outline"), wait_until="load")
     page.click("#sceneViewCardsBtn")
     expect(page.locator("#sceneCardsGrid .scene-cards-chapter")).to_have_count(12)
 
@@ -63,13 +63,13 @@ def test_card_menu_edits_frontmatter_and_keeps_focus(page: Page, cards_server: P
     card = page.locator(f'.scene-overview-card[data-scene-path="{SCENE_A}"]')
     more = card.locator(".scene-card-more")
 
-    # The linked case shows on the card and in its menu.
-    expect(card.locator(".scene-card-cases")).to_have_text("CS-1001")
+    # The linked plan shows on the card and in its menu.
+    expect(card.locator(".scene-card-plans")).to_have_text("PL-1001")
 
     more.click()
     menu = page.locator("#sceneCardMenu")
     expect(menu).to_be_visible()
-    expect(menu.locator(".scene-card-menu-case")).to_contain_text("Set up the key")
+    expect(menu.locator(".scene-card-menu-plan")).to_contain_text("Set up the key")
     page.keyboard.press("Escape")
     expect(menu).to_be_hidden()
     expect(more).to_be_focused()
@@ -160,3 +160,114 @@ def test_table_or_cards_survives_a_reload(page: Page, cards_server: ProseviewSer
     page.reload(wait_until="load")
     expect(page.locator("#sceneTable")).to_be_visible()
     expect(page.locator("#sceneCardsGrid")).to_be_hidden()
+
+
+def test_board_lays_chapters_out_as_columns(page: Page, cards_server: ProseviewServer):
+    _open_cards(page, cards_server)
+    page.click("#sceneViewBoardBtn")
+    cols = page.locator("#sceneCardsGrid .scene-board-col")
+    expect(cols).to_have_count(12)
+    first = cols.first
+    expect(first.locator(".scene-cards-chapter h3")).to_have_text("I. Down the Rabbit-Hole")
+    expect(first.locator(".scene-overview-card")).to_have_count(3)
+    # Adding a scene sits at the foot of the column.
+    expect(first.locator(":scope > .scene-cards-add")).to_be_visible()
+    expect(first.locator(".scene-overview-card-sub").first).to_be_hidden()
+    # The card menu works here too, and the choice survives a reload.
+    more = first.locator(".scene-card-more").first
+    more.click()
+    expect(page.locator("#sceneCardMenu")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(more).to_be_focused()
+    page.reload(wait_until="load")
+    expect(page.locator("#sceneCardsGrid .scene-board-col")).to_have_count(12)
+    expect(page.locator("#sceneViewBoardBtn")).to_have_attribute("aria-pressed", "true")
+
+
+def test_grid_rows_storylines_and_characters_by_chapter(page: Page, cards_server: ProseviewServer):
+    _open_cards(page, cards_server)
+    page.click("#sceneViewGridBtn")
+    grid = page.locator("#sceneGridView .scene-grid")
+    expect(grid).to_be_visible()
+    expect(grid.locator(".scene-grid-colhead")).to_have_count(12)
+    expect(page.locator("#issueFilter")).to_be_disabled()
+    heads = grid.locator(".scene-grid-section-head")
+    expect(heads.first).to_contain_text("Storylines")
+    alice = grid.locator(".scene-grid-rowhead", has_text="Alice").first
+    expect(alice).to_be_visible()
+    # A chip opens its scene.
+    grid.locator(".scene-grid-chip").first.click()
+    expect(page.locator("#sceneModal")).to_be_visible()
+    page.go_back()
+    expect(grid.locator(".scene-grid-remove").first).to_be_visible()
+    # Hiding a character row and adding it back, kept across a reload.
+    rows_before = grid.locator(".scene-grid-rowhead").count()
+    grid.locator(".scene-grid-remove").last.click()
+    expect(grid.locator(".scene-grid-rowhead")).to_have_count(rows_before - 1)
+    expect(page.locator(".scene-grid-add")).to_be_focused()
+    page.reload(wait_until="load")
+    expect(page.locator("#sceneGridView .scene-grid-rowhead")).to_have_count(rows_before - 1)
+    expect(page.locator("#sceneViewGridBtn")).to_have_attribute("aria-pressed", "true")
+    # Make an arc opens the Arcs tab's form with the character chosen.
+    page.locator("#sceneGridView .scene-grid-rowhead", has_text="Alice").first.get_by_role("button", name="Make an arc").click()
+    expect(page.locator(".arcs-form")).to_be_visible()
+    expect(page.locator(".arcs-form select").first).to_have_value("Alice")
+    page.goto(cards_server.base_url + "/#/tab/outline")
+    page.click("#sceneViewTableBtn")
+    expect(page.locator("#issueFilter")).to_be_enabled()
+
+
+def test_grid_keeps_split_chapters_apart_and_follows_the_arcs(page: Page, cards_server: ProseviewServer):
+    _open_cards(page, cards_server)
+    page.click("#sceneViewGridBtn")
+    grid = page.locator("#sceneGridView")
+    expect(grid.locator(".scene-grid-colhead")).to_have_count(12)
+    # The first and last scenes share a chapter name; each keeps its place.
+    page.evaluate("""() => { meta[paths[0]].chapter = meta[paths[paths.length - 1]].chapter = 'Loose';
+        window.proseviewGrid.render(document.getElementById('sceneGridView')); }""")
+    names = grid.locator(".scene-grid-colname").all_inner_texts()
+    assert names[0] == names[-1] == "Loose"
+    page.evaluate("""() => window.proseviewGrid.setArcs([{id: 'a', name: 'Trust', scenes: [], turns: []}])""")
+    expect(grid.locator(".scene-grid-rowhead", has_text="Trust")).to_be_visible()
+
+
+def test_grid_that_will_not_load_can_be_tried_again(page: Page, cards_server: ProseviewServer):
+    _open_cards(page, cards_server)
+    page.route("**/assets/lazy/grid.js*", lambda r: r.abort())
+    page.click("#sceneViewGridBtn")
+    expect(page.locator("#sceneGridView")).to_contain_text("could not load")
+    page.unroute("**/assets/lazy/grid.js*")
+    page.click("#sceneViewGridBtn")
+    expect(page.locator("#sceneGridView .scene-grid")).to_be_visible()
+
+
+def test_todos_are_added_to_every_way_of_writing_the_list(page: Page, cards_server: ProseviewServer):
+    _open_cards(page, cards_server)
+    page.locator(".scene-card-more").first.click()
+    expect(page.locator("#sceneCardMenu")).to_be_visible()
+    add = lambda text: yaml.safe_load(page.evaluate("t => proseviewCardTools.appendTodo(t, 'New')", text))
+    assert add("title: A\ntodos: []\nstatus: draft") == {"title": "A", "todos": ["New"], "status": "draft"}
+    assert add("todos:\n  - one\n\n  # later\n  - two\n\nstatus: draft") == {"todos": ["one", "two", "New"], "status": "draft"}
+
+
+def test_adding_a_scene_waits_for_unsaved_work(page: Page, cards_server: ProseviewServer):
+    _open_cards(page, cards_server)
+    page.evaluate("() => { fileEdit.dirty = true; }")
+    page.get_by_role("button", name="Add a scene at the end of II. The Pool of Tears").click()
+    expect(page.locator(".scene-card-prompt-input")).to_be_focused()
+    page.keyboard.type("Dry Again")
+    page.keyboard.press("Enter")
+    expect(page.locator(".scene-card-prompt-error")).to_contain_text("Save or cancel")
+    assert not (cards_server.root / "manuscript" / "ch02" / "04-dry-again.md").exists()
+    page.evaluate("() => { fileEdit.dirty = false; }")
+
+
+def test_the_first_menu_opens_even_if_its_card_is_redrawn_meanwhile(page: Page, cards_server: ProseviewServer):
+    held = []
+    page.route("**/assets/lazy/card-tools.js*", lambda r: held.append(r))
+    _open_cards(page, cards_server)
+    with page.expect_request("**/assets/lazy/card-tools.js*"):
+        page.locator(".scene-card-more").first.click()
+    page.evaluate("p => rerenderOverviewSceneCard(p)", SCENE_A)
+    held[0].continue_()
+    expect(page.locator("#sceneCardMenu")).to_be_visible()

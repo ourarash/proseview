@@ -20,8 +20,9 @@ def _state(page):
 
 
 def test_dashboard_scrolls_beside_the_open_dock_and_keeps_its_place(page, server):
-    page.set_viewport_size({"width": 1440, "height": 600})
-    page.goto(server.base_url, wait_until="load")
+    # The Outline tab, since its scenes make it taller than the window.
+    page.set_viewport_size({"width": 1440, "height": 420})
+    page.goto(f"{server.base_url}#/tab/outline", wait_until="load")
     page.wait_for_selector("#dashboardAgentBtn")
     page.evaluate("window.scrollTo(0, 240)")
 
@@ -48,8 +49,11 @@ def test_dashboard_scrolls_beside_the_open_dock_and_keeps_its_place(page, server
     page.wait_for_function("!document.documentElement.dataset.view")
     page.wait_for_function("top => Math.abs(document.body.scrollTop - top) <= 1", arg=before)
 
-    # Closing the dock hands the place back to the window.
+    # Closing the dock hands the place back to the window, or its end when
+    # the wider page is now too short to reach it.
     page.locator("#dashboardAgentBtn").click()
     page.wait_for_selector("#discussPanel", state="hidden")
-    page.wait_for_function("top => Math.abs(window.scrollY - top) <= 1", arg=before)
+    page.wait_for_function(
+        "top => Math.abs(window.scrollY - Math.min(top, document.documentElement.scrollHeight - innerHeight)) <= 1", arg=before)
+    assert page.evaluate("window.scrollY") > 0
     assert page.evaluate("document.body.scrollTop") == 0

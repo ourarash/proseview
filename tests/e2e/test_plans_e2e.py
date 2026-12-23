@@ -1,0 +1,733 @@
+"""The Plans tab, a plan's own page, and keeping an agent reply in a plan."""
+import re
+
+import pytest
+
+pytest.importorskip('playwright.sync_api')
+from playwright.sync_api import expect
+
+from .test_browser_e2e import open_scene, wait_for_discuss_answer
+
+pytestmark = pytest.mark.e2e_browser
+
+
+def _open_plans(page, server):
+    page.goto(f"{server.base_url}#/tab/tasks", wait_until="load")
+    # Plans is its own tab; Tasks keeps only TODOs and notes.
+    expect(page.locator('#tab-tasks')).not_to_contain_text('New plan')
+    page.locator('.tab-nav').get_by_role('button', name='Plans').click()
+    expect(page).to_have_url(re.compile(r"#/tab/plans$"))
+    page.wait_for_selector('#plansRoot .plan-toolbar')
+
+
+def _submit_key(page):
+    return 'Meta+Enter' if page.evaluate('navigator.platform').startswith('Mac') else 'Control+Enter'
+
+
+def test_create_work_on_and_close_a_plan(page, server):
+    _open_plans(page, server)
+    root = page.locator('#plansRoot')
+    expect(root).to_contain_text('No plans yet')
+
+    # New plan is its own page; Escape goes back to the list.
+    root.get_by_role('button', name='New plan').click()
+    expect(root.get_by_role('heading', name='New plan')).to_be_visible()
+    expect(page.locator('.tab-nav')).to_be_hidden()
+    expect(page.locator('#exportOpenBtn')).to_be_hidden()
+    page.keyboard.type('Chapter 1 pacing')
+    page.keyboard.press('Escape')
+    expect(root.locator('#planCreate')).to_have_count(0)
+    expect(page.locator('.tab-nav')).to_be_visible()
+    root.get_by_role('button', name='New plan').click()
+    expect(root.get_by_label('Title', exact=True)).to_have_value('')
+    page.keyboard.type('Chapter 1 pacing')
+    root.get_by_label('Description').fill('The middle drags.')
+    root.locator('#planCreate select[name=priority]').select_option('P0')
+    page.keyboard.press(_submit_key(page))
+
+    # The new plan opens on a page of its own, with its own link.
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+    list_root, root = root, page.locator('#planPageRoot')
+    expect(page.locator('#tab-plans')).to_be_hidden()
+    # The section tabs step aside on a plan page, and come back on the dashboard.
+    expect(page.locator('.tab-nav')).to_be_hidden()
+    expect(page.locator('#bookOpenBtn')).to_be_hidden()
+    expect(page.locator('#exportOpenBtn')).to_be_hidden()
+    ticket = root.locator('.plan-ticket')
+    expect(ticket.locator('.plan-breadcrumb')).to_contain_text('PL-1001')
+    expect(ticket.get_by_role('heading', level=1)).to_have_text('Chapter 1 pacing')
+    expect(ticket.get_by_label('Plan priority')).to_have_value('P0')
+    expect(ticket.locator('.plan-description')).to_contain_text('The middle drags.')
+
+    composer = root.get_by_label('New comment')
+    composer.fill('Cut the second **haggling** exchange.')
+    root.get_by_role('button', name='Add comment').click()
+    expect(root.locator('.plan-comment')).to_contain_text('Cut the second haggling exchange.')
+    expect(root.locator('.plan-count-pill')).to_have_text('1')
+    expect(root.get_by_label('New comment')).to_be_focused()
+
+    # Edit, then delete asks inline first.
+    comment = root.locator('.plan-comment').first
+    comment.get_by_role('button', name='Edit comment #1').click()
+    editor = comment.get_by_label('Edit comment #1')
+    expect(editor).to_be_focused()
+    editor.fill('Cut both haggling exchanges.')
+    page.keyboard.press(_submit_key(page))
+    expect(root.locator('.plan-comment')).to_contain_text('Cut both haggling exchanges.')
+    comment.get_by_role('button', name='Edit comment #1').click()
+    comment.get_by_role('button', name='Delete').click()
+    expect(comment.get_by_role('button', name='Confirm delete')).to_be_visible()
+    comment.get_by_role('button', name='Cancel').click()
+    expect(root.locator('.plan-comment')).to_have_count(1)
+
+    # Rename from the pencil; status closes the plan.
+    root.get_by_role('button', name='Edit plan title').click()
+    title = root.get_by_label('Plan title')
+    title.fill('Chapter 1 middle')
+    page.keyboard.press('Enter')
+    expect(ticket.get_by_role('heading', level=1)).to_have_text('Chapter 1 middle')
+    root.get_by_label('Plan status').select_option('closed')
+    expect(root.locator('#planMetadataStatus')).to_have_text('Saved')
+
+    raw = (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+    assert 'status: closed' in raw and 'priority: P0' in raw
+    assert '\n# Chapter 1 middle\n' in raw and 'Cut both haggling exchanges.' in raw
+
+    # A refresh stays on the plan; Back returns to the dashboard.
+    page.reload(wait_until='load')
+    expect(ticket.get_by_role('heading', level=1)).to_have_text('Chapter 1 middle')
+    page.go_back()
+    expect(page).to_have_url(re.compile(r"#/tab/plans$"))
+    expect(page.locator('.tab-nav')).to_be_visible()
+    expect(page.locator('#bookOpenBtn')).to_be_visible()
+    page.go_forward()
+    expect(ticket.get_by_role('heading', level=1)).to_have_text('Chapter 1 middle')
+
+    # The list: status pills count and filter; search reads comments.
+    root.get_by_role('button', name='← Plans').click()
+    root = list_root
+    rows = root.locator('.plan-list-row')
+    expect(rows).to_have_count(1)
+    root.get_by_role('button', name='Open 0').click()
+    expect(root).to_contain_text('No plans match these filters.')
+    root.get_by_role('button', name='All statuses 1').click()
+    root.get_by_label('Search plans').fill('haggling')
+    expect(rows).to_have_count(1)
+    root.get_by_label('Search plans').fill('nothing like this')
+    expect(rows).to_have_count(0)
+
+    # Delete asks inline first, then moves the file to Proseview's trash.
+    root.get_by_label('Search plans').fill('')
+    root.get_by_role('link', name='Open PL-1001').click()
+    plan_page = page.locator('#planPageRoot')
+    delete = plan_page.get_by_role('button', name='Delete', exact=True)
+    delete.click()
+    confirm = plan_page.get_by_role('button', name='Confirm delete')
+    expect(confirm).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(delete).to_be_visible()
+    delete.click()
+    confirm.click()
+    expect(page).to_have_url(re.compile(r"#/tab/plans$"))
+    expect(root).to_contain_text('No plans yet')
+    assert not (server.root / 'plans' / 'PL-1001.md').exists()
+    assert list((server.root / '.proseview' / 'trash').glob('*/plans/PL-1001.md'))
+
+
+def test_copy_an_agent_reply_to_a_new_plan(page, server):
+    open_scene(page, server)
+    page.evaluate("(agent) => showDiscussAgentTab(agent)", 'codex')
+    page.wait_for_function("document.querySelector('#discussConnection').innerText.startsWith('Live')")
+    page.fill('#discussInput', 'How is the pacing?')
+    page.press('#discussInput', 'Enter')
+    wait_for_discuss_answer(page, 'Fake answer')
+
+    reply = page.locator('.discuss-message.assistant').first
+    reply.hover()
+    reply.get_by_role('button', name='Copy to plan').click()
+    picker = page.get_by_role('dialog', name='Copy reply to a plan')
+    expect(picker).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(picker).to_have_count(0)
+
+    reply.hover()
+    reply.get_by_role('button', name='Copy to plan').click()
+    picker.get_by_label('Find an open plan').fill('Pacing notes')
+    picker.get_by_role('option', name='New plan: Pacing notes').click()
+    expect(picker).to_have_count(0)
+
+    raw = (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+    assert 'title: Pacing notes' in raw
+    assert 'author=agent' in raw and 'agent=codex' in raw and 'Fake answer' in raw
+
+    # The reply's conversation is now one of the plan's chats, and opens from there.
+    original = page.evaluate('() => _discussSnapshot.thread_id')
+    page.locator('#discussFork').click()
+    page.wait_for_function('(id) => _discussSnapshot && _discussSnapshot.thread_id !== id', arg=original)
+    _open_plans(page, server)
+    # The plan number is a link to the plan's own page.
+    number = page.locator('#plansRoot .plan-list-row', has_text='Pacing notes').get_by_role('link', name='Open PL-1001')
+    expect(number).to_have_attribute('href', '#/plan/PL-1001')
+    number.click()
+    chat = page.locator('#planPageRoot').get_by_role('group', name='Chats').get_by_role('button', name='Codex How is the pacing?')
+    expect(chat).to_be_visible()
+    chat.click()
+    page.wait_for_function('(id) => _discussSnapshot && _discussSnapshot.thread_id === id', arg=original)
+
+
+def test_new_plan_for_a_scene_from_the_file_tree_and_scene_tools(page, server):
+    page.goto(f"{server.base_url}#/tab/overview", wait_until="load")
+    row = page.locator('#sidebarTree [data-scene-path]').first
+    scene = row.get_attribute('data-scene-path')
+    row.dispatch_event('contextmenu', {'clientX': 120, 'clientY': 120})
+    page.get_by_role('menuitem', name='New plan for this scene').click()
+    expect(page).to_have_url(re.compile(r"#/tab/plans$"))
+    form = page.locator('#planCreate')
+    expect(form.get_by_role('group', name='Covers')).to_be_visible()
+    form.get_by_label('Title', exact=True).fill('Opening drags')
+    form.get_by_role('button', name='Create plan').click()
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+    raw = (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+    assert scene in raw
+
+    # From an open scene, Scene tools has the same action.
+    open_scene(page, server)
+    current = page.evaluate('() => paths[curIdx]')
+    page.locator('#sceneMoreBtn').click()
+    page.locator('#modalNewPlanBtn').click()
+    expect(page).to_have_url(re.compile(r"#/tab/plans$"))
+    expect(page.locator('#sceneModal')).to_be_hidden()
+    expect(page.locator('#planCreate').get_by_label('Unlink ' + current)).to_be_visible()
+
+
+
+def test_plan_chat_and_the_plan_global_switch(page, server):
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Chapter 1 pacing')
+    page.keyboard.press(_submit_key(page))
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+    plan_page = page.locator('#planPageRoot')
+
+    # A global conversation first, as anyone without plans would have.
+    page.evaluate("() => toggleDashboardDiscuss()")
+    page.wait_for_function("document.querySelector('#discussConnection').innerText.startsWith('Live')")
+    page.fill('#discussInput', 'A global question')
+    page.press('#discussInput', 'Enter')
+    wait_for_discuss_answer(page, 'Fake answer')
+    page.wait_for_function('() => _discussSnapshot && _discussSnapshot.thread_id')
+    global_thread = page.evaluate('() => _discussSnapshot.thread_id')
+    switch = page.get_by_role('group', name='Conversation scope')
+    expect(switch).to_be_visible()
+    expect(switch.get_by_role('button', name='Global')).to_have_attribute('aria-pressed', 'true')
+
+    # Plan chat starts the plan's own conversation, which joins the plan.
+    plan_page.get_by_role('button', name='Plan chat').click()
+    expect(switch.get_by_role('button', name='Plan PL-1001')).to_have_attribute('aria-pressed', 'true')
+    page.wait_for_function("(id) => _discussSnapshot && _discussSnapshot.thread_id !== id", arg=global_thread)
+    expect(page.locator('#discussInput')).to_have_value('@plans/PL-1001.md ')
+    page.locator('#discussInput').press('End')
+    page.keyboard.type('Where does chapter 1 drag?')
+    page.press('#discussInput', 'Enter')
+    wait_for_discuss_answer(page, 'Fake answer')
+    page.wait_for_function('() => _discussSnapshot && _discussSnapshot.thread_id')
+    plan_thread = page.evaluate('() => _discussSnapshot.thread_id')
+    assert plan_thread != global_thread
+    expect(plan_page.get_by_role('group', name='Chats')).to_contain_text('Where does chapter 1 drag?')
+    expect(plan_page.get_by_role('group', name='Chats')).not_to_contain_text('@plans')
+    raw = (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+    assert plan_thread in raw and global_thread not in raw
+
+    # In the plan's scope, History lists only its conversations.
+    page.locator('#discussHistory').click()
+    expect(page.locator('#discussHistoryList .discuss-history-open')).to_have_count(1)
+    page.keyboard.press('Escape')
+
+    # Global goes back to the conversation that was open before.
+    switch.get_by_role('button', name='Global').click()
+    page.wait_for_function("(id) => _discussSnapshot && _discussSnapshot.thread_id === id", arg=global_thread)
+    expect(switch.get_by_role('button', name='Global')).to_have_attribute('aria-pressed', 'true')
+    switch.get_by_role('button', name='Plan PL-1001').click()
+    page.wait_for_function("(id) => _discussSnapshot && _discussSnapshot.thread_id === id", arg=plan_thread)
+
+    # Opening a saved conversation from a blank plan chat does not file it here.
+    page.evaluate("() => startDiscussConversation('codex')")
+    page.wait_for_function('() => _discussSnapshot && !_discussSnapshot.thread_id')
+    page.evaluate("(id) => openPlanThread('codex', id)", global_thread)
+    page.wait_for_function("(id) => _discussSnapshot && _discussSnapshot.thread_id === id", arg=global_thread)
+    page.wait_for_timeout(500)
+    assert global_thread not in (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+
+    # Off the plan page the switch goes away and the chat is the usual one.
+    plan_page.get_by_role('button', name='← Plans').click()
+    expect(switch).to_be_hidden()
+
+
+def test_pin_a_plan_beside_a_scene(page, server):
+    page.set_viewport_size({'width': 1600, 'height': 900})
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Chapter 1 pacing')
+    page.keyboard.press(_submit_key(page))
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+    plan_page = page.locator('#planPageRoot')
+    plan_page.get_by_role('button', name='Pin').click()
+    expect(plan_page.get_by_role('button', name='Unpin')).to_have_attribute('aria-pressed', 'true')
+    # It shows at once, beside the chat, without leaving the page.
+    expect(page.get_by_role('region', name='Pinned plan PL-1001')).to_be_visible()
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+
+    # Beside a scene, with the dock open, the plan sits in the side column.
+    open_scene(page, server)
+    page.evaluate("() => showDiscussAgentTab('codex')")
+    pinned = page.get_by_role('region', name='Pinned plan PL-1001')
+    expect(pinned).to_be_visible()
+    expect(pinned).to_contain_text('Chapter 1 pacing')
+
+    # A comment goes straight into the plan.
+    note = pinned.get_by_role('textbox', name='New comment')
+    note.fill('Trimmed the walk.')
+    note.press(_submit_key(page))
+    expect(pinned.locator('.plan-comment .plan-markdown')).to_contain_text('Trimmed the walk.')
+    assert 'Trimmed the walk.' in (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+
+    # It is the full plan: edit and delete a comment, change the status.
+    pinned.get_by_role('button', name='Edit comment #1').click()
+    comments = pinned.get_by_role('region', name='Comments')
+    comments.get_by_role('button', name='Delete', exact=True).click()
+    comments.get_by_role('button', name='Confirm delete').click()
+    expect(comments.locator('.plan-comment')).to_have_count(0)
+    pinned.locator('select[name=status]').select_option('closed')
+    expect(pinned.locator('.plan-status-pill')).to_have_class(re.compile(r'\bis-closed\b'))
+    assert 'status: closed' in (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+    pinned.locator('select[name=status]').select_option('open')
+    expect(pinned.locator('.plan-status-pill')).to_have_class(re.compile(r'\bis-open\b'))
+
+    # The pinned plan is the plan at hand for the chat too.
+    expect(page.get_by_role('group', name='Conversation scope')).to_be_visible()
+
+    # A reply copied to the plan shows up in the pinned plan without a reload.
+    page.fill('#discussInput', 'Is the opening too slow?')
+    page.press('#discussInput', 'Enter')
+    wait_for_discuss_answer(page, 'Fake answer')
+    reply = page.locator('#discussLog .chat-message-card.assistant').last
+    reply.hover()
+    reply.get_by_role('button', name='Copy to plan').click()
+    page.get_by_role('dialog', name='Copy reply to a plan').get_by_role('option', name=re.compile('Chapter 1 pacing')).click()
+    expect(pinned).to_contain_text('Fake answer')
+
+    # So does an edit to the plan file on disk (an agent's, say).
+    path = server.root / 'plans' / 'PL-1001.md'
+    path.write_text(path.read_text(encoding='utf-8').replace('Chapter 1 pacing', 'Chapter 1 pace', 1), encoding='utf-8')
+    expect(pinned.get_by_role('heading', name='Chapter 1 pace')).to_be_visible(timeout=10_000)
+    page.fill('#discussInput', '')
+
+    # It survives a reload, and Unpin takes it away.
+    page.reload()
+    page.wait_for_selector("#sceneProseHost .ProseMirror")
+    page.evaluate("() => showDiscussAgentTab('codex')")
+    expect(pinned).to_be_visible()
+    # Its number opens the plan.
+    pinned.get_by_role('link', name='Open PL-1001').click()
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+    # The plan page takes the middle, in place of the scene.
+    expect(page.locator('#sceneModal')).to_be_hidden()
+    expect(page.locator('#planPageRoot').get_by_role('heading', name='Chapter 1 pace')).to_be_visible()
+    expect(page.locator('#planPageRoot')).to_contain_text('Fake answer')
+    page.go_back()
+    expect(page.locator('#sceneModal')).to_be_visible()
+    pinned.get_by_role('link', name='Open PL-1001').click()
+    expect(page.locator('#sceneModal')).to_be_hidden()
+    pinned.get_by_role('button', name='Unpin PL-1001').click()
+    expect(pinned).to_be_hidden()
+
+
+def test_move_a_global_chat_into_a_plan(page, server):
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Chapter 1 pacing')
+    page.keyboard.press(_submit_key(page))
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+
+    # Two global conversations: the first one moves into the plan.
+    open_scene(page, server)
+    page.evaluate("() => showDiscussAgentTab('codex')")
+    page.wait_for_function("document.querySelector('#discussConnection').innerText.startsWith('Live')")
+    page.fill('#discussInput', 'Is the opening too slow?')
+    page.press('#discussInput', 'Enter')
+    wait_for_discuss_answer(page, 'Fake answer')
+    page.wait_for_function('() => _discussSnapshot && _discussSnapshot.thread_id')
+    moved = page.evaluate('() => _discussSnapshot.thread_id')
+    # The answer's words arrive before its turn ends.
+    page.wait_for_function("() => !_discussSnapshot.active_turn_id && !_discussSnapshot.active_request_id")
+    page.evaluate("() => startDiscussConversation('codex')")
+    page.fill('#discussInput', 'Another question')
+    page.press('#discussInput', 'Enter')
+    page.wait_for_function("(id) => _discussSnapshot && _discussSnapshot.thread_id && _discussSnapshot.thread_id !== id", arg=moved)
+
+    page.locator('#discussHistory').click()
+    rows = page.locator('#discussHistoryList .discuss-history-row')
+    expect(rows).to_have_count(2)
+    row = rows.filter(has_text='Is the opening too slow?')
+    row.hover()
+    row.get_by_role('button', name='Move to plan').click()
+    picker = page.get_by_role('dialog', name='Move conversation to a plan')
+    expect(picker).to_be_visible()
+    expect(page.locator('#discussHistoryMenu')).to_be_visible()
+    picker.get_by_role('option', name=re.compile('Chapter 1 pacing')).click()
+    expect(picker).to_be_hidden()
+
+    # It leaves the global list and is listed under the plan.
+    expect(rows).to_have_count(1)
+    expect(rows).not_to_contain_text('Is the opening too slow?')
+    assert moved in (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+    page.keyboard.press('Escape')
+    page.goto(f"{server.base_url}#/plan/PL-1001")
+    expect(page.locator('#planPageRoot').get_by_role('group', name='Chats')).to_contain_text('Is the opening too slow?')
+
+
+def test_history_icons_have_tooltips(page, server):
+    open_scene(page, server)
+    page.evaluate("() => showDiscussAgentTab('codex')")
+    page.wait_for_function("document.querySelector('#discussConnection').innerText.startsWith('Live')")
+    page.fill('#discussInput', 'Is the opening too slow?')
+    page.press('#discussInput', 'Enter')
+    wait_for_discuss_answer(page, 'Fake answer')
+    page.locator('#discussHistory').click()
+    row = page.locator('#discussHistoryList .discuss-history-row').first
+    row.hover()
+    tip = page.get_by_role('tooltip')
+    for label in ('Rename', 'Move to plan', 'Export JSON', 'Archive'):
+        row.get_by_role('button', name=label).hover()
+        expect(tip).to_have_text(label)
+        expect(tip).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(tip).to_be_hidden()
+
+
+def test_reply_actions_sit_bottom_right_with_tooltips(page, server):
+    open_scene(page, server)
+    page.evaluate("() => showDiscussAgentTab('codex')")
+    page.wait_for_function("document.querySelector('#discussConnection').innerText.startsWith('Live')")
+    page.fill('#discussInput', 'Is the opening too slow?')
+    page.press('#discussInput', 'Enter')
+    wait_for_discuss_answer(page, 'Fake answer')
+    reply = page.locator('#discussLog .chat-message-card.assistant').last
+    reply.hover()
+    card = reply.bounding_box()
+    tip = page.get_by_role('tooltip')
+    for label in ('Copy message', 'Fork from here', 'Copy to plan'):
+        button = reply.get_by_role('button', name=label)
+        box = button.bounding_box()
+        assert box['y'] + box['height'] > card['y'] + card['height'] - 16, label
+        assert box['x'] + box['width'] > card['x'] + card['width'] - 110, label
+        button.hover()
+        expect(tip).to_be_visible()
+    reply.get_by_role('button', name='Fork from here').hover()
+    expect(tip).to_have_text('Fork from here')
+
+
+def test_copy_a_comment_reference(page, server):
+    page.context.grant_permissions(['clipboard-read', 'clipboard-write'])
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Chapter 1 pacing')
+    page.keyboard.press(_submit_key(page))
+    plan_page = page.locator('#planPageRoot')
+    plan_page.get_by_label('New comment').fill('Cut the haggling.')
+    plan_page.get_by_label('New comment').press(_submit_key(page))
+    expect(plan_page.locator('#plan-comment-1')).to_be_visible()
+    clip = lambda: page.evaluate('navigator.clipboard.readText()')
+
+    # The icon copies the relative path; the menu offers the other two.
+    plan_page.get_by_role('button', name='Copy relative path of comment #1').click()
+    page.wait_for_function("async () => (await navigator.clipboard.readText()) === 'plans/PL-1001.md#comment-1'")
+    plan_page.get_by_role('button', name='Copy options for comment #1').click()
+    menu = plan_page.get_by_role('menu', name='Copy comment #1')
+    expect(menu.get_by_role('menuitem')).to_have_text(['Copy relative path', 'Copy absolute path', 'Copy URL'])
+    expect(menu.get_by_role('menuitem').first).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(menu).to_be_hidden()
+    expect(plan_page.get_by_role('button', name='Copy options for comment #1')).to_be_focused()
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+
+    plan_page.get_by_role('button', name='Copy options for comment #1').click()
+    menu.get_by_role('menuitem', name='Copy absolute path').click()
+    assert clip() == str((server.root / 'plans' / 'PL-1001.md').resolve()) + '#comment-1' or clip().endswith('/plans/PL-1001.md#comment-1')
+    plan_page.get_by_role('button', name='Copy options for comment #1').click()
+    menu.get_by_role('menuitem', name='Copy URL').click()
+    url = clip()
+    assert url.endswith('#/plan/PL-1001/comment-1')
+
+    # The URL opens the plan at that comment.
+    page.goto(f"{server.base_url}#/tab/plans")
+    page.goto(url)
+    expect(plan_page.locator('#plan-comment-1')).to_be_in_viewport()
+
+
+def test_my_message_actions_sit_bottom_right(page, server):
+    open_scene(page, server)
+    page.evaluate("() => showDiscussAgentTab('codex')")
+    page.wait_for_function("document.querySelector('#discussConnection').innerText.startsWith('Live')")
+    page.fill('#discussInput', 'Is the opening too slow?')
+    page.press('#discussInput', 'Enter')
+    wait_for_discuss_answer(page, 'Fake answer')
+    mine = page.locator('#discussLog .chat-message-card.user').last
+    mine.hover()
+    card = mine.bounding_box()
+    tip = page.get_by_role('tooltip')
+    for label in ('Copy message', 'Edit message'):
+        button = mine.get_by_role('button', name=label)
+        box = button.bounding_box()
+        assert box['y'] + box['height'] > card['y'] + card['height'] - 14, label
+        button.hover()
+        expect(tip).to_be_visible()
+    header = mine.locator('.chat-message-header').bounding_box()
+    assert header['y'] + header['height'] <= box['y'], 'buttons overlap the header'
+
+
+def test_mermaid_renders_in_comments_and_the_pinned_plan(page, server):
+    page.goto(server.base_url)
+    page.evaluate("() => localStorage.setItem('proseview_plan_pinned', 'PL-1001')")
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Tension')
+    page.keyboard.press(_submit_key(page))
+    plan_page = page.locator('#planPageRoot')
+    plan_page.get_by_label('New comment').fill('Plan:\n\n```mermaid\nflowchart LR\n  A[Now] --> B[Plant goal]\n```')
+    plan_page.get_by_label('New comment').press(_submit_key(page))
+    expect(plan_page.locator('.plan-comment').get_by_role('img', name='Mermaid diagram')).to_be_visible(timeout=15_000)
+    page.evaluate("() => showDiscussAgentTab('codex')")
+    expect(page.locator('#planPinHost').get_by_role('img', name='Mermaid diagram')).to_be_visible(timeout=15_000)
+
+
+def test_the_pinned_plan_can_grow_wide(page, server):
+    page.set_viewport_size({'width': 1800, 'height': 900})
+    page.goto(server.base_url)
+    page.evaluate("() => localStorage.setItem('proseview_plan_pinned', 'PL-1001')")
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Wide')
+    page.keyboard.press(_submit_key(page))
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+    open_scene(page, server)
+    page.evaluate("() => showDiscussAgentTab('codex')")
+    pinned = page.get_by_role('region', name='Pinned plan PL-1001')
+    expect(pinned).to_be_visible()
+    handle = page.locator('#btwResizeHandle')
+    box = handle.bounding_box()
+    page.mouse.move(box['x'] + 4, box['y'] + 200)
+    page.mouse.down()
+    page.mouse.move(box['x'] - 600, box['y'] + 200, steps=8)
+    page.mouse.up()
+    width = page.locator('#btwSplitPane').bounding_box()['width']
+    assert width > 600, width
+    # The chat keeps a usable width beside it.
+    assert page.locator('#discussPanel .discuss-shell').bounding_box()['width'] >= 239
+
+
+def test_editing_markdown_is_highlighted(page, server):
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Highlight')
+    page.keyboard.press(_submit_key(page))
+    plan_page = page.locator('#planPageRoot')
+    plan_page.get_by_label('New comment').fill('## Plan\n\n- **bold** and `code`')
+    plan_page.get_by_label('New comment').press(_submit_key(page))
+    plan_page.get_by_role('button', name='Edit comment #1').click()
+    field = plan_page.get_by_label('Edit comment #1')
+    expect(field).to_be_focused()
+    highlight = plan_page.locator('#plan-comment-1 .plan-md-highlight')
+    expect(highlight.locator('.md-h')).to_have_text('## Plan')
+    expect(highlight.locator('.md-s')).to_have_text('**bold**')
+    expect(highlight.locator('.md-c')).to_have_text('`code`')
+    # Typing repaints it, and the field and its colours stay lined up.
+    page.keyboard.press('End')
+    page.keyboard.type(' *now*')
+    expect(highlight.locator('.md-e')).to_have_text('*now*')
+    a, b = field.bounding_box(), highlight.bounding_box()
+    assert (a['x'], a['y'], a['width']) == (b['x'], b['y'], b['width'])
+
+
+def test_delete_a_comment_next_to_edit(page, server):
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Delete me')
+    page.keyboard.press(_submit_key(page))
+    plan_page = page.locator('#planPageRoot')
+    for text in ('Keep this one.', 'Remove this one.'):
+        plan_page.get_by_label('New comment').fill(text)
+        plan_page.get_by_label('New comment').press(_submit_key(page))
+        expect(plan_page.locator('.plan-comment .plan-markdown').filter(has_text=text)).to_have_count(1)
+    trash = plan_page.get_by_role('button', name='Delete comment #2')
+    expect(trash.locator('svg')).to_have_count(1)
+    # Escape and Cancel back out, with focus back on the icon.
+    trash.click()
+    expect(plan_page.get_by_role('button', name='Confirm delete comment #2')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(trash).to_be_focused()
+    trash.click()
+    plan_page.locator('#plan-comment-2').get_by_role('button', name='Cancel').click()
+    expect(trash).to_be_visible()
+    # Confirm deletes it.
+    trash.click()
+    plan_page.get_by_role('button', name='Confirm delete comment #2').click()
+    expect(plan_page.locator('.plan-comment')).to_have_count(1)
+    expect(plan_page).to_contain_text('Keep this one.')
+    assert 'Remove this one.' not in (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+
+
+def test_clicking_outside_a_comment_leaves_edit_mode(page, server):
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Outside')
+    page.keyboard.press(_submit_key(page))
+    plan_page = page.locator('#planPageRoot')
+    plan_page.get_by_label('New comment').fill('First draft.')
+    plan_page.get_by_label('New comment').press(_submit_key(page))
+    title = plan_page.locator('.plan-title')
+
+    # Unchanged: it just closes.
+    plan_page.get_by_role('button', name='Edit comment #1').click()
+    expect(plan_page.get_by_role('textbox', name='Edit comment #1')).to_be_visible()
+    title.click()
+    expect(plan_page.get_by_role('textbox', name='Edit comment #1')).to_have_count(0)
+
+    # Changed: it is saved, not lost.
+    plan_page.get_by_role('button', name='Edit comment #1').click()
+    plan_page.get_by_role('textbox', name='Edit comment #1').fill('Second draft.')
+    title.click()
+    expect(plan_page.get_by_role('textbox', name='Edit comment #1')).to_have_count(0)
+    expect(plan_page.locator('#plan-comment-1 .plan-markdown')).to_have_text('Second draft.')
+    assert 'Second draft.' in (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+
+    # Clicks inside the comment keep it open.
+    plan_page.get_by_role('button', name='Edit comment #1').click()
+    plan_page.locator('#plan-comment-1 .plan-comment-meta').click()
+    expect(plan_page.get_by_role('textbox', name='Edit comment #1')).to_be_visible()
+
+
+def test_a_plan_can_cover_scenes_chapters_or_the_whole_book(page, server):
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Scope')
+    page.keyboard.press(_submit_key(page))
+    plan_page = page.locator('#planPageRoot')
+    plan_page.get_by_role('button', name='+ Link scenes, chapters or book').click()
+    picker = plan_page.get_by_role('dialog', name='Link scenes, chapters or the book')
+    # Two scenes in a row: the picker stays open.
+    picker.get_by_role('option').filter(has_text='ch02').first.click()
+    picker.get_by_role('option').filter(has_text='ch03').first.click()
+    covers = plan_page.get_by_role('group', name='Covers')
+    expect(covers.locator('.plan-chip')).to_have_count(2)
+    # A chapter takes in its scenes already linked.
+    plan_page.get_by_label('Find a scene or chapter').fill('ch02')
+    picker.locator('.plan-picker-item.is-chapter').first.click()
+    expect(covers.locator('.plan-chip')).to_have_count(2)
+    expect(covers.locator('.plan-scope-chapter')).to_have_count(1)
+    raw = (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+    assert '- ch02/' in raw
+    # The whole book takes in everything.
+    plan_page.get_by_label('Find a scene or chapter').fill('book')
+    picker.get_by_role('option', name=re.compile('Whole book')).click()
+    expect(covers.locator('.plan-chip')).to_have_count(1)
+    expect(covers).to_contain_text('Whole book')
+    assert "- '*'" in (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+    page.keyboard.press('Escape')
+    expect(picker).to_have_count(0)
+
+
+def test_new_plan_for_a_chapter_from_the_file_tree(page, server):
+    page.goto(f"{server.base_url}#/tab/overview", wait_until="load")
+    folder = page.locator('#sidebarTree [data-path$="ch01"]').first
+    folder.dispatch_event('contextmenu', {'clientX': 120, 'clientY': 120})
+    page.get_by_role('menuitem', name='New plan for this chapter').click()
+    form = page.locator('#planCreate')
+    expect(form.get_by_role('group', name='Covers')).to_contain_text('Chapter 1')
+
+
+def test_plans_for_the_open_scene_from_the_toolbar(page, server):
+    from proseview import plans as plan_store
+    page.goto(server.base_url, wait_until="load")
+    scene = page.evaluate('() => paths[0]')
+    chapter = scene.rsplit('/', 1)[0] + '/'
+    other = page.evaluate('(c) => paths.find(p => !p.startsWith(c))', chapter)
+    def make(title, scenes):
+        plan_store.create_plan(server.root, {'title': title, 'scenes': scenes})
+    make('Direct', [scene])
+    make('Whole chapter', [chapter])
+    make('Everything', ['*'])
+    make('Elsewhere', [other])
+    open_scene(page, server)
+    button = page.locator('#scenePlansBtn')
+    expect(button).to_be_visible()
+    expect(page.locator('#scenePlansBadge')).to_have_count(0)
+    expect(button).to_have_attribute('aria-label', '3 plans for this scene')
+    button.click()
+    menu = page.get_by_role('dialog', name='Plans for this scene')
+    expect(page.get_by_label('Find a plan')).to_be_focused()
+    expect(menu.locator('.scene-plans-item')).to_have_count(3)
+    expect(menu).not_to_contain_text('Elsewhere')
+    expect(menu.locator('.scene-plans-item').filter(has_text='Everything')).to_contain_text('Whole book')
+    page.keyboard.type('chapter')
+    expect(menu.locator('.scene-plans-item')).to_have_count(1)
+    page.keyboard.press('Escape')
+    expect(menu).to_be_hidden()
+    expect(button).to_be_focused()
+    button.click()
+    page.keyboard.type('Direct')
+    page.keyboard.press('Enter')
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+    expect(page.locator('#sceneModal')).to_be_hidden()
+
+
+def test_deleting_in_the_pinned_plan_or_the_page_shows_in_the_other(page, server):
+    page.set_viewport_size({'width': 1600, 'height': 900})
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Both views')
+    page.keyboard.press(_submit_key(page))
+    plan_page = page.locator('#planPageRoot')
+    for text in ('One.', 'Two.', 'Three.'):
+        plan_page.get_by_label('New comment').fill(text)
+        plan_page.get_by_label('New comment').press(_submit_key(page))
+        expect(plan_page.locator('.plan-comment .plan-markdown').filter(has_text=text)).to_have_count(1)
+    plan_page.get_by_role('button', name='Pin', exact=True).click()
+    pinned = page.get_by_role('region', name='Pinned plan PL-1001')
+    expect(pinned.locator('.plan-comment')).to_have_count(3)
+    # From the pinned plan: the page follows.
+    pinned.get_by_role('button', name='Delete comment #3').click()
+    pinned.get_by_role('button', name='Confirm delete comment #3').click()
+    expect(plan_page.locator('.plan-comment')).to_have_count(2)
+    # From the page: the pinned plan follows.
+    plan_page.get_by_role('button', name='Delete comment #2').click()
+    plan_page.get_by_role('button', name='Confirm delete comment #2').click()
+    expect(pinned.locator('.plan-comment')).to_have_count(1)
+    # Deleting the plan itself unpins it and leaves the page.
+    pinned.locator('.plan-delete-btn').click()
+    pinned.locator('.plan-delete-btn').click()
+    expect(page.get_by_role('region', name='Pinned plan PL-1001')).to_have_count(0)
+    expect(page).to_have_url(re.compile(r"#/tab/plans$"))
+
+
+def test_a_delete_in_another_window_shows_here(page, server):
+    page.set_viewport_size({'width': 1600, 'height': 900})
+    _open_plans(page, server)
+    page.locator('#plansRoot').get_by_role('button', name='New plan').click()
+    page.keyboard.type('Two windows')
+    page.keyboard.press(_submit_key(page))
+    plan_page = page.locator('#planPageRoot')
+    for text in ('One.', 'Two.'):
+        plan_page.get_by_label('New comment').fill(text)
+        plan_page.get_by_label('New comment').press(_submit_key(page))
+        expect(plan_page.locator('.plan-comment .plan-markdown').filter(has_text=text)).to_have_count(1)
+    other = page.context.new_page()
+    other.goto(f"{server.base_url}#/plan/PL-1001", wait_until='load')
+    other_plan = other.locator('#planPageRoot')
+    other_plan.get_by_role('button', name='Delete comment #2').click()
+    other_plan.get_by_role('button', name='Confirm delete comment #2').click()
+    expect(plan_page.locator('.plan-comment')).to_have_count(1, timeout=10_000)
+    other_plan.locator('.plan-delete-btn').click()
+    other_plan.locator('.plan-delete-btn').click()
+    expect(page).to_have_url(re.compile(r"#/tab/plans$"), timeout=10_000)
+    other.close()

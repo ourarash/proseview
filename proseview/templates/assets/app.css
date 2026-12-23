@@ -3497,11 +3497,11 @@
             min-width: 0;
         }
 
-        /* An open case is a page of its own: the section tabs step aside
+        /* An open plan is a page of its own: the section tabs step aside
            (keeping their space, so the toolbar doesn't shift), and so do
            Read and Export, which are about the book. */
-        html[data-case-page]:not([data-view]) .tab-nav { visibility: hidden; }
-        html[data-case-page]:not([data-view]) :is(#bookOpenBtn, #exportOpenBtn) { display: none; }
+        html[data-plan-page]:not([data-view]) .tab-nav { visibility: hidden; }
+        html[data-plan-page]:not([data-view]) :is(#bookOpenBtn, #exportOpenBtn) { display: none; }
 
         .tab-nav button {
             background: transparent;
@@ -12204,16 +12204,16 @@
             right: 34px;
         }
 
-        .chat-message-card.has-message-case .chat-message-header { padding-right: 80px; }
-        .chat-message-card>.md-copy-btn.discuss-message-case { right: 62px; }
+        .chat-message-card.has-message-plan .chat-message-header { padding-right: 80px; }
+        .chat-message-card>.md-copy-btn.discuss-message-plan { right: 62px; }
 
-        /* An agent's reply keeps its actions (copy, fork, copy to case) at
+        /* An agent's reply keeps its actions (copy, fork, copy to plan) at
            its bottom right, under the text, so the header stays clear. */
         .discuss-log .chat-message-card.assistant.md-copy-block { padding-bottom: 36px; }
         .discuss-log .chat-message-card.assistant .chat-message-header { padding-right: 0; }
         .discuss-log .chat-message-card.assistant>.md-copy-btn { top: auto; bottom: 8px; right: 10px; }
         .discuss-log .chat-message-card.assistant>.md-copy-btn.discuss-message-extra { right: 38px; }
-        .discuss-log .chat-message-card.assistant>.md-copy-btn.discuss-message-case { right: 66px; }
+        .discuss-log .chat-message-card.assistant>.md-copy-btn.discuss-message-plan { right: 66px; }
         /* Your own messages too: Edit and Copy under the text, at the right. */
         .discuss-log .chat-message-card.user.md-copy-block:not(.is-queued) { padding-bottom: 34px; }
         .discuss-log .chat-message-card.user:not(.is-queued) .chat-message-header { padding-right: 0; }
@@ -17720,7 +17720,7 @@
 
         .top-banner .tab-nav button {
             height: 32px;
-            padding: 0 10px;
+            padding: 0 8px;
             display: inline-flex;
             align-items: center;
             border-radius: 7px;
@@ -20917,7 +20917,7 @@
 
         .scene-overview-card-title {
             font-weight: 600;
-            font-size: 14px;
+            font-size: 15px;
             color: var(--text-primary, var(--text-main));
             text-decoration: none;
         }
@@ -20939,7 +20939,7 @@
         }
 
         .scene-overview-card-sub {
-            font-size: 12px;
+            font-size: 12.5px;
             color: var(--text-muted);
         }
 
@@ -20947,13 +20947,14 @@
             margin: 0;
             display: flex;
             flex-direction: column;
-            gap: 4px;
-            font-size: 12px;
+            gap: 5px;
+            font-size: 13px;
+            line-height: 1.45;
         }
 
         .scene-overview-card-beat {
             display: grid;
-            grid-template-columns: 62px 1fr;
+            grid-template-columns: 68px 1fr;
             gap: 6px;
             align-items: baseline;
         }
@@ -20975,7 +20976,7 @@
 
         .scene-overview-card-summary {
             margin: 0;
-            font-size: 13px;
+            font-size: 14px;
             line-height: 1.45;
         }
 
@@ -21170,13 +21171,13 @@
             width: min(280px, calc(100vw - 20px));
         }
 
-        .scene-card-menu-case {
+        .scene-card-menu-plan {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
 
-        .scene-card-menu-case.is-closed {
+        .scene-card-menu-plan.is-closed {
             color: var(--text-muted);
         }
 
@@ -21249,12 +21250,13 @@
 
         .scene-overview-card-note {
             display: grid;
-            grid-template-columns: 62px 1fr;
+            grid-template-columns: 68px 1fr;
             gap: 6px;
             align-items: baseline;
             padding-top: 6px;
             border-top: 1px solid var(--border);
-            font-size: 12px;
+            font-size: 13px;
+            line-height: 1.45;
             color: var(--text-soft, var(--text-main));
         }
 
@@ -21263,11 +21265,11 @@
             color: color-mix(in srgb, var(--primary) 70%, var(--text-muted));
         }
 
-        .scene-card-cases {
+        .scene-card-plans {
             text-decoration: none;
         }
 
-        .scene-card-cases.is-closed {
+        .scene-card-plans.is-closed {
             opacity: .7;
         }
 
@@ -24796,9 +24798,9 @@
 
         /* The side column holds a pinned beat map, side questions, or both
            (map above, questions below). */
-        .btw-split-pane:not(.has-btw) > :not(.beatmap-pin-host, .case-pin-host),
+        .btw-split-pane:not(.has-btw) > :not(.beatmap-pin-host, .plan-pin-host),
         .btw-split-pane:not(.has-beatmap-pin) > .beatmap-pin-host,
-        .btw-split-pane:not(.has-case-pin) > .case-pin-host {
+        .btw-split-pane:not(.has-plan-pin) > .plan-pin-host {
             display: none !important;
         }
 
@@ -26214,11 +26216,11 @@
         html.pv-phone #tab-analysis,
         html.pv-phone #tab-timeline,
         html.pv-phone #tab-tasks,
-        html.pv-phone #tab-cases,
+        html.pv-phone #tab-plans,
         html.pv-phone #tab-links,
         html.pv-phone .tab-nav [data-tab="links"],
-        html.pv-phone #tab-case,
-        html.pv-phone .tab-nav [data-tab="cases"] { display: none !important; }
+        html.pv-phone #tab-plan,
+        html.pv-phone .tab-nav [data-tab="plans"] { display: none !important; }
 
         html.pv-phone #phoneHome { display: flex; flex-direction: column; gap: 12px; margin: 0 0 16px; }
         .pv-continue {
@@ -27380,24 +27382,24 @@ li.task-list-item > p:first-of-type { display: inline; }
             }
         }
 
-/* Cases for the open scene: a searchable list from the scene toolbar */
-.scene-cases-menu { width: 320px; max-width: calc(100vw - 24px); padding: 6px; }
-.scene-cases-search {
+/* Plans for the open scene: a searchable list from the scene toolbar */
+.scene-plans-menu { width: 320px; max-width: calc(100vw - 24px); padding: 6px; }
+.scene-plans-search {
     width: 100%; box-sizing: border-box; height: 30px; padding: 0 9px; border: 1px solid var(--border); border-radius: 7px;
     background: var(--surface-field, transparent); color: var(--text-main); font: inherit; font-size: 13px;
 }
-.scene-cases-search:focus { outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 0; border-color: transparent; }
-.scene-cases-list { max-height: 300px; overflow-y: auto; margin: 6px 0 4px; }
-.scene-cases-item {
+.scene-plans-search:focus { outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 0; border-color: transparent; }
+.scene-plans-list { max-height: 300px; overflow-y: auto; margin: 6px 0 4px; }
+.scene-plans-item {
     display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 1px; align-items: baseline;
     padding: 6px 8px; border-radius: 6px; color: var(--text-main); text-decoration: none;
 }
-.scene-cases-item:hover, .scene-cases-item:focus-visible { background: var(--button-hover); outline: 0; }
-.scene-cases-item.is-closed { color: var(--text-soft); }
-.scene-cases-number { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--text-muted); }
-.scene-cases-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scene-cases-meta { grid-column: 2; font-size: 11.5px; color: var(--text-muted); }
-.scene-cases-heading { padding: 8px 8px 3px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
-.scene-cases-empty { padding: 8px; font-size: 12.5px; color: var(--text-muted); }
-.scene-cases-new { width: 100%; border-top: 1px solid var(--border); border-radius: 0 0 6px 6px; margin-top: 2px; }
+.scene-plans-item:hover, .scene-plans-item:focus-visible { background: var(--button-hover); outline: 0; }
+.scene-plans-item.is-closed { color: var(--text-soft); }
+.scene-plans-number { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--text-muted); }
+.scene-plans-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-plans-meta { grid-column: 2; font-size: 11.5px; color: var(--text-muted); }
+.scene-plans-heading { padding: 8px 8px 3px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.scene-plans-empty { padding: 8px; font-size: 12.5px; color: var(--text-muted); }
+.scene-plans-new { width: 100%; border-top: 1px solid var(--border); border-radius: 0 0 6px 6px; margin-top: 2px; }
 

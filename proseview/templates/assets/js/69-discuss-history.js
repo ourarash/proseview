@@ -23,7 +23,7 @@
 
         function discussHistoryApi(threadId, action, body) {
             // Set before asking: the event stream can show the opened conversation
-            // first. It never joins a case by itself (lazy/cases.js).
+            // first. It never joins a plan by itself (lazy/plans.js).
             if (action === 'open') window._discussLastOpened = threadId;
             return discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId)
                 + '/history/' + encodeURIComponent(threadId) + '/' + action, body || {});
@@ -72,7 +72,7 @@
             var bubble = null;
             function hide() { if (bubble) bubble.hidden = true; }
             function show(target) {
-                var text = target.dataset.tip || '';
+                var text = target.dataset.tip || target.dataset.bmTip || '';
                 if (!text) return hide();
                 if (!bubble) {
                     bubble = document.createElement('div');
@@ -92,7 +92,7 @@
             }
             function tipTarget(event) {
                 var node = event.target;
-                return node && node.closest ? node.closest('#discussHistoryMenu [data-tip], .chat-message-card > .md-copy-btn[data-tip], .case-copy [data-tip], .case-comment-actions [data-tip]') : null;
+                return node && node.closest ? node.closest('#discussHistoryMenu [data-tip], .chat-message-card > .md-copy-btn[data-tip], .plan-copy [data-tip], .plan-comment-actions [data-tip], [data-bm-tip]') : null;
             }
             // mouseover also fires on whatever the pointer moves onto next, so
             // leaving an icon for empty space hides the bubble; no mouseout needed.
@@ -177,7 +177,7 @@
             var token = ++_discussHistoryLoadToken;
             return discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/history/list', {})
                 .then(function(data) {
-                    // Cases: which conversations were moved into a case.
+                    // Plans: which conversations were moved into a plan.
                     var ready = typeof discussHistoryScopeReady === 'function' ? discussHistoryScopeReady() : null;
                     return Promise.resolve(ready).then(function() { return data; });
                 })
@@ -205,7 +205,7 @@
             if (!list || !menu || menu.hidden) return;
             list.removeAttribute('aria-busy');
             var query = document.getElementById('discussHistorySearch').value.trim().toLowerCase();
-            // In a case's scope (Case | Global switch), only its conversations.
+            // In a plan's scope (Plan | Global switch), only its conversations.
             var scope = typeof discussHistoryScopeFilter === 'function' ? discussHistoryScopeFilter() : null;
             var rows = scope ? _discussHistoryRows.filter(scope.test) : _discussHistoryRows;
             var active = rows.filter(function(row) { return !row.archived; });
@@ -288,9 +288,9 @@
                 }, 'is-danger'));
             } else {
                 actions.appendChild(discussHistoryIconButton('rename', 'Rename', function() { showDiscussHistoryInline(item, 'rename'); }));
-                if (typeof moveChatToCase === 'function' && !window.PROSEVIEW_STATIC) {
-                    actions.appendChild(discussHistoryIconButton('case', 'Move to case', function(button) {
-                        moveChatToCase(button, {agent: _discussAgent, thread_id: item.thread_id, title: item.title});
+                if (typeof moveChatToPlan === 'function' && !window.PROSEVIEW_STATIC) {
+                    actions.appendChild(discussHistoryIconButton('plan', 'Move to plan', function(button) {
+                        moveChatToPlan(button, {agent: _discussAgent, thread_id: item.thread_id, title: item.title});
                     }));
                 }
                 actions.appendChild(discussHistoryIconButton('export', 'Export JSON', function(button) {
@@ -435,10 +435,10 @@
             });
         }
 
-        // Opens one saved conversation of one agent, as a case's Chats list
+        // Opens one saved conversation of one agent, as a plan's Chats list
         // does. Waits for the agent's dock to connect before switching thread.
         // Open the agent's chat and wait until its conversation is connected.
-        // This also opens the dock when it is hidden, so openCaseThread() and
+        // This also opens the dock when it is hidden, so openPlanThread() and
         // other callers need not.
         function whenDiscussReady(agent) {
             if (_discussAgent !== agent || document.getElementById('discussPanel').hidden) showDiscussAgentTab(agent);
@@ -452,7 +452,7 @@
             });
         }
 
-        function openCaseThread(agent, threadId) {
+        function openPlanThread(agent, threadId) {
             return whenDiscussReady(agent).then(function() {
                 if (_discussSnapshot.thread_id === threadId) { focusChatInput(document.getElementById('discussInput')); return; }
                 if (discussWorkInProgress()) throw new Error('Wait for ' + discussAgentLabel() + ' to finish before opening another conversation');
@@ -467,7 +467,7 @@
         }
 
         // A blank conversation for the agent, as "New conversation" starts,
-        // without asking: used by a case's Case chat and its Case | Global switch.
+        // without asking: used by a plan's Plan chat and its Plan | Global switch.
         function startDiscussConversation(agent) {
             return whenDiscussReady(agent).then(function() {
                 if (discussWorkInProgress()) throw new Error('Wait for ' + discussAgentLabel() + ' to finish before starting another conversation');
@@ -582,8 +582,8 @@
         document.addEventListener('mousedown', function(event) {
             var target = event.target;
             if (!target || !target.closest) return;
-            // The Move to case picker opens from a History row and keeps it open.
-            if (discussHistoryMenuOpen() && !target.closest('#discussHistoryMenu, #discussHistory, .case-picker')) closeDiscussHistoryMenu();
+            // The Move to plan picker opens from a History row and keeps it open.
+            if (discussHistoryMenuOpen() && !target.closest('#discussHistoryMenu, #discussHistory, .plan-picker')) closeDiscussHistoryMenu();
             var pop = document.getElementById('discussArchiveConfirm');
             if (pop && !pop.hidden && !target.closest('#discussArchiveConfirm, #discussArchive')) closeDiscussArchiveConfirm();
         });
@@ -591,7 +591,7 @@
         // Escape also works when focus has left the drop-down (after a download).
         document.addEventListener('keydown', function(event) {
             if (event.key !== 'Escape' || event.defaultPrevented) return;
-            if (event.target && event.target.closest && event.target.closest('.case-picker')) return;
+            if (event.target && event.target.closest && event.target.closest('.plan-picker')) return;
             if (discussHistoryMenuOpen()) {
                 event.preventDefault(); event.stopPropagation();
                 if (!cancelDiscussHistoryInline()) closeDiscussHistoryMenu({focus: true});
@@ -650,7 +650,7 @@
                 .then(function(data) {
                     resetChatHistoryCursor(_discussAgent);
                     _discussEditing = null;
-                    // A case the parent belongs to takes the branch too (lazy/cases.js).
+                    // A plan the parent belongs to takes the branch too (lazy/plans.js).
                     window._discussLastFork = {agent: _discussAgent, from: parentThread,
                         to: (data.snapshot && data.snapshot.thread_id) || null};
                     _discussSnapshot = data.snapshot; renderDiscussSnapshot();
@@ -697,17 +697,17 @@
                 wrap.insertBefore(discussMessageExtraButton('fork', 'Fork from here', function() {
                     forkDiscussConversation({turnId: message.turn_id || '', userMessages: keep});
                 }), wrap.firstChild);
-                if (typeof keepReplyInCase === 'function') {
-                    var toCase = discussMessageExtraButton('case', 'Copy to case', function(button) {
+                if (typeof keepReplyInPlan === 'function') {
+                    var toPlan = discussMessageExtraButton('plan', 'Copy to plan', function(button) {
                         var firstAsk = messages.filter(function(row) { return row.role === 'user'; })[0];
-                        keepReplyInCase(button, {text: String(message.text), agent: _discussAgent,
+                        keepReplyInPlan(button, {text: String(message.text), agent: _discussAgent,
                                                  model: message.model || '', source: snapshot.thread_id,
                                                  thread_title: firstAsk ? String(firstAsk.text || '').slice(0, 200) : ''});
                     });
-                    toCase.classList.add('discuss-message-case');
-                    toCase.setAttribute('aria-haspopup', 'dialog');
-                    wrap.classList.add('has-message-case');
-                    wrap.insertBefore(toCase, wrap.firstChild);
+                    toPlan.classList.add('discuss-message-plan');
+                    toPlan.setAttribute('aria-haspopup', 'dialog');
+                    wrap.classList.add('has-message-plan');
+                    wrap.insertBefore(toPlan, wrap.firstChild);
                 }
                 return;
             }

@@ -76,6 +76,7 @@ def test_sidebar_overview_book_and_appearance_label_modes(page: Page, labels_ser
     assert sidebar_b.get_attribute("data-label-color") is None
 
     # Overview Table: shows dot + pill, filter isolates labeled or unlabeled scenes.
+    page.locator('.tab-nav button[data-tab="outline"]').click()
     row_a = page.locator(f'#sceneTable tr.scene-row[data-label="Main Plot"]')
     expect(row_a.locator(".table-label-dot")).to_be_visible()
     expect(row_a.locator(".label-pill")).to_have_text("Main Plot")

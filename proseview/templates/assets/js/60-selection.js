@@ -1600,7 +1600,7 @@
                     if (typeof window.pvRemotePhones === 'function') window.pvRemotePhones(payload.phones, payload);
                 } else if ((payload && (payload.type === 'reload' || payload.type === 'reload:content')) ||
                     e.data === 'reload' || e.data === 'reload:content') {
-                    if (payload && Array.isArray(payload.paths) && typeof casesFilesChanged === 'function') casesFilesChanged(payload.paths);
+                    if (payload && Array.isArray(payload.paths) && typeof plansFilesChanged === 'function') plansFilesChanged(payload.paths);
                     reloadOrDefer(
                         payload && Array.isArray(payload.paths) ? payload.paths : null,
                         payload && payload.files ? payload.files : null

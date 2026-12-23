@@ -5,7 +5,7 @@
             if (route.kind === 'scene' && route.arg) return '/scene/' + route.arg;
             if (route.kind === 'file' && route.arg) return '/file/' + route.arg;
             if (route.kind === 'book') return '/book';
-            if (route.kind === 'case' && route.arg) return '/case/' + route.arg;
+            if (route.kind === 'plan' && route.arg) return '/plan/' + route.arg;
             return '/tab/' + (currentTab || 'overview');
         }
 
@@ -176,7 +176,7 @@
             hls = _loadHighlightPrefs();
             updateModal();
             resetSceneToolbarForRoute();
-            if (typeof sceneCasesSync === 'function') sceneCasesSync();
+            if (typeof scenePlansSync === 'function') scenePlansSync();
             document.documentElement.dataset.view = 'scene';
             routeToHash('/scene/' + encodeURIComponent(p), true);
             restoreActiveScrollPosition();

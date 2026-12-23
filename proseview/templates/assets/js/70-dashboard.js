@@ -1869,7 +1869,7 @@
                 if (reloadIfDashboardStale()) return;
             }
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-            delete document.documentElement.dataset.casePage;
+            delete document.documentElement.dataset.planPage;
             document.querySelectorAll('.app-toolbar button[data-tab]').forEach(function(b) {
                 b.classList.remove('active');
                 b.removeAttribute('aria-current');
@@ -1889,8 +1889,9 @@
             if (name === 'analysis') buildAnalysisTab();
             if (name === 'timeline') buildTimelineTab();
             if (name === 'links') loadLinksTab();
+            if (name === 'arcs') loadArcsTab();
             if (name === 'tasks') buildTasksTab();
-            if (name === 'cases' && typeof loadCasesUI === 'function') loadCasesUI();
+            if (name === 'plans' && typeof loadPlansUI === 'function') loadPlansUI();
             if (name === 'reading-room' && typeof buildReadingRoomTab === 'function') buildReadingRoomTab();
             routeToHash('/tab/' + name, true);
             restoreActiveScrollPosition();
@@ -2002,6 +2003,9 @@
             const kind = clean.substring(0, slash);
             let arg = clean.substring(slash + 1);
             try { arg = decodeURIComponent(arg); } catch (err) { /* keep raw */ }
+            // Cases were renamed plans: old links (#/case/CS-1001, #/tab/cases) still work.
+            if (kind === 'case') return { kind: 'plan', arg: arg.replace(/^CS-/i, 'PL-') };
+            if (kind === 'tab' && arg === 'cases') return { kind: 'tab', arg: 'plans' };
             return { kind: kind, arg: arg };
         }
 
@@ -2085,9 +2089,9 @@
                     previewRepoFile(route.arg, { route: false });
                 } else if (route.kind === 'book' && paths.length) {
                     openBookView(route.arg || null, { route: false, focus: false });
-                } else if (route.kind === 'case' && route.arg && typeof showCasePage === 'function') {
+                } else if (route.kind === 'plan' && route.arg && typeof showPlanPage === 'function') {
                     delete document.documentElement.dataset.view;
-                    showCasePage(route.arg);
+                    showPlanPage(route.arg);
                 } else {
                     delete document.documentElement.dataset.view;
                     showTab('overview');

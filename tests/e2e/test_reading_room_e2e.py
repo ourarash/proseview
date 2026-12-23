@@ -332,7 +332,7 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     page.on("request", lambda req: seen_rr_requests.append(req.url) if "/api/reading-room" in req.url else None)
 
     page.goto(server.base_url, wait_until="load")
-    page.wait_for_selector("#sceneTable tbody tr")
+    page.wait_for_selector("#sceneTable tbody tr", state="attached")
 
     # Overview stays about the book (no writer card, no eager Reading Room fetches).
     assert page.locator("#reentryWriter").count() == 0

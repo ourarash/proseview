@@ -83,7 +83,7 @@ def test_the_book_is_every_scene_in_order_under_its_chapters(page: Page, book_se
 
     page.get_by_role("button", name="← Back").click()
     expect(page.locator("#book-panel")).to_be_hidden()
-    expect(page.locator("#sceneTable")).to_be_visible()
+    expect(page.locator("#tab-overview")).to_be_visible()
 
 
 def test_skip_by_scene_and_chapter_and_pick_a_chapter(page: Page, book_server: ProseviewServer):
@@ -380,7 +380,7 @@ def test_see_in_print_layout_from_a_scene_and_back_to_it(page: Page, book_server
     expect(stage.locator(".pdf-page canvas").first).to_be_visible(timeout=20_000)
     page.get_by_role("button", name="← Back").click()
     expect(page.locator("#book-panel")).to_be_hidden()
-    expect(page.locator("#sceneTable")).to_be_visible()
+    expect(page.locator("#tab-overview")).to_be_visible()
 
 
 def test_the_header_steps_aside_while_reading_on_without_moving_the_text(page: Page, book_server: ProseviewServer):

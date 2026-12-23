@@ -1,0 +1,66 @@
+/* Arcs: the line over shared scenes, turns and their lead-ups. Builds on the
+   Links styles (setup-links.css), which load with it. */
+.arcs-body { --arcs-line: oklch(var(--links-tone) 250); --arcs-line-b: oklch(var(--links-tone) 330); --arcs-whatif: var(--warning, #fbbf24); }
+.arcs-chart-wrap { position: relative; width: 100%; aspect-ratio: 1080 / 300; }
+.arcs-chart { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.arcs-band { fill: var(--surface-muted); opacity: .5; }
+.arcs-axis { fill: var(--text-muted); font-size: 12px; }
+.arcs-even { stroke: var(--border); stroke-dasharray: 3 4; }
+.arcs-line { fill: none; stroke: var(--arcs-line); stroke-width: 2.5; stroke-linejoin: round; }
+.arcs-line.is-b { stroke: var(--arcs-line-b); }
+.arcs-line.is-dim { opacity: .45; }
+.arcs-line.is-whatif { stroke: var(--arcs-whatif); stroke-dasharray: 6 5; }
+.arcs-ghost { fill: none; stroke: var(--arcs-whatif); stroke-width: 2; stroke-dasharray: 3 3; }
+.arcs-ghost-label { fill: var(--arcs-whatif); font-size: 11px; }
+.arcs-turn { stroke: var(--text-muted); stroke-dasharray: 2 4; }
+.arcs-turn.is-on { stroke: var(--text-main); stroke-dasharray: none; }
+.arcs-turn-label { fill: var(--text-main); font-size: 12px; font-weight: 600; }
+.arcs-dots { position: absolute; inset: 0; pointer-events: none; }
+.arcs-dot { --arcs-dot: var(--arcs-line); position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border-radius: 50%; border: 2px solid var(--arcs-dot);
+    background: var(--arcs-dot); cursor: pointer; pointer-events: auto; }
+.arcs-dot.is-apart { background: var(--bg-app); }
+.arcs-dot.is-unread { border-style: dashed; background: transparent; opacity: .55; }
+.arcs-dot.is-stale { box-shadow: 0 0 0 3px color-mix(in oklch, var(--warning, #fbbf24) 35%, transparent); }
+.arcs-dot.is-turn { box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--text-main); }
+.arcs-dot.is-yours { border-radius: 3px; }
+.arcs-dot:is(:hover, .is-on) { transform: scale(1.3); }
+.arcs-dot:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.arcs-selected { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-card); font-size: 13px; line-height: 1.45; }
+.arcs-selected .links-reason { color: var(--text-soft); }
+.arcs-quote { margin: 0; padding-left: 10px; border-left: 2px solid var(--border-strong, var(--border)); font-family: var(--reading-font, "Iowan Old Style", Georgia, serif); font-style: italic; }
+.arcs-hint { margin: 8px 0; }
+.arcs-turns { margin: 10px 0; flex-wrap: wrap; }
+.arcs-reading { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.arcs-reading p { margin: 0; }
+.arcs-leadups { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.arcs-whatif-banner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0 8px;
+    padding: 6px 10px; border: 1px dashed var(--arcs-whatif); border-radius: 6px; }
+.arcs-whatif-banner b { color: var(--text-warning, var(--arcs-whatif)); font-weight: 600; }
+.arcs-empty { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+.arcs-suggest { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.arcs-form { max-width: 720px; }
+.arcs-form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.arcs-form-row > label { flex: 1 1 180px; }
+.arcs-shape { width: 470px; max-width: 100%; height: 76px; overflow: visible; }
+.arcs-shape-preview { display: flex; flex-direction: column; gap: 4px; }
+.arcs-side.is-hi { fill: var(--arcs-line); opacity: .18; }
+.arcs-side.is-lo { fill: var(--arcs-line-b); opacity: .28; }
+.arcs-naming input { min-width: 220px; }
+.setup-links-btn.is-danger { color: var(--text-danger, var(--danger)); border-color: var(--danger); }
+.arcs-draft { padding-left: 10px; border-left: 2px dashed var(--warning, #fbbf24); font-family: var(--reading-font, "Iowan Old Style", Georgia, serif); font-style: italic; }
+.arcs-draft .setup-links-muted { font-style: normal; font-family: inherit; font-size: 11px; }
+.arcs-card-leadup { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; }
+.arcs-whatif-card .discuss-beatmap-footer { flex-wrap: wrap; gap: 8px; }
+@media (max-width: 620px) {
+    /* The chart keeps its shape here too: the dots are placed in % of it. */
+    .arcs-dot { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+}
+.arcs-whatif-card select { max-width: 260px; height: 28px; padding: 0 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-field); color: var(--text-main); font: inherit; font-size: 13px; }
+.arcs-check { display: flex; align-items: center; gap: 6px; flex-direction: row !important; }
+.arcs-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; color: var(--text-muted); font-size: 12px; }
+.arcs-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.arcs-dot.is-key { position: static; display: inline-block; width: 10px; height: 10px; margin: 0; cursor: default; pointer-events: none; }
+.arcs-scene-text.links-prose { height: 280px; margin-top: 4px; --link-color: var(--arcs-line); }
+.arcs-scene-text.analysis-skeleton { height: 120px; }
+.arcs-selected:has(.links-prose) .arcs-quote { display: none; }
+.arcs-scene-text.links-prose { padding-top: 8px; border-top: 1px solid var(--border); }

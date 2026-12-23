@@ -36,6 +36,8 @@ def main() -> None:
                     # trigger a package download from inside a reading request.
                     def no_download(*args, **kwargs):
                         raise RuntimeError("Install Kokoro's language resources separately")
+                    # `import spacy` already loads spacy.cli (spaCy imports
+                    # spacy.cli.info at package import), so this attribute exists.
                     spacy.cli.download = no_download
                     import numpy as np
                     from mlx_audio.tts.utils import load_model

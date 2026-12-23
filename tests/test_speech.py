@@ -69,7 +69,7 @@ def test_speech_uses_stdin_and_validates_audio_without_touching_manuscript(fake_
     assert text not in command and command[command.index('-r') + 1] == '210'
     assert command[-2:] == ['-v', 'Samantha']
     assert not Path(command[command.index('-o') + 1]).exists()
-    assert elapsed >= 0 and fake_speech._pending == 0
+    assert elapsed >= 0 and fake_speech._pending['say'] == 0
 
 
 def test_say_system_default_leaves_voice_rate_and_sample_rate_to_macos(fake_speech):
@@ -90,7 +90,7 @@ def test_say_named_voice_at_normal_speed_keeps_that_voices_default_rate(fake_spe
 def test_engine_failure_is_contained_and_next_reading_can_start(fake_speech, text):
     with pytest.raises(speech.SpeechError):
         fake_speech.synthesize(uuid.uuid4().hex, text)
-    assert not fake_speech._active and fake_speech._pending == 0
+    assert not fake_speech._active and fake_speech._pending['say'] == 0
     assert fake_speech.synthesize(uuid.uuid4().hex, 'Recovered.')[0].startswith(b'RIFF')
 
 
@@ -103,7 +103,7 @@ def test_missing_executable_is_a_recoverable_error(fake_speech, monkeypatch):
     monkeypatch.setattr(speech.subprocess, 'Popen', missing)
     with pytest.raises(speech.SpeechError, match='could not start'):
         fake_speech.synthesize(uuid.uuid4().hex, 'Hello.')
-    assert fake_speech._pending == 0
+    assert fake_speech._pending['say'] == 0
     monkeypatch.setattr(speech.subprocess, 'Popen', launch)
     assert fake_speech.synthesize(uuid.uuid4().hex, 'Recovered.')[0]
 
@@ -141,7 +141,7 @@ def test_timeout_and_shutdown_reap_processes(fake_speech, monkeypatch):
         fake_speech.close()
         with pytest.raises(speech.SpeechError, match='canceled'):
             pending.result(timeout=2)
-    assert fake_speech._pending == 0
+    assert fake_speech._pending['say'] == 0
 
 
 def test_concurrent_generation_is_bounded(fake_speech):
@@ -149,7 +149,7 @@ def test_concurrent_generation_is_bounded(fake_speech):
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(fake_speech.synthesize, session, 'HANG') for session in sessions]
         try:
-            wait_for(lambda: fake_speech._pending == 4)
+            wait_for(lambda: fake_speech._pending['say'] == 4)
             with pytest.raises(speech.SpeechError) as error:
                 fake_speech.synthesize(uuid.uuid4().hex, 'Too many jobs.')
             assert error.value.status == 429
@@ -159,6 +159,14 @@ def test_concurrent_generation_is_bounded(fake_speech):
             for future in futures:
                 with pytest.raises(speech.SpeechError):
                     future.result(timeout=2)
+
+
+def test_queued_kokoro_paragraphs_do_not_crowd_out_say(fake_speech):
+    # Kokoro paragraphs wait in line for the one warm model; that queue has
+    # its own cap, so a quick macOS voice still gets through.
+    fake_speech._pending['kokoro'] = speech.MAX_PENDING
+    assert fake_speech.synthesize(uuid.uuid4().hex, 'Hello.')[0].startswith(b'RIFF')
+    assert fake_speech._pending == {'say': 0, 'kokoro': speech.MAX_PENDING}
 
 
 @pytest.mark.parametrize('change', [
@@ -203,6 +211,7 @@ for line in sys.stdin:
     request = json.loads(line)
     if request['text'] == 'EXIT': sys.exit(2)
     if request['text'] == 'HANG': time.sleep(30)
+    if request['text'] == 'SLOW': time.sleep(0.5)
     with wave.open(request['output'], 'wb') as wav:
         wav.setnchannels(1); wav.setsampwidth(2); wav.setframerate(24000)
         wav.writeframes(b'\\x00\\x00' * 2400)
@@ -228,16 +237,31 @@ for line in sys.stdin:
         monkeypatch.setattr(speech, 'KOKORO_TIMEOUT', 0.1)
         with pytest.raises(speech.SpeechError, match='too long'):
             service.synthesize(uuid.uuid4().hex, 'HANG', engine='kokoro')
-        assert service._pending == 0
+        assert service._pending == {'say': 0, 'kokoro': 0}
         monkeypatch.setattr(speech, 'KOKORO_TIMEOUT', 60)
         assert service.synthesize(uuid.uuid4().hex, 'After timeout.', engine='kokoro')[0]
+        # Stop during a paragraph lets it finish: the warm worker survives.
+        warm = service._kokoro_process
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            session = uuid.uuid4().hex
+            pending = pool.submit(service.synthesize, session, 'SLOW', engine='kokoro')
+            wait_for(lambda: service._kokoro_session == session)
+            service.cancel(session)
+            with pytest.raises(speech.SpeechError) as error:
+                pending.result(timeout=5)
+            assert error.value.status == 409
+        assert service.synthesize(uuid.uuid4().hex, 'Still warm.', engine='kokoro')[0]
+        assert service._kokoro_process is warm and warm.poll() is None
+        # A paragraph that will not finish is cut off after the grace period.
+        monkeypatch.setattr(speech, 'KOKORO_CANCEL_GRACE', 0.2)
         with ThreadPoolExecutor(max_workers=1) as pool:
             session = uuid.uuid4().hex
             pending = pool.submit(service.synthesize, session, 'HANG', engine='kokoro')
-            wait_for(lambda: bool(service._active.get(session)))
+            wait_for(lambda: service._kokoro_session == session)
             service.cancel(session)
-            with pytest.raises(speech.SpeechError):
+            with pytest.raises(speech.SpeechError) as error:
                 pending.result(timeout=2)
+            assert error.value.status == 409
         assert service.synthesize(uuid.uuid4().hex, 'After cancellation.', engine='kokoro')[0]
         process = service._kokoro_process
     finally:
@@ -325,13 +349,15 @@ def test_installed_engine_cancellation_and_restart(engine, capsys):
         with ThreadPoolExecutor(max_workers=1) as pool:
             pending = pool.submit(service.synthesize, session,
                 ('She turned the page and began to read. ' * 100)[:3900], engine=engine)
-            wait_for(lambda: bool(service._active.get(session)))
+            wait_for(lambda: bool(service._active.get(session)) or service._kokoro_session == session)
             started = time.monotonic()
             service.cancel(session)
+            # Kokoro finishes its paragraph (keeping the model warm); say stops now.
+            limit = 2 if engine == 'say' else speech.KOKORO_CANCEL_GRACE + 2
             with pytest.raises(speech.SpeechError):
-                pending.result(timeout=3)
+                pending.result(timeout=limit + 1)
             elapsed = round((time.monotonic() - started) * 1000)
-            assert elapsed < 2000
+            assert elapsed < limit * 1000
         assert service.synthesize(uuid.uuid4().hex, 'The book remained open.', engine=engine)[0].startswith(b'RIFF')
         with capsys.disabled():
             print(f'\n{engine} active synthesis cancellation: {elapsed} ms; restart succeeded')

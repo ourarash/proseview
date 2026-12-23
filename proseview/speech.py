@@ -24,6 +24,11 @@ MAX_TEXT = 4000
 MAX_AUDIO = 16 * 1024 * 1024
 SYNTHESIS_TIMEOUT = 20
 KOKORO_TIMEOUT = 60
+# Stop lets Kokoro finish the paragraph it is on, so the warm model survives;
+# only a paragraph still running this long after Stop restarts the worker.
+KOKORO_CANCEL_GRACE = 10
+# Per engine, so queued Kokoro paragraphs never crowd out a quick `say`.
+MAX_PENDING = 4
 
 
 class SpeechError(RuntimeError):
@@ -42,6 +47,8 @@ def find_kokoro() -> tuple[str, Path] | None:
     """Find an existing MLX installation and model; never install or download."""
     if sys.platform != "darwin" or platform.machine().lower() != "arm64":
         return None
+    # The fallback is the usual local install; PROSEVIEW_KOKORO_PYTHON overrides
+    # it. Capabilities are cached per run on purpose: Settings > Restart rescans.
     python = Path(os.environ.get("PROSEVIEW_KOKORO_PYTHON") or
                   Path.home() / "github/kokoro-tts/.venv/bin/python").expanduser()
     if not python.is_file() or not os.access(python, os.X_OK):
@@ -63,7 +70,7 @@ class SpeechService:
         self._voices_lock = threading.Lock()
         self._voices: list[dict[str, str]] | None = None
         self._active: dict[str, set[subprocess.Popen]] = {}
-        self._pending = 0
+        self._pending = {"say": 0, "kokoro": 0}
         self._canceled: OrderedDict[str, float] = OrderedDict()
         self._closed = False
         self._kokoro_config: tuple[str, Path] | None = None
@@ -71,6 +78,7 @@ class SpeechService:
         self._kokoro_lock = threading.Lock()
         self._kokoro_process: subprocess.Popen | None = None
         self._kokoro_output: queue.Queue = queue.Queue()
+        self._kokoro_session: str | None = None  # whose paragraph the worker is on
 
     def _say_capabilities(self) -> dict:
         executable = find_say()
@@ -179,9 +187,9 @@ class SpeechService:
             if self._closed or key in self._canceled:
                 raise SpeechError("Reading canceled.", 409)
             # Bound concurrent work across tabs, including processes starting up.
-            if self._pending >= 4:
+            if self._pending[engine] >= MAX_PENDING:
                 raise SpeechError("Speech generation is busy. Use browser speech.", 429)
-            self._pending += 1
+            self._pending[engine] += 1
         process = None
         started = time.perf_counter()
         try:
@@ -234,7 +242,7 @@ class SpeechService:
             raise SpeechError("Speech generation could not start. Use browser speech.") from exc
         finally:
             with self._lock:
-                self._pending -= 1
+                self._pending[engine] -= 1
                 processes = self._active.get(key)
                 if processes is not None:
                     processes.discard(process)
@@ -269,12 +277,30 @@ class SpeechService:
                             destination.put(None)
 
                     threading.Thread(target=read_messages, daemon=True).start()
-                self._active.setdefault(key, set()).add(process)
+                # The worker is shared and warm, so it is not one of this
+                # session's processes: Stop must not kill it (see below).
+                self._kokoro_session = key
             try:
                 process.stdin.write(json.dumps({"text": text, "voice": voice, "rate": rate,
                                                 "output": str(output)}) + "\n")
                 process.stdin.flush()
-                line = self._kokoro_output.get(timeout=KOKORO_TIMEOUT)
+                deadline = time.monotonic() + KOKORO_TIMEOUT
+                while True:
+                    try:
+                        line = self._kokoro_output.get(timeout=0.1)
+                        break
+                    except queue.Empty:
+                        now = time.monotonic()
+                        with self._lock:
+                            canceled_at = self._canceled.get(key)
+                            closed = self._closed
+                        if closed:
+                            raise SpeechError("Reading canceled.", 409)
+                        if canceled_at is not None and now - canceled_at > KOKORO_CANCEL_GRACE:
+                            self._terminate(process)
+                            raise SpeechError("Reading canceled.", 409)
+                        if now > deadline:
+                            raise queue.Empty
                 if line is None or not json.loads(line).get("ok"):
                     raise SpeechError("Kokoro could not create this audio. Use browser speech.")
             except (OSError, ValueError, queue.Empty) as exc:
@@ -282,11 +308,7 @@ class SpeechService:
                 raise SpeechError("Kokoro stopped or took too long. Use browser speech.") from exc
             finally:
                 with self._lock:
-                    processes = self._active.get(key)
-                    if processes is not None:
-                        processes.discard(process)
-                        if not processes:
-                            del self._active[key]
+                    self._kokoro_session = None
 
     def close(self) -> None:
         with self._lock:

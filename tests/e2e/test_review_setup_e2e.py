@@ -369,7 +369,7 @@ def test_shared_setup_sends_scenes_lanes_notes_and_plan_choice(page: Page, serve
     assert page.locator('#discussReviewFocusPopover').is_visible()
     page.locator(f'#discussReviewLaneInfo-{lane_ids[0]}').click()
     guide = page.locator('#discussCraftInfoDialog')
-    assert guide.locator('.discuss-craft-example-card').count() == 2
+    expect(guide.locator('.discuss-craft-example-card')).to_have_count(2)
     assert len(guide.locator('#discussCraftInfoBody').inner_text().split()) > 100
     guide.get_by_role('button', name='Close review guide', exact=True).click()
     assert page.locator('#discussReviewFocusTrigger').evaluate('el => el === document.activeElement')

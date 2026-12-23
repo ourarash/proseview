@@ -1246,7 +1246,8 @@ def test_shared_chat_cards_keep_short_messages_compact(page: Page, server: Prose
     assert reply.locator(".chat-message-name").inner_text() == agent.title()
     assert reply.get_by_role("button", name="Copy message", exact=True).count() == 1
     box = user.bounding_box()
-    assert box["width"] < 200 and box["height"] < 90
+    # One line of text plus the row under it that holds Edit and Copy.
+    assert box["width"] < 200 and box["height"] < 125
 
 
 def test_group_mentions_remain_highlighted_unbroken_and_edit_as_one_item(page: Page, server: ProseviewServer, tmp_path):
@@ -1656,6 +1657,8 @@ def test_group_reload_retries_an_unconfirmed_send_without_duplicate_messages(pag
     page.reload()
     open_scene(page, server, SCENE_REL)
     page.evaluate("showScenePanelTab('group')")
+    # The page looks idle until the reloaded discussion arrives.
+    pane.locator(".is-critic-1").first.wait_for()
     _group_idle(page)
     assert pane.locator(".is-user").count() == pane.locator(".is-critic-1").count() == 1
     state = page.evaluate("_groupSessionFor(_groupCurrentScenePath()).runtime")
@@ -1684,6 +1687,8 @@ def test_group_recovers_an_unsent_outbox_before_opening_an_older_group(page: Pag
     page.reload()
     open_scene(page, server, SCENE_REL)
     page.evaluate("showScenePanelTab('group')")
+    # The page looks idle until the reloaded discussion arrives.
+    pane.locator(".is-critic-2").first.wait_for()
     _group_idle(page)
     assert page.evaluate("_groupSessionFor(_groupCurrentScenePath()).id") == new_id
     assert pane.locator(".is-user").count() == pane.locator(".is-critic-2").count() == 1

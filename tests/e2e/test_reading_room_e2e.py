@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import shutil
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -30,6 +31,10 @@ def _state_dir_for(server: ProseviewServer) -> Path:
 
 def _seed_issue(server: ProseviewServer) -> Path:
     store_dir = _state_dir_for(server)
+    # Tests share one temporary home, so an earlier one's settings and saved
+    # items would change what this one shows.
+    if store_dir.is_relative_to(server.home):
+        shutil.rmtree(store_dir, ignore_errors=True)
     today_date = datetime.now().astimezone().date()
     today = today_date.isoformat()
     yesterday = (today_date - timedelta(days=1)).isoformat()

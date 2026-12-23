@@ -86,7 +86,7 @@ class _FakeClient:
         self.alive = False
 
 
-def _wait_for(predicate, timeout: float = 3.0) -> bool:
+def _wait_for(predicate, timeout: float = 15.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if predicate():

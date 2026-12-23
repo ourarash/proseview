@@ -3450,9 +3450,11 @@ def test_every_highlight_pass_marks_the_prose(page: Page, shared_server: Prosevi
     toggle = page.locator(f"#pass-row-{pass_name}")
     if pass_name in MORE_PASSES:
         assert not toggle.is_visible(), "the off-by-default checks start folded away"
-        # Marks may arrive and redraw the list before the toggle event fires.
-        page.locator("#scenePassMore > summary").evaluate(
-            "el => { el.click(); refreshScenePassList(paths[curIdx]); }"
+        # Marks may arrive and redraw the list before the toggle event fires,
+        # or between finding the summary and clicking it: do both in one step.
+        page.evaluate(
+            "() => { document.querySelector('#scenePassMore > summary').click();"
+            " refreshScenePassList(paths[curIdx]); }"
         )
     toggle.wait_for(state="visible")
     toggle.click()
@@ -7217,8 +7219,11 @@ def test_clear_shows_only_while_a_check_is_on_and_turns_them_all_off(page: Page,
     clear = page.locator("#scenePassAllBtn")
     clear.wait_for(state="attached")
     assert clear.evaluate("el => getComputedStyle(el).visibility") == "hidden"
-    first_group = page.locator("#scenePassList .scene-pass-group").first
-    assert clear.evaluate("(el, g) => g.contains(el)", first_group.element_handle()), "Clear sits on the first group's line"
+    # One look at the page: the list can be redrawn between two lookups.
+    assert page.evaluate(
+        "() => document.querySelector('#scenePassList .scene-pass-group')"
+        ".contains(document.getElementById('scenePassAllBtn'))"
+    ), "Clear sits on the first group's line"
     rows_top = page.locator("#scenePassList .scene-pass-row").first.bounding_box()["y"]
     page.click("#pass-row-echoes")
     page.click("#pass-row-dialogue")
@@ -10404,10 +10409,11 @@ def test_selection_chip_holds_highlight_from_mousedown_until_mouseup(
     page.wait_for_selector("#discussSelectionChip", state="visible")
     # "a" ends with the chat box focused, which redraws the context row; a
     # press that lands mid-redraw misses the chip the writer is pointing at.
-    page.wait_for_function("() => chatInputHasFocus(document.getElementById('discussInput'))")
+    page.wait_for_function(
+        "() => _discussConversationId && chatInputHasFocus(document.getElementById('discussInput'))")
 
     chip_text = page.locator("#discussSelectionChip .discuss-selection-chip-text")
-    expect(chip_text).to_be_visible()
+    _wait_until(lambda: chip_text.bounding_box() is not None)
     box = chip_text.bounding_box()
     assert box is not None
 

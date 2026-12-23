@@ -99,6 +99,10 @@ def _seed_book(tmp_path: Path) -> tuple[Path, Path]:
 def _image_pixels(image: Locator) -> str:
     """Compare decoded thumbnails, rather than just a successful HTTP request."""
     return image.evaluate("""async img => {
+        // Chat thumbnails load lazily, and decode() rejects before they have.
+        if (!img.complete || !img.naturalWidth) {
+            await new Promise(done => img.addEventListener('load', done, {once: true}));
+        }
         await img.decode();
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = 16;
@@ -128,6 +132,13 @@ def test_insert_reloads_replaced_image_after_slow_scene_refresh(
             agent="codex", style_id="woodcut", alt="Scene illustration",
         )
 
+    # The files changed behind a running server; load once it has noticed.
+    for _ in range(20):
+        page.goto(server.base_url, wait_until="load")
+        if page.evaluate("([p, name]) => (contents[p] || '').includes(name)",
+                         [SCENE_REL, Path(inserted["asset_repo_path"]).name]):
+            break
+        page.wait_for_timeout(300)
     page.goto(f"{server.base_url}#/scene/{SCENE_REL}", wait_until="load")
     image = page.locator("#sceneProseHost .pm-scene-image")
     expect(image).to_be_visible()
@@ -214,7 +225,11 @@ def test_scene_image_preview_switcher_insert_and_inline_editor(browser: Browser,
         page: Page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.set_default_timeout(8000)
         page.on("pageerror", lambda exc: errors.append(str(exc)))
-        page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+        # This home has no signed-in agent, so asking for models may answer 401.
+        # Inserting a take deletes its preview, which a redraw may still request.
+        page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error"
+                and not re.search("/api/discuss/models|/api/scene/image/preview",
+                                  (msg.location or {}).get("url", "")) else None)
 
         page.goto(url + f"#/scene/{rel}", wait_until="load")
         page.wait_for_selector(".scene-image-preview-card", state="visible")

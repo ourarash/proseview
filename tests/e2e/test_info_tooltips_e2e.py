@@ -78,6 +78,8 @@ def test_info_tooltips_fit_settings_and_dashboard(page, shared_server, tmp_path,
 
     for tab in ('overview', 'analysis'):
         page.locator('.tab-nav button[data-tab="' + tab + '"]').click()
+        # Opening a tab restores its scroll position for a quarter of a second.
+        page.wait_for_timeout(300)
         if tab == 'analysis':
             page.wait_for_selector('#analysisContent:not([hidden])')
         for mark in page.locator('#tab-' + tab + ' .info-tip[data-tip]:visible').all():
@@ -93,6 +95,8 @@ def test_info_tooltip_flips_and_dismisses_without_closing_scene(page, shared_ser
         setSidebarOpen(true);
         openDiscuss(document.querySelector('#utilityTabCodex'));
     }""")
+    # The chat takes the focus when its conversation opens; go after it.
+    page.wait_for_function("() => _discussConversationId && chatInputHasFocus(document.getElementById('discussInput'))")
     mark = page.locator('#scenePrevTail .info-tip')
     mark.scroll_into_view_if_needed()
     mark.focus()

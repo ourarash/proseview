@@ -346,7 +346,8 @@ def test_group_send_now_interrupts_claude_active_turn_and_runs_both_tagged_seats
     try:
         _group_cmd(manager, "submit", initial=_initial_group(manager), message_id="m1", text="@VoiceEditor hold", seats=[2])
         wait_for(lambda: "claude" in clients and clients["claude"].first_turn_started.is_set())
-        wait_for(lambda: bool(manager._group_runs))
+        # The turn starts a moment before Proseview has its id to interrupt.
+        wait_for(lambda: any(run.interrupt for run in manager._group_runs.values()))
 
         _group_cmd(manager, "submit", message_id="m2", text="@all urgent pivot", seats=[1, 2], immediate=True)
 

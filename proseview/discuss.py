@@ -7507,8 +7507,9 @@ class DiscussManager:
     @staticmethod
     def _links_note() -> str:
         # Added even when no links exist yet: a chat can outlive the first search.
+        from .arcs import CHAT_NOTE as ARCS_NOTE
         from .setup_links import CHAT_NOTE
-        return CHAT_NOTE
+        return CHAT_NOTE + "\n\n" + ARCS_NOTE
 
     def _effective_developer_instructions(self, cfg: Config | None = None) -> str:
         config = cfg or Config.load(self.root)

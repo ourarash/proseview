@@ -5,6 +5,7 @@ Opt-in, like the rest of the browser tier: ``pytest -m e2e_browser``.
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 from typing import Iterator
@@ -226,19 +227,26 @@ def test_timeline_color_by_chapter_or_label_toggle(page: Page, labels_server: Pr
     page.goto(labels_server.url("/"), wait_until="load")
     page.click('button[data-tab="timeline"]')
 
-    chapter_btn = page.locator('.story-color-btn', has_text="Color by: Chapter")
-    label_btn = page.locator('.story-color-btn', has_text="Label")
-    expect(chapter_btn).to_have_attribute("aria-pressed", "true")
-    expect(label_btn).to_have_attribute("aria-pressed", "false")
+    chapter_btn = page.locator('.story-color-btn', has_text=re.compile(r"Chapter$"))
+    label_btn = page.locator('.story-color-btn', has_text=re.compile(r"Label$"))
+    chapter_btn.click()
+    expect(page.locator('.story-color-btn', has_text=re.compile(r"Chapter$"))).to_have_attribute("aria-pressed", "true")
+    expect(page.locator('.story-color-btn', has_text=re.compile(r"Label$"))).to_have_attribute("aria-pressed", "false")
 
-    first_seg = page.locator(".story-strip .story-seg").first
-    second_seg = page.locator(".story-strip .story-seg").nth(1)
-    # In chapter mode both ch01 scenes share chapter color; in label mode unlabeled scene turns neutral border.
-    assert first_seg.evaluate("el => el.style.background") == second_seg.evaluate("el => el.style.background")
+    def bar_colors():
+        return page.locator(".story-chart .story-bar").evaluate_all(
+            "els => els.slice(0, 2).map(el => el.style.getPropertyValue('--bar'))"
+        )
+
+    # In chapter mode both ch01 scenes share a chapter colour; in label mode
+    # the unlabeled scene has no colour and is drawn as a hatch.
+    first, second = bar_colors()
+    assert first and first == second
 
     label_btn.click()
-    expect(page.locator('.story-color-btn', has_text="Label")).to_have_attribute("aria-pressed", "true")
-    assert first_seg.evaluate("el => el.style.background") != second_seg.evaluate("el => el.style.background")
+    expect(page.locator('.story-color-btn', has_text=re.compile(r"Label$"))).to_have_attribute("aria-pressed", "true")
+    first, second = bar_colors()
+    assert first != second
 
 
 def test_sidebar_context_menu_label_picker_and_custom_color_picker(

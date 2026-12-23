@@ -135,8 +135,33 @@
             cfg.options = Object.assign({responsive: false, maintainAspectRatio: false, animation: false}, cfg.options || {});
             applyThemeToConfig(id, cfg, getThemePalette());
             renderChartData(id, cfg);
-            try { return new Chart(canvas, cfg); }
+            var chart;
+            try { chart = new Chart(canvas, cfg); }
             catch(e) { console.error('proseview: chart init failed (' + id + ')', e); return null; }
+            followFrameWidth(chart, canvas, h);
+            return chart;
+          }
+
+          // responsive:false leaves the canvas at the width it was drawn at,
+          // and CSS then stretches its pixels when the card narrows or
+          // widens (a dragged divider, a resized window, a tab drawn while
+          // hidden). Redraw at the frame's new width instead, once per frame.
+          // The frame's width never depends on the canvas, so this cannot loop.
+          function followFrameWidth(chart, canvas, h) {
+            var frame = canvas.parentElement;
+            if (!frame || typeof ResizeObserver !== 'function') return;
+            var pending = false;
+            var observer = new ResizeObserver(function() {
+              if (pending) return;
+              pending = true;
+              requestAnimationFrame(function() {
+                pending = false;
+                if (!chart.canvas || !canvas.isConnected) { observer.disconnect(); return; }
+                var w = frame.clientWidth;
+                if (w > 0 && Math.abs(w - chart.width) > 1) chart.resize(w, h);
+              });
+            });
+            observer.observe(frame);
           }
 
           // A chart with no rows renders as an empty axis box, which looks
@@ -2213,11 +2238,26 @@
                 });
         }
 
-        function closeFilePreview() {
+        function closeFilePreview(options) {
+            options = options || {};
             saveActiveScrollPosition();
             delete document.documentElement.dataset.view;
+            if (options.home) {
+                showTab('overview');
+                window.scrollTo({ top: 0, behavior: 'auto' });
+                return;
+            }
             routeToHash('/tab/' + currentTab, true);
             restoreActiveScrollPosition();
+        }
+
+        function goDashboardHome() {
+            showTab('overview');
+            window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+
+        function goHomeFromFile() {
+            closeFilePreview({ home: true });
         }
 
         // Re-fetch the currently previewed file from disk and re-render only

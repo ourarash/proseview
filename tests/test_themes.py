@@ -203,13 +203,13 @@ def test_chapter_tick_labels_ellipsize_rather_than_clip():
 
     ``overflow: hidden`` with no ``text-overflow`` produced
     "I. Down the RabII. The Pool of TIII. A Caucus-Ra" under the shape chart.
-    The span is the overflow context because a flex item cannot ellipsize its
-    own text node.
+    The label fitter now swaps in a shorter label first; the ellipsis is the
+    last resort for a title with no short form.
     """
     css = (REPO_ROOT / "proseview" / "templates" / "assets" / "app.css").read_text(encoding="utf-8")
     # Match the selector however it is spaced: this asserts a styling rule, not
     # the author's whitespace around the child combinator.
-    selector = re.search(r"\.story-tick\s*>\s*span\s*\{", css)
+    selector = re.search(r"\.story-band\s*>\s*span\s*\{", css)
     assert selector, "the tick label needs its own overflow context"
     block = css[selector.end():].split("}")[0]
     for rule in ("text-overflow: ellipsis", "overflow: hidden", "white-space: nowrap"):

@@ -434,7 +434,7 @@
             if (node) renderRepoFile(node, {route: false});
         }
 
-        function saveFileEdit(overwrite) {
+        function saveFileEdit(overwrite, onSaved) {
             if (!fileEditActive() || fileEdit.saving) return;
             if (!fileEdit.dirty && !overwrite) {
                 cancelFileEdit(true);
@@ -453,7 +453,7 @@
             document.getElementById('fileEditSave').disabled = true;
             fileEditStatus('Saving…');
             if (typeof _pendingSelfReloads !== 'undefined') _pendingSelfReloads++;
-            fetch('/api/files/save', {
+            return fetch('/api/files/save', {
                 method: 'POST',
                 headers: pvHeaders(),
                 body: JSON.stringify({path: path, content: content, open_mtime: fileEdit.mtime, overwrite: !!overwrite, frontmatter: frontmatter}),
@@ -494,14 +494,27 @@
                 cached.mtime = result.data.mtime;
                 cached.size = new Blob([raw]).size;
                 if (typeof repoFileByPath !== 'undefined') repoFileByPath[path] = cached;
+                if (onSaved && (!fileEditActive() || fileEdit.path !== path)) return;
+                // A search continuation must never leave behind text typed
+                // while the earlier version was being saved.
+                if (onSaved && (fileEditContent() !== content
+                    || (fileEdit.frontmatterDraft !== null ? fileEdit.frontmatterDraft : frontmatterInner(fileEdit.frontmatter))
+                        !== (frontmatter !== null ? frontmatter : frontmatterInner(fileEdit.frontmatter)))) {
+                    fileEdit.mtime = result.data.mtime;
+                    fileEditSetDirty(true);
+                    fileEditStatus('Earlier changes saved. Save again to keep your latest edits.');
+                    return;
+                }
                 unmountFileEditor();
                 if (path === '.proseview.yaml') {
                     if (typeof sidebarStoreFlash === 'function') sidebarStoreFlash('Saved ' + path + '.');
+                    if (onSaved) onSaved();
                     location.reload();
                     return;
                 }
                 renderRepoFile(cached, {route: false});
                 if (typeof sidebarShowToast === 'function') sidebarShowToast('Saved ' + path + '.');
+                if (onSaved) onSaved();
             }).catch(function() {
                 fileEdit.saving = false;
                 fileEditSetDirty(true);

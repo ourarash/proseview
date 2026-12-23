@@ -14,33 +14,81 @@
             if (currentTab === 'analysis') buildAnalysisTab();
         }
 
+        // While the tab loads it shows its own shape: a findings card, the
+        // two word variety cards side by side and a wide card, in the same
+        // shimmer the Reading Room uses.
+        function _analysisSkeleton() {
+            const el = function(tag, cls) {
+                const node = document.createElement(tag);
+                if (cls) node.className = cls;
+                return node;
+            };
+            const lines = function(card, widths) {
+                widths.forEach(function(w) { card.appendChild(el('span', 'rr-sk-line' + (w ? ' ' + w : ''))); });
+            };
+            const wrap = el('div', 'analysis-sk');
+            wrap.setAttribute('aria-hidden', 'true');
+            const findings = el('div', 'card analysis-sk-card');
+            lines(findings, ['is-wide', '', 'is-short', '']);
+            const row = el('div', 'stats-layout analysis-sk-row');
+            const left = el('div', 'card analysis-sk-card');
+            lines(left, ['is-wide', '', 'is-short']);
+            left.appendChild(el('span', 'analysis-sk-bar'));
+            lines(left, ['', 'is-short']);
+            left.appendChild(el('span', 'analysis-sk-bar'));
+            const gap = el('div');
+            const right = el('div', 'card analysis-sk-card');
+            lines(right, ['is-wide', 'is-short']);
+            right.appendChild(el('span', 'analysis-sk-chart'));
+            row.append(left, gap, right);
+            const wide = el('div', 'card analysis-sk-card');
+            lines(wide, ['is-wide', 'is-short']);
+            wide.appendChild(el('span', 'analysis-sk-chart is-low'));
+            wrap.append(findings, row, wide);
+            return wrap;
+        }
+
         function setAnalysisStatus(text, loading) {
             const el = document.getElementById('analysisStatus');
             if (!el) return;
             el.replaceChildren();
+            el.classList.toggle('is-loading', !!loading);
             if (!text) {
                 el.hidden = true;
                 return;
             }
             if (loading) {
                 const label = document.createElement('span');
-                label.className = 'analysis-loading-label';
+                label.className = 'sr-only';
                 label.textContent = text;
-                const sk = document.createElement('div');
-                sk.className = 'reentry-skeleton analysis-skeleton';
-                sk.setAttribute('aria-hidden', 'true');
-                ['is-title', '', '', 'is-short'].forEach(function(cls) {
-                    const line = document.createElement('span');
-                    if (cls) line.className = cls;
-                    sk.appendChild(line);
-                });
-                el.append(label, sk);
+                el.append(label, _analysisSkeleton());
             } else {
                 el.textContent = text;
             }
             el.hidden = false;
         }
 
+        function _fetchAnalysisPart(part, signal) {
+            return fetch('/analysis.json?part=' + part, { headers: pvHeaders(), signal: signal })
+                .then(function(r) {
+                    if (!r.ok) throw new Error('analysis failed (' + r.status + ')');
+                    return r.json();
+                });
+        }
+
+        function _setRevisionLoading(loading) {
+            const sk = document.getElementById('revisionHeatmapLoading');
+            const body = document.getElementById('revisionHeatmapBody');
+            const empty = document.getElementById('revisionHeatmapEmpty');
+            if (sk) sk.hidden = !loading;
+            if (loading) {
+                if (body) body.hidden = true;
+                if (empty) empty.hidden = true;
+            }
+        }
+
+        // The word variety, findings and table come first; "Where you've
+        // revised the most" reads git history and fills in when it arrives.
         function buildAnalysisTab() {
             if (_analysisLoaded || _analysisLoading) return;
             _analysisLoading = true;
@@ -50,12 +98,24 @@
             // "Analysing…" forever, which is indistinguishable from working.
             const controller = new AbortController();
             const deadline = setTimeout(function() { controller.abort(); }, 30000);
+            let coreShown = false;
+            let pendingRevisions = null;
 
-            fetch('/analysis.json', { headers: pvHeaders(), signal: controller.signal })
-                .then(function(r) {
-                    if (!r.ok) throw new Error('analysis failed (' + r.status + ')');
-                    return r.json();
+            const revisions = _fetchAnalysisPart('revisions', controller.signal)
+                .then(function(data) {
+                    if (coreShown) renderRevisionHeatmap(data.revisionHeatmap || null);
+                    else pendingRevisions = data;
                 })
+                .catch(function(err) {
+                    if (!coreShown) { pendingRevisions = { revisionHeatmap: null }; return; }
+                    _setRevisionLoading(false);
+                    renderRevisionHeatmap(null);
+                    const empty = document.getElementById('revisionHeatmapEmpty');
+                    if (empty && err.name !== 'AbortError') empty.textContent = 'Could not read the revision history: ' + err.message;
+                })
+                .finally(function() { _setRevisionLoading(false); });
+
+            const core = _fetchAnalysisPart('core', controller.signal)
                 .then(function(data) {
                     // Unhide first: makeChart sizes each canvas from its
                     // parent's offsetWidth, which is 0 while the panel is
@@ -63,6 +123,9 @@
                     const content = document.getElementById('analysisContent');
                     if (content) content.hidden = false;
                     setAnalysisStatus('');
+                    coreShown = true;
+                    if (pendingRevisions) data.revisionHeatmap = pendingRevisions.revisionHeatmap || null;
+                    else if (!('revisionHeatmap' in data)) _setRevisionLoading(true);
                     renderAnalysis(data);
                     _analysisLoaded = true;
                 })
@@ -70,11 +133,12 @@
                     setAnalysisStatus(err.name === 'AbortError'
                         ? 'The analysis timed out. Reload to try again.'
                         : 'Could not analyse the manuscript: ' + err.message);
-                })
-                .finally(function() {
-                    clearTimeout(deadline);
-                    _analysisLoading = false;
                 });
+
+            Promise.allSettled([core, revisions]).then(function() {
+                clearTimeout(deadline);
+                _analysisLoading = false;
+            });
         }
 
         function renderAnalysis(data) {
@@ -82,7 +146,10 @@
             if (body) body.innerHTML = data.tableBody || '';
             renderFindings(data.findings || []);
             renderLexicalCard(data.lexical || {});
-            renderRevisionHeatmap(data.revisionHeatmap || null);
+            if ('revisionHeatmap' in data) {
+                _setRevisionLoading(false);
+                renderRevisionHeatmap(data.revisionHeatmap || null);
+            }
 
             // Yield to the browser so offsetWidth is updated after unhiding
             requestAnimationFrame(function() {
@@ -363,6 +430,15 @@
             findings.forEach(function(finding) {
                 const item = document.createElement('li');
                 item.className = 'finding';
+                item.dataset.tone = finding.tone || 'note';
+                const dot = document.createElement('span');
+                dot.className = 'finding-dot';
+                dot.setAttribute('aria-hidden', 'true');
+                item.appendChild(dot);
+                const body = document.createElement('div');
+                body.className = 'finding-body';
+                const head = document.createElement('div');
+                head.className = 'finding-head';
                 const text = document.createElement('p');
                 text.className = 'finding-text';
                 text.textContent = finding.text;
@@ -376,30 +452,44 @@
                     tip.textContent = 'i';
                     text.appendChild(tip);
                 }
-                item.appendChild(text);
+                head.appendChild(text);
+                if (finding.filter) {
+                    const show = document.createElement('button');
+                    show.type = 'button';
+                    show.className = 'finding-show variety-text-link';
+                    show.textContent = 'Show in the table \u2192';
+                    show.addEventListener('click', function() { showAnalysisRows(finding.filter); });
+                    head.appendChild(show);
+                }
+                body.appendChild(head);
                 const scenes = finding.scenes || [];
-                if (scenes.length || finding.filter) {
-                    const row = document.createElement('p');
+                if (scenes.length) {
+                    const row = document.createElement('div');
                     row.className = 'finding-scenes';
                     scenes.forEach(function(scene) {
                         const link = document.createElement('button');
                         link.type = 'button';
                         link.className = 'finding-scene';
                         link.textContent = scene.title;
-                        link.title = scene.path;
+                        link.title = 'Open ' + scene.path;
                         link.addEventListener('click', function() { openSceneModal(scene.path); });
                         row.appendChild(link);
                     });
-                    if (finding.filter) {
-                        const show = document.createElement('button');
-                        show.type = 'button';
-                        show.className = 'finding-show';
-                        show.textContent = 'Show in the table';
-                        show.addEventListener('click', function() { showAnalysisRows(finding.filter); });
-                        row.appendChild(show);
+                    const more = (finding.total || 0) - scenes.length;
+                    if (more > 0) {
+                        const extra = document.createElement(finding.filter ? 'button' : 'span');
+                        extra.className = 'finding-more';
+                        extra.textContent = '+' + more + ' more';
+                        if (finding.filter) {
+                            extra.type = 'button';
+                            extra.title = 'Show all ' + finding.total + ' in the table';
+                            extra.addEventListener('click', function() { showAnalysisRows(finding.filter); });
+                        }
+                        row.appendChild(extra);
                     }
-                    item.appendChild(row);
+                    body.appendChild(row);
                 }
+                item.appendChild(body);
                 list.appendChild(item);
             });
         }

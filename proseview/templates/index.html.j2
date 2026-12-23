@@ -172,6 +172,7 @@
         <div class="sidebar-header">
             <span class="sidebar-title">Files</span>
             <div class="sidebar-header-actions">
+                <button id="sidebarCollapseAllBtn" class="sidebar-chrome-btn" type="button" onclick="collapseAllSidebarFolders()" aria-label="Collapse all folders" title="Collapse all folders (press again to close the current one too). Alt-click a folder to open or close everything inside it." aria-disabled="true"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 20 5-5 5 5"></path><path d="m7 4 5 5 5-5"></path></svg></button>
                 <div class="sidebar-create-wrap"><button id="sidebarCreateBtn" class="sidebar-chrome-btn" type="button" aria-label="Create a file or folder" aria-haspopup="menu" aria-controls="sidebarCreateMenu" aria-expanded="false" title="Create a file or folder"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg></button><div id="sidebarCreateMenu" class="sidebar-action-menu sidebar-create-menu" role="menu" hidden><button type="button" role="menuitem" data-create-kind="file">New file</button><button type="button" role="menuitem" data-create-kind="folder">New folder</button></div></div>
                 <button class="sidebar-close-btn" type="button" onclick="setSidebarOpen(false)" title="Hide file browser (B)" aria-label="Hide file browser"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path><path d="m15 9-3 3 3 3"></path></svg></button>
             </div>
@@ -399,11 +400,12 @@
         </div>
     </div>
     {%- endmacro -%}
+    {%- macro brand_home_link(action='goDashboardHome()', label='Proseview — Go to Overview', as_heading=False) -%}
+    <a href="#/tab/overview" class="brand-home-link scene-toolbar-button" onclick="if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return; event.preventDefault(); {{ action }}" aria-label="{{ label }}" title="{{ label }}"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8"/><path d="M5.5 14.2c3.4-1.1 6.8-.6 10 1.6v10.4c-3.2-2.1-6.6-2.6-10-1.6z" fill="#fff"/><path d="M26.5 14.2c-3.4-1.1-6.8-.6-10 1.6v10.4c3.2-2.1 6.6-2.6 10-1.6z" fill="#fff" fill-opacity=".86"/><path d="M14.5 9.2c1.3-1.5 2.9-1.6 4.3-.2 1.4-1.9 3.4-2.4 5.4-1.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>{% if as_heading %}<h1 class="brand-wordmark">Proseview</h1>{% else %}<span class="brand-wordmark">Proseview</span>{% endif %}</a>
+    {%- endmacro -%}
     <main id="mainContent">
     <header class="top-banner">
-        {{ pwa_nav_controls() }}
-        <button id="sidebarOpenBtn" class="sidebar-open-btn" type="button" onclick="setSidebarOpen(document.documentElement.dataset.sidebar==='closed')" aria-pressed="false" aria-keyshortcuts="B" title="Show or hide file browser (B)" aria-label="Toggle file browser"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path></svg><span>Files</span></button>
-        <div class="dashboard-identity"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8"/><path d="M5.5 14.2c3.4-1.1 6.8-.6 10 1.6v10.4c-3.2-2.1-6.6-2.6-10-1.6z" fill="#fff"/><path d="M26.5 14.2c-3.4-1.1-6.8-.6-10 1.6v10.4c3.2-2.1 6.6-2.6 10-1.6z" fill="#fff" fill-opacity=".86"/><path d="M14.5 9.2c1.3-1.5 2.9-1.6 4.3-.2 1.4-1.9 3.4-2.4 5.4-1.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Proseview</h1><span class="remote-badge-wrap"><button type="button" id="remoteBadge" class="remote-badge" aria-haspopup="dialog" aria-expanded="false" aria-controls="remotePopover" aria-label="Shared to your phone" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="3" width="10" height="18" rx="2.2"></rect><path d="M11 18h2"></path></svg><span class="remote-badge-dot" aria-hidden="true"></span></button><div id="remotePopover" class="remote-popover" role="dialog" aria-label="Shared to your phone" hidden><p class="remote-popover-title">Shared to your phone</p><p id="remotePopoverStatus" class="remote-popover-status"></p><p id="remotePopoverUrl" class="remote-popover-url"></p><button type="button" class="remote-popover-qr" onclick="openRemoteQr()">Show QR code</button></div></span></div>
+        <div class="scene-toolbar-leading">{{ pwa_nav_controls() }}<button id="sidebarOpenBtn" class="sidebar-open-btn scene-toolbar-button scene-toolbar-icon-button" type="button" onclick="setSidebarOpen(document.documentElement.dataset.sidebar==='closed')" aria-pressed="false" aria-keyshortcuts="B" title="Show or hide file browser (B)" aria-label="Toggle file browser"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path></svg><span>Files</span></button><div class="dashboard-identity">{{ brand_home_link("goDashboardHome()", "Proseview — Go to Overview", as_heading=True) }}<span class="remote-badge-wrap"><button type="button" id="remoteBadge" class="remote-badge" aria-haspopup="dialog" aria-expanded="false" aria-controls="remotePopover" aria-label="Shared to your phone" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="3" width="10" height="18" rx="2.2"></rect><path d="M11 18h2"></path></svg><span class="remote-badge-dot" aria-hidden="true"></span></button><div id="remotePopover" class="remote-popover" role="dialog" aria-label="Shared to your phone" hidden><p class="remote-popover-title">Shared to your phone</p><p id="remotePopoverStatus" class="remote-popover-status"></p><p id="remotePopoverUrl" class="remote-popover-url"></p><button type="button" class="remote-popover-qr" onclick="openRemoteQr()">Show QR code</button></div></span></div></div>
         <div class="app-toolbar">
         <nav class="tab-nav" aria-label="Dashboard sections">
             <button class="active" data-tab="overview" aria-current="page" onclick="showTab('overview')">Overview</button>
@@ -414,8 +416,9 @@
             <button id="navReadingRoomTab" data-tab="reading-room" onclick="showTab('reading-room')"{% if not reading_room_enabled %} hidden{% endif %}>Reading Room</button>
             {% endif %}
         </nav>
-        <div class="toolbar-actions">
-            <div id="dashboardSearchMount" class="dashboard-search-mount">
+        <div class="toolbar-actions modal-header-controls">
+            <button id="dashboardSearchBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="focusSearch()" aria-label="Search files" aria-keyshortcuts="Meta+K Control+K" title="Search scenes, notes, and files (⌘K / Ctrl+K)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></button>
+            <div id="dashboardSearchMount" class="dashboard-search-mount" hidden>
                 <div id="searchMenu" class="search-menu">
                     <div class="search-palette-header">
                         <div class="search-palette-header-copy"><strong id="searchPaletteTitle">Search repository</strong><span>Esc to close</span></div>
@@ -423,17 +426,26 @@
                     </div>
                     <label class="sr-only" for="searchBox">Search scenes, files, tasks, and prose</label>
                     <input id="searchBox" class="search-box" type="text" placeholder="Search…" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="searchResults" aria-expanded="false">
-                    <div id="searchNavigationWarning" class="search-navigation-warning" role="alert" hidden></div>
-                    <div id="searchResults" class="search-results" role="listbox" aria-label="Search results" hidden></div>
+                    <div id="searchDropdown" class="search-dropdown" hidden>
+                        <div id="searchScopes" class="search-scopes" role="group" aria-label="Search scope">
+                            <button type="button" data-search-scope="all" aria-pressed="true">All</button>
+                            <button type="button" data-search-scope="scenes" aria-pressed="false">Scenes</button>
+                            <button type="button" data-search-scope="prose" aria-pressed="false">Prose</button>
+                            <button type="button" data-search-scope="notes" aria-pressed="false">Notes &amp; TODOs</button>
+                            <button type="button" data-search-scope="files" aria-pressed="false">Files</button>
+                        </div>
+                        <div id="searchNavigationWarning" class="search-navigation-warning" role="status" aria-live="polite" hidden></div>
+                        <div id="searchResults" class="search-results" role="listbox" aria-label="Search results" hidden></div>
+                    </div>
                     <div id="searchStatus" class="sr-only" aria-live="polite"></div>
                 </div>
             </div>
-            <button id="bookOpenBtn" class="theme-toggle book-open-btn" type="button" onclick="openBookView()" aria-label="Read the book" title="Read the whole manuscript from start to finish, as one continuous text"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"></path></svg><span class="theme-toggle-label">Read the book</span></button>
-            <button id="exportOpenBtn" class="theme-toggle export-open-btn" type="button" onclick="openExportDialog()" aria-haspopup="dialog" aria-label="Export" title="Export the book as an e-book"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 19h14"></path></svg><span class="theme-toggle-label">Export</span></button>
+            <button id="bookOpenBtn" class="theme-toggle scene-toolbar-button book-open-btn" type="button" onclick="openBookView()" aria-label="Read the book" title="Read the whole manuscript from start to finish, as one continuous text"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"></path></svg><span class="theme-toggle-label">Read</span></button>
+            <button id="exportOpenBtn" class="theme-toggle scene-toolbar-button scene-toolbar-icon-button export-open-btn" type="button" onclick="openExportDialog()" aria-haspopup="dialog" aria-label="Export" title="Export the book as an e-book"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 19h14"></path></svg><span class="theme-toggle-label">Export</span></button>
             {% if not static_snapshot %}
-            <button id="dashboardAgentBtn" class="theme-toggle dashboard-agent-btn" type="button" onclick="toggleDashboardDiscuss(this)" aria-label="Agent sidebar" title="Show or hide the agent panel"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M15 4v16"></path></svg><span class="theme-toggle-label">Agent</span></button>
+            <button id="dashboardAgentBtn" class="theme-toggle scene-toolbar-button scene-toolbar-icon-button dashboard-agent-btn" type="button" onclick="toggleDashboardDiscuss(this)" aria-label="Agent sidebar" title="Show or hide the agent panel"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M15 4v16"></path></svg><span class="theme-toggle-label">Agent</span></button>
             {% endif %}
-            <button type="button" id="settingsOpenBtn" class="theme-toggle settings-open-btn" onclick="openSettings()" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="Settings" title="Settings"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
+            <button type="button" id="settingsOpenBtn" class="theme-toggle scene-toolbar-button scene-toolbar-icon-button settings-open-btn" onclick="openSettings()" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="Settings" title="Settings"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
         </div>
         </div>
     </header>
@@ -464,6 +476,7 @@
     <div id="tab-overview" class="tab-panel active">
         <div class="overview-desk-row{{ '' if recent_changes_card else ' is-single' }}">
             {{ progress_card | safe }}
+            {% if recent_changes_card %}<div class="card-split-handle" id="overviewSplitHandle" role="separator" tabindex="0" aria-label="Resize Progress and Pick up where you left off" aria-orientation="vertical" title="Drag to resize · Double-click to reset"></div>{% endif %}
             {{ recent_changes_card | safe }}
         </div>
         {{ reentry_brief_tray | default('') | safe }}
@@ -537,6 +550,8 @@
                     </div>
                 </section>
 
+                <div class="card-split-handle" id="varietySplitHandle" role="separator" tabindex="0" aria-label="Resize Word variety and Word variety by scene" aria-orientation="vertical" title="Drag to resize · Double-click to reset"></div>
+
                 <figure class="card chart-figure" aria-labelledby="lexicalScatterChartTitle"><div class="card-header"><h2 class="card-title" id="lexicalScatterChartTitle">Word variety by scene<span class="info-tip info-tip-end" tabindex="0" role="img" aria-label="Left–right: variety within 100-word stretches (MATTR). Bottom–top: vocabulary stamina across the whole scene (MTLD). Dashed lines mark your book’s median; the faint amber zone marks the genre minimum in Settings → Word variety." data-tip="Left–right: variety within 100-word stretches (MATTR). Bottom–top: vocabulary stamina across the whole scene (MTLD). Dashed lines mark your book’s median; the faint amber zone marks the genre minimum in Settings → Word variety.">i</span></h2><button type="button" id="expandLexicalChartBtn" class="chart-expand-btn" onclick="openLexicalScatterModal()" aria-label="Expand Word variety by scene chart"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Expand</span></button></div>
                     <p class="section-note variety-chart-guide">
                         Plots each scene by how fresh its wording stays <strong>nearby</strong> (left&ndash;right) and <strong>across the whole scene</strong> (bottom&ndash;top).
@@ -570,6 +585,7 @@
                         </select>
                     </div>
                 </div>
+                <div id="revisionHeatmapLoading" class="analysis-sk-block" role="status" hidden><span class="sr-only">Reading your revision history…</span><span class="rr-sk-line is-short" aria-hidden="true"></span><span class="analysis-sk-chart" aria-hidden="true"></span></div>
                 <p id="revisionHeatmapEmpty" class="story-empty" hidden>No revision history yet. Once Proseview records a day of edits or the book has git commits, your most revised chapters and scenes will appear here.</p>
                 <div id="revisionHeatmapBody">
                     <div class="revision-hm-toolbar">
@@ -742,7 +758,7 @@
     <!-- Modals and Overlays -->
     <div id="file-preview-panel">
         <header class="modal-header file-preview-toolbar" data-toolbar-hidden="false"><div class="modal-header-inner">
-            <div class="scene-toolbar-leading">{{ pwa_nav_controls() }}<button id="fileSidebarBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="setSidebarOpen(document.documentElement.dataset.sidebar==='closed')" aria-pressed="false" aria-label="Toggle file browser" aria-keyshortcuts="B" title="Show or hide file browser (B)"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button><button type="button" class="scene-back-btn scene-toolbar-button" onclick="closeFilePreview()" aria-label="Close file and return to dashboard" title="Close file and return to dashboard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg><span class="scene-toolbar-button-label">Dashboard</span></button></div>
+            <div class="scene-toolbar-leading">{{ pwa_nav_controls() }}<button id="fileSidebarBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="setSidebarOpen(document.documentElement.dataset.sidebar==='closed')" aria-pressed="false" aria-label="Toggle file browser" aria-keyshortcuts="B" title="Show or hide file browser (B)"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>{{ brand_home_link("goHomeFromFile()", "Proseview — Return to Overview") }}</div>
             <div class="file-preview-heading"><h1 id="filePreviewTitle" tabindex="-1"></h1><div id="filePreviewMeta" class="file-preview-meta"></div></div>
             <div class="modal-header-controls">
                 {{ file_path_copy_controls('file') }}
@@ -840,6 +856,8 @@
     <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
         <section class="card settings-page" aria-labelledby="settingsTitle">
             <div class="settings-resize" role="separator" aria-orientation="vertical" aria-label="Settings width" tabindex="0" title="Drag to change the width. Double-click for the default."></div>
+            <div class="settings-resize-height" role="separator" aria-orientation="horizontal" aria-label="Settings height" tabindex="0" title="Drag to change the height. Double-click for the default."></div>
+            <div class="settings-resize-corner" aria-hidden="true" title="Drag to change the size. Double-click for the default."></div>
             <div class="settings-head">
                 <h2 id="settingsTitle" class="card-title">Settings</h2>
                 <span class="settings-head-actions">
@@ -1137,7 +1155,7 @@
 
 
         <div id="sceneModal" class="modal" role="main" aria-labelledby="modalTitle"><div class="modal-content"><header class="modal-header" data-toolbar-mode="auto" data-toolbar-hidden="false"><div class="modal-header-inner">
-            <div class="scene-toolbar-leading">{{ pwa_nav_controls() }}<button id="modalSidebarBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="setSidebarOpen(document.documentElement.dataset.sidebar==='closed')" aria-pressed="false" aria-label="Toggle file browser" aria-keyshortcuts="B" title="Show or hide file browser (B)"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button><button type="button" class="scene-back-btn scene-toolbar-button" onclick="closeSceneModal()" aria-label="Close scene and return to dashboard" title="Close scene and return to dashboard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg><span class="scene-toolbar-button-label">Dashboard</span></button></div>
+            <div class="scene-toolbar-leading">{{ pwa_nav_controls() }}<button id="modalSidebarBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="setSidebarOpen(document.documentElement.dataset.sidebar==='closed')" aria-pressed="false" aria-label="Toggle file browser" aria-keyshortcuts="B" title="Show or hide file browser (B)"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>{{ brand_home_link("goHomeFromScene()", "Proseview — Return to Overview") }}</div>
             <h1 id="modalTitle" tabindex="-1"></h1>
             <div class="modal-header-controls">
                 {{ file_path_copy_controls('scene') }}
@@ -1603,7 +1621,7 @@
                 this.editing = false;
                 this.setBaseClass(parsed);
                 this.dom.replaceChildren();
-                
+
                 if (parsed.kind === 'html') {
                     // Read an <img> src the way Markdown images are read: a
                     // relative one from the scene's own folder. Parsed in an
@@ -2460,38 +2478,38 @@
             const modal = overlay.querySelector('.diff-modal');
             const header = overlay.querySelector(headerSelector);
             if (!modal || !header) return;
-            
+
             header.style.cursor = 'move';
-            
+
             let isDragging = false;
             let startX, startY, initialLeft, initialTop;
-            
+
             header.addEventListener('mousedown', function(e) {
                 // Don't drag if clicking buttons or inputs
                 if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL' || e.target.closest('button') || e.target.closest('label')) return;
-                
+
                 isDragging = true;
                 startX = e.clientX;
                 startY = e.clientY;
-                
+
                 const rect = modal.getBoundingClientRect();
                 initialLeft = rect.left;
                 initialTop = rect.top;
-                
+
                 // Switch to absolute positioning if not already
                 modal.style.position = 'absolute';
                 modal.style.left = initialLeft + 'px';
                 modal.style.top = initialTop + 'px';
                 modal.style.transform = 'none'; // Clear any centering transforms just in case
                 modal.style.margin = '0';
-                
+
                 document.addEventListener('mousemove', onMouseMove);
                 document.addEventListener('mouseup', onMouseUp);
-                
+
                 // Prevent text selection while dragging
                 e.preventDefault();
             });
-            
+
             function onMouseMove(e) {
                 if (!isDragging) return;
                 const dx = e.clientX - startX;
@@ -2499,14 +2517,14 @@
                 modal.style.left = (initialLeft + dx) + 'px';
                 modal.style.top = (initialTop + dy) + 'px';
             }
-            
+
             function onMouseUp() {
                 isDragging = false;
                 document.removeEventListener('mousemove', onMouseMove);
                 document.removeEventListener('mouseup', onMouseUp);
             }
         }
-        
+
         document.addEventListener('DOMContentLoaded', function() {
             makeDraggable('discussDiffModalOverlay', '.card-header');
             makeDraggable('diffModalOverlay', '.card-header');

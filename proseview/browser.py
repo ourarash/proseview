@@ -44,7 +44,8 @@ def _get_html() -> str:
     return _cache["html"]
 
 
-def _get_analysis_json() -> bytes:
+def _get_analysis_json(part: str = "") -> bytes:
+    # One build serves every part here: the page takes what it needs.
     if _cache["analysis"] is None:
         _cache["analysis"] = json.dumps(build_analysis_payload(ROOT, Config.load(ROOT))).encode("utf-8")
     return _cache["analysis"]

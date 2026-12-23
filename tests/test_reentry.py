@@ -321,5 +321,5 @@ def test_closing_excerpt_preserves_multiple_paragraphs_and_alternatives(tmp_path
     dash = build_dashboard(tmp_path, cfg)
     assert "Copy the ledger" in dash
     assert "Footsteps outside" in dash
-    assert "Or jump elsewhere" in dash
+    assert "Where next" in dash
     assert "The Pier" in dash

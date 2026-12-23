@@ -56,7 +56,6 @@ from .reentry import (
     get_cached_reentry_state,
     scene_job_line,
     select_hero_scene,
-    select_reentry_alternatives,
 )
 from .repo import (
     build_repository_tree, build_sidebar_tree, build_tree, lists_whole_folder, read_repo_text, recent_changes,
@@ -260,34 +259,67 @@ def _render_rhythm_card(goals: Goals | None) -> str:
     return f'<section id="writingRhythmCard" class="card rhythm-card" aria-labelledby="writingRhythmSectionTitle">{inner}</section>'
 
 
-def _render_recent_files_card(entries: list[dict[str, object]]) -> str:
-    """Every file changed in the last 7 days, folded inside Progress."""
-    rows: list[str] = []
+def _recent_jump_rows(
+    entries: list[dict[str, object]],
+    titles: dict[str, str] | None = None,
+    exclude: set[str] | None = None,
+) -> list[str]:
+    """Rows for the files changed in the last 7 days: scenes by title first,
+    then other files by path. Scenes in *exclude* are left out.
+    """
+    titles = titles or {}
+    exclude = exclude or set()
+    scene_rows: list[str] = []
+    file_rows: list[str] = []
     for entry in entries[:20]:
         path = str(entry["path"])
-        if entry.get("is_scene") and entry.get("scene_path"):
-            data_attr = f'data-scene-path="{_html_esc(str(entry["scene_path"]))}"'
+        scene_path = str(entry.get("scene_path") or "")
+        is_scene = bool(entry.get("is_scene") and scene_path)
+        if is_scene and scene_path in exclude:
+            continue
+        if is_scene:
+            data_attr = f'data-scene-path="{_html_esc(scene_path)}"'
             onclick = "openSceneModal(this.dataset.scenePath)"
+            name = titles.get(scene_path) or Path(scene_path).stem
+            chapter = format_chapter_label(Path(scene_path).parent.name)
+            if chapter and not _only_repeats_title(chapter, name):
+                name = f"{chapter} · {name}"
         else:
             data_attr = f'data-repo-path="{_html_esc(path)}"'
             onclick = "previewRepoFile(this.dataset.repoPath)"
+            name = path
         when = _recent_when(str(entry.get("modified_at") or ""))
-        tag = (
-            '<span class="recent-uncommitted" title="Changed since your last commit">not committed</span>'
-            if entry.get("uncommitted") else ""
+        uncommitted = bool(entry.get("uncommitted"))
+        mark = (
+            '<span class="recent-uncommitted-dot" title="Changed since your last commit">'
+            '<span class="sr-only">not committed</span></span>'
+            if uncommitted else ""
         )
-        rows.append(
-            '<li class="recent-row">'
-            f'<button type="button" class="recent-file-link" {data_attr} onclick="{onclick}" '
-            f'title="Open {_html_esc(path)}">{_html_esc(path)}</button>'
-            f'<span class="recent-meta">{tag}<span class="recent-when">{_html_esc(when)}</span></span></li>'
+        row = (
+            f'<li class="reentry-also-row is-changed{" is-file" if not is_scene else ""}">'
+            f'<button type="button" class="reentry-quick-link recent-file-link" {data_attr} onclick="{onclick}" '
+            f'title="Open {_html_esc(path)}">{_html_esc(name)}</button>'
+            f'<span class="reentry-quick-meta">{mark}{_html_esc(when)}</span></li>'
         )
+        (scene_rows if is_scene else file_rows).append(row)
+    return scene_rows + file_rows
+
+
+def _render_where_next(rows: list[str], shown: int = 6) -> str:
+    """Where to go next: what changed this week, the first few in view and
+    the rest one click away."""
     if not rows:
         return ""
+    head, rest = rows[:shown], rows[shown:]
+    more = (
+        f'<details class="recent-all reentry-also-more"><summary>Show {len(rest)} more</summary>'
+        f'<ul class="reentry-also-list">{"".join(rest)}</ul></details>'
+        if rest else ""
+    )
     return (
-        '<div class="progress-recent-files" aria-label="Recently changed files">'
-        f'<details class="recent-all"><summary>Files changed in the last 7 days ({len(rows)})</summary>'
-        f'<ul class="recent-list">{"".join(rows)}</ul></details>'
+        '<div class="reentry-also" aria-labelledby="reentryAlsoTitle">'
+        '<p id="reentryAlsoTitle" class="reentry-also-title">Where next</p>'
+        f'<ul class="reentry-also-list">{"".join(head)}</ul>{more}'
         "</div>"
     )
 
@@ -621,6 +653,7 @@ def _render_recent_changes_card(
     display_scenes: list[SceneStats] | None = None,
     root: Path | None = None,
     days_away: int | None = None,
+    show_changed: bool = True,
 ) -> str:
     """"Pick up where you left off": story-first hero card for the most recently
     worked scene, with every recently changed file folded away underneath.
@@ -694,12 +727,7 @@ def _render_recent_changes_card(
             excerpt = extract_closing_excerpt(hero)
             excerpt_paras = [p for p in excerpt.split("\n\n") if p.strip()] if excerpt else []
             if excerpt_paras:
-                rendered_paras = "".join(
-                    f'<p>{_html_esc(p)}'
-                    + ('<span class="reentry-caret" aria-hidden="true"></span>' if idx == len(excerpt_paras) - 1 else "")
-                    + "</p>"
-                    for idx, p in enumerate(excerpt_paras)
-                )
+                rendered_paras = "".join(f'<p>{_html_esc(p)}</p>' for p in excerpt_paras)
                 excerpt_html = (
                     '<figure class="reentry-page">'
                     f'<blockquote class="reentry-excerpt">{rendered_paras}</blockquote>'
@@ -743,35 +771,10 @@ def _render_recent_changes_card(
                 )
             job_html = f'<dl class="reentry-job">{"".join(job_rows)}</dl>' if job_rows else ""
 
-            alt_items = select_reentry_alternatives(ordered, entries, cfg, exclude_path=hero_rel)
-            quick_html = ""
-            if alt_items:
-                alt_rows: list[str] = []
-                for item in alt_items:
-                    q_chapter = (
-                        "" if _only_repeats_title(str(item["chapter"]), str(item["title"]))
-                        else str(item["chapter"])
-                    )
-                    q_name = " · ".join(p for p in (q_chapter, str(item["title"])) if p)
-                    mod_at = str(item.get("modified_at") or "")
-                    q_meta = (_recent_when(mod_at) if mod_at else "") or str(item["meta"])
-                    focus_arg = ", {focusBreadcrumb: true}" if item.get("focus_breadcrumb") else ""
-                    alt_rows.append(
-                        '<li class="reentry-also-row">'
-                        f'<span class="reentry-also-tag">{_html_esc(str(item["badge"]))}</span>'
-                        '<button type="button" class="reentry-quick-link" '
-                        f'data-scene-path="{_html_esc(str(item["scene_path"]))}" '
-                        f'onclick="openSceneAndEdit(this.dataset.scenePath{focus_arg})">'
-                        f'{_html_esc(q_name)}</button>'
-                        f'<span class="reentry-quick-meta">{_html_esc(q_meta)}</span>'
-                        "</li>"
-                    )
-                quick_html = (
-                    '<div class="reentry-also" aria-label="Elsewhere in the book">'
-                    '<p class="reentry-also-title">Or jump elsewhere</p>'
-                    f'<ul class="reentry-also-list">{"".join(alt_rows)}</ul>'
-                    "</div>"
-                )
+            # Where next is what changed this week, newest first, without
+            # the scene the card is already picking up.
+            changed_rows = _recent_jump_rows(entries, titles, exclude={hero_rel}) if show_changed else []
+            quick_html = _render_where_next(changed_rows)
 
             focus_crumb = "true" if crumb_in_tail else "false"
             return (
@@ -791,11 +794,12 @@ def _render_recent_changes_card(
                 + '<div class="reentry-actions">'
                 + '<button type="button" class="primary-button reentry-continue-btn" '
                 + f'data-scene-path="{_html_esc(hero_rel)}" '
-                + f'onclick="openSceneAndEdit(this.dataset.scenePath, {{focusBreadcrumb: {focus_crumb}}})">'
+                + f'onclick="openSceneAndEdit(this.dataset.scenePath, {{focusBreadcrumb: {focus_crumb}, edit: false}})">'
                 + 'Continue writing<span class="reentry-arrow" aria-hidden="true">&rarr;</span></button>'
                 + '<div id="reentryCatchupWrap" class="reentry-catchup-wrap" hidden>'
                 + '<div class="reentry-catchup-split">'
                 + '<button type="button" id="reentryCatchupBtn" class="reentry-catchup-btn" '
+                + 'title="Put a catch-up prompt for this scene in the chat box. Nothing is sent until you press Send." '
                 + f'data-scene-path="{_html_esc(hero_rel)}" '
                 + f'onclick="requestReentryBrief(this.dataset.scenePath)">{_ICON_SPARK}Catch me up</button>'
                 + '<button type="button" id="reentryModelChip" class="reentry-catchup-chip" '
@@ -1351,6 +1355,9 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
     def names(group: list[SceneStats]) -> list[dict[str, str]]:
         return [{"title": s.title, "path": clean_path(s.path)} for s in group[:6]]
 
+    # tone: "ok" reads as all clear, "review" as worth a look, "note" as
+    # neutral information. It only picks the marker beside the sentence.
+
     measured = [s for s in scenes if s.words > 0]
     findings: list[dict[str, object]] = []
     shared: dict[str, list[str]] = {}
@@ -1368,6 +1375,8 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
                    "in its scenes' frontmatter if they are different chapters.",
             "filter": "",
             "scenes": [],
+            "total": 0,
+            "tone": "review",
         })
     list_labeled = [s for s in scenes if s.label_is_list]
     if list_labeled:
@@ -1377,6 +1386,8 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
             "tip": "Each scene carries one label. Proseview uses the first item in the list and leaves your frontmatter untouched.",
             "filter": "",
             "scenes": names(list_labeled),
+            "total": len(list_labeled),
+            "tone": "note",
         })
     repeating = [s for s in measured if scene_is_outlier(s, cfg)]
     findings.append({
@@ -1387,6 +1398,8 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
         "tip": "Measured by word variety. Hover a scene's \u201cRepeats words\u201d tag to see which words.",
         "filter": "review" if repeating else "",
         "scenes": names(repeating),
+        "total": len(repeating),
+        "tone": "review" if repeating else "ok",
     })
     talky = [s for s in measured if s.dialogue_pct > 45]
     if talky:
@@ -1395,6 +1408,8 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
             "tip": "Not a problem in itself; worth a look if you meant these scenes to slow down.",
             "filter": "talky",
             "scenes": names(talky),
+            "total": len(talky),
+            "tone": "note",
         })
     clipped = [s for s in measured if s.avg_sentence_words < 8]
     if clipped:
@@ -1403,6 +1418,8 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
             "tip": "Short sentences speed a scene up; a run of them can read as clipped.",
             "filter": "clipped",
             "scenes": names(clipped),
+            "total": len(clipped),
+            "tone": "note",
         })
     empty = [s for s in scenes if s.words <= 0]
     if empty:
@@ -1411,11 +1428,23 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
             "tip": "TODO and NOTE comments don't count as prose.",
             "filter": "",
             "scenes": names(empty),
+            "total": len(empty),
+            "tone": "note",
         })
     return findings
 
 
-def build_analysis_payload(root: Path, cfg: Config | None = None) -> dict[str, object]:
+def build_revision_payload(root: Path, cfg: Config | None = None) -> dict[str, object]:
+    """The Analysis tab's "Where you've revised the most", which reads git
+    history and so arrives on its own, after the rest of the tab."""
+    cfg = cfg or Config.load(root)
+    scenes = collect_scene_stats(root, cfg.manuscript_subdir)
+    return {"revisionHeatmap": revision_heatmap_data(root, cfg, scenes)}
+
+
+def build_analysis_payload(
+    root: Path, cfg: Config | None = None, *, revisions: bool = True
+) -> dict[str, object]:
     """Everything the Analysis tab needs, computed on demand.
 
     This is the expensive half of the old dashboard: the lexical and style
@@ -1454,7 +1483,7 @@ def build_analysis_payload(root: Path, cfg: Config | None = None) -> dict[str, o
         key=lambda s: (-scene_severity(s, cfg), s.mtld / 100.0 + s.mattr),
     )[:3]
 
-    return {
+    payload: dict[str, object] = {
         "findings": _analysis_findings(scenes, cfg, clean_path),
         "tableBody": _scene_table_body(
             display_scenes, root, cfg, _editor_label(cfg), analysis=True
@@ -1522,8 +1551,10 @@ def build_analysis_payload(root: Path, cfg: Config | None = None) -> dict[str, o
                 for scene in lowest_scenes
             ],
         },
-        "revisionHeatmap": revision_heatmap_data(root, cfg, scenes),
     }
+    if revisions:
+        payload["revisionHeatmap"] = revision_heatmap_data(root, cfg, scenes)
+    return payload
 
 
 def render_html_report(
@@ -1571,6 +1602,7 @@ def render_html_report(
         display_scenes=display_scenes,
         root=root,
         days_away=days_since_last_active(goals.rhythm)[0] if goals is not None else None,
+        show_changed=not static_snapshot,
     )
     reentry_brief_tray = ""
     recent_card = recent_card_raw
@@ -1646,10 +1678,9 @@ def render_html_report(
     if static_snapshot and goals is not None:
         # Which scenes the author cut today is not for a published copy.
         goals = dataclasses.replace(goals, ledger=None)
-    recent_files_html = "" if static_snapshot else _render_recent_files_card(recent_entries)
     progress_card = _render_progress_card(
         goals, cfg, total_words=total_words, scene_count=len(scenes),
-        include_rhythm=True, recent_files_html=recent_files_html,
+        include_rhythm=True,
     )
     rhythm_card = ""
     recent_files_card = ""

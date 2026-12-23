@@ -331,22 +331,13 @@
             chat_image_id: chatImageId || '',
             take_id: takeId || ''
         }).then(function(res) {
+            if (res.asset_url && typeof reloadRepoAssetImages === 'function') {
+                reloadRepoAssetImages(res.asset_url);
+            }
             _siToast('Inserted into scene · Saved to ' + res.asset_repo_path);
             loadSceneImageState(scenePath);
             if (typeof refreshContent === 'function') {
                 refreshContent();
-            }
-            // Bust in-memory browser bitmap cache when replacing an image at the same filename.
-            if (res && res.asset_url) {
-                var targetUrl = String(res.asset_url);
-                setTimeout(function() {
-                    document.querySelectorAll('#sceneProseHost img').forEach(function(img) {
-                        var rawSrc = img.getAttribute('src') || '';
-                        if (rawSrc === targetUrl || rawSrc.split('?')[0] === targetUrl) {
-                            img.src = targetUrl + '?v=' + Date.now();
-                        }
-                    });
-                }, 250);
             }
         }).catch(function(err) {
             _siToast(err.message, true);

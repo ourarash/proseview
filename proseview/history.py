@@ -149,17 +149,40 @@ def _git_blob_texts(root: Path, specs: list[str]) -> dict[str, str | None]:
     unique = list(dict.fromkeys(spec for spec in specs if "\n" not in spec))
     if not unique:
         return {}
+    blobs = _cat_file_batch(root, unique, filters=True)
+    if blobs is not None:
+        return {spec: (_blob_text(raw) if raw is not None else None) for spec, raw in blobs.items()}
+    # Before git 2.42, ``--batch --filters`` stops at the first
+    # "<rev>:<path>" with "missing path". Read the raw blobs in one batch
+    # instead; only one still git-crypt encrypted needs its filter, one at
+    # a time, which in a repository without git-crypt is none of them.
+    blobs = _cat_file_batch(root, unique, filters=False)
+    if blobs is None:
+        return {spec: git_blob_text(root, *spec.split(":", 1)) for spec in unique}
+    texts: dict[str, str | None] = {}
+    for spec, raw in blobs.items():
+        if raw is not None and raw.startswith(_GIT_CRYPT_MAGIC):
+            texts[spec] = git_blob_text(root, *spec.split(":", 1))
+        else:
+            texts[spec] = _blob_text(raw) if raw is not None else None
+    return texts
+
+
+def _cat_file_batch(root: Path, specs: list[str], *, filters: bool) -> dict[str, bytes | None] | None:
+    """Raw bytes of each blob from one ``git cat-file --batch``, None for a
+    missing one; None in all when git fails."""
+    args = ["git", "cat-file", "--batch"] + (["--filters"] if filters else [])
     try:
         result = subprocess.run(
-            ["git", "cat-file", "--batch", "--filters"], cwd=root, check=False,
-            input=("\n".join(unique) + "\n").encode("utf-8"), capture_output=True,
+            args, cwd=root, check=False,
+            input=("\n".join(specs) + "\n").encode("utf-8"), capture_output=True,
         )
     except OSError:
-        return {}
+        return None
     if result.returncode != 0:
-        return {spec: git_blob_text(root, *spec.split(":", 1)) for spec in unique}
-    out, pos, texts = result.stdout, 0, {}
-    for spec in unique:
+        return None
+    out, pos, blobs = result.stdout, 0, {}
+    for spec in specs:
         newline = out.find(b"\n", pos)
         if newline < 0:
             break
@@ -167,12 +190,12 @@ def _git_blob_texts(root: Path, specs: list[str]) -> dict[str, str | None]:
         pos = newline + 1
         # "<oid> blob <size>", or "<spec> missing" when there is no such blob.
         if len(header) != 3 or not header[2].isdigit():
-            texts[spec] = None
+            blobs[spec] = None
             continue
         size = int(header[2])
-        texts[spec] = _blob_text(out[pos:pos + size])
+        blobs[spec] = out[pos:pos + size]
         pos += size + 1
-    return texts
+    return blobs
 
 
 def is_git_repo(root: Path) -> bool:

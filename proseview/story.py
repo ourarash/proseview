@@ -50,6 +50,10 @@ class StoryScene:
     conflict: str = ""
     outcome: str = ""
     label: str = ""
+    status: str = ""
+    #: False when the scene file has no frontmatter block at all, which the
+    #: Timeline lists so the writer can see why a scene is missing from it.
+    has_frontmatter: bool = True
 
     @property
     def blurb(self) -> str:
@@ -225,6 +229,8 @@ def build_story_model(scenes: list[SceneStats], cfg: Config) -> StoryModel:
                 conflict=str(fm.get("conflict", "") or "").strip(),
                 outcome=str(fm.get("outcome", "") or "").strip(),
                 label=scene.label,
+                status="" if scene.status == "unknown" else scene.status,
+                has_frontmatter=bool(fm),
             )
         )
 
@@ -350,6 +356,8 @@ def story_payload(scenes: list[SceneStats], cfg: Config) -> dict[str, Any]:
                 "blurb": s.blurb,
                 "label": s.label,
                 "label_slot": label_slots.get(s.label) if s.label else None,
+                "status": s.status,
+                "has_frontmatter": s.has_frontmatter,
             }
             for s in model.scenes
         ],
@@ -357,6 +365,7 @@ def story_payload(scenes: list[SceneStats], cfg: Config) -> dict[str, Any]:
             {
                 "chapter": b.chapter, "start": b.start, "scenes": b.scenes,
                 "words": b.words, "day_span": b.day_span,
+                "day_high": b.day_high, "day_low": b.day_low,
             }
             for b in model.bands
         ],

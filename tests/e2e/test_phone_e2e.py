@@ -22,8 +22,11 @@ Opt-in, like the rest of the browser tier: ``pytest -m e2e_browser``.
 from __future__ import annotations
 
 import json
+import re
 import os
 import shutil
+import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Iterator
@@ -55,6 +58,12 @@ def book_server(tmp_path: Path, agent_bin: Path, fake_home: Path) -> Iterator[Pr
         yield server
     finally:
         _stop_server(server)
+        # The home is shared by every browser test in this worker, and Cover
+        # is remembered there: a covered phone must not cover the next test.
+        subprocess.run([sys.executable, "-c",
+                        "from proseview.privacy import clear_password, covered_path, settings_path;"
+                        "clear_password(); covered_path().unlink(missing_ok=True); settings_path().unlink(missing_ok=True)"],
+                       env=server.env, check=True)
 
 
 #: Playwright's "Pixel 7", written out: the browser fixture already owns
@@ -115,7 +124,7 @@ def test_a_tap_marks_a_paragraph_and_the_pill_adds_a_todo_above_it(phone: Page, 
     paragraph = phone.locator("#sceneProseHost p", has_text="she counted the boats again")
     paragraph.scroll_into_view_if_needed()
     paragraph.tap()
-    expect(paragraph).to_have_class("pv-tapped")
+    expect(paragraph).to_have_class(re.compile(r"\bpv-tapped\b"))
     expect(phone.locator("#pvNoteSheet")).to_have_count(0)  # nothing opens on a tap
     phone.locator("#pvNotePill").tap()
     expect(phone.locator("#pvNoteSheet")).to_be_visible()
@@ -343,7 +352,8 @@ def test_the_chat_comes_back_after_the_mac_was_away(phone: Page, book_server: Pr
     # The Mac sleeps: serve answers 502, and nothing else gets through.
     phone.route("**/api/discuss/conversations/*/events*", lambda route: route.fulfill(status=502, body=""))
     phone.route("**/api/privacy", lambda route: route.abort())
-    phone.evaluate("_discussEventSource.close(); connectDiscussEvents()")
+    # The stream may be between reconnects; either way, start a fresh one.
+    phone.evaluate("if (_discussEventSource) _discussEventSource.close(); connectDiscussEvents()")
     expect(phone.locator("#pvOfflineBanner")).to_be_visible()
     expect(phone.locator("#discussSend")).not_to_have_text("Reload")
     phone.unroute("**/api/discuss/conversations/*/events*")

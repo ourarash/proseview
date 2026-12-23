@@ -8,13 +8,47 @@
             return '/tab/' + (currentTab || 'overview');
         }
 
+        // The dashboard scrolls the window, except with the right dock open,
+        // when the body scrolls so its scrollbar sits beside the dock (see
+        // app.css). Returns window or document.body.
+        function pageScrollContainer() {
+            const body = document.body;
+            if (body && /(auto|scroll)/.test(getComputedStyle(body).overflowY)) return body;
+            return window;
+        }
+
+        // Toggle something that may move the page between the window and the
+        // body scroller (the dock opening or closing), keeping the reader's place.
+        function keepPageScroll(change) {
+            const before = pageScrollContainer();
+            const top = before === window ? (window.scrollY || window.pageYOffset || 0) : before.scrollTop;
+            change();
+            const after = pageScrollContainer();
+            if (after === before) return;
+            if (after === window) {
+                window.scrollTo(0, top);
+            } else {
+                window.scrollTo(0, 0);
+                after.scrollTop = top;
+            }
+        }
+
+        // While the body scrolls, the window must stay at the top: an
+        // absolutely placed element (an sr-only live region) can still make
+        // the document taller than the viewport, and a window offset there
+        // shifts the whole page up and leaves a blank band at the bottom.
+        window.addEventListener('scroll', function() {
+            if (!window.scrollY || !document.body.classList.contains('discuss-open')) return;
+            if (pageScrollContainer() !== window) window.scrollTo(0, 0);
+        }, { passive: true });
+
         function activeScrollContainer() {
             const route = parseHashRoute();
             if (route && route.kind === 'scene') return document.querySelector('#sceneModal .modal-content');
             if (route && route.kind === 'file') return document.getElementById('filePreviewBody');
             // The book keeps its place by scene, in its URL.
             if (route && route.kind === 'book') return null;
-            return window;
+            return pageScrollContainer();
         }
 
         function readScrollTop(container) {
@@ -837,7 +871,7 @@
         function closeSceneModal(options) {
             options = options || {};
             if (guardDirtySceneNavigation()) {
-                showUnsavedDialog({onContinue: closeSceneModal});
+                showUnsavedDialog({onContinue: function() { closeSceneModal(options); }});
                 return false;
             }
             saveActiveScrollPosition();
@@ -862,6 +896,13 @@
             exitFocusMode();
             var backToBook = typeof bookTakeReturn === 'function' ? bookTakeReturn() : null;
             delete document.documentElement.dataset.view;
+            if (options.home) {
+                if (typeof discussFollowActiveDocument === 'function') discussFollowActiveDocument();
+                showTab('overview');
+                window.scrollTo({ top: 0, behavior: 'auto' });
+                document.body.scrollTop = 0;
+                return true;
+            }
             if (backToBook && options.route !== false) {
                 routeToHash('/book/' + encodeURIComponent(backToBook), true);
                 if (reloadIfDashboardStale()) return true;
@@ -873,6 +914,9 @@
             if (typeof discussFollowActiveDocument === 'function') discussFollowActiveDocument();
             restoreActiveScrollPosition();
             return true;
+        }
+        function goHomeFromScene() {
+            return closeSceneModal({ home: true });
         }
 
         // Focus mode hides the toolbar and leaves the panel alone: the writer
@@ -992,6 +1036,10 @@
 
         document.addEventListener('keydown', function(e) {
             if (e.key !== 'Escape' || !sceneToolbarMenuIsOpen()) return;
+            // An open font or theme list inside the menu closes first, and
+            // takes back the choice it was previewing.
+            var picker = e.target && e.target.closest && e.target.closest('.appearance-picker-list');
+            if (picker && !picker.hidden) return;
             e.preventDefault();
             e.stopImmediatePropagation();
             closeSceneToolbarMenus({ restoreFocus: true });

@@ -1422,7 +1422,7 @@
             }, 4000);
 
             var absPath = meta[p] && meta[p].abs_path;
-            fetch('/save-scene', {
+            return fetch('/save-scene', {
                 method: 'POST',
                 headers: pvHeaders(),
                 body: JSON.stringify({
@@ -1956,6 +1956,17 @@
             _pmView.focus();
         }
 
+        function _scrollReadingToEnd() {
+            var body = document.getElementById('modalBody');
+            if (!body) return;
+            var blocks = body.querySelectorAll('p, blockquote, li, h1, h2, h3, h4, pre');
+            var last = null;
+            for (var i = blocks.length - 1; i >= 0; i--) {
+                if (blocks[i].textContent.trim() && blocks[i].offsetParent !== null) { last = blocks[i]; break; }
+            }
+            if (last) last.scrollIntoView({ block: 'center' });
+        }
+
         window.openSceneAndEdit = function(scenePath, opts) {
             opts = opts || {};
             if (!scenePath) return false;
@@ -1971,6 +1982,15 @@
                 } else {
                     sparkBanner.hidden = true;
                 }
+            }
+            // Continue writing opens the scene for reading, at the lines
+            // where the card's excerpt left off; Edit is one click away.
+            if (opts.edit === false) {
+                window.setTimeout(function() {
+                    if (paths[curIdx] !== scenePath) return;
+                    _scrollReadingToEnd();
+                }, 30);
+                return true;
             }
             var canEdit = !window.PROSEVIEW_STATIC || !!window.PROSEVIEW_STATIC_EDITS;
             if (!canEdit) return true;

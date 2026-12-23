@@ -217,3 +217,16 @@
             --stat-warn: #fbbf24;
         }
 
+/* Timeline hues for Graphite Dark: the same stepped-for-dark set as the stock
+   dark theme, so storylines read calmly on its charcoal surfaces. Kept apart
+   from the theme block above, which defines the full token set. */
+[data-theme="graphite-dark"] {
+    --story-c0: #3987e5;
+    --story-c1: #d95926;
+    --story-c2: #199e70;
+    --story-c3: #c98500;
+    --story-c4: #d55181;
+    --story-c5: #008300;
+    --story-c6: #9085e9;
+    --story-c7: #e66767;
+}

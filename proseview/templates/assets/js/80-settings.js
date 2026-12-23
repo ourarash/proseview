@@ -255,9 +255,77 @@ function setSettingsWidth(width, remember) {
     }
 }
 
+// Height works the same way, from the bottom edge (or the corner).
+const SETTINGS_HEIGHT_KEY = 'proseview-settings-height';
+const SETTINGS_HEIGHT_MIN = 360;
+
+function setSettingsHeight(height, remember) {
+    const dialog = document.getElementById('settingsDialog');
+    if (!dialog) return;
+    if (height === null) {
+        dialog.style.removeProperty('--settings-height');
+        try { localStorage.removeItem(SETTINGS_HEIGHT_KEY); } catch (e) {}
+        return;
+    }
+    const clamped = Math.round(Math.max(SETTINGS_HEIGHT_MIN, Math.min(height, window.innerHeight - 32)));
+    dialog.style.setProperty('--settings-height', clamped + 'px');
+    if (remember) {
+        try { localStorage.setItem(SETTINGS_HEIGHT_KEY, String(clamped)); } catch (e) {}
+    }
+}
+
+// A drag handle: the dialog is centred, so its size changes twice as fast
+// as the pointer moves.
+function bindSettingsResize(handle, axes) {
+    const dialog = document.getElementById('settingsDialog');
+    handle.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        const startX = event.clientX;
+        const startY = event.clientY;
+        const rect = dialog.getBoundingClientRect();
+        handle.setPointerCapture(event.pointerId);
+        handle.classList.add('is-dragging');
+        const apply = (e, remember) => {
+            if (axes.indexOf('x') !== -1) setSettingsWidth(rect.width + 2 * (e.clientX - startX), remember);
+            if (axes.indexOf('y') !== -1) setSettingsHeight(rect.height + 2 * (e.clientY - startY), remember);
+        };
+        const move = (e) => apply(e, false);
+        const up = (e) => {
+            handle.releasePointerCapture(event.pointerId);
+            handle.classList.remove('is-dragging');
+            handle.removeEventListener('pointermove', move);
+            handle.removeEventListener('pointerup', up);
+            apply(e, true);
+        };
+        handle.addEventListener('pointermove', move);
+        handle.addEventListener('pointerup', up);
+    });
+    handle.addEventListener('dblclick', () => {
+        if (axes.indexOf('x') !== -1) setSettingsWidth(null);
+        if (axes.indexOf('y') !== -1) setSettingsHeight(null);
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const dialog = document.getElementById('settingsDialog');
-    const handle = dialog && dialog.querySelector('.settings-resize');
+    if (!dialog) return;
+    try {
+        const savedH = Number(localStorage.getItem(SETTINGS_HEIGHT_KEY));
+        if (savedH) setSettingsHeight(savedH, false);
+    } catch (e) {}
+    const heightHandle = dialog.querySelector('.settings-resize-height');
+    if (heightHandle) {
+        bindSettingsResize(heightHandle, ['y']);
+        heightHandle.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            const height = dialog.getBoundingClientRect().height;
+            setSettingsHeight(height + (event.key === 'ArrowDown' ? 40 : -40), true);
+        });
+    }
+    const corner = dialog.querySelector('.settings-resize-corner');
+    if (corner) bindSettingsResize(corner, ['x', 'y']);
+    const handle = dialog.querySelector('.settings-resize');
     if (!handle) return;
     try {
         const saved = Number(localStorage.getItem(SETTINGS_WIDTH_KEY));

@@ -2748,7 +2748,8 @@ def test_repository_filenames_and_editor_config_cannot_escape_their_html_context
     server.restart()
 
     page.goto(server.base_url, wait_until="load")
-    page.locator(".recent-all > summary").click()
+    if page.locator(".reentry-also-more > summary").count():
+        page.locator(".reentry-also-more > summary").click()
     recent = page.locator(".recent-file-link", has_text=filename)
     recent.wait_for(state="visible")
     assert recent.get_attribute("onfocus") is None
@@ -3770,6 +3771,96 @@ def test_file_explorer_uses_roomy_targets_and_coherent_vector_icons(
     )
 
 
+def test_file_explorer_collapse_all_closes_every_folder(page: Page, server: ProseviewServer):
+    """Collapse all closes nested folders, keeps focus, and keeps a visible tab stop."""
+    open_dashboard(page, server)
+    tree = page.get_by_role("tree", name="Repository files")
+    tree.locator(".dir-toggle:visible").filter(has_text=re.compile(r"^ch01$")).click()
+    scene = tree.locator(f'.file-link[data-scene-path="{SCENE_REL}"]')
+    scene.focus()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowUp")
+
+    button = page.get_by_role("button", name="Collapse all folders")
+    expect(button).to_have_attribute("aria-disabled", "false")
+    button.focus()
+    page.keyboard.press("Enter")
+
+    assert page.locator("#sidebarTree li.expanded").count() == 0
+    assert page.locator('#sidebarTree .dir-toggle[aria-expanded="true"]').count() == 0
+    expect(button).to_have_attribute("aria-disabled", "true")
+    expect(button).to_be_focused()
+    stops = page.locator('#sidebarTree [role="treeitem"][tabindex="0"]')
+    expect(stops).to_have_count(1)
+    expect(stops).to_be_visible()
+
+    tree.locator(".dir-toggle:visible").first.click()
+    expect(button).to_have_attribute("aria-disabled", "false")
+
+
+def test_file_explorer_collapse_all_keeps_current_scene_then_closes_it(page: Page, server: ProseviewServer):
+    """First press leaves the open scene's folders; a second press closes those too."""
+    open_dashboard(page, server)
+    tree = page.get_by_role("tree", name="Repository files")
+    tree.locator(".dir-toggle:visible").filter(has_text=re.compile(r"^ch01$")).click()
+    tree.locator(f'.file-link[data-scene-path="{SCENE_REL}"]').click()
+    page.wait_for_selector("#sceneModal", state="visible")
+    active = page.locator("#sidebarTree .file-link.active")
+    expect(active).to_be_visible()
+    open_before = page.locator("#sidebarTree li.expanded").count()
+
+    button = page.get_by_role("button", name="Collapse all folders")
+    button.click()
+    expect(active).to_be_visible()
+    kept = page.locator("#sidebarTree li.expanded").count()
+    assert 0 < kept <= open_before
+    assert page.evaluate(
+        "[...document.querySelectorAll('#sidebarTree li.expanded')]"
+        ".every(li => li.contains(document.querySelector('#sidebarTree .file-link.active')))"
+    )
+    expect(button).to_have_attribute("aria-disabled", "false")
+
+    button.click()
+    expect(page.locator("#sidebarTree li.expanded")).to_have_count(0)
+    expect(button).to_have_attribute("aria-disabled", "true")
+
+
+def test_file_explorer_alt_click_toggles_whole_subtree(page: Page, server: ProseviewServer):
+    """Alt-clicking a folder opens or closes every folder inside it."""
+    open_dashboard(page, server)
+    page.get_by_role("button", name="Collapse all folders").click()
+    tree = page.get_by_role("tree", name="Repository files")
+    manuscript = tree.locator(".dir-toggle").filter(has_text=re.compile(r"^manuscript$"))
+    manuscript.click(modifiers=["Alt"])
+    nested = manuscript.locator("xpath=..").locator("li > .dir-toggle")
+    assert nested.count() >= 2
+    for i in range(nested.count()):
+        expect(nested.nth(i)).to_have_attribute("aria-expanded", "true")
+    expect(tree.locator(f'.file-link[data-scene-path="{SCENE_REL}"]')).to_be_visible()
+
+    manuscript.click(modifiers=["Alt"])
+    expect(manuscript).to_have_attribute("aria-expanded", "false")
+    manuscript.click()
+    for i in range(nested.count()):
+        expect(nested.nth(i)).to_have_attribute("aria-expanded", "false")
+
+
+def test_file_explorer_remembers_open_folders_across_reloads(page: Page, server: ProseviewServer):
+    """The folders left open are the ones shown after a refresh."""
+    open_dashboard(page, server)
+    tree = page.get_by_role("tree", name="Repository files")
+    page.get_by_role("button", name="Collapse all folders").click()
+    tree.locator(".dir-toggle").filter(has_text=re.compile(r"^manuscript$")).click()
+    tree.locator(".dir-toggle:visible").filter(has_text=re.compile(r"^ch01$")).click()
+
+    page.reload()
+    page.wait_for_selector("#sidebarTree [role=treeitem]")
+    open_paths = page.evaluate(
+        "[...document.querySelectorAll('#sidebarTree li.expanded > .dir-toggle')].map(t => t.textContent)"
+    )
+    assert sorted(open_paths) == ["ch01", "manuscript"]
+
+
 def test_file_explorer_icons_distinguish_file_types(page: Page, server: ProseviewServer):
     """File explorer icons resolve specifically by file format / extension."""
     open_dashboard(page, server)
@@ -4585,33 +4676,90 @@ def search_groups(page: Page) -> list[str]:
     return [t.strip().upper() for t in labels]
 
 
-def test_dashboard_search_is_large_and_inline(page: Page, shared_server: ProseviewServer):
+def test_dashboard_search_opens_the_unified_palette(page: Page, shared_server: ProseviewServer):
     open_dashboard(page, shared_server)
 
-    box = page.locator("#searchBox")
+    trigger = page.locator("#dashboardSearchBtn")
     palette = page.locator("#searchPalette")
-    assert box.is_visible()
+    assert trigger.is_visible()
     assert palette.is_hidden()
-    bounds = box.bounding_box()
-    # Compact in the header; the results open wide under it.
-    assert bounds and bounds["width"] >= 160
 
+    trigger.click()
+    palette.wait_for(state="visible")
+    box = page.locator("#searchBox")
+    assert box.is_visible()
     box.fill("Rena")
     page.wait_for_selector("#searchResults .search-row")
-    assert palette.is_hidden(), "dashboard search should not open a second modal"
+    page.keyboard.press("Escape")
+    palette.wait_for(state="hidden")
 
 
 def test_scene_has_an_explicit_return_to_dashboard(page: Page, shared_server: ProseviewServer):
     open_scene(page, shared_server)
 
-    back = page.get_by_role("button", name="Close scene and return to dashboard").first
-    assert back.is_visible()
-    assert "Dashboard" in back.inner_text()
-    back.click()
+    home = page.locator("#sceneModal .brand-home-link")
+    assert home.is_visible()
+    assert "Proseview" in home.inner_text()
+    home.click()
 
     page.wait_for_selector("#sceneModal", state="hidden")
     assert page.evaluate("document.documentElement.dataset.view || ''") == ""
     assert page.locator("#tab-overview").is_visible()
+
+
+def test_top_bar_leading_anchor_does_not_shift_across_views(page: Page, shared_server: ProseviewServer):
+    page.set_viewport_size({"width": 1280, "height": 860})
+    open_dashboard(page, shared_server)
+    page.evaluate("() => { document.documentElement.dataset.pwa = 'true'; setSidebarOpen(true); }")
+
+    def leading_boxes(header_selector: str) -> dict:
+        return page.evaluate(
+            """(sel) => {
+                const header = document.querySelector(sel);
+                const rect = (el) => {
+                    const r = el.getBoundingClientRect();
+                    return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+                };
+                return {
+                    back: rect(header.querySelector('[data-pwa-nav="back"]')),
+                    forward: rect(header.querySelector('[data-pwa-nav="forward"]')),
+                    refresh: rect(header.querySelector('[data-pwa-nav="refresh"]')),
+                    sidebar: rect(header.querySelector('#sidebarOpenBtn, #modalSidebarBtn, #fileSidebarBtn')),
+                    brand: rect(header.querySelector('.brand-home-link')),
+                };
+            }""",
+            header_selector,
+        )
+
+    dash = leading_boxes(".top-banner")
+    assert dash["brand"]["w"] > 40
+
+    # Dashboard brand link navigates to Overview from another tab.
+    page.click('.app-toolbar button[data-tab="tasks"]')
+    page.wait_for_selector("#tab-tasks.active")
+    page.click(".top-banner .brand-home-link")
+    page.wait_for_selector("#tab-overview.active")
+
+    # Open a scene and verify every leading item stays at the exact same coordinates.
+    open_scene(page, shared_server)
+    scene = leading_boxes("#sceneModal .modal-header")
+    assert scene == dash, f"scene leading shifted: dash={dash}, scene={scene}"
+
+    # Clicking Proseview wordmark returns home to Overview.
+    page.locator("#sceneModal .brand-wordmark").click()
+    page.wait_for_selector("#sceneModal", state="hidden")
+    page.wait_for_selector("#tab-overview.active")
+
+    # Open an MD file and verify every leading item stays at the exact same coordinates.
+    page.evaluate("() => previewRepoFile('README.md')")
+    page.wait_for_selector("#file-preview-panel", state="visible")
+    md = leading_boxes("#file-preview-panel .file-preview-toolbar")
+    assert md == dash, f"md leading shifted: dash={dash}, md={md}"
+
+    # Clicking Proseview icon returns home to Overview.
+    page.locator("#file-preview-panel .brand-mark").click()
+    page.wait_for_selector("#file-preview-panel", state="hidden")
+    page.wait_for_selector("#tab-overview.active")
 
 
 def test_scene_search_modal_has_pointer_close(page: Page, shared_server: ProseviewServer):
@@ -4851,7 +4999,9 @@ def test_search_does_not_navigate_away_from_an_unsaved_scene(page: Page, server:
 
     assert page.locator("#searchPalette").is_visible()
     assert page.locator("#searchNavigationWarning").is_visible()
-    assert "Save or cancel" in page.locator("#searchNavigationWarning").inner_text()
+    assert "Save your changes" in page.locator("#searchNavigationWarning").inner_text()
+    assert page.get_by_role("button", name="Save and open", exact=True).is_visible()
+    assert page.get_by_role("button", name="Keep editing", exact=True).is_visible()
     assert page.evaluate("document.documentElement.dataset.view") == "scene"
     assert TYPED.strip() in _editor_text(page)
     assert server.scene_path().read_text(encoding="utf-8") == before
@@ -7977,29 +8127,115 @@ def test_applied_proposal_requires_normal_save_to_reach_disk(page: Page, server:
 
 
 def test_timeline_tab_shows_shape_threads_and_chronology(page: Page, shared_server: ProseviewServer):
-    """The three story layers render from frontmatter, and the chronology view
-    names the scene that is read out of the order it happens."""
+    """The book map, story time, and crossings render from frontmatter, and
+    the crossing view names the scene read out of the order it happens."""
     open_dashboard(page, shared_server)
     page.click('.tab-nav button[data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
 
-    # Layer 1 is always available: one segment and one bar per scene.
+    # The book map is always available: one bar per scene, and every row of
+    # the map shares one column per scene so a scene lines up all the way down.
     scenes = page.evaluate("() => storyModel.scenes.length")
     assert scenes > 0
-    assert page.locator(".story-seg").count() == scenes
     assert page.locator(".story-barwrap").count() == scenes
+    columns = page.evaluate(
+        """() => [...document.querySelectorAll('.story-map-row')]
+            .map(row => getComputedStyle(row).gridTemplateColumns.split(' ').length)"""
+    )
+    assert columns and all(c == scenes for c in columns)
 
-    # Layer 2: one lane per thread the fixture seeds.
-    lanes = page.locator(".story-lane-row")
-    lanes.first.wait_for(state="visible")
+    # Storylines colour the map by default and are named in its legend.
     lane_text = page.locator("#timelineContent").inner_text().lower()
     assert "present" in lane_text and "recollection" in lane_text
+    assert page.locator('.story-color-btn[aria-pressed="true"]').inner_text() == "Color by: Storyline"
 
-    # Layer 3: the seeded flashback happens first but is read last.
+    # Story time places every dated scene on its own clock.
+    dated = page.evaluate("() => storyModel.scenes.filter(s => s.day != null).length")
+    assert page.locator(".story-dot").count() == dated
+
+    # The seeded flashback happens first but is read last.
     assert "reading order vs story order" in lane_text
     assert page.locator(".story-svg").count() == 1
     assert "read far from where they happen" in lane_text
     assert "flashback" in lane_text
+
+
+def test_timeline_in_order_book_gets_a_verdict_not_two_equal_rows(page: Page, shared_server: ProseviewServer):
+    """A book read in story order says so in one line instead of drawing the
+    same row twice."""
+    open_dashboard(page, shared_server)
+    page.click('.tab-nav button[data-tab="timeline"]')
+    page.wait_for_selector("#tab-timeline.active")
+    page.evaluate("""() => {
+        const dated = storyModel.scenes.filter(s => s.day != null);
+        dated.forEach((s, i) => { s.day = i + 1; });
+        storyModel.chronological = dated.map(s => s.index);
+        _timelineBuilt = false;
+        buildTimelineTab();
+    }""")
+    text = page.locator("#timelineContent").inner_text().lower()
+    assert "read in the order they happen" in text
+    assert page.locator(".story-svg").count() == 0
+
+
+def test_timeline_story_time_is_one_row_per_dated_chapter(page: Page, shared_server: ProseviewServer):
+    """Story time reads like a schedule: one row per chapter with its days
+    in words, a skipped-days row between chapters, and undated chapters
+    named once instead of drawn as empty rows. Rhythm and progress follow."""
+    open_dashboard(page, shared_server)
+    page.click('.tab-nav button[data-tab="timeline"]')
+    page.wait_for_selector("#tab-timeline.active")
+    page.evaluate("""() => {
+        const scenes = storyModel.scenes.slice(0, 6).map((s, i) => Object.assign({}, s, {
+            index: i, chapter: String(Math.floor(i / 2) + 1), words: 500,
+            thread: i % 2 ? 'past' : 'now', status: i < 4 ? 'draft' : 'sketch',
+            day: [10, 9, null, null, 2, 1][i],
+        }));
+        storyModel.scenes = scenes;
+        storyModel.threads = ['now', 'past'];
+        storyModel.has_threads = true;
+        storyModel.has_chronology = true;
+        storyModel.total_words = 3000;
+        storyModel.chronological = [0, 1, 4, 5];
+        storyModel.bands = [0, 1, 2].map(c => ({chapter: String(c + 1), start: c * 2, scenes: 2,
+            words: 1000, day_span: '', day_high: null, day_low: null}));
+        _timelineBuilt = false;
+        buildTimelineTab();
+    }""")
+    rows = page.locator(".story-row:not(.is-axis)")
+    texts = [t.lower() for t in rows.all_inner_texts()]
+    assert texts[0].startswith("chapter 1") and "days 10–9 · 2 scenes" in texts[0]
+    assert "6 days skipped" in texts[1]
+    assert texts[2].startswith("chapter 3") and "days 2–1 · 2 scenes" in texts[2]
+    assert len(texts) == 3
+    assert page.locator(".story-dot").count() == 4
+    content = page.locator("#timelineContent").inner_text().lower()
+    field = page.evaluate("() => storyModel.day_field").lower()
+    assert f"chapter 2 has no {field} yet" in content
+    assert f"add {field}: <number> to its frontmatter" in content
+
+    rhythm = page.locator(".story-rhythm-row")
+    assert rhythm.count() == 2
+    assert "first at scene 2" in rhythm.nth(1).inner_text().lower()
+
+    progress = page.locator(".story-progress-row")
+    assert progress.count() == 3
+    assert "2 sketch" in progress.nth(2).inner_text().lower()
+
+
+def test_timeline_labels_shorten_instead_of_clipping(page: Page, shared_server: ProseviewServer):
+    """A chapter band too narrow for its name gets a shorter name, not "C..."."""
+    open_dashboard(page, shared_server)
+    page.click('.tab-nav button[data-tab="timeline"]')
+    page.wait_for_selector("#tab-timeline.active")
+    page.set_viewport_size({"width": 700, "height": 900})
+    page.evaluate("() => _storyFitLabels(document.getElementById('timelineContent'))")
+    overflowing = page.evaluate(
+        """() => [...document.querySelectorAll('#timelineContent [data-fit]')]
+            .filter(el => el.textContent && el.scrollWidth > el.clientWidth + 1)
+            .map(el => el.textContent)"""
+    )
+    assert overflowing == []
 
 
 def test_timeline_scene_click_opens_the_scene(page: Page, shared_server: ProseviewServer):
@@ -8035,9 +8271,8 @@ def test_every_timeline_scene_mark_is_named_and_keyboard_operable(
     assert all(state["role"] == "button" for state in states)
     assert all(state["name"] for state in states)
     assert all(state["tabIndex"] == 0 for state in states)
-    assert "percent of manuscript words" in page.locator(".story-seg[data-scene]").first.get_attribute("aria-label")
-    assert "words" in page.locator(".story-barwrap[data-scene]").first.get_attribute("aria-label")
-    assert "storyline" in page.locator(".story-slot[data-scene]").first.get_attribute("aria-label")
+    assert "percent of manuscript words" in page.locator(".story-barwrap[data-scene]").first.get_attribute("aria-label")
+    assert "story order position" in page.locator(".story-dot[data-scene]").first.get_attribute("aria-label")
     assert "order position" in page.locator(".story-node[data-scene]").first.get_attribute("aria-label")
 
     first = marks.first
@@ -8065,11 +8300,11 @@ def test_timeline_says_what_is_missing_rather_than_guessing(page: Page, shared_s
     }""")
 
     text = page.locator("#timelineContent").inner_text().lower()
-    assert "proportion of the book" in text, "the shape layer must survive with no story fields"
+    assert "book map" in text, "the book map must survive with no story fields"
     assert "no storylines yet" in text
     assert "thread" in text, "the empty state names the field to add"
     assert "no chronology yet" in text
-    assert page.locator(".story-lane-row").count() == 0
+    assert page.locator(".story-dot").count() == 0
     assert page.locator(".story-svg").count() == 0
     # Still navigable: the shape layer keeps its per-scene marks.
     assert page.locator(".story-barwrap").count() > 0
@@ -8110,11 +8345,11 @@ def test_timeline_hover_card_reaches_the_chronology_blocks(page: Page, shared_se
     assert page.locator("#storyCard").inner_text().strip() != ""
 
 
-def test_timeline_shows_untagged_scenes_as_their_own_lane(page: Page, shared_server: ProseviewServer):
-    """Untagged scenes are a state, not a gap.
+def test_timeline_shows_untagged_scenes_as_a_state_not_a_colour(page: Page, shared_server: ProseviewServer):
+    """Untagged scenes are a state, not a gap or a third storyline.
 
-    Drawn only as holes in the real lanes they read as a rendering fault, so
-    they get a lane of their own that says how many and which.
+    On the map they are hatched rather than coloured, and the missing-data
+    list names them, each one opening its scene.
     """
     open_dashboard(page, shared_server)
     page.click('.tab-nav button[data-tab="timeline"]')
@@ -8122,35 +8357,46 @@ def test_timeline_shows_untagged_scenes_as_their_own_lane(page: Page, shared_ser
 
     untagged = page.evaluate("() => storyModel.scenes.filter(s => !s.thread).length")
     assert untagged > 0, "the fixture must have some untagged scenes for this to mean anything"
+    assert page.locator(".story-chart .story-bar.is-none").count() == untagged
 
-    row = page.locator(".story-lane-untagged")
+    # A scene with no frontmatter at all is listed once, under its own row.
+    tagless = page.evaluate("() => storyModel.scenes.filter(s => !s.thread && s.has_frontmatter).length")
+    row = page.locator(".story-missing-row", has_text="with no " + storyModel_field(page))
     row.wait_for(state="visible")
-    assert str(untagged) in row.inner_text()
-    assert storyModel_field(page) in row.inner_text()
-    # Its marks are real scenes: hoverable and clickable like any other.
-    assert page.locator(".story-lane-untagged .story-slot.none[data-scene]").count() == untagged
-
-    page.locator(".story-lane-untagged .story-slot.none[data-scene]").first.hover()
+    assert str(tagless) in row.inner_text()
+    chips = row.locator(".story-chip[data-scene]")
+    assert chips.count() == tagless
+    # Scroll first: a scroll hides the card, and the list sits below the fold.
+    chips.first.scroll_into_view_if_needed()
+    page.wait_for_timeout(200)
+    chips.first.hover(position={"x": 4, "y": 4})
+    chips.first.hover()
     page.wait_for_selector("#storyCard.on")
+    expected = page.evaluate(
+        "i => storyModel.scenes[i].path", int(chips.first.get_attribute("data-scene"))
+    )
+    chips.first.click()
+    page.wait_for_selector("#sceneModal", state="visible")
+    assert expected in page.locator("#modalTitle").inner_text()
 
 
 def storyModel_field(page: Page) -> str:
     return page.evaluate("() => storyModel.thread_field")
 
 
-def test_timeline_hides_the_untagged_lane_when_everything_is_tagged(page: Page, shared_server: ProseviewServer):
+def test_timeline_lists_nothing_missing_when_everything_is_tagged(page: Page, shared_server: ProseviewServer):
     open_dashboard(page, shared_server)
     page.click('.tab-nav button[data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
 
     page.evaluate("""() => {
-        storyModel.scenes.forEach(s => { s.thread = s.thread || 'present'; });
+        storyModel.scenes.forEach(s => { s.thread = s.thread || 'present'; s.has_frontmatter = true; });
         _timelineBuilt = false;
         buildTimelineTab();
     }""")
 
-    assert page.locator(".story-lane-untagged").count() == 0
-    assert "every scene belongs to a storyline" in page.locator("#timelineContent").inner_text().lower()
+    assert page.locator(".story-chart .story-bar.is-none").count() == 0
+    assert page.locator(".story-missing-row", has_text="with no thread").count() == 0
 
 
 # ── dock scope, dock seam, toolbar overflow ─────────────────────────────────
@@ -8163,7 +8409,7 @@ def test_leaving_a_scene_keeps_the_dock_open(page: Page, shared_server: Prosevie
     panel_box = page.locator("#discussPanel").bounding_box()
     tabs_box = page.locator(".utility-tabs").bounding_box()
 
-    page.click("#sceneModal .scene-back-btn")
+    page.click("#sceneModal .brand-home-link")
     page.wait_for_selector("#sceneModal", state="hidden")
 
     # Nothing moves: same panel, same size, same tab; disabled scene tabs stay hidden.
@@ -8206,7 +8452,7 @@ def test_dock_over_the_dashboard_names_the_last_scene(
     sees = page.locator("#discussSees .discuss-sees")
     assert "knows you are in " + SCENE_REL in sees.text_content()
 
-    page.click("#sceneModal .scene-back-btn")
+    page.click("#sceneModal .brand-home-link")
     page.wait_for_selector("#sceneModal", state="hidden")
     page.wait_for_function(
         "(rel) => document.querySelector('#discussSees .discuss-sees-name')"
@@ -8233,7 +8479,7 @@ def test_leaving_a_scene_does_not_forget_the_preferred_dock_tab(
     open_scene_history(page)
     assert page.evaluate("() => localStorage.getItem('proseview-scene-panel-tab')") == "history"
 
-    page.click("#sceneModal .scene-back-btn")
+    page.click("#sceneModal .brand-home-link")
     page.wait_for_selector("#sceneModal", state="hidden")
     page.click("#discussClose")
     page.wait_for_selector("#discussPanel", state="hidden")
@@ -10034,7 +10280,7 @@ def test_selection_chip_holds_highlight_from_mousedown_until_mouseup(
     assert page.evaluate("CSS.highlights.has('proseview-selection-hover')") is False
 
 
-def test_reentry_card_continue_writing_opens_edit_mode(
+def test_reentry_card_continue_writing_opens_the_scene_for_reading(
     page: Page, server: ProseviewServer
 ):
     open_dashboard(page, server)
@@ -10053,12 +10299,12 @@ def test_reentry_card_continue_writing_opens_edit_mode(
     assert reentry_state["ok"] is True
     assert reentry_state["has_brief"] is False
 
-    # One click on Continue writing opens the hero scene straight into edit mode.
+    # One click on Continue writing opens the hero scene for reading.
     card.locator(".reentry-continue-btn").click()
     page.wait_for_selector("#sceneModal", state="visible")
-    page.wait_for_function("() => window._pmEditMode === true")
-    expect(page.locator("#sceneEditBar")).to_be_visible()
     assert page.evaluate("() => paths[curIdx]") == hero_path
+    page.wait_for_timeout(100)
+    assert page.evaluate("() => window._pmEditMode") is not True
 
 
 def test_reentry_hook_nudge_writes_note_after_200_words(
@@ -10068,6 +10314,7 @@ def test_reentry_hook_nudge_writes_note_after_200_words(
 
     page.locator("#reentryCard .reentry-continue-btn").click()
     page.wait_for_selector("#sceneModal", state="visible")
+    page.evaluate("() => openSceneAndEdit(paths[curIdx])")
     page.wait_for_function("() => window._pmEditMode === true")
 
     # Add 205 words so Proposal F triggers after save.
@@ -10171,13 +10418,20 @@ def test_reentry_catchup_opens_chat_with_agent_model_picker_and_stays_visible(
     picker.locator('[data-discuss-model="gpt-5.4"]').click()
     picker.locator('[data-discuss-effort="high"]').click()
 
-    with page.expect_request("**/api/discuss/conversations/*/questions"):
-        page.locator("#reentryCatchupBtn").click()
+    page.locator("#reentryCatchupBtn").click()
     page.wait_for_selector("#discussPanel", state="visible")
+    # The brief waits in the box, unsent, until the writer presses Send.
+    page.wait_for_function(
+        "() => document.getElementById('discussInput').value.includes('Catch me up on this scene')"
+    )
     page.wait_for_timeout(150)
-
     assert captured["opened_agent"] == "claude"
     assert captured["model_set"] == {"model": "gpt-5.4", "effort": "high"}
+    assert captured["question"] is None
+
+    with page.expect_request("**/api/discuss/conversations/*/questions"):
+        page.locator("#discussSend").click()
+    page.wait_for_timeout(150)
     assert captured["question"] is not None
     assert "Catch me up on this scene" in captured["question"]["question"]
     assert captured["question"]["include_current_document"] is True

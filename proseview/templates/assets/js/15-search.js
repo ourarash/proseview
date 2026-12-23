@@ -18,6 +18,13 @@
             ['NOTES',  'Notes'],
             ['PROSE',  'In prose'],
         ];
+        const SEARCH_SCOPES = {
+            all: {label: 'All', categories: SEARCH_GROUP_ORDER.map(function(g) { return g[0]; })},
+            scenes: {label: 'Scenes', categories: ['SCENES']},
+            prose: {label: 'Prose', categories: ['PROSE']},
+            notes: {label: 'Notes & TODOs', categories: ['TODOS', 'NOTES']},
+            files: {label: 'Files', categories: ['FOLDERS', 'FILES']}
+        };
         const SEARCH_SCENE_FIELDS = [
             ['title',     function(fm) { return fm.title; }],
             ['chapter',   function(fm) { return fm.chapter; }],
@@ -35,6 +42,10 @@
         var _searchDebounceTimer = null;
         var _searchTotalHits = 0;
         var _searchReturnFocus = null;
+        var _searchScope = 'all';
+        var _searchPendingNavigation = null;
+        var _searchJumpPlugin = null;
+        var _searchJumpTimer = null;
         const _searchParaOffsets = new Map();
 
         function _searchEscHtml(s) {
@@ -71,8 +82,9 @@
             // paragraph_blocks() in scenes.py: split on blank lines, drop
             // heading blocks. Cached per scene because we rebuild only on
             // demand.
-            if (_searchParaOffsets.has(path)) return _searchParaOffsets.get(path);
             const c = contents[path] || '';
+            const cached = _searchParaOffsets.get(path);
+            if (cached && cached.text === c) return cached.offsets;
             const paras = c.split(/\n\s*\n/);
             const offsets = [];
             let cursor = 0;
@@ -91,7 +103,7 @@
                 if (!isHeading) nonHeadingIdx++;
                 cursor = end;
             }
-            _searchParaOffsets.set(path, offsets);
+            _searchParaOffsets.set(path, {text: c, offsets: offsets});
             return offsets;
         }
 
@@ -124,13 +136,14 @@
             return set;
         }
 
-        function _runSearch(query) {
+        function _runSearch(query, scope) {
             // Returns a flat array of result objects, capped at
             // SEARCH_RESULT_CAP. Each result has at least:
             //   { category, path, isScene, primary, secondary }
             // Prose / todo / note results also carry `para` for the
             // scroll-into-view jump.
             const out = [];
+            const categories = (SEARCH_SCOPES[scope || _searchScope] || SEARCH_SCOPES.all).categories;
             _searchTotalHits = 0;
             const q = query.toLowerCase();
             if (!q || q.length < SEARCH_MIN_LEN) return out;
@@ -177,7 +190,7 @@
                     if (n.children) _scanDirs(n.children);
                 }
             }
-            if (typeof repositoryTree !== 'undefined' && Array.isArray(repositoryTree)) {
+            if (categories.includes('FOLDERS') && typeof repositoryTree !== 'undefined' && Array.isArray(repositoryTree)) {
                 _scanDirs(repositoryTree);
             }
 
@@ -186,6 +199,7 @@
             const repoNodes = (typeof repositoryFileByPath === 'object' && repositoryFileByPath) || {};
             const repoKeys = Object.keys(repoNodes);
             for (let i = 0; i < repoKeys.length; i++) {
+                if (!categories.includes('FILES')) break;
                 const fp = repoKeys[i];
                 if (seenFiles.has(fp)) continue;
                 const node = repoNodes[fp];
@@ -217,6 +231,7 @@
 
             // 2. SCENES — frontmatter / metadata / characters / arc.
             for (let i = 0; i < paths.length; i++) {
+                if (!categories.includes('SCENES')) break;
                 const p = paths[i];
                 if (seenScenes.has(p)) continue;
                 const m = meta[p];
@@ -262,6 +277,7 @@
 
             // 3. TODOS
             for (let i = 0; i < paths.length; i++) {
+                if (!categories.includes('TODOS')) break;
                 const p = paths[i];
                 const m = meta[p];
                 if (!m || !Array.isArray(m.todos)) continue;
@@ -287,6 +303,7 @@
 
             // 4. NOTES
             for (let i = 0; i < paths.length; i++) {
+                if (!categories.includes('NOTES')) break;
                 const p = paths[i];
                 const m = meta[p];
                 if (!m || !Array.isArray(m.notes)) continue;
@@ -316,7 +333,36 @@
 
             // 5. PROSE
             for (let i = 0; i < paths.length; i++) {
+                if (!categories.includes('PROSE')) break;
                 const p = paths[i];
+                // Search the actual editor document while writing. Its node
+                // positions let a result jump without remounting the editor
+                // or relying on paragraph numbers from the saved version.
+                if (document.documentElement.dataset.view === 'scene' && paths[curIdx] === p
+                    && typeof _pmEditMode !== 'undefined' && _pmEditMode && _pmView) {
+                    let liveHits = 0;
+                    _pmView.state.doc.forEach(function(node, offset) {
+                        if (node.type.name === 'heading' || node.type.name === 'annotation') return;
+                        const text = node.textContent;
+                        const lowered = text.toLowerCase();
+                        let pos = 0;
+                        while (liveHits < SEARCH_PROSE_PER_SCENE) {
+                            const idx = lowered.indexOf(q, pos);
+                            if (idx === -1) break;
+                            _searchTotalHits++;
+                            if (out.length < SEARCH_RESULT_CAP) {
+                                const snippet = _proseSnippet(text, idx, query.length);
+                                out.push({category: 'PROSE', path: p, isScene: true, livePos: offset,
+                                    primary: snippet, secondary: p + ' · Current draft',
+                                    primaryHi: _searchHighlight(snippet, query),
+                                    secondaryHi: _searchEscHtml(p + ' · Current draft')});
+                            }
+                            liveHits++;
+                            pos = idx + query.length;
+                        }
+                    });
+                    continue;
+                }
                 const text = contents[p];
                 if (!text) continue;
                 const lowered = text.toLowerCase();
@@ -352,6 +398,8 @@
             const panel = document.getElementById('searchResults');
             const input = document.getElementById('searchBox');
             const status = document.getElementById('searchStatus');
+            const dropdown = document.getElementById('searchDropdown');
+            if (dropdown) dropdown.hidden = false;
             if (!panel) return;
             if (!query || query.length < SEARCH_MIN_LEN) {
                 panel.hidden = true;
@@ -364,7 +412,9 @@
                 panel.hidden = false;
                 panel.innerHTML = '<div class="search-empty">'
                     + '<div class="search-empty-title">No matches for “' + _searchEscHtml(query) + '”.</div>'
-                    + '<div class="search-empty-hint">Search scans manuscript scenes and repository files. To show an unlisted folder in your Files list, add it to <code>repo_tab.folders</code> in <a href="#" class="search-empty-link" onclick="_openConfigFileFromSearch(event)">.proseview.yaml</a>.</div>'
+                    + '<div class="search-empty-hint">' + (_searchScope === 'all'
+                        ? 'Search scans manuscript scenes and repository file names. Choose a scope to narrow the results. To show an unlisted folder in Files, edit <code>repo_tab.folders</code> in <a href="#" class="search-empty-link" onclick="_openConfigFileFromSearch(event)">.proseview.yaml</a>.'
+                        : 'No matches in ' + _searchEscHtml(SEARCH_SCOPES[_searchScope].label) + '. Try another scope or a different phrase.') + '</div>'
                     + '</div>';
                 if (input) { input.setAttribute('aria-expanded', 'true'); input.removeAttribute('aria-activedescendant'); }
                 if (status) status.textContent = 'No search results';
@@ -420,9 +470,11 @@
             panel.innerHTML = html;
             panel.hidden = false;
             if (input) input.setAttribute('aria-expanded', 'true');
-            if (status) status.textContent = results.length + (results.length === 1 ? ' search result' : ' search results');
+            if (status) status.textContent = results.length + (results.length === 1 ? ' search result' : ' search results')
+                + ' in ' + SEARCH_SCOPES[_searchScope].label;
             _ensureSearchCursorVisible();
             _syncSearchActiveDescendant();
+            positionSearchPalette();
         }
 
         function _syncSearchActiveDescendant() {
@@ -509,19 +561,114 @@
             }
         }
 
-        function _activateSearchResult(idx) {
-            const r = _searchResults[idx];
-            if (!r) return;
+        function _searchDocumentKey() {
+            const view = document.documentElement.dataset.view;
+            if (view === 'scene') return 'scene:' + paths[curIdx];
+            const route = typeof parseHashRoute === 'function' ? parseHashRoute() : null;
+            return route ? route.kind + ':' + route.arg : '';
+        }
+
+        function _searchDirtyEditor() {
+            if (typeof sceneParagraphSourceHasDraft === 'function' && sceneParagraphSourceHasDraft()) return 'paragraph';
+            const view = document.documentElement.dataset.view;
+            if (view === 'scene' && _pmEditMode && (_pmDirty || _pmSaveInFlight)) return 'scene';
+            if (view === 'file' && typeof fileEdit !== 'undefined' && (fileEdit.dirty || fileEdit.saving)) return 'file';
+            return null;
+        }
+
+        function _searchSameDocument(r) {
+            if (r.category === 'FOLDERS') return false;
+            const scene = r.isScene && paths.indexOf(r.path) !== -1;
+            return _searchDocumentKey() === (scene ? 'scene:' + r.path : 'file:' + (r.repoPath || r.path));
+        }
+
+        function _clearSearchNavigation() {
+            _searchPendingNavigation = null;
             const warning = document.getElementById('searchNavigationWarning');
-            if (document.documentElement.dataset.view === 'scene' && _pmEditMode && _pmDirty) {
-                if (warning) {
-                    warning.textContent = 'Save or cancel your scene edits before opening another result.';
-                    warning.hidden = false;
-                }
+            if (warning) warning.hidden = true;
+        }
+
+        function _showSearchNavigation(r) {
+            const warning = document.getElementById('searchNavigationWarning');
+            if (!warning) return;
+            _searchPendingNavigation = {result: r, source: _searchDocumentKey(), saving: false};
+            warning.innerHTML = '<p></p><div class="search-navigation-actions">'
+                + '<button type="button" class="search-save-open">Save and open</button>'
+                + '<button type="button" class="search-keep-editing">Keep editing</button></div>';
+            warning.querySelector('p').textContent = 'Save your changes before opening “'
+                + (r.category === 'FOLDERS' ? '.proseview.yaml' : (r.repoPath || r.path)) + '”.';
+            warning.querySelector('.search-save-open').onclick = _saveSearchNavigation;
+            warning.querySelector('.search-keep-editing').onclick = function() { _closeSearch(); };
+            warning.hidden = false;
+            positionSearchPalette();
+        }
+
+        function _saveSearchNavigation() {
+            const pending = _searchPendingNavigation;
+            if (!pending || pending.saving || pending.source !== _searchDocumentKey()) return;
+            const editor = _searchDirtyEditor();
+            if (!editor) { _activateSearchResult(-1, pending.result); return; }
+            pending.saving = true;
+            const warning = document.getElementById('searchNavigationWarning');
+            warning.querySelector('p').textContent = 'Saving your changes…';
+            warning.querySelectorAll('button').forEach(function(b) { b.disabled = true; });
+            function openAfterSave() {
+                if (_searchPendingNavigation !== pending || pending.source !== _searchDocumentKey() || _searchDirtyEditor()) return;
+                _activateSearchResult(-1, pending.result);
+            }
+            const save = editor === 'paragraph' ? saveParagraphSourceEdit(openAfterSave)
+                : editor === 'file' ? saveFileEdit(false, openAfterSave) : saveSceneEdit(openAfterSave);
+            Promise.resolve(save).catch(function() {}).then(function() {
+                if (_searchPendingNavigation !== pending) return;
+                pending.saving = false;
+                warning.querySelector('p').textContent = 'Your draft is still open. The save did not finish, or you have newer edits. Keep editing to review them, or try saving again.';
+                warning.querySelectorAll('button').forEach(function(b) { b.disabled = false; });
+                positionSearchPalette();
+            });
+        }
+
+        function _jumpToLiveSearchParagraph(pos) {
+            const PM = window._PM, view = _pmView;
+            const node = view && view.state.doc.nodeAt(pos);
+            if (!PM || !node) return;
+            // ProseMirror owns the editable DOM: a decoration keeps the
+            // flash visible without reparsing a manually changed class.
+            if (!_searchJumpPlugin) _searchJumpPlugin = new PM.Plugin({
+                state: {
+                    init: function() { return PM.DecorationSet.empty; },
+                    apply: function(tr, marks) {
+                        const next = tr.getMeta(_searchJumpPlugin);
+                        return next !== undefined ? next : marks.map(tr.mapping, tr.doc);
+                    }
+                },
+                props: {decorations: function(state) { return _searchJumpPlugin.getState(state); }}
+            });
+            if (!view.state.plugins.includes(_searchJumpPlugin)) {
+                view.updateState(view.state.reconfigure({plugins: view.state.plugins.concat(_searchJumpPlugin)}));
+            }
+            const marks = PM.DecorationSet.create(view.state.doc, [
+                PM.Decoration.node(pos, pos + node.nodeSize, {class: 'para-flash'})
+            ]);
+            view.dispatch(view.state.tr.setMeta(_searchJumpPlugin, marks));
+            const target = view.nodeDOM(pos);
+            if (target && target.scrollIntoView) target.scrollIntoView({behavior: 'smooth', block: 'center'});
+            clearTimeout(_searchJumpTimer);
+            _searchJumpTimer = setTimeout(function() {
+                if (_pmView === view && !view.isDestroyed) view.dispatch(view.state.tr.setMeta(_searchJumpPlugin, PM.DecorationSet.empty));
+            }, 1600);
+        }
+
+        function _activateSearchResult(idx, result) {
+            const r = result || _searchResults[idx];
+            if (!r) return;
+            const sameDocument = _searchSameDocument(r);
+            // Revealing a folder in the tree does not leave the document.
+            const revealFolder = r.category === 'FOLDERS' && r.inFiles;
+            if (_searchDirtyEditor() && !sameDocument && !revealFolder) {
+                _showSearchNavigation(r);
                 return;
             }
-            if (warning) warning.hidden = true;
-            _closeSearch({ restoreFocus: false });
+            _closeSearch({ restoreFocus: sameDocument });
 
             if (r.category === 'FOLDERS') {
                 if (r.inFiles) {
@@ -540,15 +687,22 @@
             // openSceneModal() has no entry to render for it.
             const inSceneIndex = r.isScene && paths.indexOf(r.path) !== -1;
             if (r.category === 'FILES' && !inSceneIndex) {
-                if (typeof previewRepoFile === 'function') {
+                if (!sameDocument && typeof previewRepoFile === 'function') {
                     previewRepoFile(r.repoPath || r.path, { focus: true });
                 }
                 return;
             }
-            if (typeof openSceneModal === 'function') {
+            if (!sameDocument && typeof openSceneModal === 'function') {
                 openSceneModal(r.path);
                 var title = document.getElementById('modalTitle');
                 if (title) title.focus({ preventScroll: true });
+            } else if (_pmEditMode && _pmView) {
+                _pmView.focus();
+            }
+
+            if (sameDocument && typeof r.livePos === 'number' && _pmView) {
+                _jumpToLiveSearchParagraph(r.livePos);
+                return;
             }
 
             // TODO / Note hits: jump to the matching row in the Tasks
@@ -579,6 +733,9 @@
 
         function _closeSearch(options) {
             options = options || {};
+            _clearSearchNavigation();
+            const dropdown = document.getElementById('searchDropdown');
+            if (dropdown) dropdown.hidden = true;
             const palette = document.getElementById('searchPalette');
             const panel = document.getElementById('searchResults');
             const inp = document.getElementById('searchBox');
@@ -604,10 +761,8 @@
 
         function _openConfigFileFromSearch(e) {
             if (e && e.preventDefault) e.preventDefault();
-            _closeSearch();
-            if (typeof previewRepoFile === 'function') {
-                previewRepoFile('.proseview.yaml', { focus: true });
-            }
+            if (e && e.stopPropagation) e.stopPropagation();
+            _activateSearchResult(-1, {category: 'FILES', path: '.proseview.yaml', isScene: false});
         }
         window._openConfigFileFromSearch = _openConfigFileFromSearch;
 
@@ -667,16 +822,35 @@
             if (results) results.style.removeProperty('max-height');
         }
 
+        function _refreshSearch(query) {
+            _searchResults = _runSearch(query);
+            _searchCursor = _searchResults.length ? 0 : -1;
+            _renderResults(_searchResults, query);
+        }
+
+        function _setSearchScope(scope) {
+            if (!SEARCH_SCOPES[scope]) return;
+            _searchScope = scope;
+            _clearSearchNavigation();
+            if (_searchDebounceTimer) clearTimeout(_searchDebounceTimer);
+            _searchDebounceTimer = null;
+            document.querySelectorAll('[data-search-scope]').forEach(function(button) {
+                button.setAttribute('aria-pressed', String(button.dataset.searchScope === scope));
+            });
+            const box = document.getElementById('searchBox');
+            if (!box) return;
+            box.placeholder = scope === 'all' ? 'Search…' : 'Search ' + SEARCH_SCOPES[scope].label.toLowerCase() + '…';
+            _refreshSearch(box.value);
+            box.focus();
+        }
+
         function _handleSearchInput(e) {
             const q = e.target.value;
-            const warning = document.getElementById('searchNavigationWarning');
-            if (warning) warning.hidden = true;
+            _clearSearchNavigation();
             if (_searchDebounceTimer) clearTimeout(_searchDebounceTimer);
             _searchDebounceTimer = setTimeout(function() {
                 _searchDebounceTimer = null;
-                _searchResults = _runSearch(q);
-                _searchCursor = _searchResults.length ? 0 : -1;
-                _renderResults(_searchResults, q);
+                _refreshSearch(q);
             }, SEARCH_DEBOUNCE_MS);
         }
 
@@ -690,15 +864,14 @@
             _searchDebounceTimer = null;
             const box = document.getElementById('searchBox');
             const q = box ? box.value : '';
-            _searchResults = _runSearch(q);
-            _searchCursor = _searchResults.length ? 0 : -1;
-            _renderResults(_searchResults, q);
+            _refreshSearch(q);
         }
 
         function _handleSearchKeydown(e) {
             if (e.key === 'Escape') {
                 _closeSearch();
                 e.preventDefault();
+                e.stopPropagation();
                 return;
             }
             if (e.key === 'ArrowDown') {
@@ -730,34 +903,29 @@
             palette.style.width = logicalWidth + 'px';
             palette.style.height = logicalHeight + 'px';
             menu.style.width = Math.max(240, Math.min(620, logicalWidth - 32)) + 'px';
-            menu.style.maxHeight = Math.max(180, logicalHeight - 32) + 'px';
-            if (results) results.style.maxHeight = Math.max(100, logicalHeight - 180) + 'px';
+            const top = menu.getBoundingClientRect().top / zoom;
+            menu.style.maxHeight = Math.max(0, logicalHeight - top - 16) + 'px';
+            if (results && !results.hidden) {
+                results.style.maxHeight = Math.max(0, Math.min(480,
+                    logicalHeight - results.getBoundingClientRect().top / zoom - 32)) + 'px';
+            }
         }
 
         function focusSearch() {
             const palette = document.getElementById('searchPalette');
             const menu = document.getElementById('searchMenu');
             const inp = document.getElementById('searchBox');
-            const view = document.documentElement.dataset.view;
-            const needsPalette = view === 'scene' || view === 'file';
             if (!palette || !menu || !inp) return;
-            if (needsPalette && !palette.open) {
+            if (!palette.open) {
                 _searchReturnFocus = document.activeElement;
                 palette.appendChild(menu);
                 palette.showModal();
-            } else if (!needsPalette) {
-                _restoreSearchToDashboard();
             }
-            const warning = document.getElementById('searchNavigationWarning');
-            if (warning) warning.hidden = true;
-            if (needsPalette) positionSearchPalette();
+            _clearSearchNavigation();
+            positionSearchPalette();
             inp.focus();
             inp.select();
-            if (inp.value && inp.value.length >= SEARCH_MIN_LEN) {
-                _searchResults = _runSearch(inp.value);
-                _searchCursor = _searchResults.length ? 0 : -1;
-                _renderResults(_searchResults, inp.value);
-            }
+            _refreshSearch(inp.value);
         }
 
         // Wiring. The bundle is concatenated and inlined at the bottom of
@@ -771,11 +939,17 @@
             inp.addEventListener('input', _handleSearchInput);
             inp.addEventListener('keydown', _handleSearchKeydown);
             inp.addEventListener('focus', function() {
-                if (inp.value && inp.value.length >= SEARCH_MIN_LEN) {
-                    _searchResults = _runSearch(inp.value);
-                    _searchCursor = _searchResults.length ? 0 : -1;
-                    _renderResults(_searchResults, inp.value);
-                }
+                _refreshSearch(inp.value);
+            });
+            document.getElementById('searchScopes').addEventListener('click', function(e) {
+                const button = e.target.closest('[data-search-scope]');
+                if (button) _setSearchScope(button.dataset.searchScope);
+            });
+            document.getElementById('searchMenu').addEventListener('keydown', function(e) {
+                if (e.key !== 'Escape') return;
+                _closeSearch();
+                e.preventDefault();
+                e.stopPropagation();
             });
 
             // Click on a result row activates it.
@@ -789,6 +963,7 @@
                 if (!row) return;
                 const idx = parseInt(row.dataset.idx, 10);
                 if (!Number.isFinite(idx)) return;
+                e.stopPropagation();
                 _activateSearchResult(idx);
             });
 
@@ -806,7 +981,9 @@
                     if (e.target === palette) _closeSearch();
                     return;
                 }
-                if (menu && !menu.contains(e.target) && !panel.hidden) {
+                if (menu && !menu.contains(e.target)) {
+                    _clearSearchNavigation();
+                    document.getElementById('searchDropdown').hidden = true;
                     panel.hidden = true;
                     inp.setAttribute('aria-expanded', 'false');
                     inp.removeAttribute('aria-activedescendant');

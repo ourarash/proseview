@@ -88,11 +88,13 @@
             container.setAttribute('role', 'tree');
             container.setAttribute('aria-label', 'Repository files');
             container.innerHTML = '';
-            // Folders that were open before a file change reloaded the page.
+            // Folders that were open before a file change reloaded the page;
+            // otherwise the ones open when this book was last viewed.
             var restored = null;
             try {
                 restored = JSON.parse(sessionStorage.getItem('proseview-sidebar-expanded') || 'null');
                 sessionStorage.removeItem('proseview-sidebar-expanded');
+                if (!Array.isArray(restored)) restored = JSON.parse(localStorage.getItem(sidebarExpandedStorageKey()) || 'null');
             } catch (e) {}
             _sidebarExpandedBefore = Array.isArray(restored) ? new Set(restored) : null;
             container.appendChild(buildSidebarList(sidebarTree, 0));
@@ -103,6 +105,69 @@
             // so re-apply whatever the active document is.
             applySidebarReveal();
             updateSidebarFooter();
+            sidebarFoldersChanged();
+        }
+
+        // Open folders are remembered per book, since each has its own tree.
+        function sidebarExpandedStorageKey() {
+            return 'proseview-sidebar-open:' + (typeof repoRoot === 'string' ? repoRoot : '');
+        }
+
+        function setSidebarFolderOpen(li, open) {
+            const toggle = li.querySelector(':scope > .dir-toggle');
+            if (!toggle) return;
+            li.classList.toggle('expanded', open);
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        // The folders holding the current file, which Collapse all leaves open
+        // on its first press.
+        function sidebarActivePathFolders(tree) {
+            const keep = new Set();
+            const active = tree.querySelector('.file-link.active');
+            for (let li = active && active.closest('li'); li && tree.contains(li);
+                 li = li.parentElement && li.parentElement.closest('li')) keep.add(li);
+            return keep;
+        }
+
+        // Saves the open folders and updates Collapse all, which is inactive
+        // while every folder is already closed.
+        function sidebarFoldersChanged() {
+            const tree = document.getElementById('sidebarTree');
+            if (!tree || !tree.querySelector('[role="treeitem"]')) return;
+            const open = Array.from(tree.querySelectorAll('li.expanded > .dir-toggle'), function(t) { return t.dataset.path || ''; });
+            try { localStorage.setItem(sidebarExpandedStorageKey(), JSON.stringify(open)); } catch (e) {}
+            const btn = document.getElementById('sidebarCollapseAllBtn');
+            if (btn) btn.setAttribute('aria-disabled', open.length ? 'false' : 'true');
+        }
+
+        // First press closes everything except the folders holding the
+        // current file; a second press closes those too.
+        function collapseAllSidebarFolders() {
+            const tree = document.getElementById('sidebarTree');
+            if (!tree) return;
+            const open = Array.from(tree.querySelectorAll('li.expanded > .dir-toggle'), function(t) { return t.parentElement; });
+            if (!open.length) return;
+            const keep = sidebarActivePathFolders(tree);
+            const extra = open.filter(function(li) { return !keep.has(li); });
+            const stop = tree.querySelector('[role="treeitem"][tabindex="0"]');
+            (extra.length ? extra : open).forEach(function(li) { setSidebarFolderOpen(li, false); });
+            // The tree's tab stop may sit inside a folder that just closed;
+            // move it to the nearest visible folder row so Tab still lands on
+            // a visible item.
+            if (stop && !stop.getClientRects().length) {
+                let li = stop.closest('li');
+                let row = null;
+                while (li && tree.contains(li)) {
+                    const candidate = li.querySelector(':scope > [role="treeitem"]');
+                    if (candidate && candidate.getClientRects().length) { row = candidate; break; }
+                    li = li.parentElement && li.parentElement.closest('li');
+                }
+                tree.querySelectorAll('[role="treeitem"]').forEach(function(item) {
+                    item.tabIndex = item === row ? 0 : -1;
+                });
+            }
+            sidebarFoldersChanged();
         }
 
         function updateSidebarFooter() {
@@ -307,9 +372,14 @@
                 tog.appendChild(sidebarIcon('chevron'));
                 tog.appendChild(sidebarIcon('folder'));
                 tog.appendChild(sidebarLabel(node.name));
-                tog.onclick = () => {
-                    const expanded = li.classList.toggle('expanded');
-                    tog.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+                tog.onclick = (event) => {
+                    const expanded = !li.classList.contains('expanded');
+                    setSidebarFolderOpen(li, expanded);
+                    // Alt-click opens or closes everything inside, too.
+                    if (event && event.altKey) {
+                        li.querySelectorAll('li').forEach(function(child) { setSidebarFolderOpen(child, expanded); });
+                    }
+                    sidebarFoldersChanged();
                 };
                 li.appendChild(tog);
                 if (typeof sidebarAttachRowActions === 'function') sidebarAttachRowActions(node, li, tog, depth);
@@ -433,10 +503,9 @@
             // Expand every ancestor folder so the file is actually on screen.
             for (var li = match.closest('li'); li && tree.contains(li);
                  li = li.parentElement && li.parentElement.closest('li')) {
-                li.classList.add('expanded');
-                var toggle = li.querySelector(':scope > .dir-toggle');
-                if (toggle) toggle.setAttribute('aria-expanded', 'true');
+                setSidebarFolderOpen(li, true);
             }
+            sidebarFoldersChanged();
             match.scrollIntoView({ block: 'nearest' });
         }
 

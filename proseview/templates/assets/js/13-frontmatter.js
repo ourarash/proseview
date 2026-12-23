@@ -392,9 +392,22 @@
 
         function _fmAppendBlockChildren(target, keyLower, children, options) {
             var listItems = [];
+            var itemIndent = -1;
             var allList = children.every(function(line) {
-                var item = /^\s*-\s+(.*)$/.exec(line);
-                if (item) { listItems.push(item[1]); return true; }
+                var item = /^(\s*)-\s+(.*)$/.exec(line);
+                if (item) {
+                    itemIndent = item[1].length;
+                    listItems.push(item[2]);
+                    return true;
+                }
+                // A long item wrapped onto deeper-indented lines is still one
+                // item; a "key: value" line means a nested mapping instead.
+                var cont = /^(\s*)(\S.*)$/.exec(line);
+                if (cont && listItems.length && cont[1].length > itemIndent
+                    && !/^[^\s:#"'][^:]*:(\s|$)/.test(cont[2])) {
+                    listItems[listItems.length - 1] += ' ' + cont[2];
+                    return true;
+                }
                 return false;
             });
             if (allList && listItems.length) {
@@ -439,7 +452,7 @@
                     target.appendChild(charWrap);
                     return;
                 }
-                var shortChips = listItems.every(function(rawItem) {
+                var shortChips = keyLower !== 'note' && keyLower !== 'notes' && listItems.every(function(rawItem) {
                     return rawItem.trim().length <= 36 && rawItem.indexOf('#') < 0;
                 });
                 var listWrap = document.createElement('div');

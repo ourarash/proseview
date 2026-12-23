@@ -50,6 +50,7 @@ from .privacy import PrivacyLock, parse_idle_minutes
 from .speech import SpeechError, SpeechService
 from .generator import (
     TEMPLATE_DIR, _load_app_css, _load_asset, build_analysis_payload, build_dashboard,
+    build_revision_payload,
     build_scene_data, scene_highlights,
 )
 from .lexical import paragraph_blocks, calculate_lexical_stats, prose_only
@@ -1734,7 +1735,7 @@ class _Handler(BaseHTTPRequestHandler):
     """Bound HTTP handler; concrete attributes injected by :func:`_make_handler`."""
 
     get_html: Callable[[], str]
-    get_analysis_json: Callable[[], bytes]
+    get_analysis_json: Callable[..., bytes]
     invalidate: Callable[..., None]
     subscribe: Callable[[], "queue.Queue[str]"]
     unsubscribe: Callable[["queue.Queue[str]"], None]
@@ -3092,9 +3093,12 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 self._send_json({"ok": False, "error": str(exc)}, 500)
             return
-        if self.path == "/analysis.json":
+        if self.path.split("?", 1)[0] == "/analysis.json":
+            # ?part=core is everything but the git-history card, quick to
+            # build; ?part=revisions is that card. No part is both at once.
+            part = (parse_qs(urlparse(self.path).query).get("part") or [""])[0]
             try:
-                body = self.get_analysis_json()
+                body = self.get_analysis_json(part) if part in ("core", "revisions") else self.get_analysis_json()
             except Exception as exc:
                 self.send_response(500)
                 self.end_headers()
@@ -4788,7 +4792,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 def _make_handler(
     get_html: Callable[[], str],
-    get_analysis_json: Callable[[], bytes],
+    get_analysis_json: Callable[..., bytes],
     invalidate: Callable[..., None],
     subscribe: Callable[[], "queue.Queue[str]"],
     unsubscribe: Callable[["queue.Queue[str]"], None],
@@ -4846,6 +4850,9 @@ def serve(
     _stale = [True]
     _analysis_cache: list[bytes] = []
     _analysis_stale = [True]
+    _revision_lock = threading.Lock()
+    _revision_cache: list[bytes] = []
+    _revision_stale = [True]
     _sse_clients: list[queue.Queue[str]] = []
     _sse_lock = threading.Lock()
     discuss_manager = DiscussManager(root)
@@ -4864,23 +4871,46 @@ def serve(
                 print(f"[{stamp}] regenerated dashboard in {elapsed:.2f}s")
             return _cache[0]
 
-    def get_analysis_json() -> bytes:
-        """Serve the Analysis tab's payload, built on first request and cached.
-
-        This is the expensive lexical/style pass. It shares the HTML cache's
-        staleness flag, so a file change drops both, but it is only ever
-        recomputed if someone actually opens the Analysis tab.
-        """
+    def _core_analysis_json() -> bytes:
         with lock:
             if _analysis_stale[0] or not _analysis_cache:
                 started = perf_counter()
                 cfg = Config.load(root)
-                payload = build_analysis_payload(root, cfg)
+                payload = build_analysis_payload(root, cfg, revisions=False)
                 _analysis_cache[:] = [json.dumps(payload).encode("utf-8")]
                 _analysis_stale[0] = False
                 stamp = datetime.now().strftime("%H:%M:%S")
                 print(f"[{stamp}] built analysis payload in {perf_counter() - started:.2f}s")
             return _analysis_cache[0]
+
+    def _revision_analysis_json() -> bytes:
+        # Its own lock: it reads git history, and the rest of the tab (and
+        # the dashboard) should not wait behind it.
+        with _revision_lock:
+            if _revision_stale[0] or not _revision_cache:
+                started = perf_counter()
+                payload = build_revision_payload(root, Config.load(root))
+                _revision_cache[:] = [json.dumps(payload).encode("utf-8")]
+                _revision_stale[0] = False
+                stamp = datetime.now().strftime("%H:%M:%S")
+                print(f"[{stamp}] built revision history in {perf_counter() - started:.2f}s")
+            return _revision_cache[0]
+
+    def get_analysis_json(part: str = "") -> bytes:
+        """Serve the Analysis tab's payload, built on first request and cached.
+
+        This is the expensive lexical/style pass, plus the git-history card.
+        Both share the HTML cache's staleness, so a file change drops them,
+        but they are only recomputed if someone opens the Analysis tab. The
+        page asks for the two parts separately so the first shows sooner.
+        """
+        if part == "core":
+            return _core_analysis_json()
+        if part == "revisions":
+            return _revision_analysis_json()
+        merged = json.loads(_core_analysis_json())
+        merged.update(json.loads(_revision_analysis_json()))
+        return json.dumps(merged).encode("utf-8")
 
     def invalidate(
         kind: str = "content",
@@ -4905,6 +4935,8 @@ def serve(
         with lock:
             _stale[0] = True
             _analysis_stale[0] = True
+        with _revision_lock:
+            _revision_stale[0] = True
         if kind == "content" and changed_paths:
             payload: dict[str, Any] = {"type": "reload", "paths": list(changed_paths)}
             if files:

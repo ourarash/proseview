@@ -499,3 +499,24 @@ def test_git_word_churn_is_cached_until_head_moves(tiny_book: Path, monkeypatch)
     events, _ = hist._git_word_churn_before(tiny_book, Config())
     assert len(calls) == 2
     assert sum(w for _d, _p, w, _c in events) == sum(w for _d, _p, w, _c in first[0]) + 2
+
+
+def test_blob_batch_reads_in_one_process_when_git_refuses_filters(tiny_book: Path, monkeypatch):
+    """Before git 2.42, ``cat-file --batch --filters`` stops at the first
+    "<rev>:<path>". The raw batch still reads every blob in one process,
+    instead of one process per blob."""
+    from proseview import history
+
+    real = history._cat_file_batch
+    calls: list[bool] = []
+
+    def old_git(root, specs, *, filters):
+        calls.append(filters)
+        return None if filters else real(root, specs, filters=False)
+
+    monkeypatch.setattr(history, "_cat_file_batch", old_git)
+    monkeypatch.setattr(history, "git_blob_text", lambda *a: pytest.fail("read blob by blob"))
+    texts = history._git_blob_texts(tiny_book, ["HEAD:manuscript/ch01/01-opening.md", "HEAD:missing.md"])
+    assert calls == [True, False]
+    assert "---" in (texts["HEAD:manuscript/ch01/01-opening.md"] or "")
+    assert texts["HEAD:missing.md"] is None

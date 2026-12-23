@@ -150,6 +150,7 @@
             var plugins = [
                 PM.buildHlPlugin(),
                 lnPlugin,
+                buildSceneWrappingPlugin(PM),
                 buildCalloutTitlePlugin(PM),
                 (typeof buildAiProposalPlugin === 'function' ? buildAiProposalPlugin(PM) : null),
                 buildListInputRules(PM),
@@ -275,6 +276,7 @@
                     }
                     if (window._editBarFollowSelection) window._editBarFollowSelection();
                     if (tr.docChanged) {
+                        sceneWrappingDocumentChanged();
                         stopReadAloud();
                         if (typeof refreshSceneBookmarks === 'function') refreshSceneBookmarks();
                     }
@@ -306,6 +308,7 @@
             _applyLineNumbersClass();
             _applyEditingProseClass();
             _applyTypewriterClass();
+            sceneWrappingMounted(p, parser, tokenizer);
             if (typeof initSceneBookmarkAffordance === 'function') initSceneBookmarkAffordance(_pmView);
             if (typeof refreshSceneBookmarks === 'function') refreshSceneBookmarks();
             if (_pmEditMode) _updateEditWordDelta();
@@ -804,6 +807,9 @@
         };
 
         function toggleSceneEdit() {
+            if (sceneParagraphSourceHasDraft()) { showUnsavedDialog({onContinue:toggleSceneEdit}); return; }
+            if (_paragraphSourceDraft && !cancelParagraphSourceEdit(false)) return;
+            if (typeof _sceneWrap !== 'undefined' && _sceneWrap.writing) return;
             // A snapshot has nowhere to save to, so reading is all it offers --
             // unless it is the demo, whose saves stay in the visitor's tab.
             if (!window._PM || (window.PROSEVIEW_STATIC && !window.PROSEVIEW_STATIC_EDITS)) return;
@@ -1375,7 +1381,7 @@
             // the editor back to its previous contents. Keep guarding until
             // its response establishes the new saved document.
             var dirty = _pmSaveInFlight || !_pmSavedDoc || !_pmView.state.doc.eq(_pmSavedDoc)
-                || (_pmFrontmatterDraft !== null && _pmFrontmatterDraft !== savedFrontmatter);
+                || _pmWrappingDirty || (_pmFrontmatterDraft !== null && _pmFrontmatterDraft !== savedFrontmatter);
             if (dirty !== _pmDirty) setPmDirty(dirty);
             return dirty;
         }
@@ -1456,6 +1462,9 @@
                     }
                     return;
                 }
+                if (typeof data.content === 'string') markdown = data.content;
+                _pmSourceBlocks = markdownSourceBlocks(_sceneWrapTokenizer, markdown, submittedDoc, sceneEditorSerializer(window._PM));
+                _pmWrappingDirty = false;
                 if (frontmatter !== null && meta[p]) {
                     meta[p].frontmatter_text = frontmatter.replace(/^\n+|\n+$/g, '') || null;
                     meta[p].label = _extractScalarFromFmText(meta[p].frontmatter_text, _sceneLabelField());
@@ -1480,6 +1489,7 @@
                 var netAdded = Math.max(0, nextWords - _pmEditStartWords);
                 if (netAdded > 0) _pmSessionAddedWords = Math.max(_pmSessionAddedWords, netAdded);
                 contents[p] = markdown;
+                syncSceneWrappingLineNumbers(serializeSceneEditorMarkdown());
                 _pmSavedDoc = submittedDoc;
                 if (refreshSceneDirtyState()) {
                     setPmDirty(true);

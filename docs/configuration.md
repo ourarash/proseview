@@ -33,6 +33,16 @@ target_words: 80000
 # Daily word goal (drives the "days to finish" estimate).
 daily_target: 500
 
+# Source file wrapping, independent of the reader's visual line width.
+# Automatic wrapping is opt-in and affects only new or edited prose paragraphs.
+wrap_width: 80       # 40–200 source characters; UI presets: 72, 80, 100
+wrap_on_save: false
+
+# Tools → Markdown source. Saved per book, including across server restarts.
+source_line_numbers: true
+source_line_number_style: range  # range (default), or first
+source_line_breaks: false       # ↵ source line endings, ¶ paragraph endings
+
 # Settings → General → Word variety sets these three: a preset saves the
 # genre alone, Custom… saves both ranges.
 #

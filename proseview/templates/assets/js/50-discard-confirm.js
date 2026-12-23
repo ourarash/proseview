@@ -20,6 +20,7 @@
         function showUnsavedDialog(options) {
             if (_unsavedDialog) return;
             options = options || {};
+            var paragraphSource = typeof sceneParagraphSourceHasDraft === 'function' && sceneParagraphSourceHasDraft();
             var returnFocus = document.activeElement;
             var overlay = document.createElement('div');
             overlay.className = 'unsaved-dialog-overlay';
@@ -34,6 +35,7 @@
                     '</div>' +
                 '</div>';
             document.body.appendChild(overlay);
+            if (paragraphSource) overlay.querySelector('.unsaved-dialog-body').textContent = 'Save this paragraph’s Markdown before leaving?';
             _unsavedDialog = overlay;
             var inerted = Array.from(document.body.children).filter(function(el) {
                 return el !== overlay && !el.inert;
@@ -71,9 +73,11 @@
                 var action = btn.dataset.action;
                 close();
                 if (action === 'save') {
-                    saveSceneEdit(options.onContinue);
+                    if (paragraphSource) saveParagraphSourceEdit(options.onContinue);
+                    else saveSceneEdit(options.onContinue);
                 } else if (action === 'discard') {
-                    if (cancelSceneEdit() !== false && typeof options.onContinue === 'function') {
+                    var discarded = paragraphSource ? cancelParagraphSourceEdit(false) : cancelSceneEdit();
+                    if (discarded !== false && typeof options.onContinue === 'function') {
                         options.onContinue();
                     }
                 }

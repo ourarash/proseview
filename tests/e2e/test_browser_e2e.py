@@ -1387,7 +1387,7 @@ def test_discuss_line_range_links_and_plain_citations_highlight_all_blocks_in_ra
     assert flashed == ["24", "26"]
 
     # Toggle gutter line numbers and verify flash highlights gutter
-    page.evaluate("toggleLineNumbers()")
+    page.evaluate("if (!_lineNumbersOn) toggleLineNumbers()")
     assert page.evaluate("() => document.querySelector('.modal-content').classList.contains('line-numbers')")
     plain_link.click()
     page.wait_for_function(
@@ -2941,9 +2941,10 @@ def test_scene_toolbar_is_compact_and_exposes_grouped_actions(page: Page, server
     assert page.locator("#modalFontSize").is_visible()
     assert page.locator("#modalFontSelect").is_visible()
     assert page.locator("#modalThemeSelect").is_visible()
-    assert page.locator("#modalLineNumbersBtn").is_visible()
+    assert not page.locator("#modalLineNumbersBtn").is_visible()
 
     page.locator("#sceneMoreBtn").click()
+    assert page.locator("#modalLineNumbersBtn").is_visible()
     more = page.locator("#sceneMoreMenu")
     assert more.is_visible()
     assert page.locator("#modalRefreshBtn").is_visible()
@@ -8530,8 +8531,11 @@ def test_scroll_position_preserved_on_save(page: Page, server: ProseviewServer):
     scroll_before = page.evaluate("document.querySelector('#sceneModal .modal-content').scrollTop")
     assert scroll_before > 0, "Failed to scroll"
     
-    # Append text and save without moving cursor
-    page.evaluate("window._pmDirty = true; window.contents = window.contents || {}; window.contents[Object.keys(window.contents)[0]] += ' test';")
+    # Keep the same passage in place across editing/reading chrome changes.
+    # The numeric scrollTop can legitimately change when frontmatter shrinks.
+    passage = page.locator('#sceneProseHost .ProseMirror > p').first
+    passage_y = passage.bounding_box()['y']
+    page.evaluate("_pmView.dispatch(_pmView.state.tr.insertText(' test', _pmView.state.doc.content.size - 1))")
     with page.expect_response("**/save-scene*"):
         save_scene(page)
         
@@ -8541,8 +8545,8 @@ def test_scroll_position_preserved_on_save(page: Page, server: ProseviewServer):
     # Verify scroll is preserved
     scroll_after = page.evaluate("document.querySelector('#sceneModal .modal-content').scrollTop")
     
-    # Allow 1px difference for browser sub-pixel rendering or exact match
-    assert abs(scroll_after - scroll_before) <= 1, f"Scroll jumped! Before: {scroll_before}, After: {scroll_after}"
+    assert abs(passage.bounding_box()['y'] - passage_y) <= 1, f"Passage moved after saving; scrollTop was {scroll_before}, now {scroll_after}"
+    assert ' test' in server.scene_path().read_text()
 @pytest.mark.e2e_browser
 def test_external_change_highlight(page: Page, server: ProseviewServer):
     open_scene(page, server, SCENE_REL)
@@ -9502,8 +9506,15 @@ def _reading_position(page: Page) -> tuple[str, int]:
         const top = document.querySelector('#sceneModal .modal-content').getBoundingClientRect().top;
         const p = [...document.querySelectorAll('#sceneProseHost .ProseMirror > *')]
             .find(el => el.getBoundingClientRect().bottom > top + 1);
-        return [p.textContent.slice(0, 40), Math.round(p.getBoundingClientRect().top - top)];
+        return [p.textContent.slice(0, 40), p.getBoundingClientRect().top - top];
     }"""))
+
+
+def _assert_same_reading_position(now: tuple[str, float], before: tuple[str, float]) -> None:
+    # The page scrolls in whole pixels, so a block edit mode makes a
+    # fractional height taller can leave the paragraph up to a pixel off.
+    assert now[0] == before[0]
+    assert abs(now[1] - before[1]) < 1, (now, before)
 
 
 def test_entering_and_leaving_edit_mode_does_not_move_the_page(page: Page, server: ProseviewServer):
@@ -9519,14 +9530,14 @@ def test_entering_and_leaving_edit_mode_does_not_move_the_page(page: Page, serve
     page.keyboard.press("e")
     page.wait_for_function("window._pmEditMode === true")
     page.wait_for_timeout(200)
-    assert _reading_position(page) == before
+    _assert_same_reading_position(_reading_position(page), before)
 
     # Leave as the keyboard does (a pointer click on the bar would first make
     # the test runner scroll it into view).
     page.evaluate("cancelSceneEdit()")
     page.wait_for_function("window._pmEditMode === false")
     page.wait_for_timeout(200)
-    assert _reading_position(page) == before
+    _assert_same_reading_position(_reading_position(page), before)
 
 
 def test_mentions_read_as_chips_and_the_file_browser_can_add_one(page: Page, server: ProseviewServer):
@@ -9826,7 +9837,11 @@ def test_an_outside_edit_lights_the_paragraph_it_changed(page: Page, server: Pro
         .forEach(node => node.classList.remove('external-change-highlight'))""")
     path.write_text(with_heading.replace('"You said that yesterday."', '"You said that on Tuesday."'), encoding="utf-8")
     page.wait_for_function("() => !!document.querySelector('#sceneProseHost .external-change-highlight')", timeout=15_000)
-    lit = page.locator("#sceneProseHost .external-change-highlight").all_inner_texts()
+    # Source line numbers are on by default, so each block also holds its
+    # "open this line" arrow; only the prose matters here.
+    lit = page.evaluate("""() => [...document.querySelectorAll('#sceneProseHost .external-change-highlight')]
+        .map(node => { const copy = node.cloneNode(true); copy.querySelectorAll('.pm-line-jump').forEach(a => a.remove());
+            return copy.textContent.trim(); })""")
     assert lit == ['"You said that on Tuesday."']
 
 

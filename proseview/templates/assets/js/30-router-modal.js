@@ -321,7 +321,10 @@
             const size = normalizeModalFontSize(v);
             const modalBody = document.getElementById('modalBody');
             const slider = document.getElementById('modalFontSize');
-            if (modalBody) modalBody.style.fontSize = size + 'px';
+            if (modalBody) {
+                modalBody.style.fontSize = size + 'px';
+                modalBody.style.setProperty('--scene-text-size', size + 'px');
+            }
             if (slider) slider.value = String(size);
             // The book reads at the same size, from the same menu.
             const bookBody = document.getElementById('bookBody');
@@ -785,6 +788,7 @@
         }
 
         function guardDirtySceneNavigation() {
+            if (typeof sceneParagraphSourceHasDraft === 'function' && sceneParagraphSourceHasDraft()) return true;
             if (document.documentElement.dataset.view === 'file') {
                 // An unsaved edit of a note in the file view counts too.
                 return typeof fileEdit !== 'undefined' && fileEdit.dirty;

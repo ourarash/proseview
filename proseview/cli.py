@@ -362,6 +362,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Remove the password, so Cmd+J J uncovers the screen straight away.",
     )
 
+    format_p = sub.add_parser("format", help="Rewrap one Markdown scene without changing its prose.")
+    format_p.add_argument("file", help="Manuscript file, relative to the book root.")
+    format_p.add_argument("--root", type=Path, default=Path.cwd())
+    format_p.add_argument("--width", type=int, default=None, help="Source columns (default: book setting, or 80).")
+    format_p.add_argument("--check", action="store_true", help="Preview only; exit 1 if wrapping would change.")
+
     propose_p = sub.add_parser(
         "propose", help="Create an AI proposal in a running proseview server.",
         description="Create an AI proposal in a running proseview server.",
@@ -893,7 +899,7 @@ def reading_room_action(args: argparse.Namespace) -> int:
     return 0
 
 
-_SUBCOMMANDS = ("serve", "open", "new", "init", "roster", "export", "snapshot",
+_SUBCOMMANDS = ("serve", "open", "new", "init", "roster", "export", "snapshot", "format",
                 "privacy-password", "propose", "proposal", "reading-room")
 
 
@@ -955,6 +961,32 @@ def main(argv: list[str] | None = None) -> int:
         argv = sys.argv[1:]
     args = parse_args(_book_shorthand(list(argv)))
 
+    if args.cmd == "format":
+        from .config import Config
+        from .repo import require_utf8_file
+        from .server import _atomic_write_text, _create_file_backup, resolve_scene_write_target
+        from .wrapping import rewrap_markdown
+        try:
+            root = args.root.resolve()
+            cfg = Config.load(root)
+            target = resolve_scene_write_target(str(root / args.file), str(root), cfg.manuscript_subdir)
+            if target.suffix.lower() not in {".md", ".markdown"}:
+                raise ValueError("Choose a Markdown manuscript file")
+            require_utf8_file(target)
+            before = target.read_bytes()
+            raw = before.decode("utf-8")
+            result = rewrap_markdown(raw, args.width if args.width is not None else cfg.wrap_width, reflow_short_lines=True)
+            if result["changed_paragraphs"] and not args.check:
+                if target.read_bytes() != before:
+                    raise ValueError("The scene changed while formatting; nothing was saved")
+                _create_file_backup(target, raw, result["content"], "Line wrapping", str(root))
+                _atomic_write_text(target, result["content"])
+            print(f"{result['changed_paragraphs']} paragraphs {'to rewrap' if args.check else 'rewrapped'} · 0 words changed"
+                  + (f" · {result['skipped_paragraphs']} left as written" if result["skipped_paragraphs"] else ""))
+            return int(bool(args.check and result["changed_paragraphs"]))
+        except (ValueError, OSError) as exc:
+            print(f"proseview: {exc}", file=sys.stderr)
+            return 2
     if args.cmd == "init":
         return init_repo(args.root, force=args.force)
     if args.cmd == "roster":

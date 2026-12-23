@@ -46,6 +46,8 @@ Full novel features (chapters, progress, timeline, export) read from `manuscript
 
 ### Write & organize
 - **Read like a book, edit in place:** Press `E` to edit directly in the same typography and `Cmd/Ctrl+S` to save, with a side-by-side conflict guard if the file changed in another editor.
+- **Quiet source wrapping:** **Tools → Source line breaks** reveals the Markdown file's line endings without reflowing the reader. **Tools → Preview paragraph wrapping…** previews deterministic wrapping, with inline source editing and Undo. Preview, Apply, and Undo stay visible while you scroll; previewing does not change your saved Source line breaks preference. Click a paragraph’s margin number to open its Markdown with actual file line numbers and syntax colors, then click its text to edit it or choose **Rewrap this paragraph**. List ranges open the complete highlighted source, including nested items; use Edit mode to change list structure. Explicit rewrapping also fills short, ragged source lines; the line numbers and syntax colors update while editing. Line ranges are on by default; source break marks are off. Both choices are saved in the book’s `.proseview.yaml`. An optional book preference keeps new and edited paragraphs wrapped on save. Agents can use `proseview format manuscript/ch01/scene.md --check` to preview, or omit `--check` to apply with a backup. Words, paragraph boundaries, inline markup and explicit hard breaks are preserved; unsupported layouts are left as written.
+- **Rewrap several scenes:** Choose **Rewrap scenes…** above the scene list or in a scene's **Tools** menu. Select chapters or individual scenes, scan at your preferred source width, and expand each scene's Current/Rewrapped preview before applying. Unsaved drafts and files changed since scanning are left alone. **Undo batch** restores the exact original source, including line endings; it stays available after reopening Proseview and preserves any later edits.
 - **Continuous reading & Print layout:** Read the whole manuscript as one continuous book (live-reloading as files change on disk), or preview facing typeset pages with running heads and chapter drops.
 - **Story bible, YAML & notes:** Edit character bios, plans, and `.yaml` configs (including `.proseview.yaml`) in place with syntax highlighting, callout boxes (`> [!letter]`), inline `<!-- TODO -->` / `<!-- NOTE -->` markers, and automatic backups.
 - **Scene cards:** Overview's **Cards** view shows each scene's one-line `summary:`, POV, place and time, and Goal / Conflict / Outcome. Click any of them to write or change it in place; it saves to that scene's frontmatter.
@@ -186,6 +188,9 @@ In Chrome or Edge, click the install icon in the address bar to open `http://loc
 ## Development
 
 Proseview is actively developed (see [plans/roadmap.md](plans/roadmap.md)). Known gap: the `$` skill picker on the Claude tab lists only Codex's skills.
+
+Reusable source highlighting and textarea controls are documented in
+[Shared source highlighting and editing](docs/source-editing.md).
 
 ```bash
 pip install -e ".[dev]"

@@ -344,6 +344,11 @@ class Config:
     skills_path: str = DEFAULT_SKILLS_PATH
     target_words: int = 80000
     daily_target: int = 500
+    wrap_width: int = 80
+    wrap_on_save: bool = False
+    source_line_numbers: bool = True
+    source_line_number_style: str = "range"
+    source_line_breaks: bool = False
     genre: str = DEFAULT_GENRE
     # A floor, read per scene: MATTR over 100-word runs. The old (0.74, 0.77)
     # flagged 38 of the 39 scenes of Alice in Wonderland; 0.66 flags the few
@@ -426,6 +431,11 @@ class Config:
                                      "target_words"),
             daily_target=_coerce_int(raw.get("daily_target", defaults.daily_target),
                                      "daily_target"),
+            wrap_width=_coerce_wrap_width(raw.get("wrap_width", 80)),
+            wrap_on_save=_coerce_wrap_on_save(raw.get("wrap_on_save", False)),
+            source_line_numbers=_coerce_source_bool(raw.get("source_line_numbers", True), "source_line_numbers"),
+            source_line_number_style=_coerce_source_line_number_style(raw.get("source_line_number_style", "range")),
+            source_line_breaks=_coerce_source_bool(raw.get("source_line_breaks", False), "source_line_breaks"),
             genre=genre,
             mattr_band=_coerce_band(_current_mattr_band(raw.get("mattr_band", defaults.mattr_band)),
                                     "mattr_band"),
@@ -493,6 +503,9 @@ class Config:
             data["target_words"] = self.target_words
         if self.daily_target != defaults.daily_target or "daily_target" in data:
             data["daily_target"] = self.daily_target
+        for key in ("wrap_width", "wrap_on_save", "source_line_numbers", "source_line_number_style", "source_line_breaks"):
+            if getattr(self, key) != getattr(defaults, key) or key in data:
+                data[key] = getattr(self, key)
         if self.max_backups != defaults.max_backups or "max_backups" in data:
             data["max_backups"] = self.max_backups
         if self.genre != defaults.genre or "genre" in data:
@@ -736,10 +749,37 @@ def lexical_bands(cfg: Config, repo_root: Path) -> dict[str, Any]:
     }
 
 
+def _coerce_wrap_width(value: Any) -> int:
+    from .wrapping import validate_width
+    try:
+        return validate_width(value)
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
+
+
+def _coerce_wrap_on_save(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise ConfigError("wrap_on_save must be true or false")
+    return value
+
+
+def _coerce_source_bool(value: Any, key: str) -> bool:
+    if not isinstance(value, bool):
+        raise ConfigError(f"{key} must be true or false")
+    return value
+
+
+def _coerce_source_line_number_style(value: Any) -> str:
+    if value not in ("first", "range"):
+        raise ConfigError("source_line_number_style must be first or range")
+    return value
+
+
 def _config_field_names() -> tuple[str, ...]:
     return (
         "manuscript_path", "characters_path", "skills_path",
-        "target_words", "daily_target",
+        "target_words", "daily_target", "wrap_width", "wrap_on_save",
+        "source_line_numbers", "source_line_number_style", "source_line_breaks",
         "genre", "mattr_band", "mtld_band", "chapter_pattern",
         "characters", "locations", "editor", "repo_tab", "story", "labels", "images",
         "discuss", "suggestions", "group", "export", "max_backups", "callouts",

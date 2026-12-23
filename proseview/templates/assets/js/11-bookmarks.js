@@ -9,6 +9,9 @@
         var _bmMutationPending = 0;
         var _bmPendingAdds = [];
         var _bmPendingDeletes = [];
+        var _bmObservedHost = null;
+        var _bmPositionObserver = typeof ResizeObserver === 'function'
+            ? new ResizeObserver(syncSceneBookmarkSourcePositions) : null;
 
         function _bmEscapeAttr(text) {
             return String(text || '').replace(/\s+/g, ' ').trim();
@@ -266,6 +269,36 @@
             return Math.round((blockRect.top - hostRect.top) + padTop + Math.max(0, (lh - 22) * 0.5));
         }
 
+        function _bmAlignPinWithSource(pin, blockEl) {
+            var gutter = blockEl && blockEl.querySelector(':scope > .source-wrap-gutter');
+            var number = gutter && gutter.querySelector('.source-wrap-line');
+            if (_pmEditMode || !_lineNumbersOn || !number || !pin.parentElement) {
+                pin.style.removeProperty('left'); pin.style.removeProperty('top');
+                return false;
+            }
+            var parent = pin.parentElement, origin = parent.getBoundingClientRect();
+            var scale = parent.offsetWidth ? origin.width / parent.offsetWidth : 1;
+            if (!scale) return false;
+            var label = number.getBoundingClientRect();
+            // Keep a four-pixel gap between the two independent click targets.
+            pin.style.left = ((gutter.getBoundingClientRect().left - origin.left) / scale - 24) + 'px';
+            pin.style.top = ((label.top + label.height / 2 - origin.top) / scale - 11) + 'px';
+            return true;
+        }
+
+        function syncSceneBookmarkSourcePositions() {
+            var host = document.getElementById('sceneProseHost');
+            if (!host) return;
+            host.querySelectorAll('.pm-annotation-bookmark').forEach(function(annotation) {
+                var pin = annotation.querySelector('.pm-bookmark-ribbon');
+                if (pin) _bmAlignPinWithSource(pin, _bmNextProseElement(annotation));
+            });
+            var hover = document.getElementById('pmBookmarkHoverPin');
+            if (hover && !hover.hidden && _bmHoverBlock && _bmHoverBlock.isConnected) {
+                if (!_bmAlignPinWithSource(hover, _bmHoverBlock)) hover.style.top = _bmBlockPinTopPx(_bmHoverBlock, host) + 'px';
+            }
+        }
+
         function _bmMountOptimisticPin(blockEl, animate) {
             if (!blockEl) return;
             var host = document.getElementById('sceneProseHost');
@@ -276,8 +309,8 @@
             pin.setAttribute('aria-hidden', 'true');
             pin.tabIndex = -1;
             pin.innerHTML = '<svg width="11" height="14" viewBox="0 0 16 20" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5A1.5 1.5 0 0 1 4 1h8a1.5 1.5 0 0 1 1.5 1.5v16l-5.5-4.3L2.5 18.5V1.5z"/></svg>';
-            pin.style.top = _bmBlockPinTopPx(blockEl, host) + 'px';
             host.appendChild(pin);
+            if (!_bmAlignPinWithSource(pin, blockEl)) pin.style.top = _bmBlockPinTopPx(blockEl, host) + 'px';
         }
 
         function _bmReloadSceneFromDisk(scenePath, minDelayMs) {
@@ -967,6 +1000,9 @@
             var host = document.getElementById('sceneProseHost');
             if (!host || !_bmCanMutate()) return;
             _ensureBookmarkHoverPin();
+            if (_bmPositionObserver && _bmObservedHost !== host) {
+                _bmPositionObserver.disconnect(); _bmPositionObserver.observe(host); _bmObservedHost = host;
+            }
             var track = host.closest('.modal-body') || host;
             if (track.__bmAffordanceBound) return;
             track.__bmAffordanceBound = true;
@@ -975,6 +1011,9 @@
                 if (_pmEditMode || document.documentElement.dataset.view !== 'scene') {
                     _hideBookmarkHoverPin();
                     return;
+                }
+                if (e.target.closest && e.target.closest('.source-wrap-detail')) {
+                    _hideBookmarkHoverPin(); return;
                 }
                 var liveHost = document.getElementById('sceneProseHost');
                 var proseRoot = liveHost ? liveHost.querySelector('.ProseMirror') : null;
@@ -987,11 +1026,11 @@
                     clearTimeout(_bmHoverTimer);
                     return;
                 }
-                var block = e.target && e.target.closest ? e.target.closest('.ProseMirror > :not(.pm-annotation):not(.ProseMirror-gapcursor)') : null;
+                var block = e.target && e.target.closest ? e.target.closest('.ProseMirror > :not(.pm-annotation):not(.ProseMirror-widget):not(.ProseMirror-gapcursor)') : null;
                 if (!block) {
                     var hostRect = liveHost.getBoundingClientRect();
                     if (e.clientX >= hostRect.left - 84 && e.clientX <= hostRect.right + 28) {
-                        var candidates = proseRoot.querySelectorAll(':scope > :not(.pm-annotation):not(.ProseMirror-gapcursor)');
+                        var candidates = proseRoot.querySelectorAll(':scope > :not(.pm-annotation):not(.ProseMirror-widget):not(.ProseMirror-gapcursor)');
                         for (var i = 0; i < candidates.length; i++) {
                             var r = candidates[i].getBoundingClientRect();
                             if (e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) {
@@ -1013,7 +1052,7 @@
                 }
                 clearTimeout(_bmHoverTimer);
                 _bmHoverBlock = block;
-                pin.style.top = _bmBlockPinTopPx(block, liveHost) + 'px';
+                if (!_bmAlignPinWithSource(pin, block)) pin.style.top = _bmBlockPinTopPx(block, liveHost) + 'px';
                 pin.hidden = false;
             });
 
@@ -1025,6 +1064,8 @@
 
         function clearSceneBookmarksUi() {
             _hideBookmarkHoverPin();
+            if (_bmPositionObserver) _bmPositionObserver.disconnect();
+            _bmObservedHost = null;
             _bmLastJumpIdx = -1;
             _bmLastJumpTop = null;
             _bmLastJumpAt = 0;

@@ -34,6 +34,9 @@ def test_defaults_when_file_missing(tmp_path: Path):
     assert cfg.target_words == 80000
     assert cfg.mattr_band == (0.66, 0.72)
     assert cfg.editor.scheme == "vscode"
+    assert cfg.source_line_numbers is True
+    assert cfg.source_line_number_style == "range"
+    assert cfg.source_line_breaks is False
 
 
 def test_roundtrip_full_config(tmp_path: Path):
@@ -390,3 +393,25 @@ def test_add_repo_tab_folder(tmp_path: Path):
     with pytest.raises(ValueError):
         add_repo_tab_folder(tmp_path, ".hidden")
 
+
+
+def test_source_display_preferences_roundtrip_and_preserve_book_settings(tmp_path):
+    path = tmp_path / '.proseview.yaml'
+    path.write_text('# My book\ntarget_words: 90000\n')
+    cfg = Config.load(tmp_path).with_overrides(source_line_numbers=False, source_line_number_style='first', source_line_breaks=True, wrap_width=72)
+    cfg.save(tmp_path)
+    assert Config.load(tmp_path) == cfg
+    assert '# My book' in path.read_text()
+    assert 'target_words: 90000' in path.read_text()
+    cfg.with_overrides(source_line_numbers=True, source_line_number_style='range', source_line_breaks=False).save(tmp_path)
+    loaded = Config.load(tmp_path)
+    assert loaded.source_line_numbers is True
+    assert loaded.source_line_number_style == 'range'
+    assert loaded.source_line_breaks is False
+    assert loaded.wrap_width == 72
+
+
+@pytest.mark.parametrize('key,value', [('source_line_numbers','yes'), ('source_line_breaks',1), ('source_line_breaks',None), ('source_line_number_style','both'), ('source_line_number_style',False)])
+def test_invalid_source_display_preferences_are_rejected(key,value):
+    with pytest.raises(ConfigError,match=key):
+        Config._from_raw({key:value})

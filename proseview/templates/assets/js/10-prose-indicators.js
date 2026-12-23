@@ -1,15 +1,12 @@
         // ── Source line-number gutter ────────────────────────────────────
-        var LINE_NUMBERS_KEY = 'proseview-line-numbers';
-        var _lineNumbersOn = false;
-        try { _lineNumbersOn = localStorage.getItem(LINE_NUMBERS_KEY) === '1'; } catch(e) {}
+        var _lineNumbersOn = sourceWrappingConfig.line_numbers;
+        var _sourceLineNumberStyle = sourceWrappingConfig.number_style;
 
         function _applyLineNumbersClass() {
             var mc = document.querySelector('#sceneModal .modal-content');
             if (mc) mc.classList.toggle('line-numbers', _lineNumbersOn);
-            var btn = document.getElementById('modalLineNumbersBtn');
-            if (btn) {
-                btn.setAttribute('aria-checked', _lineNumbersOn ? 'true' : 'false');
-            }
+            var style = document.getElementById('modalLineNumbersBtn');
+            if (style) style.value = _lineNumbersOn ? _sourceLineNumberStyle : 'off';
         }
         function _applyEditingProseClass() {
             var mc = document.querySelector('#sceneModal .modal-content');
@@ -17,8 +14,18 @@
         }
         function toggleLineNumbers() {
             _lineNumbersOn = !_lineNumbersOn;
-            try { localStorage.setItem(LINE_NUMBERS_KEY, _lineNumbersOn ? '1' : '0'); } catch(e) {}
+            saveSourcePreferences({source_line_numbers:_lineNumbersOn});
             _applyLineNumbersClass();
+            if (typeof updateSceneWrappingDecorations === 'function' && typeof _pmView !== 'undefined' && _pmView) updateSceneWrappingDecorations();
+        }
+
+        function setSourceLineNumberStyle(style) {
+            if (style !== 'first' && style !== 'range' && style !== 'off') return;
+            _lineNumbersOn = style !== 'off';
+            if (_lineNumbersOn) _sourceLineNumberStyle = style;
+            saveSourcePreferences({source_line_numbers:_lineNumbersOn,source_line_number_style:_sourceLineNumberStyle});
+            _applyLineNumbersClass();
+            updateSceneWrappingDecorations();
         }
 
         // Build a DecorationSet that tags each top-level PM block with its

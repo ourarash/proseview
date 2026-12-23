@@ -456,7 +456,10 @@
             const size = loadModalFontSize();
             const modalBody = document.getElementById('modalBody');
             const slider = document.getElementById('modalFontSize');
-            if (modalBody) modalBody.style.fontSize = size + 'px';
+            if (modalBody) {
+                modalBody.style.fontSize = size + 'px';
+                modalBody.style.setProperty('--scene-text-size', size + 'px');
+            }
             if (slider) slider.value = String(size);
             const fileBody = document.getElementById('filePreviewBody');
             const fileSlider = document.getElementById('fileFontSize');

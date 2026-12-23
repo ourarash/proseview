@@ -12,6 +12,7 @@ import base64
 import hashlib as _hashlib
 from html import escape as html_escape
 import json
+import math
 import os
 import queue
 import re
@@ -94,6 +95,7 @@ DEFAULT_PORT = 7842
 _ai_proposals: dict[str, dict[str, Any]] = {}
 _ai_clients: dict[str, dict[str, Any]] = {}
 _ai_lock = threading.Lock()
+_settings_lock = threading.Lock()
 _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 
 #: POST endpoints that take an absolute file path from the page and write
@@ -916,6 +918,9 @@ def _format_patch_html(patch: str, mode: str = "inline") -> str:
 
 
 def _compute_diff_summary(old_text: str, new_text: str) -> str:
+    from .wrapping import wrapping_equivalent
+    if old_text != new_text and wrapping_equivalent(old_text, new_text):
+        return "Line wrapping · 0 words changed"
     import difflib
     old_lines = old_text.splitlines()
     new_lines = new_text.splitlines()
@@ -1075,6 +1080,10 @@ def save_scene_content(
     require_utf8_file(resolved)
     raw = read_repo_text(resolved)
     new_raw = compose_scene_raw(raw, content) if content is not None else raw
+    cfg = Config.load(Path(repo_root))
+    if content is not None and cfg.wrap_on_save:
+        from .wrapping import rewrap_markdown
+        new_raw = rewrap_markdown(new_raw, cfg.wrap_width, changed_from=raw)["content"]
     if frontmatter is not None:
         new_raw = replace_frontmatter(new_raw, frontmatter)
 
@@ -1191,6 +1200,7 @@ def render_scene_diff_html(
     new_raw: str,
     mode: str = "inline",
     show_full: bool = False,
+    _wrap_expanded: bool = False,
 ) -> str:
     """Render *old_raw* -> *new_raw* as the diff table the review modal shows.
 
@@ -1199,6 +1209,11 @@ def render_scene_diff_html(
     writer reads both kinds of change in the same table.
     """
     import difflib
+
+    from .wrapping import wrapping_equivalent
+    if not _wrap_expanded and old_raw != new_raw and wrapping_equivalent(old_raw, new_raw):
+        details = render_scene_diff_html(old_raw, new_raw, mode, show_full, _wrap_expanded=True)
+        return '<details class="source-wrap-history"><summary>Line wrapping · 0 words changed · Show source changes</summary>' + details + '</details>'
 
     if mode == "side-by-side":
         # Was difflib.HtmlDiff, which renders every space as &nbsp;. The table
@@ -1968,6 +1983,32 @@ class _Handler(BaseHTTPRequestHandler):
         except OSError as exc:
             self._send_json({"ok": False, "error": f"Could not save: {exc}"}, 500)
 
+    def _handle_bulk_wrapping(self, path: str) -> None:
+        from . import bulk_wrapping
+        try:
+            body = self._read_json_limited()
+            root = Path(self.repo_root)
+            cfg = Config.load(root)
+            action = path.rsplit("/", 1)[-1]
+            if action == "catalog":
+                result = bulk_wrapping.catalog(root, cfg)
+            elif action == "scan":
+                result = bulk_wrapping.scan(root, cfg, body.get("paths"), body.get("width", cfg.wrap_width))
+            elif action == "apply":
+                result = bulk_wrapping.apply(root, cfg, str(body.get("scan_id") or ""), body.get("paths"))
+            else:
+                result = bulk_wrapping.undo(root, str(body.get("batch_id") or ""))
+            touched = [e["repo_path"] for e in result.get("changed", result.get("restored", []))]
+            if touched:
+                self.invalidate("content", tuple(touched))
+            self._send_json(result)
+        except PermissionError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 403)
+        except ValueError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+        except OSError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 500)
+
     def _handle_book_replace(self, path: str) -> None:
         """Find and replace across the book: preview, apply, or undo (see replace.py)."""
         from . import replace as book_replace
@@ -2519,14 +2560,131 @@ class _Handler(BaseHTTPRequestHandler):
             }
         self._send_json({"ok": True, "client_id": client_id})
 
+    def _handle_paragraph_source(self) -> None:
+        from .paragraph_source import normalized, replace_paragraph
+        try:
+            body = self._read_json_limited()
+            root = Path(self.repo_root)
+            cfg = Config.load(root)
+            rel = body.get("path")
+            if not isinstance(rel, str) or not rel:
+                raise ValueError("A scene path is required")
+            target = resolve_scene_write_target(
+                str(resolve_manuscript_dir(root, cfg.manuscript_subdir) / rel),
+                str(root), cfg.manuscript_subdir,
+            )
+            require_utf8_file(target)
+            opened = body.get("open_mtime")
+            if isinstance(opened, bool) or not isinstance(opened, (int, float)) or not math.isfinite(opened):
+                raise ValueError("A valid scene revision is required")
+            raw = target.read_bytes().decode("utf-8")
+            if abs(target.stat().st_mtime - opened) > 0.01:
+                raise _FileConflictError("The scene changed on disk. Your paragraph draft is kept; cancel and reopen it to use the latest version.")
+            source = normalized(raw)
+            _, scene_body = split_frontmatter(source.removeprefix("\ufeff"))
+            prose = extract_scene_text(scene_body)
+            if body.get("scene_before") != prose:
+                raise _FileConflictError("The scene changed on disk. Your paragraph draft is kept; cancel and reopen it to use the latest version.")
+            line = body.get("line")
+            if isinstance(line, bool) or not isinstance(line, int) or line < 1:
+                raise ValueError("A valid paragraph line is required")
+            offset = source[:source.rfind(prose)].count("\n") if prose else 0
+            result = replace_paragraph(raw, offset + line, body.get("paragraph_before"), body.get("replacement"),
+                                       formatting_only=body.get("formatting_only") is True)
+            if target.read_bytes() != raw.encode("utf-8"):
+                raise _FileConflictError("The scene changed while preparing this save. Your paragraph draft is kept.")
+            new_raw = result["content"]
+            if new_raw != raw:
+                label = "Paragraph wrapping" if body.get("formatting_only") else "Paragraph source edit"
+                if body.get("undo"):
+                    label = "Undo paragraph change"
+                _create_file_backup(target, raw, new_raw, label, str(root))
+                if target.read_bytes() != raw.encode("utf-8"):
+                    raise _FileConflictError("The scene changed while preparing this save. Your paragraph draft is kept.")
+                _atomic_write_text(target, new_raw)
+                self.invalidate("content", (target.relative_to(root.resolve()).as_posix(),))
+            _, after_body = split_frontmatter(normalized(new_raw).removeprefix("\ufeff"))
+            content = extract_scene_text(after_body)
+            self._send_json({"ok": True, "content": content, "paragraph": normalized(result["after"]),
+                             "mtime": target.stat().st_mtime, "revision": _hashlib.sha256(content.encode("utf-8")).hexdigest()})
+        except _FileConflictError as exc:
+            self._send_json({"ok": False, "conflict": True, "error": str(exc)}, 409)
+        except PermissionError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 403)
+        except (ValueError, TypeError, OSError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+
+    def _handle_scene_wrapping(self, endpoint: str) -> None:
+        from .wrapping import rewrap_markdown, wrapping_equivalent
+        try:
+            body = self._read_json_limited()
+            content = body.get("content")
+            if not isinstance(content, str):
+                raise ValueError("Markdown content is required")
+            cfg = Config.load(Path(self.repo_root))
+            if endpoint.endswith("/preview"):
+                self._send_json({"ok": True, **rewrap_markdown(content, body.get("width", cfg.wrap_width), reflow_short_lines=True)})
+                return
+            before = body.get("before")
+            if not isinstance(before, str) or not wrapping_equivalent(before, content):
+                raise ValueError("Only verified source line wrapping can be applied here")
+            target = resolve_scene_write_target(
+                str(Path(self.repo_root) / cfg.manuscript_subdir / str(body.get("path") or "")),
+                self.repo_root, cfg.manuscript_subdir,
+            )
+            require_utf8_file(target)
+            if abs(target.stat().st_mtime - float(body.get("open_mtime") or 0)) > 0.01:
+                raise _FileConflictError("The scene changed on disk. Refresh and preview again.")
+            raw = target.read_bytes().decode("utf-8")
+            normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
+            _, scene_body = split_frontmatter(normalized.removeprefix("\ufeff"))
+            prose = extract_scene_text(scene_body)
+            if prose.rstrip("\n") != before.rstrip("\n"):
+                raise _FileConflictError("The scene changed on disk. Refresh and preview again.")
+            endings = set(re.findall(r"\r\n|(?<!\r)\n|\r(?!\n)", raw))
+            if len(endings) > 1:
+                raise ValueError("This file uses mixed line endings; keep its source formatting in your editor")
+            newline = next(iter(endings), "\n")
+            offset = normalized.rfind(prose) if prose else len(normalized)
+            header_lines = normalized[:offset].count("\n")
+            header = "".join(raw.splitlines(keepends=True)[:header_lines])
+            suffix = normalized[offset + len(prose):]
+            new_raw = header + (content + suffix).replace("\r\n", "\n").replace("\n", newline)
+            if not wrapping_equivalent(raw, new_raw):
+                raise ValueError("The file's Markdown structure would change; nothing was saved")
+            if raw != new_raw:
+                _create_file_backup(target, raw, new_raw, "Line wrapping", self.repo_root)
+                _atomic_write_text(target, new_raw)
+                self.invalidate()
+            self._send_json({"ok": True, "content": content, "mtime": target.stat().st_mtime,
+                             "revision": _hashlib.sha256(content.encode("utf-8")).hexdigest()})
+        except _FileConflictError as exc:
+            self._send_json({"ok": False, "error": str(exc), "conflict": True}, 409)
+        except PermissionError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 403)
+        except (ValueError, TypeError, OSError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+
     def _handle_settings_update(self, body: dict[str, Any]) -> None:
+        # Several toolbar preferences may be changed before the first PATCH
+        # finishes. Serialize the read/modify/write of the book settings.
+        with _settings_lock:
+            self._save_settings_update(body)
+
+    def _save_settings_update(self, body: dict[str, Any]) -> None:
         try:
             root = Path(self.repo_root)
             cfg = Config.load(root)
             kwargs = {}
             unset = []
             for k, v in body.items():
-                if k in ["target_words", "daily_target"]:
+                if k in {"wrap_width", "wrap_on_save"}:
+                    from .config import _coerce_wrap_on_save, _coerce_wrap_width
+                    kwargs[k] = _coerce_wrap_width(v) if k == "wrap_width" else _coerce_wrap_on_save(v)
+                elif k in {"source_line_numbers", "source_line_breaks", "source_line_number_style"}:
+                    from .config import _coerce_source_bool, _coerce_source_line_number_style
+                    kwargs[k] = _coerce_source_line_number_style(v) if k == "source_line_number_style" else _coerce_source_bool(v, k)
+                elif k in ["target_words", "daily_target"]:
                     kwargs[k] = int(v)
                 elif k == "genre":
                     kwargs[k] = str(v)
@@ -2617,6 +2775,7 @@ class _Handler(BaseHTTPRequestHandler):
             )
             self._send_json({
                 "ok": True,
+                "source_settings": {k: getattr(new_cfg, k) for k in ("source_line_numbers", "source_line_number_style", "source_line_breaks", "wrap_width", "wrap_on_save")},
                 "lexical_bands": lexical_bands(new_cfg, root),
                 "label_catalog": updated_catalog,
             })
@@ -3447,6 +3606,15 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if not self._authorize_mutation():
+            return
+        if path == "/api/scene/paragraph/write":
+            self._handle_paragraph_source()
+            return
+        if path in {"/api/scene/wrapping/preview", "/api/scene/wrapping/write"}:
+            self._handle_scene_wrapping(path)
+            return
+        if path in {"/api/scenes/wrapping/catalog", "/api/scenes/wrapping/scan", "/api/scenes/wrapping/apply", "/api/scenes/wrapping/undo"}:
+            self._handle_bulk_wrapping(path)
             return
         if path in {"/api/files/create", "/api/files/rename", "/api/files/delete"}:
             self._handle_file_mutation(path)
@@ -4557,17 +4725,20 @@ class _Handler(BaseHTTPRequestHandler):
                 # Return the post-save mtime so the client can update its
                 # baseline and keep editing without hitting a stale-mtime
                 # conflict on the next save.
+                saved_content = raw_content
                 try:
                     saved_path = Path(body["abs_path"])
                     new_mtime = saved_path.stat().st_mtime
                     _frontmatter, saved_body = split_frontmatter(read_repo_text(saved_path))
+                    saved_content = extract_scene_text(saved_body)
                     new_revision = _hashlib.sha256(
                         extract_scene_text(saved_body).encode("utf-8")
                     ).hexdigest()
                 except OSError:
                     new_mtime = None
                     new_revision = None
-                self._send_json({"ok": True, "mtime": new_mtime, "revision": new_revision})
+                self._send_json({"ok": True, "mtime": new_mtime, "revision": new_revision,
+                                 "content": saved_content})
             except _FileConflictError:
                 # Shape is the documented contract; tests/e2e assert it exactly.
                 self._send_json({"conflict": True}, 409)

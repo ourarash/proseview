@@ -1424,6 +1424,10 @@
             }, delay);
         }
 
+        function sceneSourceWriteInFlight() {
+            return typeof _sceneWrap !== 'undefined' && _sceneWrap.writing;
+        }
+
         function refreshContent(changedPaths) {
             var view = document.documentElement.dataset.view || '';
             if (view === 'file') {
@@ -1441,7 +1445,7 @@
             // An open editor with nothing unsaved takes the change too (an
             // agent's edit, say); one with unsaved work keeps it, and its
             // save's conflict check covers the change on disk.
-            if (view !== 'scene' || curIdx < 0 || (_pmEditMode && _pmDirty)) return;
+            if (view !== 'scene' || curIdx < 0 || (_pmEditMode && _pmDirty) || sceneParagraphSourceEditing() || sceneSourceWriteInFlight()) return;
             var scenePath = paths[curIdx];
             if (!pathListContains(changedPaths, scenePath)) return;
             if (_refreshInFlight) {
@@ -1453,6 +1457,8 @@
                 _refreshTimer = null;
             }
             _refreshInFlight = true;
+            var requestedContent = contents[scenePath];
+            var requestedMtime = meta[scenePath] && meta[scenePath].mtime;
             var refreshSucceeded = false;
             var refreshFailed = false;
             var refreshRetryable = true;
@@ -1471,8 +1477,14 @@
                 // covers a real change on disk. An image being edited in
                 // place (just inserted, say) is kept the same way.
                 var editingImage = !!document.querySelector('#sceneProseHost .pm-image-editor');
-                if ((_pmEditMode && _pmDirty) || editingImage || paths[curIdx] !== scenePath) {
-                    if (data.meta && data.meta[scenePath] && !_pmEditMode) meta[scenePath] = data.meta[scenePath];
+                if ((_pmEditMode && _pmDirty) || sceneParagraphSourceEditing() || sceneSourceWriteInFlight() || editingImage || paths[curIdx] !== scenePath) {
+                    if (data.meta && data.meta[scenePath] && !_pmEditMode && !sceneParagraphSourceEditing() && !sceneSourceWriteInFlight()) meta[scenePath] = data.meta[scenePath];
+                    return;
+                }
+                // A local save may have finished since this request began.
+                // Its acknowledged source must not be replaced by an older response.
+                if (contents[scenePath] !== requestedContent || (meta[scenePath] && meta[scenePath].mtime) !== requestedMtime) {
+                    _refreshQueued = true;
                     return;
                 }
                 var prevContent = contents[scenePath] || '';
@@ -1493,7 +1505,9 @@
                 delete _scenesChangedOnDisk[scenePath];
                 refreshSucceeded = true;
                 var nextMtime = meta[scenePath] && meta[scenePath].mtime;
-                if (!contentChanged && prevMtime && nextMtime === prevMtime && _pmView && !_pmEditMode) {
+                // A settings-only refresh must not remount a clean editor
+                // and dismiss its wrapping preview or disturb its caret.
+                if (!contentChanged && prevMtime && nextMtime === prevMtime && _pmView) {
                     return;
                 }
                 updateModal(true);
@@ -1540,7 +1554,7 @@
             // edit. So we only surface the banner when the user is in edit
             // mode (or when customMsg is passed) -- otherwise just refresh silently.
             var msg = customMsg || 'Page assets updated';
-            var editing = (typeof _pmEditMode !== 'undefined') && _pmEditMode;
+            var editing = ((typeof _pmEditMode !== 'undefined') && _pmEditMode) || sceneParagraphSourceEditing();
             if (!customMsg && !editing) {
                 location.reload();
                 return;
@@ -1586,6 +1600,7 @@
                     if (typeof window.pvRemotePhones === 'function') window.pvRemotePhones(payload.phones, payload);
                 } else if ((payload && (payload.type === 'reload' || payload.type === 'reload:content')) ||
                     e.data === 'reload' || e.data === 'reload:content') {
+                    if (payload && Array.isArray(payload.paths) && typeof casesFilesChanged === 'function') casesFilesChanged(payload.paths);
                     reloadOrDefer(
                         payload && Array.isArray(payload.paths) ? payload.paths : null,
                         payload && payload.files ? payload.files : null

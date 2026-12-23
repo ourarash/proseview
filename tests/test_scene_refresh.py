@@ -25,6 +25,8 @@ const c = {
     contents: {'one.md': 'old one', 'two.md': 'old two'},
     meta: {}, highlightsByPath: {},
     _pmView: null, _pmEditMode: false, _pmDirty: false,
+    _paragraphSourceEditing: false,
+    sceneParagraphSourceEditing() { return c._paragraphSourceEditing; },
     _pendingSelfReloads: 0,
     setTimeout(fn, delay) { const id = ++timerId; timers.set(id, {fn, delay}); return id; },
     clearTimeout(id) { timers.delete(id); },
@@ -163,4 +165,71 @@ def test_refresh_response_preserves_edits_started_while_request_was_in_flight():
         assert.deepEqual(rendered, []);
         assert.equal(c._scenesChangedOnDisk['one.md'], true);
         assert.equal(timers.size, 0);
+    """)
+
+
+def test_refresh_preserves_an_independent_paragraph_source_editor():
+    _run_refresh_js("""
+        c._paragraphSourceEditing = true;
+        c.reloadOrDefer(['one.md']);
+        assert.equal(requests.length, 0);
+        c._paragraphSourceEditing = false;
+        c.refreshContent(['one.md']);
+        c._paragraphSourceEditing = true;
+        await respond(0, 'one.md', 'an external edit');
+        assert.equal(c.contents['one.md'], 'old one');
+        assert.deepEqual(rendered, []);
+        assert.equal(c.meta['one.md'], undefined);
+        assert.equal(c._scenesChangedOnDisk['one.md'], true);
+    """)
+
+
+def test_settings_only_refresh_keeps_the_clean_editor_and_its_preview():
+    _run_refresh_js("""
+        c._pmEditMode = true;
+        c._pmView = {};
+        c.meta['one.md'] = {mtime: 2};
+        c.reloadOrDefer(['one.md']);
+        await respond(0, 'one.md', 'old one');
+        assert.deepEqual(rendered, []);
+        assert.equal(c._scenesChangedOnDisk['one.md'], undefined);
+        assert.equal(c._refreshInFlight, false);
+    """)
+
+
+def test_refresh_waits_for_source_wrapping_to_finish():
+    _run_refresh_js("""
+        c._sceneWrap = {writing: true};
+        c.reloadOrDefer(['one.md']);
+        assert.equal(requests.length, 0);
+        c._sceneWrap.writing = false;
+        c.refreshContent(['one.md']);
+        c._sceneWrap.writing = true;
+        await respond(0, 'one.md', 'old wrapping');
+        assert.equal(c.contents['one.md'], 'old one');
+        assert.equal(c.meta['one.md'], undefined);
+        assert.deepEqual(rendered, []);
+        assert.equal(c._scenesChangedOnDisk['one.md'], true);
+    """)
+
+
+def test_an_old_refresh_cannot_replace_a_newly_acknowledged_save():
+    _run_refresh_js("""
+        c._pmView = {};
+        c.meta['one.md'] = {mtime: 1};
+        c.reloadOrDefer(['one.md']);
+        c.contents['one.md'] = 'locally saved wrapping';
+        c.meta['one.md'] = {mtime: 3};
+        await respond(0, 'one.md', 'old wrapping');
+        assert.equal(c.contents['one.md'], 'locally saved wrapping');
+        assert.equal(c.meta['one.md'].mtime, 3);
+        assert.deepEqual(rendered, []);
+        await tick();
+        requests[1].resolve({ok: true, json: async () => ({
+            contents: {'one.md': 'locally saved wrapping'},
+            meta: {'one.md': {mtime: 3}},
+        })});
+        await flush();
+        assert.deepEqual(rendered, []);
+        assert.equal(c._scenesChangedOnDisk['one.md'], undefined);
     """)

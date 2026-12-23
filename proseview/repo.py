@@ -142,7 +142,7 @@ def atomic_write_text(path: Path, text: str) -> None:
     tmp_path = None
     try:
         with tempfile.NamedTemporaryFile(
-            "w", dir=path.parent, delete=False, suffix=".tmp", encoding="utf-8"
+            "w", dir=path.parent, delete=False, suffix=".tmp", encoding="utf-8", newline=""
         ) as tmp:
             tmp.write(text)
             tmp_path = tmp.name

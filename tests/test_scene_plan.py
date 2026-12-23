@@ -99,3 +99,12 @@ def test_endpoint_creates_the_scene(tmp_path: Path, monkeypatch):
     assert reply["status"] == 201, reply["body"]
     assert json.loads(reply["body"])["scene_path"] == "ch01/02-next.md"
     assert (book / "manuscript" / "ch01" / "02-next.md").is_file()
+
+
+def test_a_scene_after_one_without_a_number(root: Path):
+    ch = root / "manuscript" / "ch03"
+    _scene(ch / "prologue.md", "title: Prologue")
+    cfg = Config.load(root)
+    assert plan_scene(root, cfg, "ch03/prologue.md", "The Storm")["scene_path"] == "ch03/the-storm.md"
+    # A title that sorts before it takes its name and a number.
+    assert plan_scene(root, cfg, "ch03/prologue.md", "A Letter")["scene_path"] == "ch03/prologue2-a-letter.md"

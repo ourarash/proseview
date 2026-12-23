@@ -46,7 +46,9 @@ def _candidates(stem: str, at_end: bool) -> list[str]:
     """File-name prefixes that could follow *stem*, best first."""
     match = re.match(r"(\d+)([a-z]*)", stem)
     if not match:
-        return []
+        # prologue.md has no number to count on from: the title alone when it
+        # sorts after it, else prologue2-….
+        return ["", stem + "2"]
     number, suffix = match.groups()
     out = []
     if at_end and not suffix:
@@ -62,7 +64,8 @@ def plan_scene(root: Path, cfg: Config, after: str, title: str) -> dict[str, Any
 
     *after* is a scene path as the page knows it (``ch03/04-the-pitch.md``).
     Returns the new scene's path. Raises ValueError when there is no name
-    that sorts between the two scenes, and FileNotFoundError when *after* is
+    that sorts between the two scenes (nothing fits between ``03-alpha.md``
+    and ``03-beta.md``, and renaming the writer's files is not an option), and FileNotFoundError when *after* is
     not a scene.
     """
     title = " ".join(str(title or "").split())
@@ -86,7 +89,7 @@ def plan_scene(root: Path, cfg: Config, after: str, title: str) -> dict[str, Any
     slug = _slug(title)
     name = None
     for prefix in _candidates(before.stem, at_end):
-        candidate = f"{prefix}-{slug}.md"
+        candidate = f"{prefix}-{slug}.md" if prefix else f"{slug}.md"
         if candidate <= before.name or (following is not None and candidate >= following.name):
             continue
         if (before.parent / candidate).exists():

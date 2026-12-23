@@ -6565,8 +6565,6 @@ class DiscussManager:
                 else:
                     keep_users = 0
 
-            if drop_last_turn:
-                self.state.set_archived(kind, path, parent_id, True, agent)
             self._clear_active_thread(conversation)
             self._clear_projection(conversation)
             if new_thread is not None:
@@ -6592,6 +6590,10 @@ class DiscussManager:
                 conversation.seed = {"history": history, "meta": meta}
                 conversation.model_selection = dict(meta["model"])
                 mode = "seeded" if keep_users else "fresh"
+            # Archive the original only once its branch is in place, so a
+            # failed fork never strands it in Archived.
+            if drop_last_turn:
+                self.state.set_archived(kind, path, parent_id, True, agent)
         finally:
             conversation.lock.release()
         conversation.publish("conversation.opened", {"thread_id": conversation.thread_id or "", "document": dict(conversation.document)})

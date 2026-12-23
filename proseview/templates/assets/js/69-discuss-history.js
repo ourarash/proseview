@@ -91,6 +91,8 @@
                 var node = event.target;
                 return node && node.closest ? node.closest('#discussHistoryMenu [data-tip], .chat-message-card > .md-copy-btn[data-tip], .case-copy [data-tip], .case-comment-actions [data-tip]') : null;
             }
+            // mouseover also fires on whatever the pointer moves onto next, so
+            // leaving an icon for empty space hides the bubble; no mouseout needed.
             document.addEventListener('mouseover', function(event) { var t = tipTarget(event); if (t) show(t); else hide(); });
             document.addEventListener('focusin', function(event) { var t = tipTarget(event); if (t && t.matches(':focus-visible')) show(t); else hide(); });
             document.addEventListener('mousedown', hide, true);
@@ -433,6 +435,8 @@
         // Opens one saved conversation of one agent, as a case's Chats list
         // does. Waits for the agent's dock to connect before switching thread.
         // Open the agent's chat and wait until its conversation is connected.
+        // This also opens the dock when it is hidden, so openCaseThread() and
+        // other callers need not.
         function whenDiscussReady(agent) {
             if (_discussAgent !== agent || document.getElementById('discussPanel').hidden) showDiscussAgentTab(agent);
             var deadline = Date.now() + 15000;
@@ -638,10 +642,14 @@
             var fork = document.getElementById('discussFork');
             if (fork) fork.disabled = true;
             if (!options.dropLastTurn) discussAnnounce('Forking conversation…');
+            var parentThread = (_discussSnapshot && _discussSnapshot.thread_id) || null;
             return discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/fork', body)
                 .then(function(data) {
                     resetChatHistoryCursor(_discussAgent);
                     _discussEditing = null;
+                    // A case the parent belongs to takes the branch too (lazy/cases.js).
+                    window._discussLastFork = {agent: _discussAgent, from: parentThread,
+                        to: (data.snapshot && data.snapshot.thread_id) || null};
                     _discussSnapshot = data.snapshot; renderDiscussSnapshot();
                     if (!options.dropLastTurn) {
                         discussAnnounce(data.mode === 'seeded'
@@ -787,13 +795,17 @@
             state.busy = true; state.error = '';
             renderDiscussSnapshot();
             discussAnnounce('Sending your edited message…');
+            // Once forked, the edit box is gone: keep the wording in the composer.
+            function keepInComposer() {
+                var input = document.getElementById('discussInput');
+                if (input.value.indexOf(text) === -1) input.value = input.value.trim() ? text + '\n\n' + input.value : text;
+                saveDiscussDraft(); syncDiscussSendEmpty(); focusChatInput(input);
+            }
             forkDiscussConversation({dropLastTurn: true}).then(function(data) {
                 if (!data) throw new Error('Could not edit this message.');
                 return sendDiscussQuestion({text: text}).then(function(sent) {
                     if (sent === false) {
-                        var input = document.getElementById('discussInput');
-                        input.value = input.value.trim() ? text + '\n\n' + input.value : text;
-                        saveDiscussDraft(); syncDiscussSendEmpty(); focusChatInput(input);
+                        keepInComposer();
                         discussAnnounce('Your edited message is in the composer. Send it when ready.');
                     } else {
                         discussAnnounce('Edited message sent. The original is archived in History.');
@@ -804,7 +816,8 @@
                     state.busy = false; state.error = error.message;
                     renderDiscussSnapshot();
                 } else {
-                    renderDiscussError(error.message);
+                    keepInComposer();
+                    renderDiscussError(error.message + ' Your edited message is in the composer.');
                 }
             });
         }

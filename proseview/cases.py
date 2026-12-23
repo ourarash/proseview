@@ -62,6 +62,10 @@ _NUMBER_RE = re.compile(r"CS-([0-9]{1,9})", re.IGNORECASE)
 _MARKER_RE = re.compile(r"^\[//\]: # \(case-comment([^()\n]*)\)[ \t]*$", re.MULTILINE)
 _PROGRESS_RE = re.compile(r"^## Progress[ \t]*$", re.MULTILINE)
 _MARKER_TEXT = "[//]: # (case-comment"
+# A line of text that would read back as a comment marker.
+_MARKER_LINE_RE = re.compile(r"^\[//\]: # \(case-comment", re.MULTILINE)
+# The heading Proseview writes under each marker: "### 3 · You · 2026-…".
+_COMMENT_HEADING_RE = re.compile(r"\A### \d+(?: · [^\n]*)?[ \t]*(?:\n|\Z)")
 _META_ORDER = ("number", "title", "status", "priority", "created", "updated",
                "scenes", "threads", "resolution", "last_comment")
 _COMMENT_KEYS = ("n", "author", "created", "updated", "agent", "model", "source")
@@ -150,6 +154,11 @@ def _comment_heading(meta: dict[str, Any]) -> str:
     return f"### {meta['n']} · {who} · {when}".rstrip(" ·")
 
 
+def _escape_markers(text: str) -> str:
+    """Keep a marker-like line in prose from splitting the file on reading."""
+    return _MARKER_LINE_RE.sub("[//]: # (case comment", text)
+
+
 def _render(meta: dict[str, Any], description: str, comments: list[dict[str, Any]]) -> str:
     import yaml
 
@@ -158,12 +167,12 @@ def _render(meta: dict[str, Any], description: str, comments: list[dict[str, Any
     front = yaml.safe_dump(ordered, sort_keys=False, allow_unicode=True, default_flow_style=False, width=1000)
     parts = [f"---\n{front}---\n# {meta['title']}\n"]
     if description.strip():
-        parts.append(f"\n{description.strip()}\n")
+        parts.append(f"\n{_escape_markers(description.strip())}\n")
     parts.append("\n## Progress\n")
     for comment in comments:
         data = {k: comment[k] for k in _COMMENT_KEYS if comment.get(k) not in (None, "")}
         fields = "".join(f" {k}={quote(str(v), safe='-_.:+@')}" for k, v in data.items())
-        body = comment["body"].strip().replace(_MARKER_TEXT, "[//]: # (case comment")
+        body = _escape_markers(comment["body"].strip())
         parts.append(f"\n{_MARKER_TEXT}{fields})\n{_comment_heading(data)}\n\n{body}\n")
     return "".join(parts)
 
@@ -184,13 +193,17 @@ def _parse(raw: str) -> tuple[dict[str, Any], str, list[dict[str, Any]]]:
     markers = list(_MARKER_RE.finditer(body))
     head = body[:markers[0].start()] if markers else body
     head = re.sub(r"\A\s*# [^\n]*\n?", "", head, count=1)
-    progress = _PROGRESS_RE.search(head)
+    # The generated "## Progress" heading is the last one before the first
+    # comment; one the writer typed inside the description stays.
+    progress = None
+    for progress in _PROGRESS_RE.finditer(head):
+        pass
     description = (head[:progress.start()] + head[progress.end():] if progress else head).strip()
     comments: list[dict[str, Any]] = []
     for index, marker in enumerate(markers):
         end = markers[index + 1].start() if index + 1 < len(markers) else len(body)
         text = body[marker.end():end].strip("\n")
-        text = re.sub(r"\A### [^\n]*\n?", "", text, count=1).strip()
+        text = _COMMENT_HEADING_RE.sub("", text, count=1).strip()
         data = {}
         for pair in marker.group(1).split():
             key, _, value = pair.partition("=")
@@ -369,6 +382,10 @@ def _next_comment_number(meta: dict[str, Any], comments: list[dict[str, Any]]) -
         last = 0
     return max([last, *(c["n"] for c in comments)]) + 1
 
+
+# Comment changes take no ``hash``, unlike save_case(), on purpose: each one
+# re-reads the file under the lock and changes only its own comment, so it
+# cannot overwrite a newer edit to anything else in the case.
 
 def add_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     """Append a progress note, written by the author or kept from an agent reply."""

@@ -398,18 +398,19 @@
         put(list, shown.map(function(c) {
             var count = Number(c.comment_count || 0);
             var scenes = (c.scenes || []).map(scopeLabel).join(', ');
+            function openRowCase(event) {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+                event.preventDefault();
+                openCase(c.number);
+            }
             return el('article', {className: 'case-list-row', dataset: {number: c.number, status: c.status}}, [
                 el('div', {className: 'case-row-heading'}, [
                     // A real link, so ⌘-click or middle-click opens the case in a new tab.
                     el('a', {className: 'case-number case-number-link', href: '#/case/' + encodeURIComponent(c.number),
-                             'aria-label': 'Open ' + c.number, onclick: function(event) {
-                                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
-                                 event.preventDefault();
-                                 openCase(c.number);
-                             }, text: c.number}),
+                             'aria-label': 'Open ' + c.number, onclick: openRowCase, text: c.number}),
                     el('span', {className: 'case-badge ' + (c.priority === 'P0' ? 'case-badge-warn' : 'case-badge-neutral'),
                                 title: 'Priority ' + c.priority + ' · ' + PRIORITY[c.priority], text: c.priority}),
-                    el('button', {type: 'button', className: 'case-text-button case-row-title', onclick: function() { openCase(c.number); }},
+                    el('a', {className: 'case-text-button case-row-title', href: '#/case/' + encodeURIComponent(c.number), onclick: openRowCase},
                        [el('strong', {text: c.title})]),
                     el('span', {className: 'case-badge ' + (c.status === 'open' ? 'case-badge-info' : 'case-badge-ok'),
                                 text: c.status === 'open' ? 'Open' : 'Closed'}),
@@ -563,8 +564,16 @@
                 if (status) { status.textContent = 'Saving…'; status.dataset.state = 'saving'; }
                 var fields = {};
                 fields[name] = select.value;
+                // Redrawing must not drop a comment being written.
+                var typed = Array.prototype.map.call(cv.root.querySelectorAll('.case-comment-composer textarea, .case-comment-edit-form textarea'),
+                    function(node) { return [node.getAttribute('aria-label'), node.value]; });
                 save(fields).then(function() {
                     cv.draw();
+                    typed.forEach(function(pair) {
+                        var node = Array.prototype.filter.call(cv.root.querySelectorAll('.case-comment-composer textarea, .case-comment-edit-form textarea'),
+                            function(n) { return n.getAttribute('aria-label') === pair[0]; })[0];
+                        if (node && node.value !== pair[1]) { node.value = pair[1]; node.dispatchEvent(new Event('input')); }
+                    });
                     var again = cv.root.querySelector('#' + cv.id('caseMetadataStatus'));
                     if (again) { again.textContent = 'Saved'; again.dataset.state = 'saved'; }
                     var focus = cv.root.querySelector('select[name="' + name + '"]');
@@ -714,7 +723,7 @@
 
         function descriptionForm() {
             var text = mdField(autoGrow(el('textarea', {name: 'body', rows: '8', 'aria-label': 'Description Markdown', 'data-autofocus': true}), 600));
-            text.value = cv.current.description;
+            text.value = text.dataset.saved = cv.current.description;
             function cancel() {
                 cv.ui.editing = null;
                 cv.draw();
@@ -1024,9 +1033,18 @@
 
         function commentEditForm(m) {
             var text = mdField(autoGrow(el('textarea', {name: 'text', rows: '4', 'aria-label': 'Edit comment #' + m.n, 'data-autofocus': true}), 600));
-            text.value = m.body;
+            text.value = text.dataset.saved = m.body;
             function cancel() { cv.ui.editing = null; cv.draw(); }
             var remove = el('button', {type: 'button', className: 'case-text-button case-comment-delete', text: 'Delete'});
+            function disarmRemove() {
+                if (!remove.dataset.armed || form.dataset.submitting) return;
+                delete remove.dataset.armed;
+                remove.textContent = 'Delete';
+            }
+            remove.addEventListener('blur', disarmRemove);
+            remove.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape' && remove.dataset.armed) { event.preventDefault(); event.stopPropagation(); disarmRemove(); }
+            });
             remove.addEventListener('click', function() {
                 if (!remove.dataset.armed) {
                     remove.dataset.armed = '1';
@@ -1062,6 +1080,7 @@
             });
             // Clicking outside the comment leaves edit mode. An unchanged
             // comment just closes; a changed one is saved, never thrown away.
+            // Saving here is deliberate: a discarded edit cannot be recovered.
             function outside(event) {
                 if (!form.isConnected) { document.removeEventListener('mousedown', outside, true); return; }
                 var target = event.target;
@@ -1128,12 +1147,37 @@
         if (chat.linking[id]) return;
         chat.linking[id] = true;
         var entry = {agent: agent, thread_id: id, title: firstQuestion() || 'Conversation'};
+        var before = c.threads;
         c.threads = c.threads.concat([entry]);
         api('/api/cases?number=' + encodeURIComponent(c.number)).then(function(data) {
             var fresh = data.case;
             if (caseHasThread(fresh, agent, id)) return {case: fresh};
             return api('/api/cases/save', {number: fresh.number, hash: fresh.hash, threads: fresh.threads.concat([entry])});
-        }).then(function(data) { caseChanged(data.case, 'here'); }, fail).then(function() { delete chat.linking[id]; });
+        }).then(function(data) { caseChanged(data.case, 'here'); }, function(error) {
+            // Not saved: the conversation is not in the case after all.
+            if (c.threads.indexOf(entry) !== -1) c.threads = before;
+            if (chat.lastOn && chat.lastOn.number === c.number) chat.lastOn = null;
+            chatSync();
+            fail(error);
+        }).then(function() { delete chat.linking[id]; });
+    }
+
+    // Whether the conversation now on screen continues the one that was in
+    // the case: a blank one, the first message of one started blank, or a
+    // branch forked from it. Any other saved conversation opened here stays
+    // where it is.
+    function joinsCase(id) {
+        if (!id) return true;
+        var fork = window._discussLastFork;
+        window._discussLastFork = null;
+        if (fork && fork.agent === chat.lastOn.agent && fork.from) {
+            if (fork.to === id && fork.from === chat.lastOn.thread) return true;
+            // A branch the agent cannot fork natively gets its id when sent.
+            if (!fork.to && !chat.lastOn.thread) return true;
+        }
+        if (chat.lastOn.thread) return false;
+        var messages = (typeof _discussSnapshot !== 'undefined' && _discussSnapshot && _discussSnapshot.messages) || [];
+        return messages.filter(function(m) { return m.role === 'user'; }).length <= 1;
     }
 
     function chatSync() {
@@ -1145,13 +1189,13 @@
         if (!c) { chat.lastOn = null; return; }
         var agent = chatAgent(), id = chatThread();
         var on = caseHasThread(c, agent, id);
-        if (!on && chat.lastOn && chat.lastOn.agent === agent && chat.lastOn.number === c.number) {
+        if (!on && chat.lastOn && chat.lastOn.agent === agent && chat.lastOn.number === c.number && joinsCase(id)) {
             // A new or forked conversation started in the case's scope joins
             // it once it exists (a blank one has no id until its first message).
             on = true;
             if (id) linkThread(c, agent, id);
         }
-        chat.lastOn = on ? {agent: agent, number: c.number} : null;
+        chat.lastOn = on ? {agent: agent, number: c.number, thread: id} : null;
         document.getElementById('discussCaseScopeNumber').textContent = c.number;
         box.querySelectorAll('[data-chat-scope]').forEach(function(button) {
             button.setAttribute('aria-pressed', String((button.dataset.chatScope === 'case') === on));
@@ -1273,10 +1317,23 @@
             if (!busyEditing(pinned.host, pinned.ui) && !(pinned.host && pinned.host.contains(document.activeElement) &&
                 document.activeElement.matches('input, textarea, select'))) drawPin();
         }
-        cases = cases.map(function(item) {
-            return item.number === c.number ? Object.assign({}, item, {title: c.title, status: c.status, priority: c.priority,
-                threads: c.threads, comment_count: c.comments.length, updated: c.updated}) : item;
+        // The dashboard row, as /api/cases lists it.
+        var comments = c.comments || [];
+        var last = comments[comments.length - 1];
+        var row = Object.assign({}, c, {
+            comment_count: comments.length,
+            search_text: [c.number, c.title, c.description || '', c.resolution || ''].concat(c.scenes || [],
+                comments.map(function(m) { return m.body; })).join('\n'),
+            latest_comment: last ? {n: last.n, author: last.author || '', agent: last.agent || '', created: last.created || ''} : null,
         });
+        delete row.comments;
+        cases = cases.map(function(item) { return item.number === c.number ? row : item; });
+        indexThreads();
+        if (typeof _sceneCases !== 'undefined' && _sceneCases) {
+            _sceneCases.list = null;
+            if (typeof sceneCasesSync === 'function') sceneCasesSync();
+        }
+        if (view === 'list' && listRoot && listRoot.isConnected) drawRows();
     }
 
     function filesChanged(paths) {
@@ -1287,7 +1344,8 @@
         });
         [current && current.number, pinned.number].forEach(function(number) {
             if (!number || !wanted[number]) return;
-            delete wanted[number];
+            // On the dashboard the list reload below covers it.
+            if (view !== 'list') delete wanted[number];
             // A read that raced a change made here may be older than it: drop it.
             var before = localWrites;
             api('/api/cases?number=' + encodeURIComponent(number)).then(function(data) {
@@ -1455,7 +1513,9 @@
         box.style.left = Math.max(8, Math.min(rect.right - 300, window.innerWidth - 308)) + 'px';
         keepBox = box;
         setTimeout(function() { document.addEventListener('mousedown', box.outside, true); });
-        put(list, [el('div', {className: 'case-picker-meta', text: 'Loading cases…'})]);
+        put(list, [el('div', {className: 'reentry-skeleton case-picker-skeleton', 'aria-hidden': 'true'},
+                       [el('span', {className: 'is-title'}), el('span'), el('span', {className: 'is-short'})]),
+                   el('span', {className: 'sr-only', role: 'status', text: 'Loading cases'})]);
         input.focus();
         loadList().then(function() {
             open = sorted(cases.filter(function(c) { return c.status === 'open'; }));
@@ -1545,6 +1605,16 @@
     }
 
     // Unsaved typing in a view survives leaving it and coming back.
+    // Leaving the page (or Restart) asks first while a case edit is unsaved:
+    // a written comment, or a description or comment changed in its editor.
+    window.addEventListener('beforeunload', function(event) {
+        var unsaved = Array.prototype.some.call(document.querySelectorAll(
+            '.case-comment-composer textarea, .case-comment-edit-form textarea, form[id$="caseNotes"] textarea'), function(t) {
+            return t.isConnected && t.value.trim() && t.value !== (t.dataset.saved || '');
+        });
+        if (unsaved) { event.preventDefault(); event.returnValue = ''; }
+    });
+
     function busyEditing(node, state) {
         return !!node && (!!(state || ui).editing ||
             Array.prototype.some.call(node.querySelectorAll('input[name="title"], textarea'), function(t) {

@@ -140,3 +140,21 @@ def test_a_case_covers_scenes_chapters_or_the_whole_book(tmp_path):
     case = cases.create_case(tmp_path, {"title": "Scope", "scenes": ["ch01/", "ch02/01.md", "*", "../x", "/abs", "ch01/"]})
     assert case["scenes"] == ["ch01/", "ch02/01.md", "*"]
     assert cases.get_case(tmp_path, "CS-1001")["scenes"] == ["ch01/", "ch02/01.md", "*"]
+
+
+def test_round_trip_keeps_typed_progress_heading_and_marker_lines():
+    meta = {"number": "CS-1001", "title": "T", "status": "open", "priority": "P1"}
+    description = "Intro\n\n## Progress\n\nmine\n\n[//]: # (case-comment n=9)\nafter"
+    comments = [{"n": 1, "author": "you", "created": "2026-01-01T00:00",
+                 "body": "### Plan\nbody\n[//]: # (case-comment n=2)\ninline [//]: # (case-comment ok"}]
+    _, parsed_description, parsed_comments = cases._parse(cases._render(meta, description, comments))
+    assert parsed_description == "Intro\n\n## Progress\n\nmine\n\n[//]: # (case comment n=9)\nafter"
+    assert len(parsed_comments) == 1
+    assert parsed_comments[0]["body"] == "### Plan\nbody\n[//]: # (case comment n=2)\ninline [//]: # (case-comment ok"
+
+
+def test_comment_without_generated_heading_keeps_its_first_heading():
+    raw = ("---\ntitle: T\n---\n# T\n\n## Progress\n\n[//]: # (case-comment n=1 author=you)\n"
+           "### My own heading\n\ntext\n")
+    _, _, comments = cases._parse(raw)
+    assert comments[0]["body"] == "### My own heading\n\ntext"

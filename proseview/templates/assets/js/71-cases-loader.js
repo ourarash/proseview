@@ -4,17 +4,24 @@
         var _casesLoad = null;
         function ensureCasesScript() {
             if (!_casesLoad) {
-                _casesLoad = new Promise(function(resolve, reject) {
-                    var css = document.createElement('link');
-                    css.rel = 'stylesheet';
-                    css.href = '/assets/lazy/cases.css';
-                    document.head.appendChild(css);
-                    var script = document.createElement('script');
-                    script.src = '/assets/lazy/cases.js';
-                    script.onload = resolve;
-                    script.onerror = function(error) { _casesLoad = null; reject(error); };
-                    document.head.appendChild(script);
-                });
+                // Wait for the styles too, so the dashboard never draws unstyled.
+                _casesLoad = Promise.all([
+                    new Promise(function(resolve, reject) {
+                        var css = document.createElement('link');
+                        css.rel = 'stylesheet';
+                        css.href = '/assets/lazy/cases.css';
+                        css.onload = resolve;
+                        css.onerror = reject;
+                        document.head.appendChild(css);
+                    }),
+                    new Promise(function(resolve, reject) {
+                        var script = document.createElement('script');
+                        script.src = '/assets/lazy/cases.js';
+                        script.onload = resolve;
+                        script.onerror = reject;
+                        document.head.appendChild(script);
+                    })
+                ]).catch(function(error) { _casesLoad = null; throw error; });
             }
             return _casesLoad;
         }
@@ -225,6 +232,8 @@
                 }
             }
             search.addEventListener('input', fill);
+            // The same named handler is added at most once by the browser, so
+            // redrawing the menu does not stack keydown listeners.
             menu.addEventListener('keydown', sceneCasesKeys);
             var add = document.createElement('button');
             add.type = 'button';

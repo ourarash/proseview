@@ -1888,6 +1888,7 @@
             if (name === 'overview' && typeof buildWritingRhythmChart === 'function') buildWritingRhythmChart();
             if (name === 'analysis') buildAnalysisTab();
             if (name === 'timeline') buildTimelineTab();
+            if (name === 'links') loadLinksTab();
             if (name === 'tasks') buildTasksTab();
             if (name === 'cases' && typeof loadCasesUI === 'function') loadCasesUI();
             if (name === 'reading-room' && typeof buildReadingRoomTab === 'function') buildReadingRoomTab();

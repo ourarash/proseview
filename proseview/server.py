@@ -1990,6 +1990,33 @@ class _Handler(BaseHTTPRequestHandler):
         except cases.CaseError as exc:
             self._send_json({"ok": False, "error": str(exc)}, 404 if "not found" in str(exc) else 400)
 
+    def _handle_setup_links(self, path: str) -> None:
+        """Setups and payoffs across scenes: read them, run a search, or edit one."""
+        from . import setup_links
+        root = Path(self.repo_root)
+        try:
+            if self.command == "GET":
+                if path == "/api/setup-links/passages":
+                    link_id = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
+                    self._send_json(setup_links.read_passages(root, link_id))
+                else:
+                    self._send_json(setup_links.get_setup_links(root))
+                return
+            body = self._read_json_limited()
+            if path == "/api/setup-links/run":
+                self._send_json(setup_links.start_run(root, body, getattr(self, "discuss_manager", None)))
+            elif path == "/api/setup-links/stop":
+                setup_links.stop_run(root)
+                self._send_json(setup_links.get_setup_links(root))
+            elif path == "/api/setup-links/edit":
+                self._send_json(setup_links.edit_setup_links(root, body))
+            else:
+                self._send_json({"ok": False, "error": "unknown action"}, 404)
+        except (ContextError, ValueError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+        except OSError:
+            self._send_json({"ok": False, "error": "Could not save the links. Try again."}, 500)
+
     _CASE_ACTIONS = {
         "/api/cases/create": "create_case",
         "/api/cases/save": "save_case",
@@ -3100,6 +3127,9 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._send_discuss_error(exc)
             return
+        if discuss_path in ("/api/setup-links", "/api/setup-links/passages"):
+            self._handle_setup_links(discuss_path)
+            return
         if discuss_path == "/api/cases":
             self._handle_cases_get()
             return
@@ -3785,6 +3815,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/files/add-folder":
             self._handle_add_repo_folder()
+            return
+        if path.startswith("/api/setup-links/"):
+            self._handle_setup_links(path)
             return
         if path.startswith("/api/cases/"):
             self._handle_cases_post(path)

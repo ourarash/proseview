@@ -140,6 +140,11 @@ class ClaudeSDKClient:
         ))
         structured = None
         answer = "Fake answer from Claude: the project conversation stayed with the writer."
+        if "Tidy my links" in prompt:
+            answer = "Here is the change.\n\n```proseview:links-patch\n" + json.dumps({
+                "change": [{"id": "safe", "what": "The safe nobody can open"}],
+                "add": [{"what": "The river", "setup": {"path": "ch01/01-opening.md", "quote": "We open on time"},
+                         "payoff": {"path": "ch01/02-walk.md", "quote": "The river did not care"}}]}) + "\n```"
         selection = ""
         if "BEGIN USER SELECTION\n" in prompt and "\nEND USER SELECTION" in prompt:
             selection = prompt.split("BEGIN USER SELECTION\n", 1)[1].split("\nEND USER SELECTION", 1)[0]
@@ -179,6 +184,27 @@ class ClaudeSDKClient:
             answer = json.dumps(structured)
         elif "in a Group on the manuscript scene" in prompt:
             answer = "**Agree:** Issue 1, and cut the weather outright.\n\n**Add:** a sharper pause before she speaks."
+        elif "You cannot see the other scenes" in prompt:
+            # Setup map, one scene at a time: the safe is the thing that returns.
+            safe = ["does not care about a broken safe", "The river did not care about a broken safe or a late ledger"]
+            opening = "She had used the same four digits since spring." in prompt
+            structured = {
+                "could_return": [{"item": "the safe", "quote": "stared at the safe"}] if opening else [],
+                "from_earlier": [{"item": safe[0], "quote": safe[1]}] if safe[1] in prompt else [],
+            }
+            answer = json.dumps(structured)
+        elif "lists made from separate scenes" in prompt:
+            ids = {row.split(" ", 1)[1].split(" | ")[0]: row.split(" ", 1)[0] for row in prompt.splitlines() if ' | "' in row}
+            found = "the safe" in ids and "does not care about a broken safe" in ids
+            structured = {"links": [{"a": ids["the safe"], "b": ids["does not care about a broken safe"], "what": "safe"}] if found else []}
+            answer = json.dumps(structured)
+        elif "proposed links between them" in prompt:
+            structured = {"links": [{"n": 1, "real": True, "what": "The stuck safe", "first": "A", "quote_a": "stared at the safe",
+                                     "quote_b": "The river did not care about a broken safe"}]}
+            answer = json.dumps(structured)
+        elif "LINKS TO JUDGE:" in prompt:
+            structured = {"links": [{"n": 1, "kind": "echo", "confidence": 88, "repeat_of": 0, "reason": "Rena stares at the safe, and the river ignores it."}]}
+            answer = json.dumps(structured)
         elif "Visual Beat Map" in prompt:
             structured = {
                 "overall_scene_summary": "Test scene dramatic progression.",

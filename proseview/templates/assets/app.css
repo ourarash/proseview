@@ -25921,6 +25921,8 @@
         html.pv-phone #tab-timeline,
         html.pv-phone #tab-tasks,
         html.pv-phone #tab-cases,
+        html.pv-phone #tab-links,
+        html.pv-phone .tab-nav [data-tab="links"],
         html.pv-phone #tab-case,
         html.pv-phone .tab-nav [data-tab="cases"] { display: none !important; }
 

@@ -1,0 +1,115 @@
+/* Links across scenes: the Links tab, and a scene's own in the Beats pane.
+   Loaded with assets/lazy/setup-links.js. */
+/* One lightness and strength for every scene's color, so none stands out. */
+.links-body { --links-tone: 52% .11; }
+:is([data-theme="dark"], [data-theme="graphite-dark"], [data-theme="docsify"], [data-theme="hopscotch"]) .links-body { --links-tone: 76% .095; }
+.links-body { display: flex; flex-direction: column; gap: 14px; }
+.links-body > .setup-links-bar { font-size: 13px; }
+.links-map { display: grid; grid-template-columns: minmax(0, 1fr) clamp(36px, 9%, 110px) minmax(0, 1fr); align-items: start; }
+.links-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.links-arrows { position: relative; align-self: stretch; }
+.links-arrows svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.links-arrow { cursor: pointer; }
+.links-arrow path { fill: none; stroke: var(--link-color); stroke-width: 1.5; opacity: .7; transition: opacity .12s; }
+.links-arrow .links-hit { stroke: transparent; stroke-width: 12; }
+.is-lit .links-arrow path { opacity: .12; }
+.links-arrow:hover path:not(.links-hit), .links-arrow.is-on path:not(.links-hit), .is-passages .links-arrow path:not(.links-hit) { stroke-width: 2.5; opacity: 1; }
+.links-scene { border: 1px solid var(--border); border-radius: 8px; background: var(--surface-card); padding: 6px; }
+.links-scene, .links-passage { --scene-color: oklch(var(--links-tone) var(--scene-hue)); }
+.links-map :is(.links-scene, .links-passage) { border-left: 3px solid var(--scene-color); }
+.links-scene { background: color-mix(in srgb, var(--scene-color) 7%, var(--surface-card)); }
+:is(.links-scene-title, .links-passage .setup-links-bar b) { color: color-mix(in srgb, var(--scene-color) 80%, var(--text-main)); }
+.links-quote, .links-arrow, .is-passages { --link-color: oklch(var(--links-tone) var(--link-hue)); }
+.links-scene-head, .links-quote { display: block; box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text-main); text-align: left; cursor: pointer; }
+.links-scene-head { font-family: var(--font-sans, inherit); font-size: 13px; line-height: 1.4; }
+.links-scene-head:hover { background: var(--button-hover, var(--surface-muted)); }
+.links-scene-title { margin: 0 8px 0 4px; font-weight: 600; }
+.links-caret { display: inline-block; width: 12px; color: var(--text-muted); }
+.links-quote { margin-top: 5px; background: var(--surface-card); border-color: var(--border); border-left: 3px solid var(--link-color); font-family: var(--font-reading, Georgia, serif); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.links-quote:is(:hover, .is-on) { border-color: var(--link-color); background: color-mix(in srgb, var(--link-color) 12%, transparent); }
+.links-what { margin: 0; font-size: 18px; font-weight: 600; color: var(--text-main); }
+.links-count { align-self: center; }
+.links-passage { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-card); font-size: 13px; color: var(--text-main); }
+.links-prose { position: relative; height: max(240px, calc(100vh - 360px)); padding-right: 10px; overflow-y: auto; overscroll-behavior: contain; font-family: var(--font-reading, Georgia, serif); font-size: 16px; line-height: 1.6; color: var(--text-soft); overflow-wrap: anywhere; }
+.links-prose p { margin: 0 0 .8em; }
+.links-prose mark { padding: 1px 2px; border-radius: 3px; background: color-mix(in srgb, var(--link-color) 28%, transparent); color: var(--text-main); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.links-run { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-card); }
+.links-run b { font-weight: 600; }
+.links-doing { min-height: 21px; line-height: 1.6; }
+/* The agent's current steps: light runs along the words while it works. */
+.links-sweep {
+    background: linear-gradient(90deg, var(--text-muted) 35%, var(--text-main) 50%, var(--text-muted) 65%) 0 0 / 300% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; animation: links-sweep 2.4s linear var(--links-sweep-at, 0ms) infinite;
+}
+@keyframes links-sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .links-sweep { animation: none; color: var(--text-soft); background: none; } .links-arrow path { transition: none; } }
+@media (max-width: 620px) {
+    .is-passages { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .is-passages .links-arrows { display: none; }
+    .links-prose { height: 38vh; }
+}
+:is(.links-body) :is(button, select, input):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.setup-links-btn[aria-pressed="true"] { border-color: var(--primary); color: var(--text-main); }
+:is(.setup-links-panel, .setup-links-scene) { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; font-size: 13px; color: var(--text-main); }
+:is(.setup-links-panel, .setup-links-scene) > button { align-self: flex-start; }
+:is(.setup-links-panel, .setup-links-scene) .analysis-skeleton { height: 48px; border-radius: 8px; }
+:is(.setup-links-panel, .setup-links-scene) p { margin: 0; }
+.setup-links-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.setup-links-bar + p { margin-top: 4px; }
+.setup-links-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.setup-links-muted { font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.setup-links-error { font-size: 12px; line-height: 1.45; color: var(--danger); }
+.setup-links-btn {
+    padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-card);
+    color: var(--text-soft); font-family: var(--font-sans, inherit); font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.setup-links-btn:hover { background: var(--button-hover, var(--surface-muted)); color: var(--text-main); }
+.setup-links-btn.is-primary { border-color: transparent; background: var(--primary); color: var(--text-inverse, #fff); font-weight: 600; }
+.setup-links-btn.is-primary:hover { filter: brightness(1.07); }
+.setup-links-item { border: 1px solid var(--border); border-radius: 6px; background: var(--surface-card); padding: 7px 10px; }
+.setup-links-item summary { cursor: pointer; }
+.setup-links-what { margin-right: 8px; font-weight: 600; }
+.setup-links-quote { margin: 8px 0 8px 14px; }
+.setup-links-quote blockquote { margin: 4px 0 6px; padding: 0 0 0 10px; border-left: 2px solid var(--border-strong); line-height: 1.5; color: var(--text-soft); }
+.setup-links-end { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--text-muted); }
+.setup-links-item > button { margin: 0 0 4px 14px; }
+.setup-links-undo { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-muted); }
+.setup-links-form { display: flex; flex-direction: column; gap: 8px; }
+.setup-links-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-muted); }
+:is(.setup-links-panel, .links-body) select, .setup-links-form :is(input, select, textarea) {
+    box-sizing: border-box; max-width: 100%; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--surface-field); color: var(--text-main); font-family: inherit; font-size: 12.5px;
+}
+.setup-links-form :is(input, select, textarea) { width: 100%; }
+.setup-links-form textarea { resize: vertical; line-height: 1.45; }
+:is(.setup-links-panel, .setup-links-scene) :is(button, summary, input, select, textarea):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.setup-links-panel { margin-bottom: 24px; }
+/* The pane is a flex column: without this the empty card shrinks and overlaps. */
+.scene-beatmap-pane > :is(.setup-links-scene, .beatmap-empty-state) { flex-shrink: 0; }
+
+/* Changes a chat proposes. */
+.links-card-end blockquote { margin: 2px 0 0; padding-left: 10px; border-left: 2px solid var(--border); font-family: var(--font-reading, Georgia, serif); overflow-wrap: anywhere; }
+.links-card .discuss-beatmap-footer { flex-wrap: wrap; }
+.links-least { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-main); }
+.links-least input { flex: none; width: 110px; accent-color: var(--primary); }
+.links-least-value { min-width: 92px; font-variant-numeric: tabular-nums; }
+.links-arrow.is-echo path:not(.links-hit) { stroke-dasharray: 5 4; }
+.links-tag { flex: none; margin-right: 6px; padding: 0 5px; border: 1px solid var(--border); border-radius: 3px; font-family: var(--font-sans, inherit); font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.links-quote { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.links-mark { display: flex; flex: none; flex-direction: column; align-items: flex-end; font-family: var(--font-sans, inherit); font-size: 11px; color: var(--text-muted); }
+/* A fixed height, so pointing at a quote never moves the map under the pointer. */
+.links-why { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; height: 66px; padding: 6px 12px; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-card); font-size: 13px; line-height: 1.4; color: var(--text-main); }
+.links-why-head b { margin-right: 8px; }
+.links-why .links-reason { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.links-reason { color: var(--text-soft); }
+.links-why-open { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; }
+.links-why-open:empty, .links-why-head:empty { display: none; }
+@media (max-width: 620px) { .links-quote { flex-direction: column; gap: 2px; } .links-mark { align-items: flex-start; } .links-why { height: 86px; } .links-why .links-reason { -webkit-line-clamp: 3; } }
+.links-workers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.links-workers select { max-width: 240px; }
+.links-workers + p { margin-top: 8px; }
+.links-kind-count { opacity: .65; }
+.links-arrow text { display: none; fill: var(--text-main); stroke: var(--bg-app); stroke-width: 5px; paint-order: stroke; font: 600 12px var(--font-sans, sans-serif); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.is-labeled .links-arrow.is-on text, .is-passages .links-arrow text { display: block; }
+.links-why.is-picked { padding-right: 122px; }
+.links-why .setup-links-btn { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); }

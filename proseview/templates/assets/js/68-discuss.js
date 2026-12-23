@@ -6428,6 +6428,7 @@
                         renderDiscussBeatmapCard(token.lang, token.text, parent, ctx);
                         return;
                     }
+                    if (token.lang === 'proseview:links-patch') { mountLinksCard(token.text, parent); return; }
                     if (token.lang === 'proseview:scene-image' && typeof renderDiscussSceneImageCard === 'function') {
                         renderDiscussSceneImageCard(token.text, parent, ctx);
                         return;

@@ -3241,7 +3241,8 @@ def test_transparency_settings_frontmatter_toggles_and_context_sent(tmp_path: Pa
             scenes=["one.md"],
         )
         _wait_for(lambda: bool(clients) and len(clients[0].prompts) >= 1 and not manager.get_snapshot(cid)["active_turn_id"])
-        assert clients[0].thread_start_params[-1]["developerInstructions"] == "Custom discuss rules."
+        # Custom rules replace the defaults; the note on saved links still follows.
+        assert clients[0].thread_start_params[-1]["developerInstructions"].startswith("Custom discuss rules.\n\nLinks across scenes:")
         prompt_off = clients[0].prompts[-1]
         assert "Custom McKee instructions." in prompt_off
         assert "Keep secret" not in prompt_off

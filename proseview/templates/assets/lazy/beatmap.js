@@ -1721,7 +1721,8 @@ function renderBeatMapPayoffsHtml() {
         '<div class="bm-arcs-tools">' +
         '<button type="button" class="beatmap-toggle-strip-btn' + (linkedOnly ? ' active' : '') + '" data-bm-arcs-linked aria-pressed="' + linkedOnly + '" title="Open beats list only the moments an arrow starts or ends on">Linked moments only</button>' +
         '<button type="button" class="beatmap-toggle-strip-btn" data-bm-arcs-all="' + (anyClosed ? 'open' : 'close') + '">' +
-        (anyClosed ? 'Expand all' : 'Collapse all') + '</button></div></div>' + cols;
+        (anyClosed ? 'Expand all' : 'Collapse all') + '</button></div></div>' + cols +
+        '<div class="setup-links-scene"></div>';
 }
 
 // The card that was last clicked, so only it lights in its column. It counts
@@ -2309,7 +2310,9 @@ function renderSceneBeatMapPane() {
             '</div>' +
             '</div>';
 
-        pane.innerHTML = emptyHeaderHtml + emptyHeroHtml;
+        // Links to other scenes don't need a map of this one.
+        pane.innerHTML = emptyHeaderHtml + emptyHeroHtml + (isGeneratingCurrent ? '' : '<div class="setup-links-scene" style="padding:0 14px 14px"></div>');
+        if (typeof mountSceneSetupLinks === 'function') mountSceneSetupLinks(pane, _beatMapCurrentScene);
 
         var emptyToggle = pane.querySelector('#emptyPaneToggleStripBtn');
         if (emptyToggle) emptyToggle.onclick = function () { toggleHorizontalStrip(); };
@@ -2474,6 +2477,7 @@ function renderSceneBeatMapPane() {
         revealInBeatMapColumn(newSplitList, newSplitList.querySelector('.sidebar-beat-group.selected, .sidebar-beat-group.active'));
     }
     bindBeatMapViews(pane, beats, paneView);
+    if (paneView === 'payoffs' && typeof mountSceneSetupLinks === 'function') mountSceneSetupLinks(pane, _beatMapCurrentScene);
     // A kept diagram is back at full height now, so the saved scroll
     // positions hold; the side column scrolls only when the selected beat is
     // out of sight.

@@ -411,6 +411,7 @@
             <button class="active" data-tab="overview" aria-current="page" onclick="showTab('overview')">Overview</button>
             <button data-tab="analysis" onclick="showTab('analysis')">Analysis</button>
             <button data-tab="timeline" onclick="showTab('timeline')">Timeline</button>
+            {% if not static_snapshot %}<button data-tab="links" onclick="showTab('links')">Links</button>{% endif %}
             <button data-tab="tasks" onclick="showTab('tasks')">Tasks</button>
             {% if not static_snapshot %}
             <button data-tab="cases" onclick="showTab('cases')">Cases</button>
@@ -683,6 +684,7 @@
         </section>
     </div>
     {% if not static_snapshot %}
+    <div id="tab-links" class="tab-panel"><div id="linksRoot"></div></div>
     <div id="tab-cases" class="tab-panel"><div id="casesRoot"></div></div>
     <div id="tab-case" class="tab-panel"><div id="casePageRoot"></div></div>
     {% endif %}

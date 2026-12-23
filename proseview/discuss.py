@@ -5673,7 +5673,7 @@ class DiscussManager:
             "sandbox": "workspace-write",
             "ephemeral": True,
             "allowWrite": True,
-            "developerInstructions": self.SIDE_DEVELOPER_INSTRUCTIONS,
+            "developerInstructions": self.SIDE_DEVELOPER_INSTRUCTIONS + "\n\n" + self._links_note(),
         }
         if agent == "claude":
             params["tools"] = list(self.SIDE_CLAUDE_TOOLS)
@@ -7504,10 +7504,16 @@ class DiscussManager:
             store.save(current)
         return self.suggestion_settings(store)
 
+    @staticmethod
+    def _links_note() -> str:
+        # Added even when no links exist yet: a chat can outlive the first search.
+        from .setup_links import CHAT_NOTE
+        return CHAT_NOTE
+
     def _effective_developer_instructions(self, cfg: Config | None = None) -> str:
         config = cfg or Config.load(self.root)
         custom = (config.discuss.developer_instructions or "").strip()
-        instructions = custom or self.DEVELOPER_INSTRUCTIONS
+        instructions = (custom or self.DEVELOPER_INSTRUCTIONS) + "\n\n" + self._links_note()
         if config.wrap_on_save:
             instructions += (
                 "\n\nThis book enables deterministic source wrapping. After editing a manuscript "

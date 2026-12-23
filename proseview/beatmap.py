@@ -320,9 +320,9 @@ def _sanitize_threads_and_links(beatmap: dict[str, Any]) -> None:
             if notes:
                 thread["notes"] = notes
             threads.append(thread)
-        # The prompt asks for at most 4 threads (and 8 links below); the
-        # sanitizer keeps a little more on purpose, so nothing usable is cut.
-        if len(threads) >= 6:
+        # How many the prompt asks for is a Beat Map setting; these caps are
+        # the settings' upper bounds.
+        if len(threads) >= 10:
             break
     beatmap["threads"] = threads
 
@@ -344,14 +344,50 @@ def _sanitize_threads_and_links(beatmap: dict[str, Any]) -> None:
             src, dst = dst, src
             src_m, dst_m = dst_m, src_m
         link: dict[str, Any] = {"from": src, "to": dst, "label": str(raw.get("label") or "").strip()[:60]}
+        reason = str(raw.get("reason") or "").strip()[:300]
+        if reason:
+            link["reason"] = reason
+        # An echo is a line or image that returns with a new meaning; any
+        # other link is a setup and its payoff, the default.
+        if str(raw.get("kind") or "").strip().lower() == "echo":
+            link["kind"] = "echo"
         if src_m is not None and moment_beat.get(src_m) == src:
             link["from_moment"] = src_m
         if dst_m is not None and moment_beat.get(dst_m) == dst:
             link["to_moment"] = dst_m
         links.append(link)
-        if len(links) >= 12:
+        if len(links) >= 30:
             break
     beatmap["links"] = links
+
+    # Setups planted here that don't pay off in this scene. They may pay off
+    # later in the book. Left out of maps made before this existed, so the
+    # page can tell "none" from "not asked for".
+    raw_open = beatmap.get("open_setups")
+    if isinstance(raw_open, list):
+        open_setups: list[dict[str, Any]] = []
+        for raw in raw_open:
+            if not isinstance(raw, dict):
+                continue
+            m = _moment(raw.get("moment"))
+            beat = _order(raw.get("beat"))
+            if beat is None and m is not None:
+                beat = moment_beat.get(m)
+            label = str(raw.get("label") or "").strip()[:60]
+            if beat is None or not label:
+                continue
+            item: dict[str, Any] = {"beat": beat, "label": label}
+            if m is not None and moment_beat.get(m) == beat:
+                item["moment"] = m
+            note = str(raw.get("note") or raw.get("reason") or "").strip()[:300]
+            if note:
+                item["note"] = note
+            open_setups.append(item)
+            if len(open_setups) >= 15:
+                break
+        beatmap["open_setups"] = open_setups
+    elif "open_setups" in beatmap:
+        del beatmap["open_setups"]
 
 
 def heuristic_beatmap_extractor(rel_path: str, raw_scene_text: str, agent: str = "claude", guidance: str = "") -> dict[str, Any]:
@@ -564,6 +600,10 @@ DEFAULT_BEATMAP_TENSION_RUBRIC = """- 0-25: Low / Calm exposition, domestic rout
 - 76-100: Peak / Climax, major revelation, acute crisis, life-altering turning point."""
 
 
+def _limit_rule(n: int) -> str:
+    return "none; send an empty list" if n <= 0 else f"at most {n}, the strongest first"
+
+
 def build_beatmap_prompt(
     scene_text: str,
     rel_path: str,
@@ -573,6 +613,9 @@ def build_beatmap_prompt(
     target_beats: str = "",
     moments_per_beat: str = "",
     title_style: str = "",
+    max_links: int = 8,
+    max_open_setups: int = 5,
+    max_threads: int = 4,
 ) -> str:
     """Build the prompt instructing the AI agent to produce a structured beat map."""
     _fm, body = split_frontmatter(scene_text)
@@ -596,7 +639,10 @@ def build_beatmap_prompt(
         "\n\n   Settings (these take priority over any counts above):\n"
         f"   - Beats: {beat_rule or 'as many as the scene genuinely has'}\n"
         f"   - Moments: {_moment_count_rule(moments_per_beat)}\n"
-        f"   - Beat titles: {title_rule}"
+        f"   - Beat titles: {title_rule}\n"
+        f"   - Threads: {_limit_rule(max_threads)}\n"
+        f"   - Links (setups and echoes together): {_limit_rule(max_links)}\n"
+        f"   - Left open (open_setups): {_limit_rule(max_open_setups)}"
     )
 
     structure_instructions = custom_prompt.strip() if custom_prompt.strip() else DEFAULT_BEATMAP_PROMPT
@@ -625,8 +671,12 @@ Instructions:
    - source_ref: {{"paragraph": <int>, "exact_quote": "<EXACT VERBATIM SUBSTRING FROM MANUSCRIPT>"}}
    CRITICAL: "exact_quote" MUST be an exact character-for-character substring of that paragraph in the manuscript so Proseview can highlight and anchor to it. Do NOT paraphrase or invent quotes.
 4. Threads and setups (optional, include only what the scene really has):
-   - threads: storylines that run in the background through several beats, apart from the main action (an errand in progress, another character's agenda). Each: {{"name": "<2-4 words>", "summary": "<one sentence: what this storyline is and why it matters to the scene>", "beats": [<beat orders it touches>], "notes": {{"<beat order>": "<a short phrase on what happens to this thread in that beat>"}}}}, with a note for every beat it touches. At most 4.
-   - links: a setup planted in one beat and paid off in a later one (a promise later broken, an object that returns, a line that is echoed). Each: {{"from": <setup beat order>, "from_moment": <order of the moment that plants it>, "to": <payoff beat order>, "to_moment": <order of the moment that pays it off>, "label": "<1-3 words>"}}. The setup and the payoff must each be one of the moments you listed; add a moment for either if needed. At most 8.
+   - threads: storylines that run in the background through several beats, apart from the main action (an errand in progress, another character's agenda). Each: {{"name": "<2-4 words>", "summary": "<one sentence: what this storyline is and why it matters to the scene>", "beats": [<beat orders it touches>], "notes": {{"<beat order>": "<a short phrase on what happens to this thread in that beat>"}}}}, with a note for every beat it touches. How many: see Settings below.
+   - links: a moment in one beat tied to a later one. Two kinds:
+     - "setup": something planted that a later moment pays off, answers or breaks (a promise, an object that returns, a plan).
+     - "echo": a line, image or gesture that comes back later with a new meaning (a repeated phrase, a mirrored action). Keep deliberate echoes even when nothing in the plot depends on them.
+     Each: {{"kind": "setup" or "echo", "from": <earlier beat order>, "from_moment": <order of the earlier moment>, "to": <later beat order>, "to_moment": <order of the later moment>, "label": "<1-3 words>", "reason": "<one plain sentence: what the first moment plants and how the later one answers, reverses or echoes it>"}}. Both ends must be moments you listed; add a moment for either if needed. Leave out loose resemblances you cannot explain in one sentence. How many: see Settings below.
+   - open_setups: things planted in this scene that nothing later in the scene pays off (they may pay off in another scene). Each: {{"beat": <beat order>, "moment": <moment order>, "label": "<1-3 words>", "note": "<one plain sentence on what is left open>"}}. How many: see Settings below.
    Use empty lists when the scene has none.
    IMPORTANT: Ensure the output is strictly valid JSON. Any double quotes inside string fields (like dialogue quotes in "exact_quote" or "text") MUST be properly escaped with a backslash (\"). Do NOT include trailing commas.
 
@@ -660,7 +710,8 @@ Output valid JSON matching this schema:
     }}
   ],
   "threads": [{{"name": "Miller's committee", "summary": "Nima's hunt for a committee member runs under every favor he does.", "beats": [1, 6], "notes": {{"1": "Miller names the missing seat", "6": "He finally asks"}}}}],
-  "links": [{{"from": 2, "from_moment": 4, "to": 5, "to_moment": 12, "label": "promise broken"}}]
+  "links": [{{"kind": "setup", "from": 2, "from_moment": 4, "to": 5, "to_moment": 12, "label": "promise broken", "reason": "She promises to call before the party and is silent when it comes."}}],
+  "open_setups": [{{"beat": 3, "moment": 8, "label": "the spare key", "note": "He pockets her spare key and the scene never says what for."}}]
 }}
 """
 
@@ -681,6 +732,9 @@ def build_beatmap_chat_context(repo_root: Path, rel_path: str, raw_scene_text: s
         target_beats=cfg.beatmap.target_beats,
         moments_per_beat=cfg.beatmap.moments_per_beat,
         title_style=cfg.beatmap.title_style,
+        max_links=cfg.beatmap.max_links,
+        max_open_setups=cfg.beatmap.max_open_setups,
+        max_threads=cfg.beatmap.max_threads,
     )
     return (
         "BEGIN BEAT MAP SKILL CONTEXT\n"
@@ -835,6 +889,9 @@ def extract_beatmap_with_agent(
             target_beats=cfg.beatmap.target_beats,
         moments_per_beat=cfg.beatmap.moments_per_beat,
         title_style=cfg.beatmap.title_style,
+        max_links=cfg.beatmap.max_links,
+        max_open_setups=cfg.beatmap.max_open_setups,
+        max_threads=cfg.beatmap.max_threads,
         )
         # Ephemeral turn call
         thread_params: dict[str, Any] = {
@@ -1264,6 +1321,11 @@ def _apply_thread_and_link_lists(beatmap: dict[str, Any], payload: dict[str, Any
             given = True
         elif replace:
             beatmap[key] = []
+    if isinstance(payload.get("open_setups"), list):
+        beatmap["open_setups"] = payload["open_setups"]
+        given = True
+    elif replace:
+        beatmap.pop("open_setups", None)
     return given
 
 
@@ -1324,7 +1386,14 @@ def format_beatmap_for_context(beatmap: dict[str, Any]) -> str:
         for lk in links:
             src = f"Beat {lk.get('from')}" + (f" (moment {lk['from_moment']})" if lk.get("from_moment") else "")
             dst = f"Beat {lk.get('to')}" + (f" (moment {lk['to_moment']})" if lk.get("to_moment") else "")
-            lines.append(f"- {src} -> {dst}: {lk.get('label', '')}")
+            kind = "Echo: " if lk.get("kind") == "echo" else ""
+            lines.append(f"- {kind}{src} -> {dst}: {lk.get('label', '')}" + (f" ({lk['reason']})" if lk.get("reason") else ""))
+    open_setups = [o for o in (beatmap.get("open_setups") or []) if isinstance(o, dict)]
+    if open_setups:
+        lines.append("Left open in this scene (may pay off elsewhere):")
+        for o in open_setups:
+            where = f"Beat {o.get('beat')}" + (f" (moment {o['moment']})" if o.get("moment") is not None else "")
+            lines.append(f"- {where}: {o.get('label', '')}" + (f" ({o['note']})" if o.get("note") else ""))
 
     lines.append("END SCENE BEAT MAP")
     lines.append(

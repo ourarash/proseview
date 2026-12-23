@@ -7841,6 +7841,7 @@ class DiscussManager:
     def beatmap_settings(self) -> dict[str, Any]:
         """Everything Settings -> Beat Map needs."""
         from .beatmap import DEFAULT_BEATMAP_PROMPT, DEFAULT_BEATMAP_TENSION_RUBRIC
+        from .config import BEATMAP_LIMITS
         cfg = Config.load(self.root)
         bm = cfg.beatmap
         return {
@@ -7853,7 +7854,11 @@ class DiscussManager:
                 "instructions": bm.instructions,
                 "prompt": bm.prompt or DEFAULT_BEATMAP_PROMPT,
                 "tension_rubric": bm.tension_rubric or DEFAULT_BEATMAP_TENSION_RUBRIC,
+                "max_links": bm.max_links,
+                "max_open_setups": bm.max_open_setups,
+                "max_threads": bm.max_threads,
             },
+            "limits": {key: {"default": d, "max": top} for key, (d, top) in BEATMAP_LIMITS.items()},
             "defaults": {
                 "agent": "claude",
                 "model": "",
@@ -7863,6 +7868,7 @@ class DiscussManager:
                 "instructions": True,
                 "prompt": DEFAULT_BEATMAP_PROMPT,
                 "tension_rubric": DEFAULT_BEATMAP_TENSION_RUBRIC,
+                **{key: d for key, (d, _top) in BEATMAP_LIMITS.items()},
             },
             "placeholders": {
                 "rel_path": "scene file path",
@@ -7874,7 +7880,7 @@ class DiscussManager:
     def save_beatmap_settings(self, body: dict[str, Any]) -> dict[str, Any]:
         """Save beat map settings into .proseview.yaml."""
         from .beatmap import DEFAULT_BEATMAP_PROMPT, DEFAULT_BEATMAP_TENSION_RUBRIC
-        from .config import BeatMapConfig
+        from .config import BeatMapConfig, beatmap_limit
         raw_book = body.get("book") if isinstance(body.get("book"), dict) else None
         if raw_book is not None:
             cfg = Config.load(self.root)
@@ -7905,6 +7911,9 @@ class DiscussManager:
                     instructions=instructions,
                     prompt="" if prompt == DEFAULT_BEATMAP_PROMPT.strip() else prompt,
                     tension_rubric="" if tension_rubric == DEFAULT_BEATMAP_TENSION_RUBRIC.strip() else tension_rubric,
+                    max_links=beatmap_limit(raw_book.get("max_links", cfg.beatmap.max_links), "max_links"),
+                    max_open_setups=beatmap_limit(raw_book.get("max_open_setups", cfg.beatmap.max_open_setups), "max_open_setups"),
+                    max_threads=beatmap_limit(raw_book.get("max_threads", cfg.beatmap.max_threads), "max_threads"),
                 )
             ).save(self.root)
         return self.beatmap_settings()

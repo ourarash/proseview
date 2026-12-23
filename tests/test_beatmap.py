@@ -1313,3 +1313,57 @@ def test_links_infer_beats_from_moment_zero():
     }
     _sanitize_threads_and_links(bm)
     assert bm["links"] == [{"from": 1, "to": 2, "label": "zero", "from_moment": 0, "to_moment": 3}]
+
+
+def test_links_keep_a_short_reason():
+    from proseview.beatmap import _sanitize_threads_and_links, format_beatmap_for_context, build_beatmap_prompt
+    bm = {
+        "scene_path": "x.md",
+        "beats": [{"order": 1, "title": "A"}, {"order": 2, "title": "B"}],
+        "links": [{"from": 1, "to": 2, "label": "echo", "reason": "  Her line comes back to him.  "},
+                  {"from": 1, "to": 2, "label": "bare"}],
+    }
+    _sanitize_threads_and_links(bm)
+    assert bm["links"][0]["reason"] == "Her line comes back to him."
+    assert "reason" not in bm["links"][1]
+    assert "- Beat 1 -> Beat 2: echo (Her line comes back to him.)" in format_beatmap_for_context(bm)
+    assert '"reason"' in build_beatmap_prompt("One.\n\nTwo.", "x.md")
+
+
+def test_links_keep_echo_kind_and_open_setups():
+    from proseview.beatmap import _sanitize_threads_and_links, format_beatmap_for_context
+    bm = {
+        "scene_path": "x.md",
+        "beats": [{"order": 1, "title": "A", "moments": [{"order": 1}, {"order": 2}]},
+                  {"order": 2, "title": "B", "moments": [{"order": 3}]}],
+        "links": [{"kind": "Echo", "from": 1, "to": 2, "label": "same line"},
+                  {"kind": "weird", "from": 1, "to": 2, "label": "plain"}],
+        "open_setups": [{"moment": 2, "label": "spare key", "note": " Never used. "},
+                        {"beat": 9, "label": "no beat"}, {"beat": 1, "label": ""}, "junk"],
+    }
+    _sanitize_threads_and_links(bm)
+    assert bm["links"][0]["kind"] == "echo"
+    assert "kind" not in bm["links"][1]
+    assert bm["open_setups"] == [{"beat": 1, "label": "spare key", "moment": 2, "note": "Never used."}]
+    ctx = format_beatmap_for_context(bm)
+    assert "- Echo: Beat 1 -> Beat 2: same line" in ctx
+    assert "- Beat 1 (moment 2): spare key (Never used.)" in ctx
+    old = {"beats": [{"order": 1}], "links": []}
+    _sanitize_threads_and_links(old)
+    assert "open_setups" not in old
+
+
+def test_list_limits_come_from_settings(tmp_path: Path):
+    from proseview.config import Config, beatmap_limit
+    from proseview.beatmap import build_beatmap_prompt
+    assert beatmap_limit("12", "max_links") == 12
+    assert beatmap_limit(99, "max_links") == 30
+    assert beatmap_limit(-3, "max_threads") == 0
+    assert beatmap_limit("junk", "max_open_setups") == 5
+    prompt = build_beatmap_prompt("One.\n\nTwo.", "x.md", max_links=12, max_open_setups=0, max_threads=3)
+    assert "Links (setups and echoes together): at most 12" in prompt
+    assert "Left open (open_setups): none" in prompt
+    assert "Threads: at most 3" in prompt
+    (tmp_path / ".proseview.yaml").write_text("beatmap:\n  max_links: 15\n", encoding="utf-8")
+    cfg = Config.load(tmp_path)
+    assert cfg.beatmap.max_links == 15 and cfg.beatmap.max_threads == 4

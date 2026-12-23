@@ -10,9 +10,9 @@
         var _bmCatalogs = {};
 
         var BM_AGENTS = [
-            {value: 'claude', label: 'Claude CLI'},
-            {value: 'codex', label: 'Codex CLI'},
-            {value: 'agy', label: 'Agy CLI'}
+            {value: 'claude', label: 'Claude'},
+            {value: 'codex', label: 'Codex'},
+            {value: 'agy', label: 'Agy'}
         ];
 
         var BM_PACING_OPTIONS = [
@@ -37,6 +37,23 @@
             {value: 'descriptive', label: 'Descriptive (4–7 words)'},
             {value: 'sentence', label: 'One short sentence'}
         ];
+
+        // A whole-number limit, such as the most links one map lists.
+        function _bmLimitField(book, key, label) {
+            var fallback = {max_links: {default: 8, max: 30}, max_open_setups: {default: 5, max: 15}, max_threads: {default: 4, max: 10}};
+            var limits = (_bmSettings && _bmSettings.limits && _bmSettings.limits[key]) || fallback[key];
+            var input = _bmEl('input', 'settings-input bm-beat-count-number');
+            input.type = 'number';
+            input.min = '0';
+            input.max = String(limits.max);
+            input.value = String(book[key] !== undefined ? book[key] : limits.default);
+            input.setAttribute('aria-label', label);
+            input.oninput = function() {
+                var n = parseInt(input.value, 10);
+                if (n >= 0 && n <= limits.max) { book[key] = n; _bmChanged(); }
+            };
+            return input;
+        }
 
         // Beats per scene: a preset, or an exact number the writer types.
         function _bmBeatCountField(book) {
@@ -369,6 +386,21 @@
                     }, 'Beat titles')
                 ],
                 [
+                    'Most setups & echoes',
+                    'The most setup and echo links one map lists, together. 0 lists none.',
+                    _bmLimitField(book, 'max_links', 'Most setups and echoes')
+                ],
+                [
+                    'Most left open',
+                    'The most setups the map lists as left open in the scene. 0 lists none.',
+                    _bmLimitField(book, 'max_open_setups', 'Most left open')
+                ],
+                [
+                    'Most threads',
+                    'The most background storylines the map follows. 0 lists none.',
+                    _bmLimitField(book, 'max_threads', 'Most threads')
+                ],
+                [
                     'Project Instructions',
                     'Read project instruction files when generating beat maps.',
                     _bmCheckbox(book.instructions !== false, 'Read instruction files', function(v) {
@@ -395,7 +427,7 @@
             promptsWrap.appendChild(_bmEl('summary', '', 'Beat Map extraction prompts'));
 
             var help = _bmEl('p', 'settings-unit');
-            help.textContent = 'Markdown formatting is fine. The beat count, moments per beat and title length above are added after this prompt, and the JSON format is appended automatically.';
+            help.textContent = 'Markdown formatting is fine. The beat count, moments per beat, title length and list limits above are added after this prompt, and the JSON format is appended automatically.';
             promptsWrap.appendChild(help);
 
             promptsWrap.appendChild(_bmPromptField(

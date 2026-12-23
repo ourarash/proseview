@@ -106,6 +106,20 @@ class DiscussConfig:
         return dict(self.skill_prompts).get(key)
 
 
+# Default and upper bound for each beat map list limit.
+BEATMAP_LIMITS = {"max_links": (8, 30), "max_open_setups": (5, 15), "max_threads": (4, 10)}
+
+
+def beatmap_limit(value: Any, key: str) -> int:
+    """A beat map list limit from config or Settings, clamped to its range."""
+    default, top = BEATMAP_LIMITS[key]
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return default
+    return max(0, min(top, n))
+
+
 @dataclass(frozen=True)
 class BeatMapConfig:
     """The ``beatmap:`` block in .proseview.yaml."""
@@ -121,6 +135,10 @@ class BeatMapConfig:
     instructions: bool = True
     prompt: str = ""
     tension_rubric: str = ""
+    # Most setup/echo links, "left open" items and threads one map lists.
+    max_links: int = 8
+    max_open_setups: int = 5
+    max_threads: int = 4
 
 
 SCENE_IMAGE_ASPECT_RATIOS: tuple[str, ...] = ("16:9", "3:2", "4:3", "1:1")
@@ -594,6 +612,9 @@ class Config:
                 ("instructions", self.beatmap.instructions),
                 ("prompt", self.beatmap.prompt),
                 ("tension_rubric", self.beatmap.tension_rubric),
+                ("max_links", self.beatmap.max_links),
+                ("max_open_setups", self.beatmap.max_open_setups),
+                ("max_threads", self.beatmap.max_threads),
             )
             if value != getattr(defaults.beatmap, key) and value != "" and value != {}
         }
@@ -867,6 +888,9 @@ def _coerce_beatmap(v: Any) -> BeatMapConfig:
     prompt = str(v.get("prompt", "") or "").strip()
     tension_rubric = str(v.get("tension_rubric", "") or "").strip()
     return BeatMapConfig(
+        max_links=beatmap_limit(v.get("max_links"), "max_links"),
+        max_open_setups=beatmap_limit(v.get("max_open_setups"), "max_open_setups"),
+        max_threads=beatmap_limit(v.get("max_threads"), "max_threads"),
         agent=agent,
         model=model,
         placement=placement,

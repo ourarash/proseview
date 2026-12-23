@@ -23674,6 +23674,8 @@
             min-width: 0;
         }
 
+        /* Stays at the top of the tab while scrolling, so the reason for the
+           lit links is still in view; capped so it covers little. */
         .bm-arcs-tools {
             display: flex;
             flex-shrink: 0;

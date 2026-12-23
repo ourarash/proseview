@@ -70,9 +70,9 @@
     }
 
     var BEATMAP_AGENTS = [
-        {value: 'claude', label: 'Claude CLI'},
-        {value: 'codex', label: 'Codex CLI'},
-        {value: 'agy', label: 'Antigravity CLI'}
+        {value: 'claude', label: 'Claude'},
+        {value: 'codex', label: 'Codex'},
+        {value: 'agy', label: 'Agy'}
     ];
     // A map needs an agent that can run. The sample book and shared
     // snapshots have none; installed, an agent the app did not detect is
@@ -117,7 +117,7 @@
         }).join('');
     }
     function getGenerationStageInfo(elapsedSec, status, agent) {
-        var agentName = (agent === 'codex' ? 'Codex CLI' : (agent === 'agy' ? 'Antigravity CLI' : 'Claude CLI'));
+        var agentName = (agent === 'codex' ? 'Codex' : (agent === 'agy' ? 'Agy' : 'Claude'));
         var wordCount = (status && status.word_count) ? status.word_count : 0;
         var totalParas = (status && status.total_paragraphs) ? status.total_paragraphs : 0;
         var draftLen = (status && typeof status.draft_length === 'number') ? status.draft_length : 0;
@@ -411,7 +411,7 @@
             _beatMapIsZoomed = false;
             _beatMapCollapsedBeats = {};
             // The Setups & payoffs and Diagram views keep per-scene state.
-            _beatMapPayoffOpen = {};
+            _beatMapPayoffOpen = loadBeatMapPayoffOpen(scenePath);
             _beatMapPayoffPick = null;
             _beatMapActiveThread = -1;
             _beatMapDiagramCache = null;
@@ -1384,7 +1384,7 @@
             return '<div class="' + cls + '" data-moment-order="' + escHtml(String(mOrder)) + '">' +
                 '<div class="moment-top-row">' +
                 '<span class="moment-seq">#' + seqStr + '</span>' +
-                '<span class="moment-type-tag type-' + sType + '">' + escHtml(sType.replace(/_/g, ' ')) + '</span>' +
+                '<span class="moment-type-tag type-' + sType + '" data-bm-tip="' + escHtml(BEATMAP_BADGE_TIPS[sType] || '') + '">' + escHtml(sType.replace(/_/g, ' ')) + '</span>' +
                 '</div>' +
                 (speakerHtml ? '<div>' + speakerHtml + '</div>' : '') +
                 '<div class="moment-quote">' + quotedMoment(quoteText) + '</div>' +
@@ -1402,7 +1402,7 @@
             var bOrder = parseInt(b.order, 10) || 1;
             var isSelected = (activeBeat && bOrder === (parseInt(activeBeat.order, 10) || 1));
             var cls = 'beat-nav-card' + (isSelected ? ' selected' : '');
-            var tpBadge = b.is_turning_point ? '<span class="turning-point-badge">Turning point</span>' : '';
+            var tpBadge = b.is_turning_point ? '<span class="turning-point-badge" data-bm-tip="' + escHtml(BEATMAP_BADGE_TIPS.turning_point) + '">Turning point</span>' : '';
             return '<div class="' + cls + '" data-beat-order="' + escHtml(String(bOrder)) + '" title="Click to select, double-click to view moments">' +
                 '<div class="card-top">' +
                 '<span class="beat-index-tag"><span class="beat-color-dot" style="background:' + getBeatColor(bOrder) + ';"></span>BEAT ' + escHtml(String(bOrder)) + '</span>' +
@@ -1609,8 +1609,8 @@ function beatTitleOf(order) {
 function beatMapBeatHeaderInner(b, trailingHtml) {
     var bOrder = parseInt(b.order, 10) || 1;
     var tension = typeof b.estimated_tension === 'number' ? b.estimated_tension : 50;
-    var tpBadge = b.is_turning_point ? '<span class="turning-point-badge">Turning point</span>' : '';
-    return '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+    var tpBadge = b.is_turning_point ? '<span class="turning-point-badge" data-bm-tip="' + escHtml(BEATMAP_BADGE_TIPS.turning_point) + '">Turning point</span>' : '';
+    return '<div class="bm-beat-toprow" style="display:flex; justify-content:space-between; align-items:center;">' +
         '<div style="display:inline-flex; align-items:center; gap:6px;">' +
         '<span class="beat-color-dot" style="background:' + getBeatColor(bOrder) + ';"></span>' +
         '<span class="sidebar-beat-label">BEAT ' + escHtml(String(bOrder)) + '</span>' +
@@ -1635,7 +1635,7 @@ function beatMapMomentCardInner(m) {
     var unverifiedBadge = !isMomentAnchorValid(m) ? ' <span style="font-size:9.5px; opacity:0.65; color:var(--text-muted);">(unverified)</span>' : '';
     return '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">' +
         '<span style="font-family:var(--font-mono); font-size:10px; font-weight:700; color:var(--text-muted);">#' + escHtml(mOrder.toString().padStart(2, '0')) + unverifiedBadge + '</span>' +
-        '<span class="moment-type-tag type-' + sType + '">' + escHtml(sType.replace(/_/g, ' ')) + '</span>' +
+        '<span class="moment-type-tag type-' + sType + '" data-bm-tip="' + escHtml(BEATMAP_BADGE_TIPS[sType] || '') + '">' + escHtml(sType.replace(/_/g, ' ')) + '</span>' +
         '</div>' +
         '<div style="font-size:11px; line-height:1.35; color:var(--text-main); font-style:italic;">' +
         speakerHtml + quotedMoment(quote) +
@@ -1653,7 +1653,32 @@ function beatMapLinkEnds(l) {
 
 // Which beat cards are open in Setups & payoffs, by "setup:3" / "payoff:7".
 // Closed by default; an open card lists all the beat's moments.
+// Remembered per scene, so they come back after a reload.
 var _beatMapPayoffOpen = {};
+var _beatMapPayoffOpenScene = null;
+var BEATMAP_PAYOFF_OPEN_KEY = 'proseview_beatmap_payoff_open';
+function loadBeatMapPayoffOpen(scenePath) {
+    _beatMapPayoffOpenScene = scenePath;
+    try {
+        var all = JSON.parse(localStorage.getItem(BEATMAP_PAYOFF_OPEN_KEY) || '{}') || {};
+        var saved = all[scenePath];
+        return saved && typeof saved === 'object' && saved.open ? Object.assign({}, saved.open) : {};
+    } catch (e) { return {}; }
+}
+function saveBeatMapPayoffOpen() {
+    if (!_beatMapCurrentScene) return;
+    try {
+        var all = JSON.parse(localStorage.getItem(BEATMAP_PAYOFF_OPEN_KEY) || '{}') || {};
+        var open = {};
+        Object.keys(_beatMapPayoffOpen).forEach(function (k) { if (_beatMapPayoffOpen[k]) open[k] = true; });
+        if (Object.keys(open).length) all[_beatMapCurrentScene] = { open: open, at: Date.now() };
+        else delete all[_beatMapCurrentScene];
+        // Keep the 50 scenes used most recently.
+        var keys = Object.keys(all).sort(function (a, b) { return (all[b].at || 0) - (all[a].at || 0); });
+        keys.slice(50).forEach(function (k) { delete all[k]; });
+        localStorage.setItem(BEATMAP_PAYOFF_OPEN_KEY, JSON.stringify(all));
+    } catch (e) {}
+}
 var _beatMapSceneRevision = null;
 
 // Whether an open card lists only the moments an arrow starts or ends on.
@@ -1662,7 +1687,94 @@ function beatMapPayoffLinkedOnly() {
     try { return localStorage.getItem('proseview_beatmap_linked_only') !== '0'; } catch (e) { return true; }
 }
 
+// Which links the Setups & payoffs tab shows: all, setups only or echoes
+// only. Remembered across visits.
+// Styles for the Setups & payoffs reasons, filter and Left open list. They
+// travel with this lazy script so the page itself stays small.
+(function injectBeatMapStyles() {
+    if (document.getElementById('beatmapLazyStyles')) return;
+    var style = document.createElement('style');
+    style.id = 'beatmapLazyStyles';
+    style.textContent = ".bm-arc-head .bm-beat-toprow{cursor:pointer;} .bm-arcs-why{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:6px;max-height:34%;margin:8px auto 12px;padding:4px 0 6px;overflow-y:auto;background:var(--bg-app);} .bm-filter-row{margin-top:8px;}.bm-filter{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--border);border-radius:6px;} .bm-filter-btn{padding:2px 9px;border:0;border-radius:4px;background:transparent;color:var(--text-muted);font:inherit;font-size:11.5px;cursor:pointer;} .bm-filter-btn:hover{color:var(--text-main);} .bm-filter-btn.active{background:var(--surface-muted);color:var(--text-main);} .bm-filter-btn:focus-visible{outline:2px solid var(--primary);outline-offset:1px;} .bm-filter-count{font-variant-numeric:tabular-nums;opacity:0.7;} .bm-arc.is-echo{stroke-dasharray:5 4;} .bm-echo-tag{padding:0 5px;border:1px solid var(--border);border-radius:3px;font-size:9.5px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-muted);cursor:help;} .bm-open{margin-top:16px;} .bm-open-head{display:flex;flex-direction:column;gap:2px;margin-bottom:6px;font-size:10px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-muted);} .bm-open-sub{font-size:11px;font-weight:400;letter-spacing:normal;text-transform:none;} .bm-open-list{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;} .bm-open-item{display:flex;flex-direction:column;width:100%;padding:7px 10px;border:1px solid var(--border);border-left:3px dotted var(--arc-color, var(--border));border-radius:6px;background:var(--surface-card, #25282a);color:inherit;font:inherit;text-align:left;cursor:pointer;} .bm-open-item:hover{border-color:var(--border-strong, var(--border));} .bm-open-item:focus-visible{outline:2px solid var(--primary);outline-offset:1px;} .bm-why-row{padding:7px 10px;border:1px solid var(--border);border-left:3px solid var(--arc-color, var(--primary));border-radius:6px;background:var(--surface-card, #25282a);} .bm-why-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;} .bm-why-label{font-size:12px;font-weight:600;color:var(--text-main);} .bm-why-ends{font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted);} .bm-why-reason{margin-top:3px;font-size:12px;line-height:1.5;color:var(--text-soft, var(--text-main));} .bm-why-missing{color:var(--text-muted);font-style:italic;}.bm-why-hint{font-size:11.5px;line-height:1.45;color:var(--text-muted);}";
+    document.head.appendChild(style);
+})();
+
+// One plain sentence for each beat map badge, shown on hover or focus.
+var BEATMAP_BADGE_TIPS = {
+    dialogue: 'Dialogue: a line someone says aloud.',
+    action: 'Action: something a character physically does.',
+    silent_reaction: 'Silent reaction: a visible response without words, like a look, a pause or a gesture.',
+    interiority: 'Interiority: a thought or feeling we see only from inside the point-of-view character.',
+    turning_point: 'Turning point: the beat where the scene changes direction and can\'t go back.'
+};
+// Badges sit in scrolling panes that would clip a CSS bubble, so one fixed
+// bubble follows the pointer or keyboard focus, styled like History's tips.
+(function initBeatMapBadgeTips() {
+    if (window._beatMapBadgeTips) return;
+    window._beatMapBadgeTips = true;
+    var bubble = null;
+    function hide() { if (bubble) bubble.hidden = true; }
+    function show(target) {
+        var text = target.getAttribute('data-bm-tip') || '';
+        if (!text) return hide();
+        if (!bubble) {
+            bubble = document.createElement('div');
+            bubble.className = 'discuss-history-tip';
+            bubble.setAttribute('role', 'tooltip');
+            document.body.appendChild(bubble);
+        }
+        bubble.textContent = text;
+        bubble.hidden = false;
+        var rect = target.getBoundingClientRect();
+        var width = bubble.offsetWidth, height = bubble.offsetHeight;
+        var left = Math.max(8, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 8));
+        var top = rect.bottom + 6;
+        if (top + height > window.innerHeight - 8) top = rect.top - height - 6;
+        bubble.style.left = Math.round(left) + 'px';
+        bubble.style.top = Math.round(top) + 'px';
+    }
+    function tipTarget(event) {
+        var node = event.target;
+        return node && node.closest ? node.closest('[data-bm-tip]') : null;
+    }
+    document.addEventListener('mouseover', function (event) { var t = tipTarget(event); if (t) show(t); else hide(); });
+    document.addEventListener('focusin', function (event) { var t = tipTarget(event); if (t && t.matches(':focus-visible')) show(t); else hide(); });
+    document.addEventListener('mousedown', hide, true);
+    document.addEventListener('scroll', hide, true);
+    document.addEventListener('keydown', function (event) { if (event.key === 'Escape') hide(); }, true);
+})();
+var BEATMAP_ECHO_TIP = 'Echo: a line, image or gesture that comes back later with a new meaning. Not the same as the Echoes check in Analysis, which flags nearby repeated words.';
+function beatMapPayoffFilter() {
+    try { return localStorage.getItem('proseview_beatmap_link_filter') || 'all'; } catch (e) { return 'all'; }
+}
+function beatMapLinkShown(l) {
+    var f = beatMapPayoffFilter();
+    return f === 'all' || (f === 'echo') === (l.kind === 'echo');
+}
+
+// Setups the scene leaves open, under the columns. Maps made before this
+// existed have no list, so they say what's needed to get one.
+function renderBeatMapOpenSetupsHtml() {
+    var list = _beatMapData && _beatMapData.open_setups;
+    var head = '<div class="bm-open-head">Left open in this scene' +
+        '<span class="bm-open-sub">Planted here without a payoff in this scene. Many pay off later in the book.</span></div>';
+    if (!Array.isArray(list)) {
+        return '<div class="bm-open">' + head + '<div class="bm-why-hint">This map doesn\'t list them yet. Restart Proseview after its latest update, then click Update.</div></div>';
+    }
+    if (!list.length) return '<div class="bm-open">' + head + '<div class="bm-why-hint">Nothing is left open in this scene.</div></div>';
+    return '<div class="bm-open">' + head + '<ul class="bm-open-list">' + list.map(function (o) {
+        var where = 'Beat ' + o.beat + (o.moment !== undefined && o.moment !== null ? ' #' + String(o.moment).padStart(2, '0') : '');
+        return '<li><button type="button" class="bm-open-item" style="--arc-color:' + getBeatColor(o.beat) + ';" data-beat-order="' + o.beat + '"' +
+            (o.moment !== undefined && o.moment !== null ? ' data-moment-order="' + o.moment + '"' : '') + '>' +
+            '<span class="bm-why-head"><span class="bm-why-label">' + escHtml(o.label) + '</span><span class="bm-why-ends">' + escHtml(where) + '</span></span>' +
+            (o.note ? '<span class="bm-why-reason">' + escHtml(o.note) + '</span>' : '') + '</button></li>';
+    }).join('') + '</ul></div>';
+}
+
 function renderBeatMapPayoffsHtml() {
+    // The scene can be set before loadSceneBeatMap sees it as new (on a
+    // reload), so read the saved open cards here too.
+    if (_beatMapPayoffOpenScene !== _beatMapCurrentScene) _beatMapPayoffOpen = loadBeatMapPayoffOpen(_beatMapCurrentScene);
     var links = (_beatMapData && _beatMapData.links) || [];
     if (!links.length) {
         return '<div class="beatmap-view-empty">No setups and payoffs in this map yet. Click <strong>Update</strong> to make a new map that includes them.</div>';
@@ -1680,6 +1792,7 @@ function renderBeatMapPayoffsHtml() {
     function column(side) {
         var beatLabels = {}, momentLabels = {};
         links.forEach(function (l) {
+            if (!beatMapLinkShown(l)) return;
             var beat = side === 'setup' ? l.from : l.to;
             var m = side === 'setup' ? l.from_moment : l.to_moment;
             (beatLabels[beat] = beatLabels[beat] || []);
@@ -1712,16 +1825,31 @@ function renderBeatMapPayoffsHtml() {
                 beatMapBeatHeaderInner(b, toggle) + '</div>' + list + '</div>';
         }).join('');
     }
-    var cols = '<div class="bm-arcs">' +
-        '<div class="bm-arcs-col"><div class="bm-arcs-colhead">Setup</div>' + column('setup') + '</div>' +
+    var filter = beatMapPayoffFilter();
+    var echoCount = links.filter(function (l) { return l.kind === 'echo'; }).length;
+    var shownCount = links.filter(beatMapLinkShown).length;
+    var cols = shownCount ? '<div class="bm-arcs">' +
+        '<div class="bm-arcs-col"><div class="bm-arcs-colhead">' + (filter === 'echo' ? 'First' : 'Setup') + '</div>' + column('setup') + '</div>' +
         '<svg class="bm-arcs-svg" aria-hidden="true"></svg>' +
-        '<div class="bm-arcs-col"><div class="bm-arcs-colhead">Payoff</div>' + column('payoff') + '</div>' +
-        '</div>';
-    return '<div class="bm-arcs-bar"><div class="beatmap-view-intro">Each arrow runs from the moment that sets something up to the moment that pays it off. Open a beat to see its moments; click one to light up its links and jump to it.</div>' +
+        '<div class="bm-arcs-col"><div class="bm-arcs-colhead">' + (filter === 'echo' ? 'Returns' : 'Payoff') + '</div>' + column('payoff') + '</div>' +
+        '</div>'
+        : '<div class="bm-why-hint">' + (filter === 'echo'
+            ? (links.some(function (l) { return l.kind; }) || echoCount ? 'No echoes in this scene.' : 'This map doesn\'t mark echoes yet. Restart Proseview after its latest update, then click Update.')
+            : 'No setups in this scene.') + '</div>';
+    function filterBtn(value, text, count, tip) {
+        return '<button type="button" class="bm-filter-btn' + (filter === value ? ' active' : '') + '" data-bm-link-filter="' + value + '" aria-pressed="' + (filter === value) + '"' +
+            (tip ? ' data-bm-tip="' + escHtml(tip) + '"' : '') + '>' + text + ' <span class="bm-filter-count">' + count + '</span></button>';
+    }
+    var filters = '<div class="bm-filter-row"><div class="bm-filter" role="group" aria-label="Show links">' +
+        filterBtn('all', 'All', links.length) + filterBtn('setup', 'Setups', links.length - echoCount) +
+        filterBtn('echo', 'Echoes', echoCount, BEATMAP_ECHO_TIP) + '</div></div>';
+    return '<div class="bm-arcs-bar"><div class="beatmap-view-intro">Each arrow runs from the moment that sets something up to the moment that pays it off; dashed arrows are echoes. Click a beat or moment to see why it\'s linked.</div>' +
         '<div class="bm-arcs-tools">' +
         '<button type="button" class="beatmap-toggle-strip-btn' + (linkedOnly ? ' active' : '') + '" data-bm-arcs-linked aria-pressed="' + linkedOnly + '" title="Open beats list only the moments an arrow starts or ends on">Linked moments only</button>' +
         '<button type="button" class="beatmap-toggle-strip-btn" data-bm-arcs-all="' + (anyClosed ? 'open' : 'close') + '">' +
-        (anyClosed ? 'Expand all' : 'Collapse all') + '</button></div></div>' + cols +
+        (anyClosed ? 'Expand all' : 'Collapse all') + '</button></div></div>' +
+        filters + '<div class="bm-arcs-why" aria-live="polite"></div>' + cols +
+        (filter === 'echo' ? '' : renderBeatMapOpenSetupsHtml()) +
         '<div class="setup-links-scene"></div>';
 }
 
@@ -1753,6 +1881,7 @@ function lightBeatMapPayoffs(wrap) {
     }
     var rel = { setup: {}, payoff: {} }, litLinks = {}, anyActive = false;
     links.forEach(function (l, i) {
+        if (!beatMapLinkShown(l)) return;
         var from = beatMapPayoffEnd(wrap, l, 'setup'), to = beatMapPayoffEnd(wrap, l, 'payoff');
         var fromOn = isOn(from, 'setup', l.from), toOn = isOn(to, 'payoff', l.to);
         if (fromOn) rel.payoff[to] = true;
@@ -1777,6 +1906,31 @@ function lightBeatMapPayoffs(wrap) {
         path.classList.toggle('is-lit', anyActive && lit);
         path.classList.toggle('is-dim', anyActive && !lit);
     });
+    renderBeatMapPayoffWhy(wrap.parentNode && wrap.parentNode.querySelector('.bm-arcs-why'), links, anyActive ? litLinks : null);
+}
+
+// Why the lit links are linked: each one's name, its two ends and the
+// agent's one-sentence reason, above the columns. Maps made before links
+// carried a reason say what's needed to get one.
+function renderBeatMapPayoffWhy(box, links, lit) {
+    if (!box) return;
+    var shown = lit ? links.filter(function (l, i) { return lit[i]; }) : [];
+    if (!shown.length) {
+        box.innerHTML = '<div class="bm-why-hint">Click a beat or moment to see why its setups and payoffs are linked.</div>';
+        return;
+    }
+    function end(beat, moment) {
+        return 'Beat ' + beat + (moment !== undefined && moment !== null ? ' #' + String(moment).padStart(2, '0') : '');
+    }
+    box.innerHTML = shown.map(function (l) {
+        return '<div class="bm-why-row" style="--arc-color:' + getBeatColor(l.from) + ';">' +
+            '<div class="bm-why-head">' + (l.kind === 'echo' ? '<span class="bm-echo-tag" data-bm-tip="' + escHtml(BEATMAP_ECHO_TIP) + '">Echo</span>' : '') +
+            '<span class="bm-why-label">' + escHtml(l.label || 'Setup and payoff') + '</span>' +
+            '<span class="bm-why-ends">' + escHtml(end(l.from, l.from_moment) + ' → ' + end(l.to, l.to_moment)) + '</span></div>' +
+            (l.reason ? '<div class="bm-why-reason">' + escHtml(l.reason) + '</div>'
+                : '<div class="bm-why-reason bm-why-missing">No reason saved with this map yet. Restart Proseview, then click Update.</div>') +
+            '</div>';
+    }).join('');
 }
 
 // Draws the arrows once the cards are laid out, since cards grow with their
@@ -1801,6 +1955,7 @@ function drawBeatMapPayoffArcs(root) {
         return { from: beatMapPayoffEnd(wrap, l, 'setup'), to: beatMapPayoffEnd(wrap, l, 'payoff') };
     });
     ends.forEach(function (e, i) {
+        if (!beatMapLinkShown(links[i])) return;
         if (left[e.from]) left[e.from].ends.push(i);
         if (right[e.to]) right[e.to].ends.push(i);
     });
@@ -1820,12 +1975,15 @@ function drawBeatMapPayoffArcs(root) {
     var w = sb.width;
     svg.setAttribute('width', w);
     svg.setAttribute('height', Math.max(sb.height, 10));
-    var html = '<defs><marker id="bmArcHead" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="context-stroke"/></marker></defs>';
+    var html = '<defs><marker id="bmArcHead" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="context-stroke"/></marker></defs>';
     links.forEach(function (l, i) {
         if (y1[i] === undefined || y2[i] === undefined) return;
-        var d = 'M0,' + y1[i] + ' C' + (w * 0.5) + ',' + y1[i] + ' ' + (w * 0.5) + ',' + y2[i] + ' ' + (w - 2) + ',' + y2[i];
-        html += '<path class="bm-arc" data-link="' + i + '" d="' + d + '" stroke="' + getBeatColor(l.from) + '" marker-end="url(#bmArcHead)"><title>' +
-            escHtml((l.label || 'Setup and payoff') + ': beat ' + l.from + ' → beat ' + l.to) + '</title></path>';
+        // The curve ends in a short level run, so the head (a fixed size,
+        // lit or not) lies along the line even when the curve is steep.
+        var tail = Math.min(10, w * 0.2), bend = w - 2 - tail;
+        var d = 'M0,' + y1[i] + ' C' + (bend * 0.5) + ',' + y1[i] + ' ' + (bend * 0.5) + ',' + y2[i] + ' ' + bend + ',' + y2[i] + ' L' + (w - 2) + ',' + y2[i];
+        html += '<path class="bm-arc' + (l.kind === 'echo' ? ' is-echo' : '') + '" data-link="' + i + '" d="' + d + '" stroke="' + getBeatColor(l.from) + '" marker-end="url(#bmArcHead)"><title>' +
+            escHtml((l.kind === 'echo' ? 'Echo · ' : '') + (l.label || 'Setup and payoff') + ': beat ' + l.from + ' → beat ' + l.to + (l.reason ? '. ' + l.reason : '')) + '</title></path>';
     });
     svg.innerHTML = html;
     lightBeatMapPayoffs(wrap);
@@ -1833,6 +1991,22 @@ function drawBeatMapPayoffArcs(root) {
 }
 
 function bindBeatMapPayoffs(pane) {
+    // The filter and the Left open list work even when a filter shows no links.
+    pane.querySelectorAll('[data-bm-link-filter]').forEach(function (btn) {
+        btn.onclick = function () {
+            var value = btn.dataset.bmLinkFilter;
+            try { localStorage.setItem('proseview_beatmap_link_filter', value); } catch (e) {}
+            renderSceneBeatMapPane();
+            var again = document.querySelector('#sceneBeatMapPane [data-bm-link-filter="' + value + '"]');
+            if (again) again.focus();
+        };
+    });
+    pane.querySelectorAll('.bm-open-item').forEach(function (btn) {
+        btn.onclick = function () {
+            if (btn.dataset.momentOrder) selectMoment(parseInt(btn.dataset.momentOrder, 10));
+            else selectBeat(parseInt(btn.dataset.beatOrder, 10), false);
+        };
+    });
     var wrap = pane.querySelector('.bm-arcs');
     if (!wrap) return;
     function pick(el) {
@@ -1846,6 +2020,9 @@ function bindBeatMapPayoffs(pane) {
     wrap.querySelectorAll('[data-key]').forEach(function (el) {
         el.onclick = function (ev) {
             if (ev.target.closest('.beat-collapse-btn')) return;
+            // The "BEAT n" row opens and closes the card, like its arrow.
+            var toggle = ev.target.closest('.bm-beat-toprow') && el.querySelector('.beat-collapse-btn');
+            if (toggle) { toggle.click(); return; }
             pick(el);
         };
         el.onkeydown = function (ev) {
@@ -1863,6 +2040,7 @@ function bindBeatMapPayoffs(pane) {
             ev.stopPropagation();
             var k = btn.dataset.side + ':' + btn.dataset.beatOrder;
             _beatMapPayoffOpen[k] = !_beatMapPayoffOpen[k];
+            saveBeatMapPayoffOpen();
             rerender('.beat-collapse-btn[data-side="' + btn.dataset.side + '"][data-beat-order="' + btn.dataset.beatOrder + '"]');
         };
     });
@@ -1878,6 +2056,7 @@ function bindBeatMapPayoffs(pane) {
         if (open) wrap.querySelectorAll('.bm-arc-beat').forEach(function (box) {
             _beatMapPayoffOpen[box.dataset.side + ':' + box.dataset.beat] = true;
         });
+        saveBeatMapPayoffOpen();
         rerender('[data-bm-arcs-all]');
     };
     lightBeatMapPayoffs(wrap);

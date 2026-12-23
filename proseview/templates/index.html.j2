@@ -872,13 +872,14 @@
                     <button type="button" class="ledger-close" onclick="closeSettings()" aria-label="Close settings">&times;</button>
                 </span>
             </div>
+            <div class="settings-layout">
             <div class="settings-tabs" role="tablist" aria-label="Settings sections">
                 <button type="button" role="tab" id="settingsTabGeneral" class="settings-tab" aria-selected="true" aria-controls="settingsPanelGeneral" onclick="selectSettingsTab('general')">General</button>
                 <button type="button" role="tab" id="settingsTabAppearance" class="settings-tab" aria-selected="false" aria-controls="settingsPanelAppearance" tabindex="-1" onclick="selectSettingsTab('appearance')">Appearance</button>
                 {% if not static_snapshot %}
                 <button type="button" role="tab" id="settingsTabReadingroom" class="settings-tab" aria-selected="false" aria-controls="settingsPanelReadingroom" tabindex="-1" onclick="selectSettingsTab('readingroom')">Reading Room</button>
                 {% endif %}
-                <button type="button" role="tab" id="settingsTabSuggestions" class="settings-tab" aria-selected="false" aria-controls="settingsPanelSuggestions" tabindex="-1" onclick="selectSettingsTab('suggestions')">Suggestions</button>
+                <button type="button" role="tab" id="settingsTabSuggestions" class="settings-tab settings-tab-group-start" aria-selected="false" aria-controls="settingsPanelSuggestions" tabindex="-1" onclick="selectSettingsTab('suggestions')">Suggestions</button>
                 <button type="button" role="tab" id="settingsTabGroup" class="settings-tab" aria-selected="false" aria-controls="settingsPanelGroup" tabindex="-1" onclick="selectSettingsTab('group')">Group</button>
                 <button type="button" role="tab" id="settingsTabBeatmap" class="settings-tab" aria-selected="false" aria-controls="settingsPanelBeatmap" tabindex="-1" onclick="selectSettingsTab('beatmap')">Beat Map</button>
                 <button type="button" role="tab" id="settingsTabSceneimage" class="settings-tab" aria-selected="false" aria-controls="settingsPanelSceneimage" tabindex="-1" onclick="selectSettingsTab('sceneimage')">Scene Image</button>
@@ -1131,6 +1132,7 @@
             <div id="settingsPanelDiscuss" role="tabpanel" aria-labelledby="settingsTabDiscuss" hidden>
                 <p class="settings-note">What Codex, Claude, or Agy receives in Discuss and Craft reviews: metadata toggles, developer instructions, and built-in skill prompts saved in your book's <code>.proseview.yaml</code>.</p>
                 <div id="discussSettingsBody" class="suggestion-settings-body"><p class="settings-unit">Loading…</p></div>
+            </div>
             </div>
             </div>
         </section>

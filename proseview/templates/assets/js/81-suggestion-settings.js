@@ -279,6 +279,9 @@
                 }
                 if (panel) panel.hidden = !on;
             });
+            // Each section opens at its top, not where the last one was scrolled.
+            var settingsBody = document.querySelector('#settingsDialog .settings-body');
+            if (settingsBody) settingsBody.scrollTop = 0;
             var saveBtn = document.getElementById('settingsSaveBtn');
             if (saveBtn) saveBtn.hidden = (name === 'readingroom');
             if (name === 'appearance' && typeof renderSettingsLabelColors === 'function') renderSettingsLabelColors();
@@ -808,22 +811,33 @@
         }
 
         document.addEventListener('DOMContentLoaded', function() {
-            // Arrow keys move between the tabs, as in any tab row.
+            // Arrow keys move between the sections (up and down in the list,
+            // left and right when it is a row), Home and End to the ends.
             var row = document.querySelector('.settings-tabs');
+            var SETTINGS_TAB_KEYS = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1};
             if (row) row.addEventListener('keydown', function(e) {
-                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                if (!(e.key in SETTINGS_TAB_KEYS) && e.key !== 'Home' && e.key !== 'End') return;
+                var visible = SETTINGS_TABS.filter(function(t) {
+                    var btn = document.getElementById('settingsTab' + t.charAt(0).toUpperCase() + t.slice(1));
+                    return btn && btn.offsetParent !== null;
+                });
+                if (!visible.length) return;
                 var idx = SETTINGS_TABS.findIndex(function(t) {
                     var id = t.charAt(0).toUpperCase() + t.slice(1);
                     var btn = document.getElementById('settingsTab' + id);
                     return btn && btn.getAttribute('aria-selected') === 'true';
                 });
-                if (idx < 0) idx = 0;
-                var delta = e.key === 'ArrowRight' ? 1 : -1;
-                var next = SETTINGS_TABS[(idx + delta + SETTINGS_TABS.length) % SETTINGS_TABS.length];
+                var pos = Math.max(0, visible.indexOf(SETTINGS_TABS[idx]));
+                var next = e.key === 'Home' ? visible[0]
+                    : e.key === 'End' ? visible[visible.length - 1]
+                    : visible[(pos + SETTINGS_TAB_KEYS[e.key] + visible.length) % visible.length];
                 selectSettingsTab(next);
                 var nextId = next.charAt(0).toUpperCase() + next.slice(1);
                 var nextBtn = document.getElementById('settingsTab' + nextId);
-                if (nextBtn) nextBtn.focus({preventScroll: true});
+                if (nextBtn) {
+                    nextBtn.focus({preventScroll: true});
+                    nextBtn.scrollIntoView({block: 'nearest', inline: 'nearest'});
+                }
                 e.preventDefault();
             });
         });

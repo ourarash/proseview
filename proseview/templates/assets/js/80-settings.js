@@ -175,6 +175,9 @@ function openSettings() {
     if (typeof syncLabelColorMode === 'function') syncLabelColorMode();
     if (typeof renderSettingsLabelColors === 'function') renderSettingsLabelColors();
     dialog.showModal();
+    // Start on the open section, not on the resize edge that comes first.
+    const tab = dialog.querySelector('.settings-tab[aria-selected="true"]');
+    if (tab) tab.focus({preventScroll: true});
     updateBackupStats();
     showRemoteAddress();
 }

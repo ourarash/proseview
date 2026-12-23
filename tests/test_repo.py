@@ -454,6 +454,23 @@ def test_rename_repository_entry_moves_a_folder_without_rewriting_descendants(tm
     assert not chapter.exists()
 
 
+def test_renaming_a_file_or_its_folder_keeps_its_history(tmp_path: Path):
+    from proseview.repo import backup_dir_for, record_file_backup
+
+    scene = tmp_path / "manuscript" / "ch01" / "a.md"
+    scene.parent.mkdir(parents=True)
+    scene.write_text("Two.\n", encoding="utf-8")
+    record_file_backup(tmp_path, scene, "One.\n", "Manual Save")
+    cfg = Config.load(tmp_path)
+
+    renamed = rename_repository_entry(tmp_path, cfg, "manuscript/ch01/a.md", "b.md")
+    assert len(list(backup_dir_for(tmp_path, renamed).glob("*.json"))) == 1
+    assert not backup_dir_for(tmp_path, "manuscript/ch01/a.md").exists()
+
+    rename_repository_entry(tmp_path, cfg, "manuscript/ch01", "ch02")
+    assert len(list(backup_dir_for(tmp_path, "manuscript/ch02/b.md").glob("*.json"))) == 1
+
+
 def test_rename_repository_entry_protects_roots_and_existing_destinations(tmp_path: Path):
     cfg = _managed_repo(tmp_path)
     chapter = tmp_path / "manuscript" / "ch01"

@@ -366,6 +366,25 @@ def extract_scene_text(text: str) -> str:
     return "\n".join(lines[start:])
 
 
+def scene_header(raw: str) -> str:
+    """Everything in *raw* before the prose :func:`extract_scene_text` returns.
+
+    The frontmatter, the title heading and the blank lines around them. Found
+    by structure, never by searching for the prose: a scene's opening words can
+    also appear in its frontmatter, and an empty scene has none to search for.
+    """
+    match = FRONTMATTER_RE.match(raw)
+    end = match.end() if match else 0
+    heading_seen = False
+    for line in raw[end:].splitlines(keepends=True):
+        if line.strip():
+            if heading_seen or not line.lstrip().startswith("# "):
+                break
+            heading_seen = True
+        end += len(line)
+    return raw[:end]
+
+
 def _unquote(value: str) -> str:
     """``"Day 87: First Results"`` without its quotes. A title with a colon
     has to be quoted in YAML, and the simple parser keeps the quotes."""
@@ -513,9 +532,7 @@ def collect_scene_stats(
         ]
         global_counts.update(toks)
         # Lines in the original file before the extracted prose starts
-        prefix = txt.lstrip("\n")[:60]
-        raw_idx = raw.find(prefix) if prefix else -1
-        txt_line_offset = raw[:raw_idx].count("\n") if raw_idx >= 0 else 0
+        txt_line_offset = scene_header(raw).count("\n")
         # `scene: false` opts a file out of the index. Accepting any Markdown
         # at any depth means review notes and per-chapter outlines living inside
         # the manuscript now count toward scene and word totals; this is how a

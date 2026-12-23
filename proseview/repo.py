@@ -146,6 +146,11 @@ def atomic_write_text(path: Path, text: str) -> None:
         ) as tmp:
             tmp.write(text)
             tmp_path = tmp.name
+        try:
+            # Temporary files are private to the user; keep the file's own mode.
+            os.chmod(tmp_path, path.stat().st_mode & 0o7777)
+        except OSError:
+            pass
         os.replace(tmp_path, path)
         tmp_path = None
     finally:
@@ -330,7 +335,33 @@ def rename_repository_entry(
     if destination.exists() and not destination.samefile(source):
         raise FileExistsError(f"{destination_rel} already exists")
     source.rename(destination)
+    _move_backups(resolved_root, source, destination)
     return destination.relative_to(resolved_root).as_posix()
+
+
+def _move_backups(root: Path, source: Path, destination: Path) -> None:
+    """Keep each renamed file's saved versions with it: they are stored by path."""
+    if destination.is_dir():
+        pairs = [
+            (source / new.relative_to(destination), new)
+            for new in destination.rglob("*") if new.is_file() and not new.is_symlink()
+        ]
+    else:
+        pairs = [(source, destination)]
+    for old, new in pairs:
+        old_dir = backup_dir_for(root, old.relative_to(root).as_posix())
+        new_dir = backup_dir_for(root, new.relative_to(root).as_posix())
+        if not old_dir.is_dir():
+            continue
+        try:
+            new_dir.mkdir(parents=True, exist_ok=True)
+            for backup in old_dir.glob("*.json"):
+                # Versions of an earlier file that had this name stay as well.
+                if not (new_dir / backup.name).exists():
+                    backup.rename(new_dir / backup.name)
+            old_dir.rmdir()
+        except OSError:
+            continue  # the rename itself worked; what is left stays on disk
 
 
 def trash_repository_entry(root: Path, cfg: Config, path: str) -> dict[str, Any]:

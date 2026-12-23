@@ -80,6 +80,7 @@ from .scenes import (
     iter_scene_paths,
     replace_frontmatter,
     resolve_manuscript_dir,
+    scene_header,
     sort_scenes,
     split_frontmatter,
     update_frontmatter_scalar,
@@ -1034,12 +1035,12 @@ def compose_scene_raw(raw: str, content: str) -> str:
     The prose boundary is recomputed from the live file rather than trusted from
     the page, so frontmatter and any pre-prose header survive a save.
     """
-    _fm, body = split_frontmatter(raw)
-    txt = extract_scene_text(body)
-    prefix = txt.lstrip("\n")[:60]
-    raw_idx = raw.find(prefix) if prefix else -1
-    offset = raw[:raw_idx].count("\n") if raw_idx >= 0 else 0
-    header = "".join(raw.splitlines(keepends=True)[:offset])
+    header = scene_header(raw)
+    if header == raw:
+        # No prose yet: start it on its own line, a blank one below a heading.
+        header = header.rstrip("\n")
+        if header:
+            header += "\n\n" if header.splitlines()[-1].lstrip().startswith("# ") else "\n"
 
     body_out = content if content.endswith("\n") else content + "\n"
     return header + body_out
@@ -1498,10 +1499,21 @@ def _replace_comment(path: Path, raw: str, old_comment: str, new_comment: str, k
 
 def _remove_comment_line(path: Path, lines: list[str], comment: str, kind: str,
                          comment_line: int | None = None) -> None:
-    """Drop the line containing *comment* (near *comment_line* when given), collapsing blanks."""
+    """Remove *comment* (near *comment_line* when given); a line of its own goes with it."""
     target_idx = _comment_target_index(lines, comment, comment_line)
     if target_idx is None:
         raise ValueError(f"{kind} not found: {comment!r}")
+    rest = lines[target_idx].replace(comment, "", 1)
+    if rest.strip(" \t\r\n>*+-"):
+        # The comment shares its line with prose: take out only the comment.
+        before, after = lines[target_idx].split(comment, 1)
+        if before[-1:] in {"", " "} and after[:1] == " ":
+            after = after[1:]
+        elif not after.strip():
+            before = before.rstrip(" ")
+        lines[target_idx] = before + after
+        _atomic_write_text(path, "".join(lines))
+        return
     new_lines = [line for idx, line in enumerate(lines) if idx != target_idx]
 
     # Collapse any double blank lines that result from the removal

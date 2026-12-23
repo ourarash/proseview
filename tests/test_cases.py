@@ -158,3 +158,15 @@ def test_comment_without_generated_heading_keeps_its_first_heading():
            "### My own heading\n\ntext\n")
     _, _, comments = cases._parse(raw)
     assert comments[0]["body"] == "### My own heading\n\ntext"
+
+
+def test_comment_edit_and_delete_refuse_a_comment_changed_since_opened(tmp_path):
+    cases.create_case(tmp_path, {"title": "Pacing"})
+    cases.add_comment(tmp_path, {"number": "CS-1001", "text": "First"})
+    cases.edit_comment(tmp_path, {"number": "CS-1001", "n": 1, "text": "Tab one", "expected": "First"})
+    with pytest.raises(CaseError, match="changed since you opened it"):
+        cases.edit_comment(tmp_path, {"number": "CS-1001", "n": 1, "text": "Tab two", "expected": "First"})
+    with pytest.raises(CaseError, match="changed since you opened it"):
+        cases.delete_comment(tmp_path, {"number": "CS-1001", "n": 1, "expected": "First"})
+    case = cases.delete_comment(tmp_path, {"number": "CS-1001", "n": 1, "expected": "Tab one"})
+    assert case["comments"] == []

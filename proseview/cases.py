@@ -385,7 +385,9 @@ def _next_comment_number(meta: dict[str, Any], comments: list[dict[str, Any]]) -
 
 # Comment changes take no ``hash``, unlike save_case(), on purpose: each one
 # re-reads the file under the lock and changes only its own comment, so it
-# cannot overwrite a newer edit to anything else in the case.
+# cannot overwrite a newer edit to anything else in the case. An edit or
+# delete may send ``expected`` (the text the writer opened) so a comment
+# changed elsewhere since is not silently replaced.
 
 def add_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     """Append a progress note, written by the author or kept from an agent reply."""
@@ -417,6 +419,12 @@ def add_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
         return get_case(root, number)
 
 
+def _check_expected(comment: dict[str, Any], data: dict[str, Any]) -> None:
+    expected = data.get("expected")
+    if expected is not None and str(expected).strip() != comment["body"].strip():
+        raise CaseError("This comment changed since you opened it. Reload the case and try again.")
+
+
 def _find_comment(comments: list[dict[str, Any]], n: Any) -> dict[str, Any]:
     try:
         wanted = int(n)
@@ -438,6 +446,7 @@ def edit_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     with _lock(root):
         meta, description, comments, _ = _read(root, number)
         comment = _find_comment(comments, data.get("n"))
+        _check_expected(comment, data)
         comment["body"] = text
         comment["updated"] = meta["updated"] = _now()
         _write(root, meta, description, comments)
@@ -449,6 +458,7 @@ def delete_comment(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     with _lock(root):
         meta, description, comments, _ = _read(root, number)
         comment = _find_comment(comments, data.get("n"))
+        _check_expected(comment, data)
         meta["last_comment"] = _next_comment_number(meta, comments) - 1
         comments.remove(comment)
         meta["updated"] = _now()

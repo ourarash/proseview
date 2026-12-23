@@ -221,7 +221,14 @@
             mirror();
             paint();
             if (focused) { textarea.focus({preventScroll: true}); textarea.setSelectionRange(start, end); }
-            if (window.ResizeObserver) new ResizeObserver(function() { pre.scrollTop = textarea.scrollTop; }).observe(textarea);
+            if (window.ResizeObserver) {
+                // Removing the field reports a last resize; stop observing then.
+                var observer = new ResizeObserver(function() {
+                    if (!textarea.isConnected) { observer.disconnect(); return; }
+                    pre.scrollTop = textarea.scrollTop;
+                });
+                observer.observe(textarea);
+            }
         });
         return textarea;
     }
@@ -1021,7 +1028,7 @@
             confirm.addEventListener('click', function() {
                 confirm.disabled = true;
                 document.removeEventListener('mousedown', outside, true);
-                api('/api/cases/comment/delete', {number: cv.current.number, n: m.n}).then(function(data) {
+                api('/api/cases/comment/delete', {number: cv.current.number, n: m.n, expected: m.body}).then(function(data) {
                     cv.set(data.case);
                     cv.draw();
                     sidebarShowToast('Comment #' + m.n + ' deleted');
@@ -1052,7 +1059,7 @@
                     return;
                 }
                 submitting(form, true);
-                api('/api/cases/comment/delete', {number: cv.current.number, n: m.n}).then(function(data) {
+                api('/api/cases/comment/delete', {number: cv.current.number, n: m.n, expected: m.body}).then(function(data) {
                     cv.set(data.case);
                     cv.ui.editing = null;
                     cv.draw();
@@ -1073,7 +1080,7 @@
                 if (form.dataset.submitting) return;
                 if (!text.value.trim()) { text.focus(); return; }
                 submitting(form, true);
-                api('/api/cases/comment/save', {number: cv.current.number, n: m.n, text: text.value}).then(function(data) {
+                api('/api/cases/comment/save', {number: cv.current.number, n: m.n, text: text.value, expected: m.body}).then(function(data) {
                     cv.set(data.case);
                     cancel();
                 }, function(error) { submitting(form, false); fail(error); });
@@ -1509,8 +1516,13 @@
         document.body.appendChild(box);
         var rect = opener.getBoundingClientRect();
         box.style.position = 'fixed';
-        box.style.top = Math.min(rect.bottom + 4, window.innerHeight - 320) + 'px';
-        box.style.left = Math.max(8, Math.min(rect.right - 300, window.innerWidth - 308)) + 'px';
+        // As in 02-info-tooltips.js: CSS zoom scales fixed coordinates too,
+        // so place the box in screen pixels and divide by its scale.
+        var scale = box.getBoundingClientRect().width / parseFloat(getComputedStyle(box).width) || 1;
+        var size = box.getBoundingClientRect();
+        var boxWidth = size.width || 300 * scale, boxHeight = Math.max(size.height, 320 * scale);
+        box.style.top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - boxHeight)) / scale + 'px';
+        box.style.left = Math.max(8, Math.min(rect.right - boxWidth, window.innerWidth - boxWidth - 8)) / scale + 'px';
         keepBox = box;
         setTimeout(function() { document.addEventListener('mousedown', box.outside, true); });
         put(list, [el('div', {className: 'reentry-skeleton case-picker-skeleton', 'aria-hidden': 'true'},

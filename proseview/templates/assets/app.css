@@ -20883,7 +20883,7 @@
 
         .scene-overview-card-beat dt {
             font-weight: 600;
-            color: var(--text-secondary, var(--text-muted));
+            color: color-mix(in srgb, var(--primary) 70%, var(--text-muted));
         }
 
         .scene-overview-card-beat dd {
@@ -20977,6 +20977,221 @@
             flex-wrap: wrap;
             margin-top: auto;
             padding-top: 4px;
+        }
+
+        /* Cards grouped by chapter; a heading can add a scene at its end. */
+        .scene-cards-chapter {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px 10px;
+            min-height: 28px;
+            margin-top: 12px;
+        }
+
+        .scene-cards-chapter:first-child {
+            margin-top: 0;
+        }
+
+        .scene-cards-chapter-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--chapter-color, var(--border-strong));
+            align-self: center;
+        }
+
+        /* The chapter's color on the card's left edge; a label's color wins. */
+        .scene-overview-card[data-chapter-color] {
+            border-left-width: 3px;
+            border-left-color: color-mix(in srgb, var(--chapter-color) 70%, var(--border));
+        }
+
+                .scene-cards-chapter h3 {
+            margin: 0;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .scene-cards-chapter > span {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .scene-cards-add {
+            margin-left: auto;
+            padding: 3px 9px;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            background: none;
+            color: var(--text-muted);
+            font: inherit;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .scene-cards-add:hover {
+            border-color: var(--border);
+            color: var(--text-main);
+            background: var(--surface-muted);
+        }
+
+        .scene-cards-add:focus-visible,
+        .scene-card-more:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 1px;
+        }
+
+        .scene-cards-add-box {
+            margin-left: auto;
+            width: min(320px, 100%);
+        }
+
+        .scene-cards-add-box .scene-toolbar-menu-heading {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+        }
+
+        .scene-overview-card-head .scene-overview-card-words {
+            margin-left: auto;
+        }
+
+        .scene-card-more {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 22px;
+            margin: -3px -6px -3px 0;
+            padding: 0;
+            border: 1px solid transparent;
+            border-radius: 5px;
+            background: none;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+
+        .scene-card-more svg {
+            width: 15px;
+            height: 15px;
+            fill: currentColor;
+        }
+
+        .scene-card-more:hover,
+        .scene-card-more[aria-expanded="true"] {
+            border-color: var(--border);
+            background: var(--surface-muted);
+            color: var(--text-main);
+        }
+
+        .scene-card-menu {
+            width: min(280px, calc(100vw - 20px));
+        }
+
+        .scene-card-menu-case {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .scene-card-menu-case.is-closed {
+            color: var(--text-muted);
+        }
+
+        .scene-card-menu-statuses {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            padding: 0 6px 4px;
+        }
+
+        .scene-card-menu-status {
+            padding: 2px 10px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: none;
+            color: var(--text-soft, var(--text-main));
+            font: inherit;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .scene-card-menu-status:hover {
+            background: var(--surface-muted);
+        }
+
+        .scene-card-menu-status.is-current {
+            border-color: var(--primary);
+            color: var(--text-main);
+            background: color-mix(in srgb, var(--primary) 14%, transparent);
+        }
+
+        .scene-card-prompt {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .scene-card-prompt .scene-toolbar-menu-heading {
+            padding: 0;
+        }
+
+        .scene-card-prompt-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 5px 8px;
+            border: 1px solid var(--border-strong);
+            border-radius: 6px;
+            background: var(--surface-field);
+            color: var(--text-main);
+            font: inherit;
+            font-size: 13px;
+        }
+
+        .scene-card-prompt-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent);
+        }
+
+        .scene-card-prompt-hint,
+        .scene-card-prompt-error {
+            margin: 0;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .scene-card-prompt-error {
+            color: var(--danger);
+        }
+
+        .scene-overview-card-note {
+            display: grid;
+            grid-template-columns: 62px 1fr;
+            gap: 6px;
+            align-items: baseline;
+            padding-top: 6px;
+            border-top: 1px solid var(--border);
+            font-size: 12px;
+            color: var(--text-soft, var(--text-main));
+        }
+
+        .scene-overview-card-note-label {
+            font-weight: 600;
+            color: color-mix(in srgb, var(--primary) 70%, var(--text-muted));
+        }
+
+        .scene-card-cases {
+            text-decoration: none;
+        }
+
+        .scene-card-cases.is-closed {
+            opacity: .7;
         }
 
         /* Chat History icons: one fixed bubble (69-discuss-history.js),

@@ -316,6 +316,18 @@
             document.querySelectorAll('.scene-overview-card').forEach(function(c) {
                 c.style.display = _sceneRowMatchesFilter(c, f) ? '' : 'none';
             });
+            // A chapter heading shows while any of its cards does; adding a
+            // scene belongs to the whole chapter, so only with no filter.
+            document.querySelectorAll('#sceneCardsGrid .scene-cards-chapter').forEach(function(h) {
+                var shown = false;
+                for (var el = h.nextElementSibling; el && !el.classList.contains('scene-cards-chapter'); el = el.nextElementSibling) {
+                    if (el.classList.contains('scene-overview-card') && el.style.display !== 'none') { shown = true; break; }
+                }
+                h.style.display = shown ? '' : 'none';
+            });
+            document.querySelectorAll('#sceneCardsGrid .scene-cards-add').forEach(function(a) {
+                a.style.display = f === 'all' ? '' : 'none';
+            });
         }
 
         // ── Overview scene cards ─────────────────────────────────────────
@@ -360,12 +372,13 @@
             return !(window.PROSEVIEW_STATIC && !window.PROSEVIEW_STATIC_EDITS);
         }
 
-        // Save one story field of scene p. The card may hold an old copy of
-        // the scene (the dashboard does not refetch scenes as files change),
-        // so the scene is read again first: the field is saved only if it
-        // still says what the card showed, and never over a change made
-        // elsewhere to that same field.
-        function saveSceneStoryField(p, field, shownValue, newValue) {
+        // Save a change to scene p's frontmatter. The card may hold an old
+        // copy of the scene (the dashboard does not refetch scenes as files
+        // change), so the scene is read again first. change(m) gets it as it
+        // is on disk now and returns {text, fields}: the whole new
+        // frontmatter, and the fields it sets (null removes one) for the
+        // page's copy. It throws to refuse, and the reason is shown.
+        function saveSceneFrontmatter(p, change) {
             if (typeof _pmEditMode !== 'undefined' && _pmEditMode && typeof curIdx === 'number' && paths[curIdx] === p) {
                 if (typeof sidebarShowToast === 'function') {
                     sidebarShowToast('Save or cancel your open edits in this scene first.', true);
@@ -382,29 +395,25 @@
                     if (data.contents && typeof data.contents[p] === 'string') contents[p] = data.contents[p];
                 }
                 var m = meta[p];
-                if (_cardText(_cardFm(m)[field]) !== shownValue) {
-                    throw new Error('its ' + field + ' changed in the file since; the card now shows it');
-                }
-                var value = _cardFm(m)[field];
-                if (value != null && typeof value === 'object') {
-                    throw new Error('its ' + field + ' is a list or a block; edit it in the scene');
-                }
-                var nextFm = updateYamlScalarField(m.frontmatter_text, field, newValue);
+                var next = change(m);
                 return fetch('/save-scene', {
                     method: 'POST',
                     headers: pvHeaders(),
-                    body: JSON.stringify({ abs_path: m.abs_path, content: null, open_mtime: m.mtime, frontmatter: nextFm })
+                    body: JSON.stringify({ abs_path: m.abs_path, content: null, open_mtime: m.mtime, frontmatter: next.text })
                 }).then(function(r) {
                     if (r.status === 409) throw new Error('the scene changed on disk while saving; try again');
                     return r.json();
                 }).then(function(res) {
                     if (!res || !res.ok) throw new Error((res && res.error) || 'the save failed');
-                    m.frontmatter_text = nextFm.trim() ? nextFm.trim() : null;
+                    m.frontmatter_text = next.text.trim() ? next.text.trim() : null;
                     if (res.mtime) m.mtime = res.mtime;
                     if (res.revision) m.revision = res.revision;
                     m.fm = Object.assign({}, _cardFm(m));
-                    if (newValue) m.fm[field] = newValue;
-                    else delete m.fm[field];
+                    Object.keys(next.fields || {}).forEach(function(key) {
+                        var value = next.fields[key];
+                        if (value == null || value === '') delete m.fm[key];
+                        else m.fm[key] = value;
+                    });
                     return true;
                 });
             }).catch(function(err) {
@@ -414,6 +423,24 @@
                 return false;
             });
         }
+        window.saveSceneFrontmatter = saveSceneFrontmatter;
+
+        // Save one story field, but only if it still says what the card
+        // showed, never over a change made elsewhere to that same field.
+        function saveSceneStoryField(p, field, shownValue, newValue) {
+            return saveSceneFrontmatter(p, function(m) {
+                if (_cardText(_cardFm(m)[field]) !== shownValue) {
+                    throw new Error('its ' + field + ' changed in the file since; the card now shows it');
+                }
+                var value = _cardFm(m)[field];
+                if (value != null && typeof value === 'object') {
+                    throw new Error('its ' + field + ' is a list or a block; edit it in the scene');
+                }
+                var fields = {};
+                fields[field] = newValue;
+                return { text: updateYamlScalarField(m.frontmatter_text, field, newValue), fields: fields };
+            });
+        }
         window.saveSceneStoryField = saveSceneStoryField;
 
         function _rerenderOverviewCard(p, focusField) {
@@ -421,9 +448,13 @@
             if (!grid) return;
             var old = Array.prototype.find.call(grid.children, function(c) { return c.dataset.scenePath === p; });
             if (!old) return;
+            // Focus goes back to the field only if it has not moved on: a
+            // save can finish after the writer clicked somewhere else.
+            var active = document.activeElement;
+            var focusHere = !active || active === document.body || old.contains(active);
             var card = _buildOverviewSceneCard(p);
             old.replaceWith(card);
-            if (focusField) {
+            if (focusField && focusHere) {
                 var target = card.querySelector('[data-field="' + focusField + '"]');
                 if (target) target.focus({ preventScroll: true });
             }
@@ -505,6 +536,8 @@
             const card = document.createElement('article');
             card.className = 'scene-overview-card' + (words < 200 ? ' is-stub' : '');
             card.dataset.scenePath = p;
+            card.dataset.chapterColor = '1';
+            card.style.setProperty('--chapter-color', _cardChapterColor(m.chapter));
             card.dataset.dlg = String(m.dlg_pct || 0);
             card.dataset.sent = String(m.avg_sent || 0);
             card.dataset.rep = String(m.rep_pct || 0);
@@ -538,6 +571,22 @@
                 ? 'Short draft / stub: this scene has fewer than 200 words of prose and still needs drafting.'
                 : 'Prose words in this scene (excluding YAML frontmatter and HTML comments).';
             head.append(link, wordsBadge);
+            if (_cardsEditable()) {
+                // Scene actions: one anchored menu, built by lazy/card-tools.js on first use.
+                const wrap = document.createElement('div');
+                wrap.className = 'scene-toolbar-menu-wrap scene-card-more-wrap';
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'scene-card-more';
+                more.setAttribute('aria-label', 'Scene actions for ' + (m.title || p));
+                more.setAttribute('aria-haspopup', 'dialog');
+                more.setAttribute('aria-expanded', 'false');
+                more.title = 'Scene actions: case, TODO, note, status, new scene';
+                more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+                more.addEventListener('click', function() { withCardTools(function(tools) { tools.toggleMenu(more, p); }); });
+                wrap.appendChild(more);
+                head.appendChild(wrap);
+            }
             card.appendChild(head);
 
             const sub = document.createElement('div');
@@ -574,6 +623,18 @@
             });
             card.appendChild(beats);
 
+            // The planning note (note: in the frontmatter), when the scene has one.
+            // A scene without one gets it from the card's menu.
+            if (_cardText(fm.note) || _cardNoteOpen[p]) {
+                const note = document.createElement('div');
+                note.className = 'scene-overview-card-note';
+                const label = document.createElement('span');
+                label.className = 'scene-overview-card-note-label';
+                label.textContent = 'Note';
+                note.append(label, _cardFieldControl(p, 'note', 'Note', fm.note, 'Add a planning note'));
+                card.appendChild(note);
+            }
+
             const foot = document.createElement('div');
             foot.className = 'scene-overview-card-foot';
             if (lbl && colorExpr) {
@@ -607,6 +668,22 @@
                 nb.textContent = notes + ' note';
                 foot.appendChild(nb);
             }
+            const cases = _cardCasesFor(p);
+            if (cases.length) {
+                const cb = document.createElement('a');
+                cb.className = 'badge scene-card-cases';
+                const open = cases.filter(function(c) { return c.status === 'open'; }).length;
+                cb.textContent = cases.length === 1 ? cases[0].number : cases.length + ' cases';
+                cb.title = cases.map(function(c) { return c.number + ' · ' + c.title + (c.status === 'open' ? '' : ' (closed)'); }).join('\n');
+                cb.href = cases.length === 1 ? '#/case/' + encodeURIComponent(cases[0].number) : 'javascript:void(0)';
+                if (cases.length > 1) cb.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const more = card.querySelector('.scene-card-more');
+                    if (more) withCardTools(function(tools) { tools.toggleMenu(more, p); });
+                });
+                if (!open) cb.classList.add('is-closed');
+                foot.appendChild(cb);
+            }
             if (foot.childNodes.length) card.appendChild(foot);
             return card;
         }
@@ -614,13 +691,145 @@
         window.renderOverviewSceneCards = function() {
             const grid = document.getElementById('sceneCardsGrid');
             if (!grid) return;
-            // A field being typed in keeps its card until it is saved.
-            if (grid.querySelector('.scene-card-field-input')) return;
+            // A field being typed in keeps its card until it is saved, and an
+            // open card menu or new-scene box stays where it is.
+            if (grid.querySelector('.scene-card-field-input, .scene-card-prompt-input, .scene-card-more[aria-expanded="true"]')) return;
             grid.replaceChildren();
             if (typeof paths === 'undefined' || typeof meta === 'undefined') return;
-            paths.forEach(function(p) { grid.appendChild(_buildOverviewSceneCard(p)); });
+            // Grouped by chapter, as in the Table. A chapter's heading can add
+            // a planned scene at its end.
+            var chapter = null;
+            paths.forEach(function(p, i) {
+                var ch = String((meta[p] && meta[p].chapter) || '');
+                if (ch !== chapter) {
+                    chapter = ch;
+                    var mine = paths.filter(function(q) { return String((meta[q] && meta[q].chapter) || '') === ch; });
+                    var head = document.createElement('div');
+                    head.className = 'scene-cards-chapter';
+                    var dot = document.createElement('i');
+                    dot.className = 'scene-cards-chapter-dot';
+                    dot.setAttribute('aria-hidden', 'true');
+                    head.style.setProperty('--chapter-color', _cardChapterColor(ch));
+                    head.appendChild(dot);
+                    var h = document.createElement('h3');
+                    h.textContent = _cardChapterLabel(ch);
+                    var facts = document.createElement('span');
+                    facts.textContent = mine.length + (mine.length === 1 ? ' scene' : ' scenes');
+                    head.append(h, facts);
+                    if (_cardsEditable() && !window.PROSEVIEW_STATIC) head.appendChild(_cardAddButton(mine[mine.length - 1], h.textContent));
+                    grid.appendChild(head);
+                }
+                grid.appendChild(_buildOverviewSceneCard(p));
+            });
             applyIssueFilter();
+            _cardCasesLoad(grid);
         };
+
+        // Each chapter's color, as on the Timeline's book map: the chapters
+        // in book order, cycling through the eight story colors.
+        function _cardChapterColor(ch) {
+            var key = String(ch || ''), seen = [];
+            for (var i = 0; i < paths.length; i++) {
+                var c = String((meta[paths[i]] && meta[paths[i]].chapter) || '');
+                if (seen.indexOf(c) === -1) seen.push(c);
+                if (c === key) break;
+            }
+            return 'var(--story-c' + ((seen.length - 1) % 8) + ')';
+        }
+
+        function _cardChapterLabel(ch) {
+            if (!ch) return 'No chapter';
+            return /^\d+$/.test(ch) ? 'Chapter ' + ch : ch;
+        }
+
+        function _cardAddButton(afterPath, chapterLabel) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'scene-cards-add';
+            btn.textContent = '+ Add a scene';
+            btn.setAttribute('aria-label', 'Add a scene at the end of ' + chapterLabel);
+            btn.title = 'Add an empty scene (status: sketch) at the end of this chapter';
+            btn.addEventListener('click', function() { withCardTools(function(tools) { tools.addAtEnd(btn, afterPath); }); });
+            return btn;
+        }
+
+        // Cases linked to the scene itself (not its chapter or the whole
+        // book), from the same list as the scene toolbar's Cases menu.
+        function _cardCasesFor(p) {
+            if (typeof _sceneCases === 'undefined' || !_sceneCases || !_sceneCases.list) return [];
+            return _sceneCases.list.filter(function(c) { return (c.scenes || []).indexOf(p) !== -1; });
+        }
+
+        function _cardCasesLoad(grid) {
+            if (window.PROSEVIEW_STATIC || typeof sceneCasesLoad !== 'function') return;
+            if (_sceneCases && _sceneCases.list) return;
+            sceneCasesLoad().then(function(list) {
+                if (!list || !list.length) return;
+                // Only the cards with a linked case are drawn again, and not
+                // one being typed in or with its menu open.
+                Array.prototype.forEach.call(grid.querySelectorAll('.scene-overview-card'), function(card) {
+                    var p = card.dataset.scenePath;
+                    if (!_cardCasesFor(p).length || card.querySelector('.scene-card-field-input, .scene-card-more[aria-expanded="true"]')) return;
+                    _rerenderOverviewCard(p);
+                });
+            });
+        }
+        window.rerenderOverviewSceneCard = _rerenderOverviewCard;
+
+        // Open a card's note for typing, adding the row when it has none.
+        var _cardNoteOpen = Object.create(null);
+        window.editOverviewCardNote = function(p) {
+            _cardNoteOpen[p] = true;
+            _rerenderOverviewCard(p);
+            delete _cardNoteOpen[p];
+            var grid = document.getElementById('sceneCardsGrid');
+            var card = grid && Array.prototype.find.call(grid.children, function(c) { return c.dataset.scenePath === p; });
+            var control = card && card.querySelector('button.scene-card-field[data-field="note"]');
+            if (control) control.click();
+        };
+
+        // On load: Table or Cards as last chosen. After a scene is added the
+        // page reloads; come back to the cards, at the new scene, ready to
+        // type its summary.
+        (function reopenCardsAfterPlan() {
+            var planned = null, saved = null;
+            try { planned = sessionStorage.getItem('proseview-planned-scene'); sessionStorage.removeItem('proseview-planned-scene'); } catch (e) {}
+            // Table or Cards, as the writer last left it.
+            try { saved = localStorage.getItem('proseview.sceneView'); } catch (e) {}
+            if (!planned) {
+                if (saved === 'cards') setTimeout(function() { window.setOverviewSceneView('cards'); }, 0);
+                return;
+            }
+            setTimeout(function() {
+                if (typeof paths === 'undefined' || paths.indexOf(planned) === -1) return;
+                if (typeof showTab === 'function' && typeof currentTab !== 'undefined' && currentTab !== 'overview') showTab('overview');
+                window.setOverviewSceneView('cards');
+                var grid = document.getElementById('sceneCardsGrid');
+                var card = grid && Array.prototype.find.call(grid.children, function(c) { return c.dataset.scenePath === planned; });
+                if (!card) return;
+                card.scrollIntoView({ block: 'center' });
+                var summary = card.querySelector('button.scene-card-field[data-field="summary"]');
+                if (summary) summary.click();
+            }, 0);
+        })();
+
+        // lazy/card-tools.js: the card menu, adding a TODO and adding a scene.
+        var _cardTools = null;
+        function withCardTools(fn) {
+            if (!_cardTools) {
+                _cardTools = new Promise(function(resolve, reject) {
+                    var script = document.createElement('script');
+                    script.src = '/assets/lazy/card-tools.js';
+                    script.onload = function() { window.proseviewCardTools ? resolve(window.proseviewCardTools) : reject(); };
+                    script.onerror = reject;
+                    document.head.appendChild(script);
+                });
+                _cardTools.catch(function() { _cardTools = null; });
+            }
+            _cardTools.then(fn, function() {
+                if (typeof sidebarShowToast === 'function') sidebarShowToast('Scene actions could not load. Reload the page to try again.', true);
+            });
+        }
 
         window.setOverviewSceneView = function(mode) {
             const table = document.getElementById('sceneTable');
@@ -628,6 +837,7 @@
             const tableBtn = document.getElementById('sceneViewTableBtn');
             const cardsBtn = document.getElementById('sceneViewCardsBtn');
             const showCards = mode === 'cards';
+            try { localStorage.setItem('proseview.sceneView', showCards ? 'cards' : 'table'); } catch (e) {}
             // Drawn each time they are shown, from the scenes as they are now.
             if (showCards && grid) window.renderOverviewSceneCards();
             if (table) table.hidden = showCards;

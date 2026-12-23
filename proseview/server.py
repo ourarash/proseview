@@ -1951,6 +1951,24 @@ class _Handler(BaseHTTPRequestHandler):
         except OSError as exc:
             self._send_json({"ok": False, "error": f"File operation failed: {exc}"}, 500)
 
+    def _handle_scene_plan(self) -> None:
+        """Add an empty, planned scene after another one (Overview cards)."""
+        from .scene_plan import plan_scene
+        try:
+            body = self._read_json_limited(16 * 1024)
+            root = Path(self.repo_root).resolve()
+            result = plan_scene(root, Config.load(root), str(body.get("after") or ""), str(body.get("title") or ""))
+            self.invalidate("content", (result["path"],))
+            self._send_json({"ok": True, **result}, 201)
+        except FileNotFoundError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 404)
+        except FileExistsError:
+            self._send_json({"ok": False, "error": "A file with that name appeared meanwhile; try again"}, 409)
+        except (ContextError, ValueError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+        except OSError as exc:
+            self._send_json({"ok": False, "error": f"Could not add the scene: {exc}"}, 500)
+
     def _handle_file_reveal(self) -> None:
         """Show a sidebar file or folder in Finder / Explorer / the file manager."""
         try:
@@ -3824,6 +3842,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if path in {"/api/files/create", "/api/files/rename", "/api/files/delete"}:
             self._handle_file_mutation(path)
+            return
+        if path == "/api/scenes/plan":
+            self._handle_scene_plan()
             return
         if path == "/api/files/add-folder":
             self._handle_add_repo_folder()

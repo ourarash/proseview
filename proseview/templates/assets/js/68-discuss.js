@@ -5883,13 +5883,40 @@
                 boundScenePath = window.getBeatMapData().scene_path;
             }
 
+            // The versions a card checks against are the ones it first
+            // appeared with, kept across redraws and reloads: an old card
+            // must not pick up the newest map's version and slip past the
+            // conflict check. A full map is checked against the scene text
+            // it was written for instead (expected_scene_revision).
+            var cardKey = boundScenePath + '\n' + String(rawText || '').trim();
+            var boundStore = {};
+            try { boundStore = JSON.parse(localStorage.getItem('proseview_beatmap_bound') || '{}') || {}; } catch (e) { boundStore = {}; }
+            var firstBound = boundStore[cardKey] || null;
+            var liveMap = (typeof window.getBeatMapData === 'function' && window.getBeatMapData() && window.getBeatMapData().scene_path === boundScenePath) ? window.getBeatMapData() : null;
             var boundRevision = (payload && (payload.expected_revision || payload.target_revision || payload.analyzed_revision_hash || payload.revision)) || '';
-            if (!boundRevision && typeof window.getBeatMapData === 'function' && window.getBeatMapData() && window.getBeatMapData().scene_path === boundScenePath) {
-                boundRevision = window.getBeatMapData().analyzed_revision_hash || '';
-            }
             var boundMapVersion = (payload && (payload.expected_map_version || payload.target_map_version || payload.map_version)) || '';
-            if (!boundMapVersion && typeof window.getBeatMapData === 'function' && window.getBeatMapData() && window.getBeatMapData().scene_path === boundScenePath) {
-                boundMapVersion = window.getBeatMapData().map_version || '';
+            var boundSceneRevision = (payload && payload.expected_scene_revision) || '';
+            if (firstBound) {
+                boundRevision = boundRevision || firstBound.rev || '';
+                boundMapVersion = boundMapVersion || firstBound.mv || '';
+                boundSceneRevision = boundSceneRevision || firstBound.srev || '';
+            } else {
+                if (!boundRevision && liveMap) boundRevision = liveMap.analyzed_revision_hash || '';
+                if (!boundMapVersion && liveMap) boundMapVersion = liveMap.map_version || '';
+                if (!boundSceneRevision && typeof window.getBeatMapSceneRevision === 'function') {
+                    boundSceneRevision = window.getBeatMapSceneRevision(boundScenePath) || '';
+                }
+                if (boundScenePath && (boundRevision || boundMapVersion || boundSceneRevision)) {
+                    try {
+                        boundStore[cardKey] = { rev: boundRevision, mv: boundMapVersion, srev: boundSceneRevision, at: Date.now() };
+                        var keys = Object.keys(boundStore);
+                        if (keys.length > 100) {
+                            keys.sort(function (a, b) { return (boundStore[a].at || 0) - (boundStore[b].at || 0); })
+                                .slice(0, keys.length - 100).forEach(function (k) { delete boundStore[k]; });
+                        }
+                        localStorage.setItem('proseview_beatmap_bound', JSON.stringify(boundStore));
+                    } catch (e) {}
+                }
             }
 
             if (boundScenePath) {
@@ -6043,18 +6070,31 @@
 
             // The chat redraws its messages, so remember which cards were
             // applied; an old card left clickable could undo later changes.
-            var appliedKey = boundScenePath + '\n' + String(rawText || '').trim();
+            // Each entry also keeps the map version the apply produced, so
+            // after an undo or a new map the card can be applied again.
+            var appliedKey = cardKey;
             function appliedCards() {
                 try { return JSON.parse(localStorage.getItem('proseview_beatmap_applied') || '[]'); } catch (e) { return []; }
             }
-            function rememberApplied() {
+            function appliedEntry() {
+                var found = null;
+                appliedCards().forEach(function (e) {
+                    if (e === appliedKey) found = { key: e, mv: '' };
+                    else if (e && typeof e === 'object' && e.key === appliedKey) found = e;
+                });
+                return found;
+            }
+            function rememberApplied(resultVersion) {
                 try {
-                    var list = appliedCards().filter(function(k) { return k !== appliedKey; });
-                    list.push(appliedKey);
+                    var list = appliedCards().filter(function(e) { return e !== appliedKey && !(e && e.key === appliedKey); });
+                    list.push({ key: appliedKey, mv: resultVersion || '' });
                     localStorage.setItem('proseview_beatmap_applied', JSON.stringify(list.slice(-100)));
                 } catch (e) {}
             }
-            if (appliedCards().indexOf(appliedKey) !== -1) {
+            var wasApplied = appliedEntry();
+            // Applied still holds while the open map is the one that apply
+            // made; for another scene's map there is nothing to compare.
+            if (wasApplied && (!wasApplied.mv || !liveMap || liveMap.map_version === wasApplied.mv)) {
                 btn.style.display = 'none';
                 statusSpan.textContent = isPatch ? '✓ Applied to Beat Map' : '✓ Beat Map Recreated';
                 statusSpan.classList.add('success');
@@ -6210,6 +6250,9 @@
                 if (boundMapVersion && !reqPayload.expected_map_version && !reqPayload.target_map_version) {
                     reqPayload.expected_map_version = boundMapVersion;
                 }
+                if (boundSceneRevision && !reqPayload.expected_scene_revision) {
+                    reqPayload.expected_scene_revision = boundSceneRevision;
+                }
 
                 fetch(url, {
                     method: 'POST',
@@ -6235,7 +6278,7 @@
                         throw new Error(data.error || 'Server error');
                     }
                     btn.style.display = 'none';
-                    rememberApplied();
+                    rememberApplied((data.beatmap && data.beatmap.map_version) || '');
                     var totalSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
                     var durationText = formatDurationBadge(totalSec);
                     statusSpan.textContent = (isPatch ? '✓ Applied to Beat Map in ' : '✓ Beat Map Recreated in ') + durationText;

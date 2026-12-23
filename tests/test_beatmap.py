@@ -1275,3 +1275,41 @@ def test_threads_keep_summary_and_notes_for_their_beats():
     ctx = format_beatmap_for_context(bm)
     assert "- Office key: beats 1, 3. The key she lends him comes back to bite." in ctx
     assert "  - Beat 3: He keeps it" in ctx
+
+
+def test_full_map_is_checked_against_scene_text_not_old_map(tmp_path: Path):
+    from proseview.beatmap import compute_scene_hash
+    scene_rel = _write_sample_scene(tmp_path)
+    generate_scene_beatmap(tmp_path, scene_rel)
+    scene_file = tmp_path / "manuscript" / scene_rel
+    full = {
+        "replace": True,
+        "expected_map_version": "bm_old_and_gone",
+        "expected_revision": "sha256:oldmap",
+        "beats": [{"title": "Only", "summary": "s", "moments": [{"type": "action", "text": "x"}]}],
+    }
+    # A stale map version no longer blocks a whole new map...
+    res = patch_scene_beatmap(tmp_path, scene_rel, dict(full, expected_scene_revision=compute_scene_hash(scene_file.read_text(encoding="utf-8"))))
+    assert res["ok"] is True
+    assert res["beatmap"]["beats"][0]["moments"][0]["order"] == 1
+    # ...but a map written for different scene text does.
+    with pytest.raises(ValueError, match="scene was edited"):
+        patch_scene_beatmap(tmp_path, scene_rel, dict(full, expected_scene_revision="sha256:somethingelse"))
+
+
+def test_full_map_rejects_malformed_beats_and_moments(tmp_path: Path):
+    scene_rel = _write_sample_scene(tmp_path)
+    with pytest.raises(ValueError, match="not an object"):
+        patch_scene_beatmap(tmp_path, scene_rel, {"replace": True, "beats": ["junk"]})
+    with pytest.raises(ValueError, match="malformed moments"):
+        patch_scene_beatmap(tmp_path, scene_rel, {"replace": True, "beats": [{"title": "A", "moments": ["junk"]}]})
+
+
+def test_links_infer_beats_from_moment_zero():
+    from proseview.beatmap import _sanitize_threads_and_links
+    bm = {
+        "beats": [{"order": 1, "moments": [{"order": 0}]}, {"order": 2, "moments": [{"order": 3}]}],
+        "links": [{"from_moment": 0, "to_moment": 3, "label": "zero"}],
+    }
+    _sanitize_threads_and_links(bm)
+    assert bm["links"] == [{"from": 1, "to": 2, "label": "zero", "from_moment": 0, "to_moment": 3}]

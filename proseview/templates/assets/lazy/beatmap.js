@@ -410,6 +410,11 @@
             _beatMapSelectedBeat = 1;
             _beatMapIsZoomed = false;
             _beatMapCollapsedBeats = {};
+            // The Setups & payoffs and Diagram views keep per-scene state.
+            _beatMapPayoffOpen = {};
+            _beatMapPayoffPick = null;
+            _beatMapActiveThread = -1;
+            _beatMapDiagramCache = null;
             renderCurrentPlacement();
         }
 
@@ -420,6 +425,9 @@
                 if (data.beatmap && data.beatmap.scene_path && data.beatmap.scene_path !== _beatMapCurrentScene) return;
                 if (_beatMapData && data.beatmap && data.beatmap.generated_at && _beatMapData.generated_at && data.beatmap.generated_at < _beatMapData.generated_at) {
                     return; // Stale delayed load arrived after fresher generation; keep fresh map
+                }
+                if (data.current_revision_hash) {
+                    _beatMapSceneRevision = { path: targetScene, hash: data.current_revision_hash };
                 }
                 if (data.ok && data.has_map) {
                     _beatMapData = data.beatmap;
@@ -1646,6 +1654,7 @@ function beatMapLinkEnds(l) {
 // Which beat cards are open in Setups & payoffs, by "setup:3" / "payoff:7".
 // Closed by default; an open card lists all the beat's moments.
 var _beatMapPayoffOpen = {};
+var _beatMapSceneRevision = null;
 
 // Whether an open card lists only the moments an arrow starts or ends on.
 // On unless the writer turned it off.
@@ -1913,7 +1922,9 @@ function buildBeatMapMermaid(beats) {
     threads.forEach(function (th, ti) {
         var color = THREAD_PALETTE[ti % THREAD_PALETTE.length];
         for (var k = 0; k < th.beats.length - 1; k++) {
-            var text = k === 0 ? '|' + label(th.name) + '|' : '';
+            // Quoted like the node labels, so a name with %% can't turn the
+            // rest of the line into a Mermaid comment.
+            var text = k === 0 ? '|"' + label(th.name) + '"|' : '';
             lines.push('  B' + th.beats[k] + ' -.-' + text + ' B' + th.beats[k + 1]);
             styles.push('  linkStyle ' + linkIndex + ' stroke:' + color + ',stroke-width:2px,color:' + color);
             linkIndex++;
@@ -2169,6 +2180,8 @@ function setBeatMapPinned(on) {
     } else {
         placeBeatMapPane();
         if (typeof renderBtwSplit === 'function') renderBtwSplit();
+        // Unpinned, the map goes back into its dock tab; showing that tab keeps
+        // it on screen instead of making it disappear.
         if (typeof showScenePanelTab === 'function') showScenePanelTab('beats');
     }
 }
@@ -2583,6 +2596,12 @@ window.selectMoment = selectMoment;
 window.jumpToActiveMoment = jumpToActiveMoment;
 window.deleteSceneBeatMap = deleteSceneBeatMap;
 window.getBeatMapData = function () { return _beatMapData; };
+// The scene text's hash when its map was last loaded, so a chat card
+// proposing a whole new map can be checked against the text it was
+// written for.
+window.getBeatMapSceneRevision = function (path) {
+    return _beatMapSceneRevision && _beatMapSceneRevision.path === path ? _beatMapSceneRevision.hash : '';
+};
 
 window.addEventListener('beatmap-deleted', function (evt) {
     if (!evt || !evt.detail) return;

@@ -320,6 +320,8 @@ def _sanitize_threads_and_links(beatmap: dict[str, Any]) -> None:
             if notes:
                 thread["notes"] = notes
             threads.append(thread)
+        # The prompt asks for at most 4 threads (and 8 links below); the
+        # sanitizer keeps a little more on purpose, so nothing usable is cut.
         if len(threads) >= 6:
             break
     beatmap["threads"] = threads
@@ -330,8 +332,12 @@ def _sanitize_threads_and_links(beatmap: dict[str, Any]) -> None:
         if not isinstance(raw, dict):
             continue
         src_m, dst_m = _moment(raw.get("from_moment")), _moment(raw.get("to_moment"))
-        src = _order(raw.get("from")) or (moment_beat.get(src_m) if src_m else None)
-        dst = _order(raw.get("to")) or (moment_beat.get(dst_m) if dst_m else None)
+        src = _order(raw.get("from"))
+        if src is None and src_m is not None:
+            src = moment_beat.get(src_m)
+        dst = _order(raw.get("to"))
+        if dst is None and dst_m is not None:
+            dst = moment_beat.get(dst_m)
         if src is None or dst is None or src == dst:
             continue
         if src > dst:
@@ -943,6 +949,7 @@ def get_scene_beatmap(repo_root: Path, rel_path: str) -> dict[str, Any]:
             "has_map": False,
             "stale": False,
             "scene_path": str(Path(rel_path)).replace("\\", "/"),
+            "current_revision_hash": compute_scene_hash(raw_text),
         }
 
     validated = validate_beatmap_anchors(cached, raw_text)
@@ -951,6 +958,7 @@ def get_scene_beatmap(repo_root: Path, rel_path: str) -> dict[str, Any]:
         "has_map": True,
         "stale": validated.get("stale", False),
         "beatmap": validated,
+        "current_revision_hash": compute_scene_hash(raw_text),
     }
 
 
@@ -1036,8 +1044,22 @@ def patch_scene_beatmap(
         gen = generate_scene_beatmap(repo_root, rel_path)
         beatmap = gen["beatmap"]
 
+    # A whole new map replaces the old one, so the old map's version doesn't
+    # matter; what matters is that the scene still reads as it did when the
+    # map was written.
+    if is_full_map:
+        expected_scene = str(patch_payload.get("expected_scene_revision") or "")
+        if expected_scene:
+            exp_clean = expected_scene.removeprefix("sha256:")
+            act_clean = compute_scene_hash(raw_text).removeprefix("sha256:")
+            if exp_clean != act_clean:
+                raise ValueError(
+                    "Beatmap revision conflict: the scene was edited after this map was written "
+                    f"(written for {exp_clean[:8]}, scene is now {act_clean[:8]}). Ask for a new map."
+                )
+
     # Check map version conflict if expected_map_version or target_map_version was bound to the proposal
-    expected_map_ver = (
+    expected_map_ver = None if is_full_map else (
         patch_payload.get("expected_map_version")
         or patch_payload.get("target_map_version")
         or patch_payload.get("map_version")
@@ -1050,7 +1072,7 @@ def patch_scene_beatmap(
             )
 
     # Check revision conflict if expected_revision or target_revision was bound to the proposal
-    expected_rev = (
+    expected_rev = None if is_full_map else (
         patch_payload.get("expected_revision")
         or patch_payload.get("target_revision")
         or patch_payload.get("revision")
@@ -1067,6 +1089,17 @@ def patch_scene_beatmap(
     # Support full structural replacement if supplied directly by chat agent
     if patch_payload.get("replace") is True and "beats" in patch_payload and isinstance(patch_payload["beats"], list):
         new_beats = patch_payload["beats"]
+        # Agent JSON can be malformed; refuse it plainly rather than fail
+        # halfway through the map.
+        for b_idx, b in enumerate(new_beats):
+            if not isinstance(b, dict):
+                raise ValueError(f"Beat {b_idx + 1} in the proposed map is not an object.")
+            moments = b.get("moments", [])
+            if moments is None:
+                b["moments"] = moments = []
+            if not isinstance(moments, list) or not all(isinstance(mo, dict) for mo in moments):
+                raise ValueError(f"Beat {b_idx + 1} in the proposed map has malformed moments.")
+        moment_count = 0
         for b_idx, b in enumerate(new_beats):
             b["order"] = b_idx + 1
             b["id"] = b.get("id") or f"beat-{b_idx + 1}"
@@ -1076,8 +1109,13 @@ def patch_scene_beatmap(
                 except (ValueError, TypeError):
                     b["estimated_tension"] = 50
             b["is_turning_point"] = bool(b.get("is_turning_point", False))
-            for m_idx, mo in enumerate(b.get("moments", [])):
-                mo["id"] = mo.get("id") or f"m-{mo.get('order', m_idx + 1):02d}"
+            for mo in b["moments"]:
+                moment_count += 1
+                try:
+                    mo["order"] = int(mo.get("order"))
+                except (TypeError, ValueError):
+                    mo["order"] = moment_count
+                mo["id"] = mo.get("id") or f"m-{mo['order']:02d}"
         beatmap["beats"] = new_beats
         if "overall_scene_summary" in patch_payload and patch_payload["overall_scene_summary"]:
             beatmap["overall_scene_summary"] = str(patch_payload["overall_scene_summary"])[:2000]

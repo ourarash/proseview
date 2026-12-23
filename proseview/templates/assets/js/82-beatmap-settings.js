@@ -151,7 +151,7 @@
             var select = document.getElementById('bmSettingModel');
             if (!select || !_bmSettings) return;
             var book = _bmSettings.book || {};
-            var selectedAgent = book.agent || 'claude';
+            var selectedAgent = book.agent || (_bmSettings.defaults || {}).agent || 'claude';
             var agentCatalog = _bmCatalogs[selectedAgent];
             var modelOptions = [{value: '', label: 'Agent default (recommended)'}];
             if (agentCatalog && agentCatalog.models && agentCatalog.models.length) {
@@ -180,18 +180,14 @@
                 BM_AGENTS.forEach(function(agent) {
                     _bmPost('/api/discuss/models', {agent: agent.value}).then(function(res) {
                         _bmCatalogs[agent.value] = res.catalog;
-                        if (_bmDirty) {
-                            _bmUpdateModelSelect();
-                        } else {
-                            renderBeatMapSettings();
-                        }
+                        // Refresh only the model list: redrawing the whole
+                        // form here took focus out of the field being typed in.
+                        _bmUpdateModelSelect();
                     }).catch(function() {
                         _bmCatalogs[agent.value] = {unavailable: true, models: []};
-                        if (_bmDirty) {
-                            _bmUpdateModelSelect();
-                        } else {
-                            renderBeatMapSettings();
-                        }
+                        // Refresh only the model list: redrawing the whole
+                        // form here took focus out of the field being typed in.
+                        _bmUpdateModelSelect();
                     });
                 });
             }).catch(function(error) {

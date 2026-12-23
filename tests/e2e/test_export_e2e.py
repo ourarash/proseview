@@ -265,6 +265,22 @@ def test_a_server_that_stopped_or_restarted_is_explained(page: Page, demo_book_s
     expect(done).to_contain_text("This page was opened by an earlier run of Proseview")
 
 
+@pytest.mark.allow_js_errors("Failed to load resource", "net::ERR_FAILED")
+def test_export_that_could_not_load_says_so_and_opens_on_the_next_try(page: Page, demo_book_server: ProseviewServer):
+    page.goto(demo_book_server.url("/"))
+    page.route("**/assets/lazy/export.js", lambda route: route.abort())
+    export = page.get_by_role("button", name="Export").first
+    export.click()
+    expect(page.locator("#sidebarFileToast")).to_contain_text("Export could not load")
+    expect(page.locator("#exportDialog")).to_be_hidden()
+
+    page.unroute("**/assets/lazy/export.js")
+    export.click()
+    expect(page.locator("#exportTree .export-chapter").first).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(export).to_be_focused()
+
+
 def test_a_server_older_than_the_page_is_explained(page: Page, demo_book_server: ProseviewServer):
     page.route("**/api/export/outline", lambda route: route.fulfill(
         status=200, content_type="application/json", body='{"ok": true, "chapters": []}',

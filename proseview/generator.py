@@ -116,7 +116,7 @@ def _load_app_css() -> str:
 
 # Features served from ``assets/lazy/`` and loaded on first use. A static copy
 # of the book has no server to fetch them from, so it carries these inline.
-STATIC_INLINE_LAZY_JS = ("assets/lazy/beatmap.js",)
+STATIC_INLINE_LAZY_JS = ("assets/lazy/beatmap.js", "assets/lazy/export.js")
 
 
 def _load_app_js(*, static_snapshot: bool = False) -> str:

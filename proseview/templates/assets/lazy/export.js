@@ -3,6 +3,7 @@
         // what to export, how it looks, and the book's details with a preview.
         // The server builds the same book the `proseview export` command does
         // (see proseview/export_dashboard.py); this file only gathers choices.
+        // Loaded the first time Export is opened (js/76-export-loader.js).
 
         var exportState = {
             outline: null,
@@ -80,9 +81,6 @@
 
         // preset: null (whole book), {scene: key} or {chapterOf: key}, or
         // {folder: 'manuscript/ch01'} from the file browser.
-        // The read-only snapshot has no Export; the demo answers it from
-        // ready-made books of the whole manuscript (01-static-snapshot.js).
-        function exportAvailable() { return !window.PROSEVIEW_STATIC || !!window.PROSEVIEW_STATIC_EDITS; }
         function exportIsDemo() { return !!window.PROSEVIEW_STATIC; }
 
         function exportPreviewUrl(token, href) {
@@ -140,28 +138,6 @@
             var key = scenePath.replace(/\.md$/i, '');
             if (what === 'pdf') openExportDialog({scene: key, format: 'pdf-share', step: 3});
             else openExportDialog(what === 'chapter' ? {chapterOf: key} : {scene: key});
-        }
-
-        function exportMenuItemsFor(node) {
-            // Called by the file browser's row menu (75-file-management.js).
-            if (!exportAvailable() || !node) return [];
-            if (node.is_file) {
-                if (!node.scene_path) return [];
-                var key = node.scene_path.replace(/\.md$/i, '');
-                return [
-                    {label: 'Export this scene…', action: 'export-scene', run: function() { openExportDialog({scene: key}); }},
-                    {label: 'Export this chapter…', action: 'export-chapter', run: function() { openExportDialog({chapterOf: key}); }},
-                ];
-            }
-            var scenes = 0;
-            var folders = 0;
-            (node.children || []).forEach(function(child) {
-                if (child.is_file && child.scene_path) scenes += 1;
-                if (!child.is_file) sidebarWalk([child], function(inner) { if (inner.is_file && inner.scene_path) folders += 1; });
-            });
-            if (!scenes && !folders) return [];
-            var label = folders && !scenes ? 'Export these chapters…' : 'Export this chapter…';
-            return [{label: label, action: 'export-folder', run: function() { openExportDialog({folder: node.path}); }}];
         }
 
         function exportAllScenes() {

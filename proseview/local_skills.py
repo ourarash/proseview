@@ -91,14 +91,45 @@ def skills_list_result(cwds: Iterable[str], dirs_for) -> dict[str, Any]:
     return {"data": [{"cwd": cwd, "skills": scan_skills(dirs_for(cwd))} for cwd in cwds]}
 
 
-def skill_prompt_text(items: Iterable[Any]) -> str:
-    """Prompt text for the ``skill`` input items of a turn."""
+def _skill_folder_tails() -> set[tuple[str, ...]]:
+    """The skill folders' paths below a book or home, e.g. (".claude", "skills")."""
+    cwd, home = Path("/cwd"), Path("/home")
+    tails = set()
+    for folder, _scope in [*claude_skill_dirs(cwd, home), *agy_skill_dirs(cwd, home)]:
+        base = cwd if folder.is_relative_to(cwd) else home
+        tails.add(folder.relative_to(base).parts)
+    return tails
+
+
+def _is_skill_file(path: Path, dirs: Iterable[tuple[Path, str]] | None) -> bool:
+    """Whether *path* is ``<skill folder>/<skill>/SKILL.md``, as scan_skills lists them.
+
+    With *dirs*, the folder must be one of them. Without, it must be one of
+    the known skill folders (any book's or home's), so a caller that skipped
+    checking the skill against the list still cannot read an arbitrary
+    SKILL.md elsewhere. Symlinked skills keep working: the path is checked
+    as written, and ``..`` is refused rather than resolved.
+    """
+    if not path.is_absolute() or ".." in path.parts or path.name != "SKILL.md":
+        return False
+    folder = path.parent.parent
+    if dirs is not None:
+        return any(folder == Path(root) for root, _scope in dirs)
+    return any(folder.parts[-len(tail):] == tail for tail in _skill_folder_tails())
+
+
+def skill_prompt_text(items: Iterable[Any], dirs: Iterable[tuple[Path, str]] | None = None) -> str:
+    """Prompt text for the ``skill`` input items of a turn.
+
+    Pass the agent's skill *dirs* to accept only skills from those folders.
+    """
+    dirs = list(dirs) if dirs is not None else None
     blocks: list[str] = []
     for item in items:
         if not isinstance(item, dict) or item.get("type") != "skill":
             continue
         path = Path(str(item.get("path") or ""))
-        if path.name != "SKILL.md":
+        if not _is_skill_file(path, dirs):
             continue
         try:
             raw = path.read_text(encoding="utf-8")

@@ -44,7 +44,7 @@ def test_agy_reads_antigravity_and_shared_folders(tmp_path):
 
 
 def test_skill_items_become_prompt_text(tmp_path):
-    path = _skill(tmp_path, "plain", "plain-english", body="Lead with the answer.")
+    path = _skill(tmp_path / ".claude" / "skills", "plain", "plain-english", body="Lead with the answer.")
 
     text = skill_prompt_text([
         {"type": "text", "text": "hello"},
@@ -56,6 +56,27 @@ def test_skill_items_become_prompt_text(tmp_path):
     assert str(path.parent) in text
     assert "bad" not in text
     assert "description" not in text
+
+
+def test_skill_text_is_read_only_from_skill_folders(tmp_path):
+    home, book = tmp_path / "home", tmp_path / "book"
+    listed = _skill(home / ".claude" / "skills", "plain", "plain-english", body="LISTED")
+    shared = _skill(book / ".agents" / "skills", "local", "book-skill", body="SHARED")
+    stray = _skill(book / "manuscript", "notes", "stray", body="STRAY")
+    deeper = _skill(home / ".claude" / "skills" / "plain" / "nested", "x", "deep", body="DEEP")
+    sneaky = str(home / ".claude" / "skills" / ".." / ".." / "notes" / "SKILL.md")
+    _skill(home, "notes", "sneaky", body="SNEAKY")
+
+    def text(path, dirs=None):
+        return skill_prompt_text([{"type": "skill", "name": "s", "path": str(path)}], dirs)
+
+    assert "LISTED" in text(listed) and "SHARED" in text(shared)
+    for path in (stray, deeper, sneaky, "plain/SKILL.md"):
+        assert text(path) == ""
+    # Given the agent's own folders, only those count.
+    agy = agy_skill_dirs(book, home)
+    assert text(listed, agy) == "" and "SHARED" in text(shared, agy)
+    assert "LISTED" in text(listed, claude_skill_dirs(book, home))
 
 
 def test_extra_skills_attach_alongside_the_first():

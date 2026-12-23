@@ -475,10 +475,10 @@ def test_turn_interrupt_sends_session_cancel_and_completes_as_interrupted(tmp_pa
 def test_long_prompt_does_not_time_out_on_request_timeout(tmp_path: Path):
     received: list[dict] = []
     client = AgyAcpClient(
-        executable=str(_fake_agy(tmp_path, prompt_delay=0.8)),
+        executable=str(_fake_agy(tmp_path, prompt_delay=2.5)),
         cwd=tmp_path,
         on_message=received.append,
-        request_timeout=0.5,
+        request_timeout=2,  # room for a slow start; still shorter than the reply
     )
     try:
         client.start()

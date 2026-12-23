@@ -25,6 +25,7 @@ Structurally, ``agy acp --stdio`` behaves much like ``codex app-server``:
 
 from __future__ import annotations
 
+import os
 import json
 import queue
 import re
@@ -464,6 +465,7 @@ class AgyAcpClient:
                     text=True,
                     encoding="utf-8",
                     bufsize=1,
+                    start_new_session=os.name != "nt",
                 )
             except OSError as exc:
                 raise AgyUnavailableError(f"Could not start Agy ACP server: {exc}") from exc

@@ -4900,7 +4900,6 @@ def serve(
     url = f"http://localhost:{port}"
     print(f"proseview serving at {url}")
     print("Press Ctrl-C to stop.")
-    _write_runtime_file(root, port, session_token)
 
     if open_browser:
         open_url = url
@@ -4919,9 +4918,13 @@ def serve(
     def _break(_signum, _frame):
         raise KeyboardInterrupt
 
-    if hasattr(signal, "SIGBREAK"):
+    # A launcher or imported client may have left SIGINT ignored. The
+    # foreground server owns Ctrl+C rather than relying on inherited state.
+    for signal_name in ("SIGINT", "SIGBREAK"):
+        if not hasattr(signal, signal_name):
+            continue
         try:
-            signal.signal(signal.SIGBREAK, _break)
+            signal.signal(getattr(signal, signal_name), _break)
         except (ValueError, OSError):
             pass
     # A plain kill (SIGTERM) unwinds the same way, so --remote still stops its
@@ -4933,6 +4936,7 @@ def serve(
             pass
 
     try:
+        _write_runtime_file(root, port, session_token)
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
@@ -4941,6 +4945,9 @@ def serve(
             remote_session.stop()
         if phone_httpd is not None:
             phone_httpd.shutdown()
-        httpd.shutdown()
+            phone_httpd.server_close()
+        # serve_forever already stopped. shutdown() waits for that loop and
+        # can deadlock if Ctrl+C arrived just before it started.
+        httpd.server_close()
         discuss_manager.close()
         _remove_runtime_file(root, port)

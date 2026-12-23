@@ -128,8 +128,18 @@ def _cli_version_tuple(text: str) -> tuple[int, ...] | None:
     return tuple(int(part) for part in match.groups()) if match else None
 
 
+def _run_cli_probe(command: list[str], *, timeout: float) -> subprocess.CompletedProcess[str]:
+    # Even --help/auth status can briefly put /dev/tty into raw mode. Concurrent
+    # probes can then restore each other's raw settings and leave Ctrl+C broken.
+    # Pipes alone do not prevent the CLI from opening its controlling terminal.
+    return subprocess.run(
+        command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        timeout=timeout, start_new_session=os.name != "nt",
+    )
+
+
 def _installed_cli_version(path: str) -> str:
-    return subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10).stdout
+    return _run_cli_probe([path, "--version"], timeout=10).stdout
 
 
 def _bundled_cli_version() -> str:
@@ -248,9 +258,7 @@ def claude_logged_in() -> bool:
     import subprocess
 
     try:
-        result = subprocess.run(  # noqa: S603
-            ["claude", "auth", "status", "--json"], capture_output=True, text=True, timeout=15
-        )
+        result = _run_cli_probe(["claude", "auth", "status", "--json"], timeout=15)
         return bool(json.loads(result.stdout).get("loggedIn"))
     except (OSError, subprocess.TimeoutExpired, ValueError, AttributeError):
         return False
@@ -682,7 +690,7 @@ class ClaudeAgentClient:
                 return False
             bundled = Path(sdk.__file__).parent / "_bundled" / ("claude.exe" if os.name == "nt" else "claude")
             executable = pick_cli_path() or str(bundled)
-            result = subprocess.run([executable, "--help"], capture_output=True, text=True, timeout=5)
+            result = _run_cli_probe([executable, "--help"], timeout=5)
             return result.returncode == 0 and "--prompt-suggestions" in result.stdout
         except (ImportError, AttributeError, TypeError, ValueError, OSError, subprocess.TimeoutExpired):
             return False

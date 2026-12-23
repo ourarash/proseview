@@ -8,6 +8,7 @@ events from :mod:`proseview.discuss` to browsers.
 from __future__ import annotations
 
 import json
+import os
 import queue
 import shutil
 import subprocess
@@ -91,6 +92,10 @@ class CodexAppServer:
                     text=True,
                     encoding="utf-8",
                     bufsize=1,
+                    # Stdio pipes do not detach /dev/tty. A background CLI
+                    # can otherwise put the user's foreground terminal into
+                    # raw mode, disabling echo and terminal-generated SIGINT.
+                    start_new_session=os.name != "nt",
                 )
             except OSError as exc:
                 raise CodexUnavailableError(f"Could not start Codex app-server: {exc}") from exc
@@ -259,6 +264,8 @@ class CodexAppServer:
                     [executable, "app-server", "generate-json-schema", "--out", tmp, "--experimental"],
                     cwd=self.cwd,
                     capture_output=True,
+                    stdin=subprocess.DEVNULL,
+                    start_new_session=os.name != "nt",
                     text=True,
                     encoding="utf-8",
                     timeout=10,
@@ -267,7 +274,8 @@ class CodexAppServer:
                 if completed.returncode != 0 and "--experimental" in (completed.stderr or ""):
                     completed = subprocess.run(
                         [executable, "app-server", "generate-json-schema", "--out", tmp],
-                        cwd=self.cwd, capture_output=True, text=True, encoding="utf-8", timeout=10, check=False,
+                        cwd=self.cwd, capture_output=True, stdin=subprocess.DEVNULL,
+                        start_new_session=os.name != "nt", text=True, encoding="utf-8", timeout=10, check=False,
                     )
             except (OSError, subprocess.TimeoutExpired):
                 return {}

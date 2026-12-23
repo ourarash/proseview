@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import threading
 import time
 from dataclasses import dataclass, field
@@ -639,6 +640,103 @@ def test_the_login_is_read_from_claude_auth_status(monkeypatch, stdout, expected
     monkeypatch.setattr(subprocess, "run", run)
     assert claude_logged_in() is expected
     assert calls == [["claude", "auth", "status", "--json"]]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX controlling terminal")
+def test_cli_probes_preserve_terminal_input_and_ctrl_c(tmp_path):
+    import pty
+    import select
+    import subprocess
+    import sys
+    import termios
+    import textwrap
+
+    cli = tmp_path / "claude"
+    cli.write_text(f"#!{sys.executable}\n" + textwrap.dedent('''\
+        import os, sys, tty
+        try:
+            fd = os.open('/dev/tty', os.O_RDWR)
+        except OSError:
+            pass
+        else:
+            tty.setraw(fd)
+            os.close(fd)
+        if '--version' in sys.argv:
+            print('9.0.0')
+        elif '--help' in sys.argv:
+            print('--prompt-suggestions')
+        else:
+            print('{"loggedIn": true}')
+    '''))
+    cli.chmod(0o755)
+    script = textwrap.dedent('''\
+        import fcntl, sys, termios, time, types
+        from dataclasses import dataclass
+        import proseview.claude_agent_client as module
+
+        # Acquire a real controlling terminal without preexec_fn or forkpty
+        # in the multi-threaded pytest process.
+        fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+        before = termios.tcgetattr(0)
+        cli = sys.argv[1]
+
+        @dataclass
+        class Options:
+            extra_args: dict
+            permission_prompt_tool_name: str
+
+        class Client:
+            def __init__(self, options=None, transport=None): pass
+
+        class Transport:
+            def __init__(self, prompt, options): pass
+            async def read_messages(self): yield {}
+
+        sdk = types.SimpleNamespace(__file__=cli, ClaudeAgentOptions=Options, ClaudeSDKClient=Client)
+        sys.modules['claude_agent_sdk._internal.transport.subprocess_cli'] = types.SimpleNamespace(
+            SubprocessCLITransport=Transport)
+        module.pick_cli_path = lambda: cli
+
+        assert module._installed_cli_version(cli).strip() == '9.0.0'
+        assert module.claude_logged_in()
+        assert module.ClaudeAgentClient._supports_prompt_suggestions(sdk)
+        assert termios.tcgetattr(0) == before, 'CLI probes changed foreground terminal settings'
+        print('READY', flush=True)
+        try:
+            time.sleep(30)
+        except KeyboardInterrupt:
+            pass
+    ''')
+    master, slave = pty.openpty()
+    proc = None
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, "-u", "-c", script, str(cli)],
+            stdin=slave, stdout=slave, stderr=slave, start_new_session=True,
+            env=dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ.get("PATH", "")),
+        )
+        os.close(slave)
+        slave = None
+        output = bytearray()
+        deadline = time.monotonic() + 10
+        while b"READY" not in output and time.monotonic() < deadline:
+            if select.select([master], [], [], 0.03)[0]:
+                try:
+                    output.extend(os.read(master, 65536))
+                except OSError:
+                    break
+            if proc.poll() is not None:
+                break
+        assert b"READY" in output, output.decode(errors="replace")
+        os.write(master, b"\x03")
+        assert proc.wait(timeout=5) == 0
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=5)
+        if slave is not None:
+            os.close(slave)
+        os.close(master)
 
 
 def test_logging_in_elsewhere_says_what_to_run(monkeypatch):

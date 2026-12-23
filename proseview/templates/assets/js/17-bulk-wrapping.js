@@ -121,7 +121,16 @@ function renderBulkWrappingList() {
         if (!groups.has(scene.chapter_key)) groups.set(scene.chapter_key, []);
         groups.get(scene.chapter_key).push(scene);
     });
-    if (!s.scenes.length) list.appendChild(bulkWrapNode('p', 'bulk-wrap-empty', s.busy ? 'Loading scenes…' : 'No manuscript scenes found.'));
+    list.removeAttribute('aria-busy');
+    if (!s.scenes.length && s.busy) {
+        // The shared skeleton, as in History; the status text is for screen readers.
+        var skeleton = bulkWrapNode('div', 'reentry-skeleton bulk-wrap-skeleton');
+        skeleton.style.padding = '14px 0';
+        skeleton.setAttribute('aria-hidden', 'true');
+        ['is-title', '', 'is-short', 'is-title', 'is-short'].forEach(function(cls) { skeleton.appendChild(bulkWrapNode('span', cls)); });
+        list.append(bulkWrapNode('span', 'sr-only', 'Loading scenes…'), skeleton);
+        list.setAttribute('aria-busy', 'true');
+    } else if (!s.scenes.length) list.appendChild(bulkWrapNode('p', 'bulk-wrap-empty', 'No manuscript scenes found.'));
     groups.forEach(function(scenes, key) {
         var chapter = bulkWrapNode('section', 'bulk-wrap-chapter');
         var head = bulkWrapNode('div', 'bulk-wrap-chapter-head');

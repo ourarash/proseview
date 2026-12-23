@@ -171,3 +171,27 @@ def test_interrupted_batch_originals_are_durable_before_first_write(book,monkeyp
     assert receipt
     bulk.undo(book,receipt['id'])
     assert {p:read(book,p) for p in [A,B]} == before
+
+
+def test_undo_writes_the_journal_once_and_resumes_after_stopping_partway(book, monkeypatch):
+    before = {p: read(book, p) for p in [A, B]}
+    batch = bulk.apply(book, Config(), scan(book)['scan_id'], [A, B])['batch']
+    writes = []
+    real_persist = bulk._persist
+    monkeypatch.setattr(bulk, '_persist', lambda root, b: (writes.append(1), real_persist(root, b)))
+
+    # Undo stops after restoring A and before writing the journal at all.
+    real_write = bulk.atomic_write_text
+    def write_then_crash(target, text):
+        real_write(target, text)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(bulk, 'atomic_write_text', write_then_crash)
+    with pytest.raises(KeyboardInterrupt):
+        bulk.undo(book, batch['id'])
+    assert writes == []
+    monkeypatch.setattr(bulk, 'atomic_write_text', real_write)
+
+    result = bulk.undo(book, batch['id'])
+    assert writes == [1]
+    assert {r['path'] for r in result['restored']} == {B} and result['conflicts'] == []
+    assert {p: read(book, p) for p in [A, B]} == before

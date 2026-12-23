@@ -161,6 +161,8 @@ def apply(root: Path, cfg: Config, scan_id: str, paths: Any) -> dict:
         # Persist every original before the first write. A crash between a file
         # write and the receipt is recoverable by comparing its exact contents.
         _persist(root, batch)
+        # Consumed even if every write below fails: those failures mean the
+        # file changed after the scan, so a fresh scan is the right next step.
         preview["consumed"] = True
         for entry in batch["entries"]:
             try:
@@ -216,8 +218,10 @@ def undo(root: Path, batch_id: str) -> dict:
                 restored.append({"path": entry["scene_path"], "repo_path": entry["repo_path"]})
             except (ValueError, OSError) as exc:
                 conflicts.append({"path": entry["scene_path"], "reason": str(exc)})
-            # Make each successful restore durable before attempting the next.
-            _persist(root, batch)
+        # One write for the whole batch: the journal holds every scene's full
+        # text, so writing it per scene costs O(N²). Nothing is lost if Undo
+        # stops partway; a scene already back to its original is recognised
+        # by its contents (above) and counted as restored next time.
         _persist(root, batch)
         receipt = _receipt(batch)
         return {"ok": True, "restored": restored, "conflicts": conflicts,

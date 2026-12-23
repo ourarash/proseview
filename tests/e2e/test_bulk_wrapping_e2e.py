@@ -159,3 +159,21 @@ def test_undo_names_a_deleted_scene_after_reopening(page,bulk_book,server):
     assert not server.scene_path(B).exists()
     assert server.scene_path(A).read_bytes() == bulk_book[A]
     assert server.scene_path(C).read_bytes() == bulk_book[C]
+
+
+def test_scene_list_shows_the_shared_skeleton_while_loading(page,bulk_book,server):
+    open_scene(page,server)
+    held = []
+    page.route('**/api/scenes/wrapping/catalog', lambda route: held.append(route))
+    page.locator('#sceneMoreBtn').click()
+    page.get_by_role('button',name='Rewrap scenes…',exact=True).click()
+    lst = page.locator('#bulkWrapList')
+    expect(lst.locator('.reentry-skeleton')).to_be_visible()
+    expect(lst).to_have_attribute('aria-busy','true')
+    expect(lst.locator('.sr-only')).to_have_text('Loading scenes…')
+    assert held
+    page.unroute('**/api/scenes/wrapping/catalog')
+    held[0].continue_()
+    expect(lst.locator('[data-bulk-scene]')).to_have_count(5)
+    expect(lst.locator('.reentry-skeleton')).to_have_count(0)
+    assert lst.get_attribute('aria-busy') is None

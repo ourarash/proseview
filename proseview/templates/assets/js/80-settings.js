@@ -194,7 +194,10 @@ function showRemoteAddress() {
 
 function closeSettings() {
     const dialog = document.getElementById('settingsDialog');
-    if (dialog && dialog.open) dialog.close();
+    if (dialog && dialog.open) {
+        if (typeof stopReadAloudSample === 'function') stopReadAloudSample();
+        dialog.close();
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {

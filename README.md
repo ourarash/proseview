@@ -53,7 +53,7 @@ Full novel features (chapters, progress, timeline, export) read from `manuscript
 - **Scene cards:** Overview's **Cards** view shows each scene's one-line `summary:`, POV, place and time, and Goal / Conflict / Outcome. Click any of them to write or change it in place; it saves to that scene's frontmatter.
 - **Scene labels & colors:** Tag scenes in frontmatter (`label:`) or from the reading view, customize colors in **Settings → Appearance**, and see them across Overview, Sidebar, continuous reading, and Timeline.
 - **Instant search, find and replace:** `Cmd/Ctrl+K` searches titles, metadata, notes, and prose across your whole project; `Cmd/Ctrl+Shift+H` renames a character or fixes a spelling across every scene (and notes, if you like), with each match listed to keep or skip, backups, and one-click undo.
-- **Read aloud & typewriter scrolling:** The speaker button in the scene toolbar reads the scene in your computer's own voices, sentence by sentence, with the sentence being read marked in the prose. Toggle the **Typewriter** icon in the edit bar (or **Aa → Typewriter scrolling**) to keep the line you type at one height on screen. A soft highlight follows your writing line. It pauses while you select text and remembers your preference.
+- **Read aloud & typewriter scrolling:** The speaker button reads the scene with highlighted prose. Choose browser voices or an optional macOS `say` / installed Kokoro engine in **Aa → Read aloud**, with paragraph audio played in your browser. [Voices, local engines, and fallback →](docs/read-aloud.md) Toggle the **Typewriter** icon in the edit bar (or **Aa → Typewriter scrolling**) to keep the line you type at one height on screen. A soft highlight follows your writing line. It pauses while you select text and remembers your preference.
 - **Pick up where you left off:** After a break, Overview opens on the last scene you worked on, with its closing lines, your latest TODO or NOTE, and its goal and conflict. **Continue writing** drops you into edit mode at that spot, and **Catch me up** asks your agent for a short brief and ideas for the next beat.
 - **Privacy screen:** `Cmd/Ctrl+J J` covers the window with a decoy spreadsheet, manually or after an idle timeout ([optional password →](docs/configuration.md#privacy-screen-password)).
 
@@ -151,6 +151,7 @@ Access is limited to your private Tailscale network—no extra accounts, passwor
 | `Cmd/Ctrl+S` | Save edits and return to reading |
 | `Cmd/Ctrl+K` | Search scenes, notes, and prose |
 | `Cmd/Ctrl+Shift+H` | Find and replace across the book |
+| `R` | Start / pause / resume reading aloud in scene reading mode; click a paragraph first to choose the start |
 | `Esc` | Stop reading aloud |
 | `Cmd/Ctrl+J J` | Cover / uncover with the privacy screen |
 | `P` / `A` | Polish / ask an agent about selected prose |

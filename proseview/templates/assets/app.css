@@ -1568,6 +1568,26 @@
             background-color: color-mix(in srgb, var(--primary) 24%, transparent);
         }
 
+        #sceneProseHost {
+            --read-aloud-start-tint: color-mix(in srgb, var(--primary) 12%, transparent);
+        }
+
+        #sceneProseHost .read-aloud-start-paragraph {
+            border-radius: 3px;
+        }
+
+        #sceneProseHost .ProseMirror[contenteditable="false"] p:active:not(.source-wrap-detail p):not(:has(a:active, button:active, input:active, textarea:active, select:active, [role="button"]:active)) {
+            /* Hold the cue even if an earlier click's fade is still running.
+               Releasing the mouse lets the usual click fade take over. */
+            background-color: var(--read-aloud-start-tint) !important;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #sceneProseHost .read-aloud-start-paragraph {
+                background-color: var(--read-aloud-start-tint);
+            }
+        }
+
         .modal-header {
             position: sticky;
             top: 0;
@@ -1891,6 +1911,16 @@
             border: 0;
             border-top: 1px solid var(--border);
             min-width: 0;
+        }
+
+        .settings-speech {
+            max-width: 480px;
+            margin-bottom: 16px;
+        }
+
+        .settings-speech .scene-toolbar-read-aloud {
+            border-top: 0;
+            margin-top: 0;
         }
 
         /* Same look as the menu's "Reading appearance" heading. A legend

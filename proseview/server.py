@@ -47,6 +47,7 @@ from .patches import Hunk, parse_hunks
 from .qr import svg as qr_svg
 from .remote import LAPTOP_ONLY_PATHS, RemoteError, RemoteSession
 from .privacy import PrivacyLock, parse_idle_minutes
+from .speech import SpeechError, SpeechService
 from .generator import (
     TEMPLATE_DIR, _load_app_css, _load_asset, build_analysis_payload, build_dashboard,
     build_scene_data, scene_highlights,
@@ -1745,6 +1746,7 @@ class _Handler(BaseHTTPRequestHandler):
     export_previews: PreviewCache
     pdf_pages: PdfPages
     privacy: PrivacyLock
+    speech_service: SpeechService
     #: Set on the phone listener's handler only; see :mod:`proseview.remote`.
     remote: "RemoteSession | None" = None
     #: The running remote session, on both listeners (for Settings' QR code).
@@ -1762,6 +1764,31 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _handle_speech_post(self, path: str) -> None:
+        try:
+            body = self._read_json_limited(24 * 1024)
+            if path == "/api/read-aloud/cancel":
+                self.speech_service.cancel(body.get("session"))
+                self._send_json({"ok": True})
+                return
+            audio, elapsed = self.speech_service.synthesize(
+                body.get("session"), body.get("text"), body.get("voice", ""), body.get("rate", 1),
+                body.get("engine", "say"),
+            )
+        except ContextError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
+        except SpeechError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, exc.status)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(audio)))
+        self.send_header("X-Proseview-Synthesis-Ms", str(elapsed))
+        self.end_headers()
+        self.wfile.write(audio)
 
     def _read_json_limited(self, limit: int = 3 * 1024 * 1024) -> dict[str, Any]:
         try:
@@ -2938,6 +2965,9 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json({"ok": False, "error": "request must come from this local Proseview server"}, 403)
             return
         discuss_path = urlparse(self.path).path
+        if discuss_path == "/api/read-aloud/voices":
+            self._send_json(self.speech_service.capabilities(), cache_control="no-store")
+            return
         if self.remote is not None and discuss_path in LAPTOP_ONLY_PATHS:
             self._send_json({"ok": False, "error": "This only works on the Mac."}, 403)
             return
@@ -3606,6 +3636,9 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if not self._authorize_mutation():
+            return
+        if path in {"/api/read-aloud/audio", "/api/read-aloud/cancel"}:
+            self._handle_speech_post(path)
             return
         if path == "/api/scene/paragraph/write":
             self._handle_paragraph_source()
@@ -4767,6 +4800,7 @@ def _make_handler(
     export_previews: PreviewCache | None = None,
     pdf_pages: PdfPages | None = None,
     privacy: PrivacyLock | None = None,
+    speech_service: SpeechService | None = None,
 ) -> type:
     class BoundHandler(_Handler):
         pass
@@ -4783,6 +4817,7 @@ def _make_handler(
     BoundHandler.export_previews = export_previews or PreviewCache()  # type: ignore[method-assign]
     BoundHandler.pdf_pages = pdf_pages or PdfPages()  # type: ignore[method-assign]
     BoundHandler.privacy = privacy or PrivacyLock()  # type: ignore[method-assign]
+    BoundHandler.speech_service = speech_service or SpeechService()  # type: ignore[method-assign]
     return BoundHandler
 
 
@@ -5120,5 +5155,6 @@ def serve(
         # serve_forever already stopped. shutdown() waits for that loop and
         # can deadlock if Ctrl+C arrived just before it started.
         httpd.server_close()
+        handler_cls.speech_service.close()
         discuss_manager.close()
         _remove_runtime_file(root, port)

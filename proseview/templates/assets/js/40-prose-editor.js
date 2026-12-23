@@ -151,6 +151,7 @@
                 PM.buildHlPlugin(),
                 lnPlugin,
                 buildSceneWrappingPlugin(PM),
+                buildReadAloudStartPlugin(PM),
                 buildCalloutTitlePlugin(PM),
                 (typeof buildAiProposalPlugin === 'function' ? buildAiProposalPlugin(PM) : null),
                 buildListInputRules(PM),

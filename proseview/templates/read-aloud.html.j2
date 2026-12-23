@@ -1,0 +1,9 @@
+{% macro read_aloud_controls(prefix='readAloud') -%}
+<fieldset id="{{ prefix }}Settings" class="scene-toolbar-read-aloud" data-read-aloud="settings"><legend>Read aloud</legend>
+    <label id="{{ prefix }}EngineField" class="scene-toolbar-field" for="{{ prefix }}Engine" data-read-aloud="engine-field" hidden><span>Engine</span><select class="font-select-inline" id="{{ prefix }}Engine" data-read-aloud="engine" onchange="setReadAloudEngine(this.value)"><option value="browser">Browser</option></select></label>
+    <label class="scene-toolbar-field" for="{{ prefix }}Voice"><span>Voice</span><select class="font-select-inline" id="{{ prefix }}Voice" data-read-aloud="voice" onchange="setReadAloudVoice(this.value)"><option value="">System voice</option></select></label>
+    <label class="scene-toolbar-field scene-toolbar-size-field" for="{{ prefix }}Rate"><span>Speed</span><input id="{{ prefix }}Rate" data-read-aloud="rate" type="range" min="0.6" max="1.6" step="0.1" value="1" oninput="setReadAloudRate(this.value)"><output id="{{ prefix }}RateOut" data-read-aloud="rate-output" for="{{ prefix }}Rate">1.0&times;</output></label>
+    <p id="{{ prefix }}EngineHint" class="scene-source-tools-hint" data-read-aloud="engine-hint" hidden></p>
+    <button id="{{ prefix }}SampleBtn" data-read-aloud="sample" type="button" class="scene-toolbar-menu-action" onclick="toggleReadAloudSample()" aria-pressed="false" title="Hear a short sample with this voice and speed"><span aria-hidden="true">&#9654;</span><span>Play sample</span></button>
+</fieldset>
+{%- endmacro %}

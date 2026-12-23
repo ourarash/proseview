@@ -437,6 +437,7 @@
                 if (menu.hidden) return;
                 var opener = document.querySelector('[aria-controls="' + menu.id + '"]');
                 menu.hidden = true;
+                if (menu.id === 'sceneAppearanceMenu' && typeof stopReadAloudSample === 'function') stopReadAloudSample();
                 if (opener) {
                     opener.setAttribute('aria-expanded', 'false');
                     focusedOpener = focusedOpener || opener;

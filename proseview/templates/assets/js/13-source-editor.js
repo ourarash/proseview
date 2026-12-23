@@ -42,6 +42,8 @@ var SourceEditor = (function() {
             if (gutter) {
                 var rows = text.split(/\r\n|\r|\n/), fragment = document.createDocumentFragment();
                 box.style.setProperty('--source-editor-line-number-width',String(startLine + rows.length - 1).length + 'ch');
+                // Each row mirrors its line's text so the number sits beside the
+                // line's wrapped height; there is no cheaper way to measure it.
                 rows.forEach(function(line,index) {
                     var row = node('div','source-editor-numbered-line');
                     row.append(node('span','source-editor-line-number',String(startLine + index)),

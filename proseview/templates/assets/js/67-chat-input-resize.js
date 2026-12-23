@@ -51,6 +51,8 @@ function wireChatInputResize(input, label, onResize) {
         input._chatAutoHeight = automatic ? input.style.height : '';
         // Keep the bottom anchored when a short stacked pane has to scroll.
         if (pane) {
+            // A zero height gives Infinity here, which only makes the scroll
+            // adjustment 0; NaN (0/0) falls back to 1.
             var scale = before.height / size.height || 1;
             pane.scrollTop += (input.getBoundingClientRect().bottom - before.bottom) / scale;
         }
@@ -64,6 +66,8 @@ function wireChatInputResize(input, label, onResize) {
     }
     // The native bottom grip changes height outside resize(). Observe only for
     // the duration of its pointer gesture, with the pre-layout reading position.
+    // The native grip's corner cannot be detected, so every left press in the
+    // field starts this; an ordinary click ends it on pointerup at no cost.
     input.addEventListener('pointerdown', function(event) {
         if (event.button !== 0 || !event.isPrimary) return;
         input._chatResizing = true;

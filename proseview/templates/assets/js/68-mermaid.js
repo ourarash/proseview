@@ -24,6 +24,8 @@ function _mermaidIsDarkTheme() {
 }
 
 function _mermaidThemeName() {
+    // Mermaid gets only these two themes (no theme colors), so every dark
+    // Proseview theme renders the same and can share cached SVGs.
     return _mermaidIsDarkTheme() ? 'dark' : 'default';
 }
 

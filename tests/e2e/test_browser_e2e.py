@@ -2688,6 +2688,26 @@ def test_settings_restart_asks_first_and_cancel_sends_nothing(page: Page, server
     assert requests == []
 
 
+def test_settings_resize_drag_that_is_cancelled_lets_go(page: Page, server: ProseviewServer):
+    """A cancelled resize drag ends: no stuck dragging state, no resizing after."""
+    open_dashboard(page, server)
+    page.locator("#settingsOpenBtn").click()
+    handle = page.locator("#settingsDialog .settings-resize-height")
+    box = handle.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, y + 20)
+    assert "is-dragging" in (handle.get_attribute("class") or "")
+    page.evaluate("""() => document.querySelector('#settingsDialog .settings-resize-height')
+        .dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1, bubbles: true}))""")
+    assert "is-dragging" not in (handle.get_attribute("class") or "")
+    height = page.evaluate("document.getElementById('settingsDialog').getBoundingClientRect().height")
+    page.mouse.move(x, y - 80)
+    page.mouse.up()
+    assert page.evaluate("document.getElementById('settingsDialog').getBoundingClientRect().height") == height
+
+
 def test_page_says_proseview_restarted_after_a_restart_reload(page: Page, server: ProseviewServer):
     """The reload after Restart Proseview shows a toast once, and only then."""
     open_dashboard(page, server)

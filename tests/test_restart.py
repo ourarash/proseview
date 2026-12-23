@@ -111,3 +111,19 @@ def test_serve_shuts_down_cleanly_then_restarts_on_the_same_port(tmp_path: Path,
     argv = restarted[0]
     assert argv[argv.index("--port") + 1] == str(info["port"])
     assert argv[argv.index("--root") + 1] == str(root.resolve())
+
+
+def test_session_check_tells_an_old_page_when_a_new_run_answers(handler_server):
+    _, _, base = handler_server
+
+    def current(token: str) -> bool:
+        url = base + "/api/session?token=" + token
+        with urllib.request.urlopen(url, timeout=10) as response:
+            body = json.loads(response.read())
+            assert response.headers["Cache-Control"] == "no-store"
+        assert set(body) == {"ok", "current"}  # never echoes the token
+        return body["current"]
+
+    assert current("token") is True  # the run that rendered the page
+    assert current("older-run") is False  # a new run, so reload now
+    assert current("") is False

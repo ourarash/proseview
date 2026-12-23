@@ -289,16 +289,24 @@ function bindSettingsResize(handle, axes) {
             if (axes.indexOf('x') !== -1) setSettingsWidth(rect.width + 2 * (e.clientX - startX), remember);
             if (axes.indexOf('y') !== -1) setSettingsHeight(rect.height + 2 * (e.clientY - startY), remember);
         };
-        const move = (e) => apply(e, false);
-        const up = (e) => {
-            handle.releasePointerCapture(event.pointerId);
-            handle.classList.remove('is-dragging');
+        let last = null;
+        const move = (e) => { last = e; apply(e, false); };
+        // pointerup ends the drag; a cancelled one (pointercancel, or capture
+        // lost to the system) ends it too, keeping the size last shown.
+        const end = (e) => {
             handle.removeEventListener('pointermove', move);
-            handle.removeEventListener('pointerup', up);
-            apply(e, true);
+            handle.removeEventListener('pointerup', end);
+            handle.removeEventListener('pointercancel', end);
+            handle.removeEventListener('lostpointercapture', end);
+            handle.classList.remove('is-dragging');
+            if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+            if (e.type === 'pointerup') apply(e, true);
+            else if (last) apply(last, true);
         };
         handle.addEventListener('pointermove', move);
-        handle.addEventListener('pointerup', up);
+        handle.addEventListener('pointerup', end);
+        handle.addEventListener('pointercancel', end);
+        handle.addEventListener('lostpointercapture', end);
     });
     handle.addEventListener('dblclick', () => {
         if (axes.indexOf('x') !== -1) setSettingsWidth(null);
@@ -457,13 +465,15 @@ window.restartProseview = async function restartProseview() {
         say((data && data.error) || 'Could not restart.');
         return;
     }
-    // The old server stops answering within half a second; wait past that
-    // so the first answer comes from the new one.
+    // Reload only once a new run answers: the old process still knows this
+    // page's token while it winds down, the new one has its own.
     const started = Date.now();
+    const sessionUrl = '/api/session?token=' + encodeURIComponent(pageSessionToken);
     const poll = async () => {
         try {
-            const response = await fetch('/manifest.webmanifest', {cache: 'no-store'});
-            if (response.ok) {
+            const response = await fetch(sessionUrl, {cache: 'no-store'});
+            const state = response.ok ? await response.json() : null;
+            if (state && state.ok && state.current === false) {
                 try { sessionStorage.setItem(RESTART_DONE_KEY, String(Date.now())); } catch (e) {}
                 location.reload();
                 return;
@@ -476,5 +486,5 @@ window.restartProseview = async function restartProseview() {
         }
         setTimeout(poll, 500);
     };
-    setTimeout(poll, 1500);
+    setTimeout(poll, 500);
 };

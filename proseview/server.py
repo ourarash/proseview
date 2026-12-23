@@ -3057,6 +3057,15 @@ class _Handler(BaseHTTPRequestHandler):
         if discuss_path == "/api/privacy":
             self._send_json({"ok": True, **self.privacy.state()})
             return
+        if discuss_path == "/api/session":
+            # Settings > Restart polls this with its own token: "current"
+            # turns false only once a new run (with a new token) answers,
+            # never while the old process is still winding down.
+            values = parse_qs(urlparse(self.path).query).get("token", [])
+            supplied = values[0] if len(values) == 1 else ""
+            current = bool(self.session_token) and compare_digest(supplied, self.session_token)
+            self._send_json({"ok": True, "current": current}, cache_control="no-store")
+            return
         if discuss_path.startswith("/api/discuss/chat-images/"):
             from .chat_images import image_path
             from .scene_image import detect_image_format
@@ -3713,6 +3722,8 @@ class _Handler(BaseHTTPRequestHandler):
         if restart is None:
             self._send_json({"ok": False, "error": "Restarting is not available here."}, 404)
             return
+        # Only agent work is waited for. Saves write files atomically, and the
+        # page checks its unsaved edits before asking to restart.
         if self.discuss_manager.any_busy():
             self._send_json({"ok": False, "error": "An agent is still working. Wait for it to finish or stop it, then restart."}, 409)
             return

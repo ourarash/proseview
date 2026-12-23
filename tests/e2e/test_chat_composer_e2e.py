@@ -89,7 +89,8 @@ def test_formatted_prompt_and_pasted_image_are_sent_together(page, server, chat)
                    for line in log.read_text().splitlines()
                    for item in json.loads(line).get("params", {}).get("input", []))
     _wait_until(received_image)
-    assert box.input_value() == ""
+    # The composer empties when the answer to the send request arrives.
+    _wait_until(lambda: box.input_value() == "")
     if chat == "side":
         assert page.locator("#btwTabPanel .btw-question-text strong").inner_text() == "this image"
         assert page.locator("#btwTabPanel .btw-question-text img").get_attribute("src") == image_url
@@ -112,6 +113,30 @@ def test_markdown_and_formatted_clipboard_text_render_in_the_prompt(page, server
     assert editor.locator("em").inner_text() == "Italic"
     assert editor.locator("li").inner_text() == "A bullet"
     assert "Italic" in page.locator("#discussInput").input_value()
+
+
+def test_text_typed_while_a_message_is_being_sent_is_kept(page, server):
+    open_scene(page, server)
+    _open_discuss_agent(page, "codex")
+    held = []
+    page.route("**/questions", lambda route: held.append(route))
+    page.fill("#discussInput", "First question")
+    page.click("#discussSend")
+    _wait_until(lambda: len(held) == 1)
+    page.fill("#discussInput", "A second thought")
+    with page.expect_response("**/questions"):
+        held[0].continue_()
+    page.wait_for_function("() => !document.getElementById('discussSend').disabled")
+    assert page.input_value("#discussInput") == "A second thought"
+
+    # Text added after the message being sent stays, without the sent part.
+    page.click("#discussSend")
+    _wait_until(lambda: len(held) == 2)
+    page.fill("#discussInput", "A second thought and a third")
+    with page.expect_response("**/questions"):
+        held[1].continue_()
+    page.wait_for_function("() => !document.getElementById('discussSend').disabled")
+    assert page.input_value("#discussInput") == "and a third"
 
 
 def test_pending_image_blocks_sending_and_can_be_removed(page, server):

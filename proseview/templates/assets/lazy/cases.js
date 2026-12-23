@@ -1177,6 +1177,7 @@
         if (!id) return true;
         var fork = window._discussLastFork;
         window._discussLastFork = null;
+        if (window._discussLastOpened === id) return false;
         if (fork && fork.agent === chat.lastOn.agent && fork.from) {
             if (fork.to === id && fork.from === chat.lastOn.thread) return true;
             // A branch the agent cannot fork natively gets its id when sent.

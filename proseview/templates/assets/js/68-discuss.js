@@ -802,7 +802,8 @@
                 }
                 else if (options.reentryBrief) _runReentryBriefInOpenConversation(options.reentryBrief);
                 else if (options.sendInstruction) chooseDiscussInstruction(options.sendInstruction);
-                else focusChatInput(input);
+                // Not while the writer is already in the presets menu.
+                else if (!document.activeElement || !document.activeElement.closest('.discuss-presets-more')) focusChatInput(input);
             }).catch(function(error) {
                 if (_discussOpeningKey === key) _discussOpeningKey = '';
                 if (typeof syncDiscussGroupFork === 'function') syncDiscussGroupFork();
@@ -11130,12 +11131,21 @@ function loadDiscussDiffMode(mode) {
             return text + '\n\n' + header + '\n' + source + quoted;
         }
 
+        // Empties the box of the message that was sent, and keeps whatever the
+        // writer typed while the request was still on its way.
+        function clearSentDiscussText(input, sent) {
+            var now = input.value;
+            if (now === sent) input.value = '';
+            else if (sent && now.indexOf(sent) === 0) input.value = now.slice(sent.length).replace(/^\s+/, '');
+        }
+
         function sendDiscussQuestion(options) {
             var input = document.getElementById('discussInput');
             // An edited message is sent as written, leaving the composer's draft alone.
             var override = options && typeof options.text === 'string' ? options.text : null;
             if (override === null && !chatInputReady(input)) return Promise.resolve(false);
-            var question = override !== null ? override.trim() : input.value.trim();
+            var sentText = input.value;
+            var question = override !== null ? override.trim() : sentText.trim();
             var button = document.getElementById('discussSend');
             var sendNow = document.getElementById('discussSendNow');
             var immediate = !!(options && options.mode === 'now');
@@ -11199,7 +11209,7 @@ function loadDiscussDiffMode(mode) {
                 _discussAttachments = [];
                 rememberDiscussInstruction(authored);
                 recordChatMessageHistory(_discussAgent, authored);
-                if (override === null) input.value = '';
+                if (override === null) clearSentDiscussText(input, sentText);
                 if (!isReadingRoomDoc && _discussSelection === sentSelection && _discussSelectionRange === sentSelectionRange) {
                     if (_discussSelection) clearDiscussSelection();
                     _discussIncludeCurrentDocument = false;

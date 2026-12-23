@@ -250,6 +250,14 @@ def test_case_chat_and_the_case_global_switch(page, server):
     switch.get_by_role('button', name='Case CS-1001').click()
     page.wait_for_function("(id) => _discussSnapshot && _discussSnapshot.thread_id === id", arg=case_thread)
 
+    # Opening a saved conversation from a blank case chat does not file it here.
+    page.evaluate("() => startDiscussConversation('codex')")
+    page.wait_for_function('() => _discussSnapshot && !_discussSnapshot.thread_id')
+    page.evaluate("(id) => openCaseThread('codex', id)", global_thread)
+    page.wait_for_function("(id) => _discussSnapshot && _discussSnapshot.thread_id === id", arg=global_thread)
+    page.wait_for_timeout(500)
+    assert global_thread not in (server.root / 'cases' / 'CS-1001.md').read_text(encoding='utf-8')
+
     # Off the case page the switch goes away and the chat is the usual one.
     case_page.get_by_role('button', name='← Cases').click()
     expect(switch).to_be_hidden()
@@ -350,6 +358,8 @@ def test_move_a_global_chat_into_a_case(page, server):
     wait_for_discuss_answer(page, 'Fake answer')
     page.wait_for_function('() => _discussSnapshot && _discussSnapshot.thread_id')
     moved = page.evaluate('() => _discussSnapshot.thread_id')
+    # The answer's words arrive before its turn ends.
+    page.wait_for_function("() => !_discussSnapshot.active_turn_id && !_discussSnapshot.active_request_id")
     page.evaluate("() => startDiscussConversation('codex')")
     page.fill('#discussInput', 'Another question')
     page.press('#discussInput', 'Enter')

@@ -22,6 +22,9 @@
         };
 
         function discussHistoryApi(threadId, action, body) {
+            // Set before asking: the event stream can show the opened conversation
+            // first. It never joins a case by itself (lazy/cases.js).
+            if (action === 'open') window._discussLastOpened = threadId;
             return discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId)
                 + '/history/' + encodeURIComponent(threadId) + '/' + action, body || {});
         }

@@ -303,6 +303,17 @@
                 menu.appendChild(sidebarMenuButton('Mention in chat', 'mention', function() {
                     mentionInDiscuss(node.path);
                 }));
+                if (node.is_scene && node.scene_path && typeof newCaseForScene === 'function') {
+                    menu.appendChild(sidebarMenuButton('New case for this scene', 'new-case', function() {
+                        newCaseForScene(node.scene_path);
+                    }));
+                }
+                var chapter = !node.is_file && typeof sidebarChapterFolder === 'function' ? sidebarChapterFolder(node) : '';
+                if (chapter && typeof newCaseForScene === 'function') {
+                    menu.appendChild(sidebarMenuButton('New case for this chapter', 'new-case', function() {
+                        newCaseForScene(chapter);
+                    }));
+                }
                 menu.appendChild(document.createElement('hr'));
             }
             // A snapshot has no server, and the browser version no computer

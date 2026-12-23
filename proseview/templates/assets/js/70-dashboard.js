@@ -1869,6 +1869,7 @@
                 if (reloadIfDashboardStale()) return;
             }
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            delete document.documentElement.dataset.casePage;
             document.querySelectorAll('.app-toolbar button[data-tab]').forEach(function(b) {
                 b.classList.remove('active');
                 b.removeAttribute('aria-current');
@@ -1888,6 +1889,7 @@
             if (name === 'analysis') buildAnalysisTab();
             if (name === 'timeline') buildTimelineTab();
             if (name === 'tasks') buildTasksTab();
+            if (name === 'cases' && typeof loadCasesUI === 'function') loadCasesUI();
             if (name === 'reading-room' && typeof buildReadingRoomTab === 'function') buildReadingRoomTab();
             routeToHash('/tab/' + name, true);
             restoreActiveScrollPosition();
@@ -2082,6 +2084,9 @@
                     previewRepoFile(route.arg, { route: false });
                 } else if (route.kind === 'book' && paths.length) {
                     openBookView(route.arg || null, { route: false, focus: false });
+                } else if (route.kind === 'case' && route.arg && typeof showCasePage === 'function') {
+                    delete document.documentElement.dataset.view;
+                    showCasePage(route.arg);
                 } else {
                     delete document.documentElement.dataset.view;
                     showTab('overview');

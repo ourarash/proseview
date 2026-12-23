@@ -3497,6 +3497,12 @@
             min-width: 0;
         }
 
+        /* An open case is a page of its own: the section tabs step aside
+           (keeping their space, so the toolbar doesn't shift), and so do
+           Read and Export, which are about the book. */
+        html[data-case-page]:not([data-view]) .tab-nav { visibility: hidden; }
+        html[data-case-page]:not([data-view]) :is(#bookOpenBtn, #exportOpenBtn) { display: none; }
+
         .tab-nav button {
             background: transparent;
             border: none;
@@ -23202,6 +23208,14 @@
             }
         }
 
+        /* The side column holds a pinned beat map, side questions, or both
+           (map above, questions below). */
+        .btw-split-pane:not(.has-btw) > :not(.beatmap-pin-host, .case-pin-host),
+        .btw-split-pane:not(.has-beatmap-pin) > .beatmap-pin-host,
+        .btw-split-pane:not(.has-case-pin) > .case-pin-host {
+            display: none !important;
+        }
+
         .btw-resize-handle {
             width: 8px;
             flex: 0 0 8px;
@@ -27770,3 +27784,24 @@ li.task-list-item > p:first-of-type { display: inline; }
                 animation: none;
             }
         }
+
+/* Cases for the open scene: a searchable list from the scene toolbar */
+.scene-cases-menu { width: 320px; max-width: calc(100vw - 24px); padding: 6px; }
+.scene-cases-search {
+    width: 100%; box-sizing: border-box; height: 30px; padding: 0 9px; border: 1px solid var(--border); border-radius: 7px;
+    background: var(--surface-field, transparent); color: var(--text-main); font: inherit; font-size: 13px;
+}
+.scene-cases-search:focus { outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 0; border-color: transparent; }
+.scene-cases-list { max-height: 300px; overflow-y: auto; margin: 6px 0 4px; }
+.scene-cases-item {
+    display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 1px; align-items: baseline;
+    padding: 6px 8px; border-radius: 6px; color: var(--text-main); text-decoration: none;
+}
+.scene-cases-item:hover, .scene-cases-item:focus-visible { background: var(--button-hover); outline: 0; }
+.scene-cases-item.is-closed { color: var(--text-soft); }
+.scene-cases-number { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--text-muted); }
+.scene-cases-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-cases-meta { grid-column: 2; font-size: 11.5px; color: var(--text-muted); }
+.scene-cases-heading { padding: 8px 8px 3px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.scene-cases-empty { padding: 8px; font-size: 12.5px; color: var(--text-muted); }
+.scene-cases-new { width: 100%; border-top: 1px solid var(--border); border-radius: 0 0 6px 6px; margin-top: 2px; }

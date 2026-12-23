@@ -120,6 +120,8 @@
                 head = viewTitleScene(arg);
             } else if (kind === 'book') {
                 head = arg ? viewTitleScene(arg) + ' · Book' : 'Book';
+            } else if (kind === 'case' && arg) {
+                head = arg.split('/')[0].toUpperCase() + ' · Cases';
             } else if (kind === 'file' && arg) {
                 var parts = arg.split('/');
                 var file = parts.pop();

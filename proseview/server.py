@@ -1978,6 +1978,62 @@ class _Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             self._send_json({"ok": False, "error": str(exc)}, 500)
 
+    def _handle_cases_get(self) -> None:
+        """List the book's cases, or return one with ``?number=CS-1001``."""
+        from . import cases
+        query = parse_qs(urlparse(self.path).query)
+        root = Path(self.repo_root)
+        try:
+            number = (query.get("number") or [""])[0]
+            self._send_json({"ok": True, "case": cases.get_case(root, number)} if number
+                            else {"ok": True, **cases.list_cases(root)})
+        except cases.CaseError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 404 if "not found" in str(exc) else 400)
+
+    _CASE_ACTIONS = {
+        "/api/cases/create": "create_case",
+        "/api/cases/save": "save_case",
+        "/api/cases/comment": "add_comment",
+        "/api/cases/comment/save": "edit_comment",
+        "/api/cases/comment/delete": "delete_comment",
+        "/api/cases/delete": "delete_case",
+    }
+
+    def _handle_cases_post(self, path: str) -> None:
+        from . import cases
+        action = self._CASE_ACTIONS.get(path)
+        if action is None:
+            self._send_json({"ok": False, "error": "unknown case action"}, 404)
+            return
+        try:
+            case = getattr(cases, action)(Path(self.repo_root), self._read_json_limited())
+            self.invalidate("content", (case["path"],))
+            self._send_json({"ok": True, "case": case})
+        except cases.CaseError as exc:
+            conflict = "changed since" in str(exc)
+            self._send_json({"ok": False, "conflict": conflict, "error": str(exc)}, 409 if conflict else 400)
+        except (ContextError, ValueError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+        except OSError:
+            self._send_json({"ok": False, "error": "Could not save the case. Try again."}, 500)
+
+    def _handle_lazy_asset(self) -> None:
+        """Serve ``templates/assets/lazy/*.js|css``: features loaded on first use, kept out of the page."""
+        name = urlparse(self.path).path[len("/assets/lazy/"):]
+        target = TEMPLATE_DIR / "assets" / "lazy" / name
+        types = {".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+        if "/" in name or ".." in name or target.suffix not in types or not target.is_file():
+            self.send_response(404)
+            self.end_headers()
+            return
+        data = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", types[target.suffix])
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def _handle_note_save(self) -> None:
         """Save a Markdown note edited in the file view (story bible, plans, …)."""
         try:
@@ -3015,6 +3071,9 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._send_discuss_error(exc)
             return
+        if discuss_path == "/api/cases":
+            self._handle_cases_get()
+            return
         if discuss_path == "/api/discuss/discuss-settings":
             try:
                 settings = self.discuss_manager.discuss_settings()
@@ -3577,6 +3636,9 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/assets/scene-styles/"):
             self._handle_scene_style_thumb()
             return
+        if self.path.startswith("/assets/lazy/"):
+            self._handle_lazy_asset()
+            return
         if self.path.startswith("/vendor/"):
             self._handle_vendor()
             return
@@ -3658,6 +3720,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/files/add-folder":
             self._handle_add_repo_folder()
+            return
+        if path.startswith("/api/cases/"):
+            self._handle_cases_post(path)
             return
         if path == "/api/files/save":
             self._handle_note_save()

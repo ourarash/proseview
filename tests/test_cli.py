@@ -26,7 +26,7 @@ def test_parse_args_defaults():
     assert args.root is None  # Chosen when serving: see test_books.py.
     assert args.port == DEFAULT_PORT
     assert args.interval == 2.0
-    assert args.open_browser is True
+    assert args.open_browser is False  # Print the link; the user opens it.
 
 
 def test_parse_args_overrides(tmp_path: Path):
@@ -40,6 +40,8 @@ def test_parse_args_overrides(tmp_path: Path):
     assert args.port == 9999
     assert args.interval == 0.5
     assert args.open_browser is False
+    assert cli.parse_args(["--open"]).open_browser is True
+    assert cli.parse_args(["open", "--open"]).open_browser is True
 
 
 def test_main_invokes_serve_with_resolved_root(tmp_path: Path, monkeypatch):

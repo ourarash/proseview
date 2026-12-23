@@ -966,6 +966,15 @@
                     </select>
                 </span>
             </div>
+            {% if not static_snapshot %}
+            <div class="settings-row" id="restartProseviewRow">
+                <span class="settings-label">Restart Proseview<span class="info-tip" tabindex="0" role="img" aria-label="Starts the server again with the same book, options and port, so code changes take effect, then reloads this page. Waits until no agent is working and nothing is left unsaved." data-tip="Starts the server again with the same book, options and port, so code changes take effect, then reloads this page. Waits until no agent is working and nothing is left unsaved.">i</span></span>
+                <span class="settings-field">
+                    <span id="restartProseviewMsg" class="settings-unit" role="status"></span>
+                    <button type="button" id="restartProseviewBtn" class="settings-plain-btn" onclick="restartProseview()">Restart</button>
+                </span>
+            </div>
+            {% endif %}
 
             <details class="settings-advanced">
                 <summary>Advanced</summary>

@@ -3699,6 +3699,26 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(html)
 
+    #: Set by :func:`serve`; ``None`` where the server cannot restart itself
+    #: (the in-browser try-it page, tests).
+    request_restart: Callable[[], None] | None = None
+
+    def _handle_restart(self) -> None:
+        """Settings > Restart Proseview: start this server again in place.
+
+        Refused while an agent is working, so no reply is cut off. Unsaved
+        edits live only in the page, which checks them before asking.
+        """
+        restart = type(self).request_restart
+        if restart is None:
+            self._send_json({"ok": False, "error": "Restarting is not available here."}, 404)
+            return
+        if self.discuss_manager.any_busy():
+            self._send_json({"ok": False, "error": "An agent is still working. Wait for it to finish or stop it, then restart."}, 409)
+            return
+        self._send_json({"ok": True})
+        restart()
+
     def do_PATCH(self) -> None:  # noqa: N802
         if not self._authorize_mutation():
             return
@@ -3736,6 +3756,9 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": False, "error": str(exc)}, 400)
             except OSError:
                 self._send_json({"ok": False, "error": "Could not save the image. Try again."}, 500)
+            return
+        if path == "/api/restart":
+            self._handle_restart()
             return
         if path == "/api/scene/paragraph/write":
             self._handle_paragraph_source()
@@ -4950,11 +4973,44 @@ def _make_handler(
     return BoundHandler
 
 
+def _restart_argv(root: Path, port: int, watch_interval: float, remote: bool) -> list[str]:
+    """The command that starts this server again: same book, options and port.
+
+    The port actually in use, not the one asked for, so a server that fell
+    back to 7844 comes back there and the open tab keeps working. No
+    ``--open``: the page that asked is already open and reloads itself.
+    """
+    argv = [
+        sys.executable, "-m", "proseview", "serve",
+        "--root", str(root.resolve()),
+        "--port", str(port),
+        "--interval", str(watch_interval),
+    ]
+    if remote:
+        argv.append("--remote")
+    return argv
+
+
+def _restart_process(argv: list[str]) -> None:
+    """Replace this process with a fresh server, loading the current code.
+
+    On macOS and Linux the same process (and Terminal window, and Ctrl-C)
+    carries on. Windows has no real exec, so the new server runs as a child
+    and this process exits with it.
+    """
+    print("Restarting Proseview…", flush=True)
+    sys.stderr.flush()
+    if os.name == "nt":
+        import subprocess
+        raise SystemExit(subprocess.call(argv))
+    os.execv(argv[0], argv)
+
+
 def serve(
     root: Path,
     port: int = DEFAULT_PORT,
     watch_interval: float = 2.0,
-    open_browser: bool = True,
+    open_browser: bool = False,
     remote: bool = False,
 ) -> None:
     """Start the proseview HTTP server and block until interrupted.
@@ -5234,6 +5290,16 @@ def serve(
 
     port = httpd.server_address[1]
 
+    restart_requested = threading.Event()
+
+    def _request_restart() -> None:
+        # shutdown() blocks until serve_forever returns, so not on the
+        # request thread; the cleanup below then runs as it does for Ctrl-C.
+        restart_requested.set()
+        threading.Thread(target=httpd.shutdown, daemon=True).start()
+
+    handler_cls.request_restart = staticmethod(_request_restart)  # type: ignore[assignment]
+
     if port != original_port and original_port != 0:
         if port == original_port + 1:
             print(f"Default port {original_port} is in use (likely by another Proseview session).")
@@ -5261,18 +5327,18 @@ def serve(
         print("This Mac stays awake while Proseview runs (with the lid open).")
 
     url = f"http://localhost:{port}"
-    print(f"proseview serving at {url}")
-    print("Press Ctrl-C to stop.")
+    open_url = url
+    starter = root / "manuscript" / "ch01" / "01-first-scene.md"
+    try:
+        from .books import FIRST_SCENE
+        if starter.is_file() and starter.read_text(encoding="utf-8") == FIRST_SCENE:
+            open_url = f"{url}/#/scene/ch01%2F01-first-scene.md"
+    except OSError:
+        pass
+    print(f"proseview serving at {open_url}")
+    print("Press Ctrl-C to stop.", flush=True)
 
     if open_browser:
-        open_url = url
-        starter = root / "manuscript" / "ch01" / "01-first-scene.md"
-        try:
-            from .books import FIRST_SCENE
-            if starter.is_file() and starter.read_text(encoding="utf-8") == FIRST_SCENE:
-                open_url = f"{url}/#/scene/ch01%2F01-first-scene.md"
-        except OSError:
-            pass
         threading.Timer(0.5, lambda: webbrowser.open(open_url)).start()
 
     # Windows has no SIGINT for another process; Ctrl-Break is what a caller
@@ -5315,3 +5381,5 @@ def serve(
         handler_cls.speech_service.close()
         discuss_manager.close()
         _remove_runtime_file(root, port)
+    if restart_requested.is_set():
+        _restart_process(_restart_argv(root, port, watch_interval, remote))

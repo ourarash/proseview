@@ -356,3 +356,125 @@ document.addEventListener('DOMContentLoaded', () => {
         setSettingsWidth(width + (event.key === 'ArrowRight' ? 40 : -40), true);
     });
 });
+
+// Asks before restarting, in the same dialog as the unsaved-edits prompt.
+// Settings is a modal <dialog> in the top layer, so the overlay goes inside
+// it (and only its other children go inert) or it would sit underneath.
+function confirmRestartProseview() {
+    return new Promise((resolve) => {
+        const settings = document.getElementById('settingsDialog');
+        const host = settings && settings.open ? settings : document.body;
+        const returnFocus = document.activeElement;
+        const overlay = document.createElement('div');
+        overlay.className = 'unsaved-dialog-overlay';
+        overlay.id = 'restartConfirmDialog';
+        overlay.innerHTML =
+            '<div class="unsaved-dialog" role="dialog" aria-modal="true" aria-labelledby="restartConfirmTitle" aria-describedby="restartConfirmBody">' +
+                '<div class="unsaved-dialog-title" id="restartConfirmTitle">Restart Proseview?</div>' +
+                '<div class="unsaved-dialog-body" id="restartConfirmBody">The server starts again with the same book and options. This page reloads when it\u2019s back.</div>' +
+                '<div class="unsaved-dialog-actions">' +
+                    '<button type="button" class="unsaved-dialog-btn unsaved-dialog-cancel" data-action="cancel">Cancel</button>' +
+                    '<button type="button" class="unsaved-dialog-btn unsaved-dialog-save" data-action="restart">Restart</button>' +
+                '</div>' +
+            '</div>';
+        const inerted = Array.from(host.children).filter((el) => !el.inert);
+        host.appendChild(overlay);
+        inerted.forEach((el) => { el.inert = true; });
+        const close = (ok) => {
+            document.removeEventListener('keydown', onKey, true);
+            overlay.remove();
+            inerted.forEach((el) => { el.inert = false; });
+            if (returnFocus && returnFocus.isConnected && typeof returnFocus.focus === 'function') {
+                returnFocus.focus({preventScroll: true});
+            }
+            resolve(ok);
+        };
+        const onKey = (e) => {
+            if (e.key === 'Escape') {
+                // Capture phase, so Settings itself stays open.
+                e.preventDefault(); e.stopPropagation();
+                close(false);
+            } else if (e.key === 'Tab') {
+                const controls = Array.from(overlay.querySelectorAll('button'));
+                const first = controls[0], last = controls[controls.length - 1];
+                if (e.shiftKey && document.activeElement === first) {
+                    last.focus(); e.preventDefault(); e.stopPropagation();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    first.focus(); e.preventDefault(); e.stopPropagation();
+                }
+            }
+        };
+        overlay.addEventListener('click', (e) => {
+            const button = e.target.closest('button[data-action]');
+            if (button) close(button.dataset.action === 'restart');
+            else if (e.target === overlay) close(false);
+        });
+        document.addEventListener('keydown', onKey, true);
+        overlay.querySelector('[data-action="restart"]').focus();
+    });
+}
+
+// Settings > Restart Proseview. The server refuses while an agent is
+// working; unsaved edits are checked here, by asking the same beforeunload
+// handlers that guard closing the tab. Once the server is back (a new run,
+// with a new session token) the page reloads itself.
+const RESTART_DONE_KEY = 'proseview-restarted-at';
+
+// After the reload, say the restart went through.
+document.addEventListener('DOMContentLoaded', () => {
+    let at = 0;
+    try {
+        at = Number(sessionStorage.getItem(RESTART_DONE_KEY)) || 0;
+        sessionStorage.removeItem(RESTART_DONE_KEY);
+    } catch (e) {}
+    if (at && Date.now() - at < 60000 && typeof sidebarShowToast === 'function') {
+        sidebarShowToast('Proseview restarted.');
+    }
+});
+
+window.restartProseview = async function restartProseview() {
+    const btn = document.getElementById('restartProseviewBtn');
+    const msg = document.getElementById('restartProseviewMsg');
+    const say = (text) => { if (msg) msg.textContent = text; };
+    const probe = new Event('beforeunload', {cancelable: true});
+    window.dispatchEvent(probe);
+    if (probe.defaultPrevented) {
+        say('Save or discard your unsaved edits first.');
+        return;
+    }
+    if (!(await confirmRestartProseview())) return;
+    if (btn) btn.disabled = true;
+    say('Restarting…');
+    let data;
+    try {
+        const response = await fetch('/api/restart', {method: 'POST', headers: pvHeaders(), body: '{}'});
+        data = await response.json();
+    } catch (e) {
+        data = {ok: false, error: 'Could not reach Proseview.'};
+    }
+    if (!data || !data.ok) {
+        if (btn) btn.disabled = false;
+        say((data && data.error) || 'Could not restart.');
+        return;
+    }
+    // The old server stops answering within half a second; wait past that
+    // so the first answer comes from the new one.
+    const started = Date.now();
+    const poll = async () => {
+        try {
+            const response = await fetch('/manifest.webmanifest', {cache: 'no-store'});
+            if (response.ok) {
+                try { sessionStorage.setItem(RESTART_DONE_KEY, String(Date.now())); } catch (e) {}
+                location.reload();
+                return;
+            }
+        } catch (e) {}
+        if (Date.now() - started > 60000) {
+            if (btn) btn.disabled = false;
+            say('Proseview did not come back. Check the Terminal it runs in.');
+            return;
+        }
+        setTimeout(poll, 500);
+    };
+    setTimeout(poll, 1500);
+};

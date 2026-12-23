@@ -2654,6 +2654,53 @@ def test_dashboard_settings_dialog_renders_and_reads_config(page: Page, server: 
     page.locator("#settingsDialog").wait_for(state="visible")
 
 
+def test_settings_restart_asks_first_and_cancel_sends_nothing(page: Page, server: ProseviewServer):
+    """Restart Proseview confirms in a dialog; Cancel, Esc and the overlay back out."""
+    open_dashboard(page, server)
+    requests: list[str] = []
+    page.on("request", lambda r: requests.append(r.url) if "/api/restart" in r.url else None)
+    page.locator("#settingsOpenBtn").click()
+    page.evaluate("document.getElementById('restartProseviewBtn').scrollIntoView()")
+    restart = page.locator("#restartProseviewBtn")
+    confirm = page.locator("#restartConfirmDialog")
+    settings = page.locator("#settingsDialog")
+
+    restart.click()
+    confirm.wait_for(state="visible")
+    assert "Restart Proseview?" in confirm.inner_text()
+    assert page.evaluate("document.activeElement.dataset.action") == "restart"
+    confirm.locator('[data-action="cancel"]').click()
+    assert confirm.count() == 0
+    assert settings.is_visible()
+    assert page.evaluate("document.activeElement.id") == "restartProseviewBtn"
+
+    restart.click()
+    confirm.wait_for(state="visible")
+    page.keyboard.press("Escape")
+    assert confirm.count() == 0
+    assert settings.is_visible()
+
+    restart.click()
+    confirm.wait_for(state="visible")
+    page.mouse.click(5, 5)
+    assert confirm.count() == 0
+    assert settings.is_visible()
+    assert requests == []
+
+
+def test_page_says_proseview_restarted_after_a_restart_reload(page: Page, server: ProseviewServer):
+    """The reload after Restart Proseview shows a toast once, and only then."""
+    open_dashboard(page, server)
+    toast = page.locator("#sidebarFileToast")
+    assert toast.is_hidden()
+    page.evaluate("sessionStorage.setItem('proseview-restarted-at', String(Date.now()))")
+    page.reload(wait_until="load")
+    toast.wait_for(state="visible")
+    assert "Proseview restarted." in toast.inner_text()
+    page.reload(wait_until="load")
+    assert toast.is_hidden()
+
+
 @pytest.mark.allow_http_errors("/api/discuss/conversations/open")
 def test_discuss_tab_shows_ai_not_connected_empty_state_without_codex(page: Page, server: ProseviewServer):
     open_scene(page, server)

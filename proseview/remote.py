@@ -40,6 +40,7 @@ LAPTOP_ONLY_PATHS = frozenset({
     "/api/export/reveal",
     "/api/discuss/claude/login",
     "/api/privacy/password",
+    "/api/restart",
 })
 
 

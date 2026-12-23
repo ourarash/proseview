@@ -172,6 +172,7 @@ Access is limited to your private Tailscale network—no extra accounts, passwor
 | `proseview init` | Create a starter `.proseview.yaml` |
 | `proseview reading-room build` | Build today's Reading Room issue without starting the server |
 | `proseview --remote` | Also open Proseview on your phone over Tailscale |
+| `proseview --open` | Also open the printed link in your default browser |
 
 ### Open as a desktop app
 In Chrome or Edge, click the install icon in the address bar to open `http://localhost:7842` in its own Dock/taskbar window (start `proseview` first). The app window has back and reload buttons in its title bar, and opens several Proseview tabs in one window where Chrome supports tabbed apps (ChromeOS, or desktop Chrome with `chrome://flags/#enable-desktop-pwas-tab-strip` on).

@@ -32,6 +32,11 @@ section here becomes the release notes on GitHub.
   that name the open view, and opens links in new tabs (Cmd/Ctrl-click or
   middle-click) in one window where Chrome supports tabbed apps.
 
+### Changed
+
+- **`proseview` no longer opens your browser.** It prints the link to open
+  instead. Pass `--open` to have it open the browser as before.
+
 ## 0.6.0 — 2026-11-27
 
 ### Added

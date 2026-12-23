@@ -108,8 +108,12 @@ def _add_serve_args(parser: argparse.ArgumentParser, *, root: bool = True) -> No
         help="File-watch polling interval in seconds (default: 2.0).",
     )
     parser.add_argument(
-        "--no-open", dest="open_browser", action="store_false", default=True,
-        help="Do not auto-open the browser.",
+        "--open", dest="open_browser", action="store_true", default=False,
+        help="Open Proseview in your default browser (default: just print the link).",
+    )
+    # The old opt-out, now the default. Still accepted so existing scripts work.
+    parser.add_argument(
+        "--no-open", dest="open_browser", action="store_false", help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--remote", action="store_true", default=False,

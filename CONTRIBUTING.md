@@ -69,7 +69,8 @@ To exercise the live dashboard while you work:
 proseview --root fixtures/demo-repo
 ```
 
-A browser tab opens at `http://localhost:7842`. Edits to
+Open the printed link, `http://localhost:7842` (or pass `--open` to open it
+in your browser). Edits to
 `proseview/templates/assets/...` hot-reload via the asset watcher.
 Edits to Python require a server restart.
 

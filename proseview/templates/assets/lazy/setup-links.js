@@ -13,6 +13,7 @@ window.proseviewSetupLinks = (function() {
     var undo = null;          // the link just dismissed
     var draft = null;         // the add form, kept through redraws of the pane
     var timer = null;
+    var sizes = null;         // redraws the arrows when the columns change size
 
     function el(tag, props, children) {
         var node = document.createElement(tag);
@@ -513,6 +514,7 @@ window.proseviewSetupLinks = (function() {
     var cards = [];           // {host, patch, text}
     var undoCard = {};        // card text → the patch that takes it back
     var asked = {};           // card texts already checked against the server
+    var asking = null;        // that check, while it is on its way
     var KINDS = [['add', 'Add'], ['change', 'Change'], ['remove', 'Remove'], ['restore', 'Put back']];
     function find(id) { return data.links.find(function(l) { return l.id === id; }); }
     function sameEnd(a, b) { return !a || ((!a.path || a.path === b.path) && (!a.quote || a.quote === b.quote)); }
@@ -521,7 +523,7 @@ window.proseviewSetupLinks = (function() {
         if (kind === 'remove') return !find(item);
         if (kind === 'restore') return !!find(item);
         return data.links.some(function(l) {
-            return (kind === 'add' || l.id === item.id) && (kind === 'add' || ['what', 'kind', 'reason'].every(function(k) { return !item[k] || item[k] === l[k]; })) && sameEnd(item.setup, l.setup) && sameEnd(item.payoff, l.payoff);
+            return (kind === 'add' || l.id === item.id) && (kind === 'add' || ['what', 'kind', 'reason'].every(function(k) { return item[k] == null || item[k] === (l[k] || ''); })) && sameEnd(item.setup, l.setup) && sameEnd(item.payoff, l.payoff);
         });
     }
     function cardRow(kind, name, item) {
@@ -636,7 +638,8 @@ window.proseviewSetupLinks = (function() {
                     event.preventDefault(); event.stopPropagation(); closeLink();
                 });
                 tab = {root: root, head: head, body: body, drawn: ''};
-                if (typeof ResizeObserver === 'function') new ResizeObserver(drawArrows).observe(body);
+                if (sizes) sizes.disconnect();
+                if (typeof ResizeObserver === 'function') { sizes = new ResizeObserver(drawArrows); sizes.observe(body); }
             }
             tab.drawn = '';
             drawTab();
@@ -649,10 +652,14 @@ window.proseviewSetupLinks = (function() {
             var card = {host: host, patch: patch, text: text};
             cards.push(card);
             paintCard(card);
-            // The chat redraws its messages often; ask the server once a card.
-            if (data && asked[text]) return;
+            // The chat redraws its messages often; ask the server once a card,
+            // and once for all the cards that arrive while it answers.
+            if (asking || (data && asked[text])) { asked[text] = true; return; }
             asked[text] = true;
-            request().then(function() { paintCard(card); draw(); }, function(e) { delete asked[text]; paintCard(card, e.message); });
+            asking = request().then(function() { asking = null; draw(); }, function(e) {
+                asking = null; asked = {};
+                cards.forEach(function(c) { if (c.host.isConnected) paintCard(c, e.message); });
+            });
         },
         renderScene: function(host, path) {
             var fresh = !scene || scene.path !== path || !data;

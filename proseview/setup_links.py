@@ -311,6 +311,11 @@ def get_setup_links(root: Path) -> dict[str, Any]:
     }
 
 
+def is_whole(value: Any) -> bool:
+    """A whole number. ``True`` and ``False`` are ints in Python, but not here."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _clean(value: Any, limit: int) -> str:
     return " ".join(str(value or "").split())[:limit]
 
@@ -386,13 +391,24 @@ def _patch(root: Path, patch: Any, data: dict[str, Any]) -> dict[str, Any]:
         given = {end: {**old[end], **change[end]} if isinstance(change.get(end), dict) else old[end] for end in ("setup", "payoff")}
         # The old reason is about the old words, so it goes when they do.
         same = _same_link(old, {**old, **given})
-        new = _link_from_writer(scenes, {"what": change.get("what") or old["what"], "kind": change.get("kind") or old.get("kind"),
-                                         "reason": change.get("reason") or (old.get("reason") if same else ""), **given}, data["links"])
+        # An empty kind or reason clears it; one that is left out stays.
+        kind, reason = change.get("kind"), change.get("reason")
+        new = _link_from_writer(scenes, {"what": change.get("what") or old["what"], "kind": old.get("kind") if kind is None else kind,
+                                         "reason": (old.get("reason") if same else "") if reason is None else reason, **given}, data["links"])
+        # New words make it the writer's link. With the words the search found,
+        # still there or put back (an Undo), it is still the search's, with its
+        # rating; "found" remembers them.
+        found = old.get("found") or ({key: old[key] for key in ("setup", "payoff", "confidence", "score") if key in old}
+                                     if old.get("source") == "agent" else None)
+        if found and all(new[end] == {key: found[end][key] for key in ("path", "quote")} for end in ("setup", "payoff")):
+            new.update({"source": "agent", **{key: found[key] for key in ("confidence", "score") if key in found}})
+        elif found:
+            new["found"] = found
         data["links"].insert(at, {**new, "id": old["id"]})
         # The old words count as removed, or the next search would find them again.
         if not _same_link(old, new):
             data["dismissed"].append({**old, "id": uuid.uuid4().hex[:12]})
-        back["change"].append({key: old[key] for key in ("id", "what", "setup", "payoff", "kind", "reason") if key in old})
+        back["change"].append({"kind": "", "reason": "", **{key: old[key] for key in ("id", "what", "setup", "payoff", "kind", "reason") if key in old}})
     for item in lists["add"]:
         new = _link_from_writer(scenes, item, data["links"])
         data["links"].append(new)
@@ -673,6 +689,8 @@ def _find_links(root: Path, cfg: Config, scope: str, ask: Ask, job: dict[str, An
         wanted = "\n".join(f"{n}. {what}" for n, what in enumerate(pairs[pair].values(), 1))
         answer = ask(f"{CHECK_PROMPT}\nPROPOSED LINKS:\n{wanted}\n\nSCENE A ({a.note}):\n{a.text}"
                      f"\n\nSCENE B ({b.note}):\n{b.text}", CHECK_SCHEMA)
+        # An answer that arrives just as the writer stops is still saved: it is
+        # paid for and checked, and "Stopped" promises to keep what was found.
         with _guard:
             fresh = _load(root)
             known = fresh["links"] + fresh["dismissed"]
@@ -713,13 +731,13 @@ def _find_links(root: Path, cfg: Config, scope: str, ask: Ask, job: dict[str, An
         answer = ask(f"{RATE_PROMPT}\nLINKS TO JUDGE:\n{rows}"
                      + (f"\n\nALREADY SAVED, only for repeat_of:\n{known}" if kept else ""), RATE_SCHEMA)
         numbered = {row["n"]: row for row in _dicts(answer.get("links"))
-                    if isinstance(row.get("n"), int) and 0 < row["n"] <= len(group)}
+                    if is_whole(row.get("n")) and 0 < row["n"] <= len(group)}
         rated = {group[n - 1]["id"]: row for n, row in numbered.items()}
 
         def stays(n: Any) -> bool:
             """Whether link *n* is worth keeping, and is not itself a repeat."""
             row = numbered.get(n, {"confidence": USEFUL if isinstance(n, int) and len(group) < n <= len(group) + len(kept) else 0})
-            return isinstance(row.get("confidence"), int) and row["confidence"] >= USEFUL and not row.get("repeat_of")
+            return is_whole(row.get("confidence")) and row["confidence"] >= USEFUL and not row.get("repeat_of")
         with _guard:
             fresh = _load(root)
             weak = []
@@ -727,7 +745,7 @@ def _find_links(root: Path, cfg: Config, scope: str, ask: Ask, job: dict[str, An
                 row = rated.get(link["id"])
                 if not row or link.get("reason"):
                     continue
-                if isinstance(row.get("confidence"), int) and link.get("source") == "agent":
+                if is_whole(row.get("confidence")) and link.get("source") == "agent":
                     # An earlier Proseview rated these 0 to 3 and kept them.
                     if "score" not in link and "confidence" not in link and (row["confidence"] < USEFUL or stays(row.get("repeat_of"))):
                         weak.append(link)
@@ -740,7 +758,9 @@ def _find_links(root: Path, cfg: Config, scope: str, ask: Ask, job: dict[str, An
             _save(root, fresh)
 
     # The links are found and saved by now: a rating that fails is tried again
-    # by the next run rather than failing this one.
+    # by the next run rather than failing this one. So it is not counted in
+    # "failed" on purpose: that number would keep the scenes unread. The page
+    # shows the links left "without a reason", with a button to add them.
     failed = job["failed"]
     try:
         _each(job, "rate", [unrated[i:i + RATE_GROUP] for i in range(0, len(unrated), RATE_GROUP)], rate,
@@ -764,8 +784,12 @@ def _find_links(root: Path, cfg: Config, scope: str, ask: Ask, job: dict[str, An
             return all(link[e]["path"] in now and now[link[e]["path"]].find(link[e]["quote"]) is not None
                        for e in ("setup", "payoff"))
 
-        # A link the agent found goes once its words are gone. One the writer
-        # added stays, marked, so they can fix or remove it.
-        fresh["links"] = [x for x in fresh["links"] if x.get("source") == "writer" or holds(x)]
+        def in_scope(link: dict[str, Any]) -> bool:
+            return not scope or any(link[e]["path"].startswith(scope + "/") for e in ("setup", "payoff"))
+
+        # A link the agent found goes once its words are gone, if this run read
+        # its chapter: elsewhere nothing has looked for a new one yet. One the
+        # writer added stays, marked, so they can fix or remove it.
+        fresh["links"] = [x for x in fresh["links"] if x.get("source") == "writer" or holds(x) or not in_scope(x)]
         fresh["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
         _save(root, fresh)

@@ -341,3 +341,39 @@ def test_a_search_uses_and_remembers_the_chosen_agent(book, monkeypatch):
         time.sleep(0.01)
     assert set(seen) == {"codex", ("gpt-x", "low")}
     assert sl.get_setup_links(book)["using"] == choice
+
+
+def test_an_undo_gives_back_what_the_search_found(book, monkeypatch):
+    (link,) = run(book, monkeypatch, FakeAgent())["links"]
+    patch = lambda change: sl.edit_setup_links(book, {"action": "patch", "patch": {"change": [{"id": link["id"], **change}]}})
+    # A new name keeps it the search's link, with its rating.
+    (named,) = patch({"what": "The key"})["links"]
+    assert (named["what"], named["source"], named["confidence"]) == ("The key", "agent", link["confidence"])
+    # New words make it the writer's; undoing them gives it back.
+    answer = patch({"payoff": {"quote": "still in my pocket"}})
+    assert answer["links"][0]["source"] == "writer" and "confidence" not in answer["links"][0]
+    (back,) = sl.edit_setup_links(book, {"action": "patch", "patch": answer["undo"]})["links"]
+    assert (back["source"], back["confidence"], back["payoff"]["quote"]) == ("agent", link["confidence"], link["payoff"]["quote"])
+
+
+def test_a_patch_can_clear_a_reason(book, monkeypatch):
+    (link,) = run(book, monkeypatch, FakeAgent())["links"]
+    assert link["reason"]
+    answer = sl.edit_setup_links(book, {"action": "patch", "patch": {"change": [{"id": link["id"], "reason": ""}]}})
+    assert not answer["links"][0].get("reason")
+    (back,) = sl.edit_setup_links(book, {"action": "patch", "patch": answer["undo"]})["links"]
+    assert back["reason"] == link["reason"]
+
+
+def test_a_chapter_search_leaves_links_elsewhere_alone(book, monkeypatch):
+    (link,) = run(book, monkeypatch, FakeAgent())["links"]
+    door = book / "manuscript/ch02/01-door.md"
+    door.write_text(door.read_text().replace("still in my pocket", "gone"))
+    other = book / "manuscript/ch03/01-new.md"
+    other.parent.mkdir()
+    other.write_text(f"---\ntitle: New\n---\n\n{FILLER}\n\nThe tape said do not switch off.\n")
+    assert [x["id"] for x in run(book, monkeypatch, FakeAgent(), scope="ch03")["links"]] == [link["id"]]
+
+
+def test_true_is_not_a_number():
+    assert sl.is_whole(3) and not sl.is_whole(True) and not sl.is_whole("3")

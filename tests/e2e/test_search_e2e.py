@@ -91,7 +91,7 @@ def test_scope_can_be_chosen_by_keyboard_and_escape_dismisses_it(page, shared_se
     expect(page.locator('#searchBox')).to_be_focused()
     search_for(page, 'zz-no-prose-match')
     expect(page.locator('.search-empty-hint')).to_contain_text('No matches in Prose')
-    page.get_by_role('button', name='Files', exact=True).focus()
+    page.locator('#searchScopes').get_by_role('button', name='Files', exact=True).focus()
     page.keyboard.press('Escape')
     expect(page.locator('#searchPalette')).to_be_hidden()
 

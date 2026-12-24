@@ -1011,3 +1011,9 @@
             window.addEventListener('resize', positionSearchPalette);
             if (window.visualViewport) window.visualViewport.addEventListener('resize', positionSearchPalette);
         })();
+
+        // The search field's shortcut hint, in this keyboard's terms.
+        (function() {
+            if (/Mac|iPhone|iPad/.test(navigator.platform || '')) return;
+            document.querySelectorAll('.search-pill-kbd').forEach(function(k) { k.textContent = 'Ctrl K'; });
+        })();

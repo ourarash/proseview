@@ -47,6 +47,7 @@ from .patches import Hunk, parse_hunks
 from .qr import svg as qr_svg
 from .remote import LAPTOP_ONLY_PATHS, RemoteError, RemoteSession
 from .privacy import PrivacyLock, parse_idle_minutes
+from .ai_mode import AI_OFF_ERROR, ai_enabled, is_ai_route, set_ai_enabled
 from .speech import SpeechError, SpeechService
 from .generator import (
     TEMPLATE_DIR, _load_app_css, _load_asset, build_analysis_payload, build_dashboard,
@@ -1768,6 +1769,59 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: object) -> None:
         pass  # silence default access log
 
+    def _refuse_ai_off(self) -> bool:
+        """With AI switched off, answer an AI route with a plain refusal.
+
+        Checked before any handler runs, so no agent is found or started
+        whatever the page asks for.
+        """
+        if ai_enabled() or not is_ai_route(self.path):
+            return False
+        self._send_json({"ok": False, "error": AI_OFF_ERROR, "ai_off": True}, 403, cache_control="no-store")
+        return True
+
+    def _handle_app_settings(self) -> None:
+        """Settings > General > AI features: save the app-wide switch."""
+        try:
+            body = self._read_json_limited(4096)
+        except ContextError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
+        value = body.get("ai")
+        if not isinstance(value, bool):
+            self._send_json({"ok": False, "error": "ai must be true or false"}, 400)
+            return
+        if not value and ai_enabled() and self._ai_work_running():
+            self._send_json({"ok": False, "busy": True,
+                             "error": "An agent is still working. Wait for it to finish or stop it, then try again."}, 409)
+            return
+        set_ai_enabled(value)
+        self._send_json({"ok": True, "ai": value})
+
+    def _ai_work_running(self) -> bool:
+        """True while a chat, Catch me up, Links, Arcs, beat map, scene image
+        or Inspiration curator run is unfinished, so AI can't be switched off
+        under it."""
+        dm = getattr(self, "discuss_manager", None)
+        if dm is not None and dm.any_busy():  # chats, suggestions, Catch me up
+            return True
+        root = Path(self.repo_root)
+        from . import arcs, setup_links
+        if any((mod.job_status(root) or {}).get("active") for mod in (setup_links, arcs)):
+            return True
+        from .beatmap import _active_beatmap_jobs, _active_beatmap_lock
+        with _active_beatmap_lock:
+            if _active_beatmap_jobs:
+                return True
+        from .scene_image import _active_image_jobs, _active_image_lock
+        with _active_image_lock:
+            if any(job.get("active") for job in _active_image_jobs.values()):
+                return True
+        from .reading_room import _ACTIVE_BUILDS, _ACTIVE_BUILDS_GUARD, load_settings
+        with _ACTIVE_BUILDS_GUARD:
+            building = any(t.is_alive() for t in _ACTIVE_BUILDS.values())
+        return building and load_settings(saved=True).get("curator", "off") != "off"
+
     def _send_json(self, data: dict, status: int = 200, *, cache_control: str | None = None) -> None:
         body = json.dumps(data).encode()
         self.send_response(status)
@@ -1784,6 +1838,9 @@ class _Handler(BaseHTTPRequestHandler):
             if path == "/api/read-aloud/cancel":
                 self.speech_service.cancel(body.get("session"))
                 self._send_json({"ok": True})
+                return
+            if body.get("engine") == "kokoro" and not ai_enabled():
+                self._send_json({"ok": False, "error": AI_OFF_ERROR, "ai_off": True}, 403)
                 return
             audio, elapsed = self.speech_service.synthesize(
                 body.get("session"), body.get("text"), body.get("voice", ""), body.get("rate", 1),
@@ -3054,6 +3111,8 @@ class _Handler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:  # noqa: N802
         if not self._authorize_mutation():
             return
+        if self._refuse_ai_off():
+            return
             
         try:
             from urllib.parse import urlparse, parse_qs
@@ -3114,9 +3173,13 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._is_local_request():
             self._send_json({"ok": False, "error": "request must come from this local Proseview server"}, 403)
             return
+        if self._refuse_ai_off():
+            return
         discuss_path = urlparse(self.path).path
         if discuss_path == "/api/read-aloud/voices":
-            self._send_json(self.speech_service.capabilities(), cache_control="no-store")
+            # Kokoro is a local neural model, so it goes with AI; the system
+            # voice stays.
+            self._send_json(self.speech_service.capabilities(kokoro=ai_enabled()), cache_control="no-store")
             return
         if self.remote is not None and discuss_path in LAPTOP_ONLY_PATHS:
             self._send_json({"ok": False, "error": "This only works on the Mac."}, 403)
@@ -3832,6 +3895,8 @@ class _Handler(BaseHTTPRequestHandler):
     def do_PATCH(self) -> None:  # noqa: N802
         if not self._authorize_mutation():
             return
+        if self._refuse_ai_off():
+            return
         length = int(self.headers.get("Content-Length", 0))
         try:
             body = json.loads(self.rfile.read(length) or b"{}")
@@ -3852,6 +3917,11 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if not self._authorize_mutation():
+            return
+        if self._refuse_ai_off():
+            return
+        if path == "/api/app-settings":
+            self._handle_app_settings()
             return
         if path in {"/api/read-aloud/audio", "/api/read-aloud/cancel"}:
             self._handle_speech_post(path)
@@ -5158,13 +5228,18 @@ def serve(
     discuss_manager = DiscussManager(root)
     session_token = uuid.uuid4().hex
 
+    _cache_ai: list[bool] = []
+
     def get_html() -> str:
         with lock:
-            if _stale[0] or not _cache:
+            # The AI switch changes the page, so a flip rebuilds it.
+            ai_now = ai_enabled()
+            if _stale[0] or not _cache or _cache_ai != [ai_now]:
                 started = perf_counter()
                 cfg = Config.load(root)
                 html = build_dashboard(root, cfg, session_token=session_token)
                 _cache[:] = [html]
+                _cache_ai[:] = [ai_now]
                 _stale[0] = False
                 elapsed = perf_counter() - started
                 stamp = datetime.now().strftime("%H:%M:%S")

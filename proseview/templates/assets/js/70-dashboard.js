@@ -1870,9 +1870,13 @@
             }
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
             delete document.documentElement.dataset.planPage;
-            document.querySelectorAll('.app-toolbar button[data-tab]').forEach(function(b) {
+            document.querySelectorAll('.app-toolbar button[data-tab], .activity-btn[data-tab]').forEach(function(b) {
                 b.classList.remove('active');
                 b.removeAttribute('aria-current');
+            });
+            document.querySelectorAll('.activity-btn[data-tab="' + name + '"]').forEach(function(b) {
+                b.classList.add('active');
+                b.setAttribute('aria-current', 'page');
             });
             const panel = document.getElementById('tab-' + name);
             if (panel) panel.classList.add('active');
@@ -2260,6 +2264,13 @@
             }
             routeToHash('/tab/' + currentTab, true);
             restoreActiveScrollPosition();
+        }
+
+        // The activity bar's views open through the hash, so a scene or file
+        // that is open is left as a #/tab/ link leaves it.
+        function openWorkView(name) {
+            if (location.hash === '#/tab/' + name) showTab(name);
+            else location.hash = '#/tab/' + name;
         }
 
         function goDashboardHome() {

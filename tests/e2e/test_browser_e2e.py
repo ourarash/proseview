@@ -2477,7 +2477,7 @@ def test_analysis_initializes_every_owned_chart(
     server: ProseviewServer,
 ):
     open_dashboard(page, server)
-    page.click('.tab-nav button[data-tab="analysis"]')
+    page.click('#activityBar [data-tab="analysis"]')
     page.wait_for_selector("#analysisContent:not([hidden])")
 
     for chart_id in ("presenceChart", "locationChart", "coOccurChart", "lexicalScatterChart"):
@@ -2506,7 +2506,7 @@ def test_every_chart_exposes_its_values_without_reading_canvas_pixels(
 ):
     open_dashboard(page, server)
 
-    page.click('.tab-nav button[data-tab="analysis"]')
+    page.click('#activityBar [data-tab="analysis"]')
     page.wait_for_selector("#analysisContent:not([hidden])")
     for chart_id in ("presenceChart", "locationChart", "coOccurChart", "lexicalScatterChart"):
         figure = page.locator(f"figure:has(#{chart_id})")
@@ -2520,7 +2520,7 @@ def test_lexical_chart_alternative_names_axes_and_target_ranges(
     server: ProseviewServer,
 ):
     open_dashboard(page, server)
-    page.click('.tab-nav button[data-tab="analysis"]')
+    page.click('#activityBar [data-tab="analysis"]')
     page.wait_for_selector("#analysisContent:not([hidden])")
     figure = page.locator("figure:has(#lexicalScatterChart)")
     figure.get_by_text("View chart data", exact=True).click()
@@ -2535,7 +2535,7 @@ def test_dashboard_lexical_health_cards_format_values_as_percentages_and_words(
     server: ProseviewServer,
 ):
     open_dashboard(page, server)
-    page.click('.tab-nav button[data-tab="analysis"]')
+    page.click('#activityBar [data-tab="analysis"]')
     page.wait_for_selector("#analysisContent:not([hidden])")
     
     # Wait for the lexical cards to populate
@@ -2557,7 +2557,7 @@ def test_word_variety_cards_and_expanded_scatter_modal(
     server: ProseviewServer,
 ):
     open_dashboard(page, server)
-    page.click('.tab-nav button[data-tab="analysis"]')
+    page.click('#activityBar [data-tab="analysis"]')
     page.wait_for_selector("#analysisContent:not([hidden])")
     page.wait_for_function("() => document.querySelectorAll('#analysisLowestList .variety-low-btn').length > 0")
 
@@ -2598,7 +2598,7 @@ def test_dashboard_has_landmarks_headings_and_no_horizontal_page_overflow(
         assert page.evaluate(
             "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
         ), f"dashboard overflowed at {viewport}"
-        assert_fully_inside_viewport(page, "#settingsOpenBtn")
+        assert_fully_inside_viewport(page, "#activitySettingsBtn")
 
 
 def test_dashboard_charts_remain_contained_after_resize_and_css_zoom(
@@ -2607,7 +2607,7 @@ def test_dashboard_charts_remain_contained_after_resize_and_css_zoom(
 ):
     page.set_viewport_size({"width": 1400, "height": 1000})
     open_dashboard(page, server)
-    page.click('.tab-nav button[data-tab="analysis"]')
+    page.click('#activityBar [data-tab="analysis"]')
     page.wait_for_selector("#analysisContent:not([hidden])")
     page.set_viewport_size({"width": 1024, "height": 768})
     page.evaluate("document.body.style.zoom = '2'")
@@ -2625,8 +2625,8 @@ def test_dashboard_charts_remain_contained_after_resize_and_css_zoom(
 
 def test_dashboard_tabs_announce_the_current_route(page: Page, server: ProseviewServer):
     open_dashboard(page, server)
-    overview = page.locator('.tab-nav button[data-tab="overview"]')
-    timeline = page.locator('.tab-nav button[data-tab="timeline"]')
+    overview = page.locator('#activityBar [data-tab="overview"]')
+    timeline = page.locator('#activityBar [data-tab="timeline"]')
     assert overview.get_attribute("aria-current") == "page"
     assert timeline.get_attribute("aria-current") is None
 
@@ -2638,8 +2638,8 @@ def test_dashboard_tabs_announce_the_current_route(page: Page, server: Proseview
 def test_dashboard_settings_dialog_renders_and_reads_config(page: Page, server: ProseviewServer):
     """Settings opens as a dialog over the tab you are on, and closes back to it."""
     open_dashboard(page, server)
-    page.click('.tab-nav button[data-tab="timeline"]')
-    page.locator('#settingsOpenBtn').click()
+    page.click('#activityBar [data-tab="timeline"]')
+    page.locator('#activitySettingsBtn').click()
     dialog = page.locator("#settingsDialog")
     assert dialog.is_visible()
     settings_text = dialog.inner_text()
@@ -2659,7 +2659,7 @@ def test_settings_restart_asks_first_and_cancel_sends_nothing(page: Page, server
     open_dashboard(page, server)
     requests: list[str] = []
     page.on("request", lambda r: requests.append(r.url) if "/api/restart" in r.url else None)
-    page.locator("#settingsOpenBtn").click()
+    page.locator("#activitySettingsBtn").click()
     page.evaluate("document.getElementById('restartProseviewBtn').scrollIntoView()")
     restart = page.locator("#restartProseviewBtn")
     confirm = page.locator("#restartConfirmDialog")
@@ -2691,7 +2691,7 @@ def test_settings_restart_asks_first_and_cancel_sends_nothing(page: Page, server
 def test_settings_resize_drag_that_is_cancelled_lets_go(page: Page, server: ProseviewServer):
     """A cancelled resize drag ends: no stuck dragging state, no resizing after."""
     open_dashboard(page, server)
-    page.locator("#settingsOpenBtn").click()
+    page.locator("#activitySettingsBtn").click()
     handle = page.locator("#settingsDialog .settings-resize-height")
     box = handle.bounding_box()
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
@@ -2846,7 +2846,7 @@ def test_overview_does_not_ship_the_lexical_analysis(page: Page, server: Prosevi
 def test_analysis_tab_loads_on_demand_and_renders_every_panel(page: Page, server: ProseviewServer):
     """End-to-end cover for the lazy Analysis tab: fetch, inject, chart."""
     open_dashboard(page, server)
-    page.click('.tab-nav button[data-tab="analysis"]')
+    page.click('#activityBar [data-tab="analysis"]')
 
     page.wait_for_selector("#analysisContent:not([hidden])")
     page.wait_for_function("() => document.querySelectorAll('#analysisSceneTable tbody tr').length > 0")
@@ -2872,7 +2872,7 @@ def test_analysis_tab_loads_on_demand_and_renders_every_panel(page: Page, server
 
 def test_deep_link_opens_a_scene_and_back_returns_to_the_dashboard(page: Page, server: ProseviewServer):
     open_dashboard(page, server)
-    page.locator('.tab-nav button[data-tab="outline"]').click()
+    page.locator('#activityBar [data-tab="outline"]').click()
     page.locator(f'#sceneTable .scene-table-link[data-scene-path="{SCENE_REL}"]').click()
     page.wait_for_selector("#sceneModal", state="visible")
     # The router percent-encodes the path segment, so compare decoded.
@@ -2906,7 +2906,7 @@ def test_routed_documents_expose_a_primary_literary_heading(
 
 def test_tab_routes_survive_navigation(page: Page, server: ProseviewServer):
     open_dashboard(page, server)
-    page.click(".tab-nav button[data-tab='tasks']")
+    page.click("#activityBar [data-tab='tasks']")
     assert page.evaluate("location.hash") == "#/tab/tasks"
 
     page.reload(wait_until="load")
@@ -2918,10 +2918,92 @@ def test_tab_routes_survive_navigation(page: Page, server: ProseviewServer):
     page.wait_for_selector("#tab-tasks.active")
 
 
+def test_views_open_from_the_activity_bar(page: Page, server: ProseviewServer):
+    """Above 700px every view is in the activity bar on the far left: Files
+    opens and closes the file browser, each view opens with its marker, and
+    Settings sits at the bottom. Narrower, the bar hides and the tab strip
+    and header buttons come back."""
+    page.set_viewport_size({"width": 1400, "height": 900})
+    open_dashboard(page, server)
+    page.evaluate("setSidebarOpen(true)")
+    bar = page.locator("#activityBar")
+    assert bar.is_visible()
+    assert not page.locator(".tab-nav").is_visible()
+    assert not page.locator("#settingsOpenBtn").is_visible()
+    assert not page.locator("#sidebarOpenBtn").is_visible()
+    labels = bar.locator(".activity-btn").evaluate_all("els => els.map(e => e.getAttribute('aria-label'))")
+    assert labels == ["Files", "Overview", "Outline", "Analysis", "Timeline", "Links", "Arcs",
+                      "Plans", "Tasks", "Inspiration", "Settings"]
+    assert bar.locator("[data-tab='overview']").get_attribute("aria-current") == "page"
+
+    # The file browser sits to the right of the bar; Files closes and opens it.
+    bar_box = bar.bounding_box()
+    assert abs(page.locator("#repoSidebar").bounding_box()["x"] - (bar_box["x"] + bar_box["width"])) <= 1
+    files = bar.locator("#activityFilesBtn")
+    assert files.get_attribute("aria-pressed") == "true"
+    files.click()
+    expect(page.locator("html")).to_have_attribute("data-sidebar", "closed")
+    assert files.get_attribute("aria-pressed") == "false"
+    assert page.locator("body").bounding_box()["x"] >= bar_box["width"] - 1
+    files.click()
+    expect(page.locator("html")).to_have_attribute("data-sidebar", "open")
+
+    for tab in ("timeline", "plans", "tasks", "reading-room", "overview"):
+        bar.locator(f"[data-tab='{tab}']").click()
+        expect(page).to_have_url(re.compile(rf"#/tab/{tab}$"))
+        page.wait_for_selector(f"#tab-{tab}.active")
+        assert bar.locator(f"[data-tab='{tab}']").get_attribute("aria-current") == "page"
+        assert bar.locator(".activity-btn.active").count() == 1
+
+    # From a scene, a view closes the scene.
+    open_scene(page, server)
+    bar.locator("[data-tab='outline']").click()
+    expect(page).to_have_url(re.compile(r"#/tab/outline$"))
+
+    bar.locator("#activitySettingsBtn").click()
+    page.wait_for_selector("#settingsDialog[open]")
+    page.evaluate("closeSettings()")
+
+    # Too narrow for the bar: the tab strip and header Settings are back.
+    page.set_viewport_size({"width": 680, "height": 900})
+    assert not bar.is_visible()
+    assert page.locator(".tab-nav").is_visible()
+    assert page.locator("#settingsOpenBtn").is_visible()
+    page.locator(".tab-nav [data-tab='tasks']").scroll_into_view_if_needed()
+    assert page.locator(".tab-nav [data-tab='tasks']").is_visible()
+
+
+def test_overview_ends_with_cards_for_the_other_views(page: Page, server: ProseviewServer):
+    """Below Progress and Pick up, one quiet link card per view, each with a
+    live fact; a view with nothing to report says so plainly."""
+    page.set_viewport_size({"width": 1440, "height": 900})
+    open_dashboard(page, server)
+    section = page.locator("#aroundBook")
+    section.scroll_into_view_if_needed()
+    assert section.bounding_box()["y"] > page.locator(".overview-desk-row").bounding_box()["y"]
+    cards = section.locator(".around-card:not([hidden])")
+    tabs = cards.evaluate_all("els => els.map(e => e.dataset.around)")
+    assert tabs == ["outline", "analysis", "timeline", "links", "arcs", "plans", "tasks", "reading-room"]
+    assert all(cards.nth(i).get_attribute("href") == f"#/tab/{tab}" for i, tab in enumerate(tabs))
+
+    fact = lambda tab: section.locator(f".around-card[data-around='{tab}'] [data-around-fact]")
+    expect(fact("outline")).to_have_text(re.compile(r"^\d+ scenes in \d+ chapters$"))
+    expect(fact("tasks")).to_have_text(re.compile(r"^\d+ TODOs? in your scenes$"))
+    # Plans and Arcs have nothing yet: a calm line, not a big zero.
+    expect(fact("plans")).to_have_text("No open plans.")
+    expect(fact("arcs")).to_have_text("No arcs yet.")
+    expect(section.locator(".around-card[data-around='plans'] .is-quiet")).to_have_count(1)
+    expect(fact("analysis")).not_to_have_text("")
+
+    section.locator(".around-card[data-around='timeline']").click()
+    expect(page).to_have_url(re.compile(r"#/tab/timeline$"))
+    page.wait_for_selector("#tab-timeline.active")
+
+
 def test_todo_and_note_tabs_list_scene_annotations(page: Page, server: ProseviewServer):
     open_dashboard(page, server)
 
-    page.click(".tab-nav button[data-tab='tasks']")
+    page.click("#activityBar [data-tab='tasks']")
     page.wait_for_selector("#tab-tasks.active")
     assert "Tighten this opening beat" in page.locator("#todosTabContent").inner_text()
     assert "Patel should not know about the safe yet" in page.locator("#notesTabContent").inner_text()
@@ -2929,7 +3011,7 @@ def test_todo_and_note_tabs_list_scene_annotations(page: Page, server: Proseview
 
 def test_scene_table_sorts_by_column(page: Page, server: ProseviewServer):
     open_dashboard(page, server)
-    page.locator('.tab-nav button[data-tab="outline"]').click()
+    page.locator('#activityBar [data-tab="outline"]').click()
     first_column = "#sceneTable tbody tr td:first-child"
 
     before = page.locator(first_column).all_inner_texts()
@@ -2943,7 +3025,7 @@ def test_scene_table_sorts_by_column(page: Page, server: ProseviewServer):
 def test_scene_table_third_click_returns_to_book_order(page: Page, server: ProseviewServer):
     """Ascending, descending, then back to chapters with their scenes under them."""
     open_dashboard(page, server)
-    page.locator('.tab-nav button[data-tab="outline"]').click()
+    page.locator('#activityBar [data-tab="outline"]').click()
     first_column = "#sceneTable tbody tr td:first-child"
     header = "#sceneTable thead th:has-text('Words')"
     book_order = page.locator(first_column).all_inner_texts()
@@ -2963,7 +3045,7 @@ def test_scene_table_sorting_is_keyboard_operable_and_announces_direction(
     server: ProseviewServer,
 ):
     open_dashboard(page, server)
-    page.locator('.tab-nav button[data-tab="outline"]').click()
+    page.locator('#activityBar [data-tab="outline"]').click()
     first_column = "#sceneTable tbody tr td:first-child"
     before = page.locator(first_column).all_inner_texts()
     button = page.get_by_role("button", name="Sort by Scene")
@@ -4495,8 +4577,8 @@ def test_guarded_browser_back_preserves_history_direction(
     server: ProseviewServer,
 ):
     open_dashboard(page, server)
-    page.locator('.tab-nav button[data-tab="analysis"]').click()
-    page.locator('.tab-nav button[data-tab="outline"]').click()
+    page.locator('#activityBar [data-tab="analysis"]').click()
+    page.locator('#activityBar [data-tab="outline"]').click()
     page.locator(f'.scene-table-link[data-scene-path="{SCENE_REL}"]').click()
     page.wait_for_function("() => document.documentElement.dataset.view === 'scene'")
     enter_edit_mode(page)
@@ -4567,7 +4649,7 @@ def test_dashboard_appearance_listboxes_are_keyboard_operable_and_persist(
     open_dashboard(page, server)
     assert page.get_by_role("button", name="Pick reading font").count() == 0
     # The theme is chosen in Settings -> Appearance, out of the dashboard's way.
-    page.locator("#settingsOpenBtn").click()
+    page.locator("#activitySettingsBtn").click()
     page.locator("#settingsTabAppearance").click()
     theme = page.locator("#themeToggle")
     theme.focus()
@@ -4586,7 +4668,7 @@ def test_scene_analysis_and_character_controls_are_keyboard_operable(
     server: ProseviewServer,
 ):
     open_dashboard(page, server)
-    page.locator('.tab-nav button[data-tab="outline"]').click()
+    page.locator('#activityBar [data-tab="outline"]').click()
     scene_link = page.locator(".scene-table-link").first
     scene_link.focus()
     page.keyboard.press("Enter")
@@ -4804,7 +4886,7 @@ def test_top_bar_leading_anchor_does_not_shift_across_views(page: Page, shared_s
     assert dash["brand"]["w"] > 40
 
     # Dashboard brand link navigates to Overview from another tab.
-    page.click('.app-toolbar button[data-tab="tasks"]')
+    page.click('#activityBar [data-tab="tasks"]')
     page.wait_for_selector("#tab-tasks.active")
     page.click(".top-banner .brand-home-link")
     page.wait_for_selector("#tab-overview.active")
@@ -6431,7 +6513,7 @@ def test_character_charts_render_multi_word_names(page: Page, server: ProseviewS
     )
     server.restart()
     open_dashboard(page, server)
-    page.click('.tab-nav button[data-tab="analysis"]')
+    page.click('#activityBar [data-tab="analysis"]')
     page.wait_for_selector("#analysisContent:not([hidden])")
 
     counts = page.evaluate(
@@ -6461,7 +6543,7 @@ def test_no_panel_is_ever_silently_empty(page: Page, bare_server: ProseviewServe
     """
     page.goto(bare_server.base_url, wait_until="load")
     page.wait_for_selector("#sceneTable tbody tr", state="attached")
-    page.click('.tab-nav button[data-tab="analysis"]')
+    page.click('#activityBar [data-tab="analysis"]')
     page.wait_for_selector("#analysisContent:not([hidden])")
     page.wait_for_function("() => typeof chartRefs === 'object'")
     page.wait_for_timeout(600)
@@ -6630,7 +6712,7 @@ def test_pwa_top_bar_nav_controls_navigate_and_stay_hidden_in_browser(
     assert refresh_btn.is_enabled()
 
     # Navigate to a scene -> scene top bar also shows the controls and Back enables.
-    page.locator('.tab-nav button[data-tab="outline"]').click()
+    page.locator('#activityBar [data-tab="outline"]').click()
     page.locator("#sceneTable .scene-table-link").first.click()
     page.wait_for_selector("#sceneModal", state="visible")
     scene_nav = page.locator("#sceneModal .pwa-nav-controls")
@@ -6659,11 +6741,12 @@ def test_pwa_top_bar_nav_controls_navigate_and_stay_hidden_in_browser(
 def test_unified_left_sidebar_toggle_works_across_views_and_double_click_handle(
     page: Page, server: ProseviewServer
 ):
-    """One persistent left-bar toggle works across Dashboard, Scene, File, and Book."""
+    """The activity bar's Files button is the one toggle in Dashboard, Scene, File, and Book."""
     page.set_viewport_size({"width": 1280, "height": 860})
     open_dashboard(page, server)
     page.evaluate("() => setSidebarOpen(true)")
-    dash_btn = page.locator(".top-banner #sidebarOpenBtn")
+    dash_btn = page.locator("#activityFilesBtn")
+    assert not page.locator(".top-banner #sidebarOpenBtn").is_visible()
     assert dash_btn.is_visible()
     assert dash_btn.get_attribute("aria-pressed") == "true"
 
@@ -6680,9 +6763,10 @@ def test_unified_left_sidebar_toggle_works_across_views_and_double_click_handle(
     page.locator("#sidebarResizeHandle").dblclick()
     assert page.evaluate("() => document.documentElement.dataset.sidebar") == "closed"
 
-    # Scene, File, and Book views all expose a synced toggle.
+    # Scene, File, and Book views keep the same toggle; their own buttons give way.
     open_scene(page, server)
-    modal_btn = page.locator("#modalSidebarBtn")
+    assert not page.locator("#modalSidebarBtn").is_visible()
+    modal_btn = dash_btn
     assert modal_btn.is_visible()
     assert modal_btn.get_attribute("aria-pressed") == "false"
     modal_btn.click()
@@ -6690,13 +6774,15 @@ def test_unified_left_sidebar_toggle_works_across_views_and_double_click_handle(
 
     page.goto(f"{server.base_url}#/file/plans/structure-notes.md", wait_until="load")
     page.wait_for_selector("#filePreviewBody")
-    file_btn = page.locator("#fileSidebarBtn")
+    assert not page.locator("#fileSidebarBtn").is_visible()
+    file_btn = dash_btn
     assert file_btn.is_visible()
     assert file_btn.get_attribute("aria-pressed") == "true"
 
     page.goto(f"{server.base_url}#/book", wait_until="load")
     page.wait_for_selector("#bookBody")
-    book_btn = page.locator("#bookSidebarBtn")
+    assert not page.locator("#bookSidebarBtn").is_visible()
+    book_btn = dash_btn
     assert book_btn.is_visible()
     assert book_btn.get_attribute("aria-pressed") == "false"
     book_btn.click()
@@ -7142,7 +7228,7 @@ def test_every_pass_is_listed_with_its_count_and_an_example(
     assert "felt" in filter_row.locator(".scene-pass-example").inner_text()
     # The ⓘ shows the check's one explanation, the same words its marks' cards use.
     note = page.evaluate("() => PASS_NOTES.filter_verbs")
-    info = page.locator("#pass-row-filter_verbs + .scene-pass-info")
+    info = page.locator("#pass-row-filter_verbs ~ .scene-pass-info")
     pop = page.locator("#pass-info-filter_verbs")
     assert not pop.is_visible()
     info.hover()
@@ -8210,7 +8296,7 @@ def test_timeline_tab_shows_shape_threads_and_chronology(page: Page, shared_serv
     """The book map, story time, and crossings render from frontmatter, and
     the crossing view names the scene read out of the order it happens."""
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
 
     # The book map is always available: one bar per scene, and every row of
@@ -8244,7 +8330,7 @@ def test_timeline_in_order_book_gets_a_verdict_not_two_equal_rows(page: Page, sh
     """A book read in story order says so in one line instead of drawing the
     same row twice."""
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
     page.evaluate("""() => {
         const dated = storyModel.scenes.filter(s => s.day != null);
@@ -8263,7 +8349,7 @@ def test_timeline_story_time_is_one_row_per_dated_chapter(page: Page, shared_ser
     in words, a skipped-days row between chapters, and undated chapters
     named once instead of drawn as empty rows. Rhythm and progress follow."""
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
     page.evaluate("""() => {
         const scenes = storyModel.scenes.slice(0, 6).map((s, i) => Object.assign({}, s, {
@@ -8306,7 +8392,7 @@ def test_timeline_story_time_is_one_row_per_dated_chapter(page: Page, shared_ser
 def test_timeline_labels_shorten_instead_of_clipping(page: Page, shared_server: ProseviewServer):
     """A chapter band too narrow for its name gets a shorter name, not "C..."."""
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
     page.set_viewport_size({"width": 700, "height": 900})
     page.evaluate("() => _storyFitLabels(document.getElementById('timelineContent'))")
@@ -8320,7 +8406,7 @@ def test_timeline_labels_shorten_instead_of_clipping(page: Page, shared_server: 
 
 def test_timeline_scene_click_opens_the_scene(page: Page, shared_server: ProseviewServer):
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
 
     first = page.locator(".story-barwrap[data-scene]").first
@@ -8336,7 +8422,7 @@ def test_every_timeline_scene_mark_is_named_and_keyboard_operable(
     shared_server: ProseviewServer,
 ):
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
 
     marks = page.locator("#timelineContent [data-scene]")
@@ -8365,7 +8451,7 @@ def test_timeline_says_what_is_missing_rather_than_guessing(page: Page, shared_s
     """A manuscript with no story fields still gets the shape view, and the
     other two layers name the field they would need instead of guessing."""
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
 
     # Re-render against a model with no thread or day data, which is what an
@@ -8393,7 +8479,7 @@ def test_timeline_says_what_is_missing_rather_than_guessing(page: Page, shared_s
 def test_timeline_hover_shows_a_scene_card(page: Page, shared_server: ProseviewServer):
     """Hovering a scene mark shows its title, metadata, and what happens in it."""
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
 
     card = page.locator("#storyCard")
@@ -8417,7 +8503,7 @@ def test_timeline_hover_shows_a_scene_card(page: Page, shared_server: ProseviewS
 
 def test_timeline_hover_card_reaches_the_chronology_blocks(page: Page, shared_server: ProseviewServer):
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector(".story-svg")
 
     page.locator(".story-node[data-scene]").first.hover()
@@ -8432,7 +8518,7 @@ def test_timeline_shows_untagged_scenes_as_a_state_not_a_colour(page: Page, shar
     list names them, each one opening its scene.
     """
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
 
     untagged = page.evaluate("() => storyModel.scenes.filter(s => !s.thread).length")
@@ -8466,7 +8552,7 @@ def storyModel_field(page: Page) -> str:
 
 def test_timeline_lists_nothing_missing_when_everything_is_tagged(page: Page, shared_server: ProseviewServer):
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
 
     page.evaluate("""() => {
@@ -8829,7 +8915,7 @@ def test_timeline_names_a_bare_chapter_number(page: Page, shared_server: Prosevi
     """A frontmatter `chapter: 2` renders as "Chapter 2", while a value that
     already names itself is left alone."""
     open_dashboard(page, shared_server)
-    page.click('.tab-nav button[data-tab="timeline"]')
+    page.click('#activityBar [data-tab="timeline"]')
     page.wait_for_selector("#tab-timeline.active")
 
     labels = page.evaluate(
@@ -10498,7 +10584,7 @@ def test_reentry_hook_nudge_writes_note_after_200_words(
 
 def test_overview_table_chapters_collapse_and_expand(page: Page, server: ProseviewServer):
     open_dashboard(page, server)
-    page.locator('.tab-nav button[data-tab="outline"]').click()
+    page.locator('#activityBar [data-tab="outline"]').click()
     first_ch_btn = page.locator("#sceneTable .ch-row .chapter-collapse-btn").first
     ch_key = first_ch_btn.get_attribute("data-chapter-key")
     assert ch_key

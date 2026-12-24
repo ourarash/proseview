@@ -298,9 +298,21 @@
                 menu.appendChild(sidebarMenuButton(item.label, item.action, item.run));
             });
             if (exportItems.length) menu.appendChild(document.createElement('hr'));
+            // Rewrap the source lines of a chapter's scenes, or of every scene
+            // from the manuscript folder.
+            if (!node.is_file && !window.PROSEVIEW_STATIC && typeof openBulkWrapping === 'function') {
+                var wrapChapter = typeof sidebarChapterFolder === 'function' ? sidebarChapterFolder(node) : '';
+                var holdsScenes = function holds(n) { return (n.children || []).some(function(c) { return c.is_scene || (!c.is_file && holds(c)); }); };
+                if (wrapChapter || holdsScenes(node)) {
+                    menu.appendChild(sidebarMenuButton(wrapChapter ? 'Rewrap this chapter…' : 'Rewrap scenes…', 'rewrap', function() {
+                        openBulkWrapping(anchor, wrapChapter ? wrapChapter.slice(0, -1) : '');
+                    }));
+                    menu.appendChild(document.createElement('hr'));
+                }
+            }
             // A snapshot (the online demo) has no agent to mention it to.
             if (typeof mentionInDiscuss === 'function' && !window.PROSEVIEW_STATIC) {
-                menu.appendChild(sidebarMenuButton('Mention in chat', 'mention', function() {
+                if (AI_ON) menu.appendChild(sidebarMenuButton('Mention in chat', 'mention', function() {
                     mentionInDiscuss(node.path);
                 }));
                 if (node.is_scene && node.scene_path && typeof newPlanForScene === 'function') {

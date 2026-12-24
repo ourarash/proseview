@@ -12,6 +12,7 @@ def _state(page):
             open: document.body.classList.contains('discuss-open'),
             bodyTop: document.body.scrollTop,
             bodyRight: document.body.getBoundingClientRect().right,
+            bodyLeft: document.body.getBoundingClientRect().left,
             bodyScrolls: document.body.scrollHeight > document.body.clientHeight,
             windowY: window.scrollY,
             dockLeft: document.getElementById('discussPanel').getBoundingClientRect().left,
@@ -36,7 +37,8 @@ def test_dashboard_scrolls_beside_the_open_dock_and_keeps_its_place(page, server
     assert state["windowY"] == 0
     assert state["bodyTop"] == 240
 
-    page.mouse.move(300, 300)
+    # Over the dashboard itself, wherever the bar and file browser leave it.
+    page.mouse.move(state["bodyLeft"] + 200, 300)
     page.mouse.wheel(0, 200)
     page.wait_for_function("document.body.scrollTop > 300")
     assert page.evaluate("window.scrollY") == 0

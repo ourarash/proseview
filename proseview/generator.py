@@ -116,7 +116,8 @@ def _load_app_css() -> str:
 
 # Features served from ``assets/lazy/`` and loaded on first use. A static copy
 # of the book has no server to fetch them from, so it carries these inline.
-STATIC_INLINE_LAZY_JS = ("assets/lazy/beatmap.js", "assets/lazy/export.js")
+STATIC_INLINE_LAZY_JS = ("assets/lazy/beatmap.js", "assets/lazy/export.js", "assets/lazy/highlight-card.js",
+                         "assets/lazy/around-book.js")
 
 
 def _load_app_js(*, static_snapshot: bool = False) -> str:
@@ -803,7 +804,7 @@ def _render_recent_changes_card(
                 + f'data-scene-path="{_html_esc(hero_rel)}" '
                 + f'onclick="openSceneAndEdit(this.dataset.scenePath, {{focusBreadcrumb: {focus_crumb}, edit: false}})">'
                 + 'Continue writing<span class="reentry-arrow" aria-hidden="true">&rarr;</span></button>'
-                + '<div id="reentryCatchupWrap" class="reentry-catchup-wrap" hidden>'
+                + '<div id="reentryCatchupWrap" class="reentry-catchup-wrap ai-only" hidden>'
                 + '<div class="reentry-catchup-split">'
                 + '<button type="button" id="reentryCatchupBtn" class="reentry-catchup-btn" '
                 + 'title="Put a catch-up prompt for this scene in the chat box. Nothing is sent until you press Send." '
@@ -1701,7 +1702,11 @@ def render_html_report(
     rr_enabled = bool(not static_snapshot and load_reading_room_settings().get("enabled", True))
     story_model_payload = story_payload(scenes, cfg)
 
+    from .ai_mode import ai_enabled
     context = {
+        # No-AI mode leaves the AI parts out. A published snapshot keeps
+        # its own rules, whatever this computer's switch says.
+        "ai": bool(static_snapshot) or ai_enabled(),
         "app_css": _load_app_css(),
         "app_js": _load_app_js(static_snapshot=bool(static_snapshot)),
         "scene_count": len(scenes),

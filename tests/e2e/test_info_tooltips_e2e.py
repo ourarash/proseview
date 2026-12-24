@@ -43,7 +43,7 @@ def test_info_tooltips_fit_settings_and_dashboard(page, shared_server, tmp_path,
         selectTheme('graphite-dark');
         document.body.style.zoom = String(zoom);
     }""", zoom)
-    page.locator('#settingsOpenBtn').click()
+    page.locator('#activitySettingsBtn:visible, #settingsOpenBtn:visible').first.click()
 
     for tab in ('General', 'Appearance'):
         page.locator('#settingsTab' + tab).click()
@@ -77,7 +77,7 @@ def test_info_tooltips_fit_settings_and_dashboard(page, shared_server, tmp_path,
     expect(page.locator('#settingsDialog')).to_be_hidden()
 
     for tab in ('overview', 'analysis'):
-        page.locator('.tab-nav button[data-tab="' + tab + '"]').click()
+        page.locator('#activityBar [data-tab="' + tab + '"]:visible, .tab-nav [data-tab="' + tab + '"]:visible').first.click()
         # Opening a tab restores its scroll position for a quarter of a second.
         page.wait_for_timeout(300)
         if tab == 'analysis':

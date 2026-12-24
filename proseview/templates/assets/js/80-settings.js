@@ -491,3 +491,116 @@ window.restartProseview = async function restartProseview() {
     };
     setTimeout(poll, 500);
 };
+
+// Settings > General > AI features. App-wide and saved on this computer, so
+// it never marks Settings unsaved. Turning off asks in place first; either
+// way the page reloads where it was, with the AI parts left out or back.
+const AI_FEATURES_PLACE_KEY = 'proseview-ai-switch-place';
+const AI_FEATURES_SCROLLERS = ['#sceneModal .modal-content', '#filePreviewBody'];
+
+window.setAiFeatures = function setAiFeatures(input) {
+    if (input.checked) { saveAiFeatures(true); return; }
+    // The switch stays on until the writer confirms.
+    input.checked = true;
+    const box = document.getElementById('aiFeaturesConfirm');
+    const msg = document.getElementById('aiFeaturesMsg');
+    if (msg) msg.textContent = '';
+    if (box) box.hidden = false;
+    const off = document.getElementById('aiFeaturesOffBtn');
+    if (off) { off.disabled = false; off.focus(); }
+};
+
+// The quiet "AI off" toolbar icon: Settings on General, the switch
+// focused. It only shows the way back; it never turns AI on.
+window.openAiFeaturesSetting = function openAiFeaturesSetting() {
+    openSettings();
+    if (typeof selectSettingsTab === 'function') selectSettingsTab('general');
+    const input = document.getElementById('settingAiFeatures');
+    if (input) {
+        input.focus({preventScroll: true});
+        input.closest('.settings-row').scrollIntoView({block: 'nearest'});
+    }
+};
+
+window.cancelAiFeaturesOff = function cancelAiFeaturesOff() {
+    const box = document.getElementById('aiFeaturesConfirm');
+    if (box) box.hidden = true;
+    const input = document.getElementById('settingAiFeatures');
+    if (input) input.focus();
+};
+
+window.saveAiFeatures = async function saveAiFeatures(on) {
+    const input = document.getElementById('settingAiFeatures');
+    const msg = document.getElementById('aiFeaturesMsg');
+    const off = document.getElementById('aiFeaturesOffBtn');
+    const say = (text) => {
+        if (msg) msg.textContent = text;
+        // A refusal while turning on has no confirm row to show it in.
+        const box = document.getElementById('aiFeaturesConfirm');
+        if (box && text) box.hidden = false;
+    };
+    const probe = new Event('beforeunload', {cancelable: true});
+    window.dispatchEvent(probe);
+    if (probe.defaultPrevented) {
+        if (input) input.checked = !on;
+        say('Save or discard your unsaved edits first.');
+        return;
+    }
+    if (off) off.disabled = true;
+    if (input) input.disabled = true;
+    let data;
+    try {
+        const response = await fetch('/api/app-settings', {method: 'POST', headers: pvHeaders(), body: JSON.stringify({ai: on})});
+        data = await response.json();
+    } catch (e) {
+        data = {ok: false, error: 'Could not reach Proseview.'};
+    }
+    if (!data || !data.ok) {
+        if (off) off.disabled = false;
+        if (input) { input.disabled = false; input.checked = !on; }
+        say((data && data.error) || 'Could not change this.');
+        return;
+    }
+    try {
+        // The open scene or file scrolls inside its own pane, not the window.
+        const inner = {};
+        AI_FEATURES_SCROLLERS.forEach((sel) => {
+            const box = document.querySelector(sel);
+            if (box && box.scrollTop) inner[sel] = box.scrollTop;
+        });
+        sessionStorage.setItem(AI_FEATURES_PLACE_KEY, JSON.stringify({hash: location.hash, y: window.scrollY, inner}));
+    } catch (e) {}
+    location.reload();
+};
+
+// Back where the switch was flipped: same view, same scroll, no message.
+document.addEventListener('DOMContentLoaded', () => {
+    let place = null;
+    try {
+        place = JSON.parse(sessionStorage.getItem(AI_FEATURES_PLACE_KEY) || 'null');
+        sessionStorage.removeItem(AI_FEATURES_PLACE_KEY);
+    } catch (e) {}
+    if (!place) return;
+    if (place.hash && location.hash !== place.hash) location.hash = place.hash;
+    if (place.y) requestAnimationFrame(() => window.scrollTo(0, place.y));
+    // The scene renders after load, so keep trying until it is tall enough.
+    Object.entries(place.inner || {}).forEach(([sel, top]) => {
+        let tries = 0;
+        const put = () => {
+            const box = document.querySelector(sel);
+            if (box) box.scrollTo({top, left: 0, behavior: 'instant'});  // .modal-content scrolls smoothly
+            if ((!box || Math.abs(box.scrollTop - top) > 2) && ++tries < 40) setTimeout(put, 100);
+        };
+        put();
+    });
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const box = document.getElementById('aiFeaturesConfirm');
+    if (!box || box.hidden || !box.contains(document.activeElement)) return;
+    // Escape cancels the question only, not Settings.
+    e.preventDefault();
+    e.stopPropagation();
+    cancelAiFeaturesOff();
+}, true);

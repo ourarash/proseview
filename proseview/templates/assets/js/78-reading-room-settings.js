@@ -365,6 +365,7 @@
                 var agSave = document.getElementById('settingsReadingRoomAgentsSave');
                 var on = data.enabled !== false;
                 if (navBtn) navBtn.hidden = !on;
+                document.querySelectorAll('.activity-btn[data-tab="reading-room"], .around-card[data-around="reading-room"]').forEach(function(b) { b.hidden = !on; });
                 if (panel) panel.hidden = !on;
                 if (aiEl) aiEl.disabled = !on;
                 if (foEl) foEl.disabled = !on;

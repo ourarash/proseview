@@ -313,6 +313,8 @@
         }
 
         function showDiscussAgentTab(agent, trigger) {
+            // No-AI mode: the dock opens on Analysis instead.
+            if (!AI_ON) { showScenePanelTab('analysis'); return; }
             agent = DISCUSS_AGENTS.indexOf(agent) >= 0 ? agent : 'codex';
             var panel = document.getElementById('discussPanel');
             var log = document.getElementById('discussLog');
@@ -655,6 +657,7 @@
         }
 
         function openDiscuss(trigger, options) {
+            if (!AI_ON) return;
             options = options || {};
             closeDiscussModelPicker();
             closeDiscussPromptContextPicker();
@@ -717,7 +720,7 @@
             if (doc.kind === 'reading-room') {
                 _discussReadingRoomItem = options.readingRoomItem || _discussReadingRoomItem || {
                     id: doc.path,
-                    title: options.title || 'Reading Room item',
+                    title: options.title || 'Inspiration item',
                 };
                 panel.dataset.readingRoomScope = 'true';
             } else {
@@ -928,6 +931,7 @@
             // one each. Send those readers to whichever agent they last used
             // rather than dropping them on Analysis.
             if (saved === 'discuss') saved = _discussAgent;
+            if (!AI_ON && saved !== 'history') return 'analysis';
             return SCENE_PANEL_TABS.indexOf(saved) >= 0 ? saved : 'analysis';
         }
 
@@ -1060,6 +1064,7 @@
         }
 
         function showScenePanelTab(name) {
+            if (!AI_ON && name !== 'history') name = 'analysis';
             const spec = SCENE_PANEL_PANES[name];
             const panel = document.getElementById('discussPanel');
             if (!spec || !panel) return;
@@ -3605,6 +3610,17 @@
                 note.appendChild(strong);
                 pane.appendChild(note);
             }
+            // The highlight card's slot, first and always there at one
+            // height, so a card opening or a check turning on moves nothing.
+            const slot = document.createElement('div');
+            slot.id = 'hlCardSlot';
+            slot.className = 'hl-card-slot';
+            const empty = document.createElement('p');
+            empty.className = 'hl-card-slot-empty';
+            empty.textContent = 'Turn on a check or click a mark';
+            slot.appendChild(empty);
+            pane.insertBefore(slot, pane.firstChild);
+            if (typeof hlChecksChanged === 'function') hlChecksChanged(null);
         }
 
         function _scenePanelHeading(text) {
@@ -3674,7 +3690,7 @@
                     const clear = document.createElement('button');
                     clear.type = 'button';
                     clear.id = 'scenePassAllBtn';
-                    clear.className = 'scene-pass-all';
+                    clear.className = 'btn btn-ghost scene-pass-all';
                     clear.textContent = 'Clear';
                     clear.title = 'Turn every check off';
                     clear.onclick = function() { if (PASS_ORDER.some(function(k) { return hls[k]; })) toggleAllHighlights(); };
@@ -9695,7 +9711,7 @@ function loadDiscussDiffMode(mode) {
                 var rrTitle = (_discussReadingRoomItem && _discussReadingRoomItem.title)
                     ? String(_discussReadingRoomItem.title).slice(0, 64)
                     : doc.path;
-                var rrChip = elementWith('discuss-chip discuss-chip-current rr-discuss-scope-chip', 'Reading Room · No book access · ' + rrTitle);
+                var rrChip = elementWith('discuss-chip discuss-chip-current rr-discuss-scope-chip', 'Inspiration · No book access · ' + rrTitle);
                 rrChip.title = 'Isolated tools-off discussion with no access to your book or files';
                 context.appendChild(rrChip);
                 return;
@@ -12721,7 +12737,7 @@ function loadDiscussDiffMode(mode) {
                 var agent = readingRoomToolsOffAgent();
                 if (!agent) {
                     if (typeof sidebarShowToast === 'function') {
-                        sidebarShowToast('Reading Room discussions require an agent with tools off (Claude).', true);
+                        sidebarShowToast('Inspiration discussions require an agent with tools off (Claude).', true);
                     }
                     return;
                 }

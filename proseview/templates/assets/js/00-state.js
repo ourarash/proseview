@@ -1,5 +1,9 @@
 let currentTab = 'overview';
         let suppressHashWrite = false;
+        // No-AI mode (Settings > General > AI features): the server refuses
+        // every AI route, so nothing here may ask one, and AI links land on
+        // the overview.
+        const AI_ON = document.documentElement.dataset.ai !== 'off';
         const VALID_TABS = ['overview', 'outline', 'analysis', 'timeline', 'links', 'arcs', 'tasks', 'plans', 'reading-room'];
 
         // TODOs and Notes were two tabs before they became Tasks; their old
@@ -8,6 +12,7 @@ let currentTab = 'overview';
         function canonicalTab(name) {
             if (name === 'todos' || name === 'notes') return 'tasks';
             if (name === 'settings') return 'settings';
+            if (!AI_ON && (name === 'links' || name === 'arcs')) return 'overview';
             return VALID_TABS.includes(name) ? name : 'overview';
         }
 
@@ -260,8 +265,11 @@ let currentTab = 'overview';
                 || compactDock;
             const hidden = root.dataset.sidebar === 'closed' || responsivelyRetracted;
             sidebar.inert = hidden;
+            // Beside the compact dock the activity bar steps aside with the
+            // file browser, and the header's Files and Settings come back.
+            root.classList.toggle('pv-bar-retracted', compactDock);
             const openNow = !hidden;
-            ['sidebarOpenBtn', 'modalSidebarBtn', 'fileSidebarBtn', 'bookSidebarBtn'].forEach(function(id) {
+            ['activityFilesBtn', 'sidebarOpenBtn', 'modalSidebarBtn', 'fileSidebarBtn', 'bookSidebarBtn'].forEach(function(id) {
                 const btn = document.getElementById(id);
                 if (!btn) return;
                 btn.setAttribute('aria-pressed', openNow ? 'true' : 'false');
@@ -302,8 +310,9 @@ let currentTab = 'overview';
             const minimumWritingWidth = viewportWidth < 700
                 ? Math.max(180, viewportWidth * 0.375)
                 : Math.min(480, Math.max(320, viewportWidth * 0.4));
-            let maximum = Math.max(220, Math.floor(viewportWidth - sidebarReserved - minimumWritingWidth));
-            if (compact) maximum = Math.min(maximum, Math.floor(viewportWidth / 2));
+            const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--activity-w')) || 0;
+            let maximum = Math.max(220, Math.floor(viewportWidth - bar - sidebarReserved - minimumWritingWidth));
+            if (compact) maximum = Math.min(maximum, Math.floor((viewportWidth - bar) / 2));
             return {
                 min: Math.min(minWidth, maximum),
                 max: Math.max(Math.min(minWidth, maximum), maximum)
@@ -312,7 +321,8 @@ let currentTab = 'overview';
 
         function workspaceSidebarWidthBounds() {
             const minimum = 160;
-            const maximum = Math.max(minimum, Math.min(520, Math.floor(workspaceLogicalViewportWidth() - 370)));
+            const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--activity-w')) || 0;
+            const maximum = Math.max(minimum, Math.min(520, Math.floor(workspaceLogicalViewportWidth() - bar - 370)));
             return {min: minimum, max: maximum};
         }
 

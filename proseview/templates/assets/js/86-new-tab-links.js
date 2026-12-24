@@ -5,6 +5,7 @@
         (function() {
             var VIEW_SELECTOR = [
                 '.app-toolbar button[data-tab]',
+                '.activity-btn[data-tab]',
                 '.file-link[data-path]',
                 '.scene-table-link[data-scene-path]',
                 '.notes-scene-link[data-scene-path]',

@@ -815,8 +815,10 @@
         }
 
         aiClientId();
-        aiHeartbeat();
-        setInterval(aiHeartbeat, 5000);
+        if (AI_ON) {
+            aiHeartbeat();
+            setInterval(aiHeartbeat, 5000);
+        }
 
         document.addEventListener('keydown', function(event) {
             if (!_aiActiveProposal || _aiAppliedProposal) return;

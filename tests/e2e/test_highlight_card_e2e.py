@@ -31,11 +31,34 @@ def _scroll_top(page: Page) -> float:
     return page.evaluate("() => document.querySelector('#sceneModal .modal-content').scrollTop")
 
 
-def _open_card(page: Page, server: ProseviewServer) -> tuple[str, str]:
+def _unmoved(page: Page, top: float) -> bool:
+    """The text is where it was, or as near as it can be: a shorter rewrite
+    at the end of a scene shortens what there is to scroll."""
+    end = page.evaluate("() => { const s = document.querySelector('#sceneModal .modal-content'); return s.scrollHeight - s.clientHeight; }")
+    return abs(_scroll_top(page) - min(top, end)) <= 1
+
+
+def _suggest_with(card, agent: str) -> None:
+    """Asks one agent through the card's quiet Suggest menu."""
+    card.get_by_role("button", name="Suggest", exact=True).click()
+    card.page.get_by_role("menuitem", name=f"Suggest with {agent}").click()
+
+
+def _float_card(page: Page) -> None:
+    """Close the right pane, so a card floats by its mark instead of
+    docking at the top of the Analysis pane."""
+    if page.locator("#discussPanel").is_visible():
+        page.locator("#sceneModal .discuss-open-btn").click()
+    page.locator("#discussPanel").wait_for(state="hidden")
+
+
+def _open_card(page: Page, server: ProseviewServer, *, floating: bool = False) -> tuple[str, str]:
     scene = _scene_with_hits(server, PASS)
     open_scene(page, server, scene)
     open_scene_analysis(page)
     page.click(f"#pass-row-{PASS}")
+    if floating:
+        _float_card(page)
     mark = page.locator("#sceneProseHost .hl-filter").first
     mark.wait_for(state="visible")
     # Bring a mark well into view before measuring, so nothing the card does
@@ -48,11 +71,40 @@ def _open_card(page: Page, server: ProseviewServer) -> tuple[str, str]:
 
 
 def test_clicking_a_mark_opens_its_card_and_esc_closes_it(page: Page, server: ProseviewServer):
-    _scene, _word = _open_card(page, server)
+    _scene, _word = _open_card(page, server, floating=True)
     card = page.locator("#hlSuggestCard")
     assert card.locator(".hl-card-title strong").inner_text() == "Filter Verbs"
+    # The explanation is folded behind "About <check>", so the card keeps
+    # its size from mark to mark.
+    assert card.locator(".hl-card-why").is_hidden()
+    card.get_by_role("button", name="About filter verbs").click()
     assert "perceiving and thinking" in card.locator(".hl-card-why").inner_text()
-    assert card.get_by_role("button", name="Suggest with Codex").is_visible()
+    card.get_by_role("button", name="About filter verbs").click()
+    assert card.locator(".hl-card-why").is_hidden()
+    # Two quiet buttons on one row; no solid buttons until there are results.
+    assert card.locator(".btn-primary").count() == 0
+    suggest = card.get_by_role("button", name="Suggest", exact=True)
+    suggest_y = suggest.bounding_box()["y"]
+    assert abs(card.get_by_role("button", name="Discuss in chat").bounding_box()["y"] - suggest_y) < 2
+    # Its menu lists the agents, moves with the arrow keys, and Esc closes
+    # only the menu, giving focus back to Suggest.
+    suggest.click()
+    menu = page.get_by_role("menu", name="Suggest with")
+    assert menu.is_visible()
+    assert card.page.get_by_role("menuitem", name="Suggest with Codex").is_visible()
+    assert page.evaluate("() => document.activeElement.getAttribute('role')") == "menuitem"
+    first = page.evaluate("() => document.activeElement.dataset.agent")
+    page.keyboard.press("ArrowDown")
+    assert page.evaluate("() => document.activeElement.dataset.agent") != first
+    page.keyboard.press("Escape")
+    assert menu.count() == 0
+    assert card.is_visible(), "Esc closed only the menu"
+    assert page.evaluate("() => document.activeElement.classList.contains('hl-card-suggest')")
+    # A click outside the menu (here, the card's title) closes it too.
+    suggest.click()
+    card.locator(".hl-card-title").click()
+    assert menu.count() == 0
+    assert card.is_visible()
     assert card.get_by_role("button", name="Discuss in chat").is_visible()
 
     # Under the mark's line, not over it.
@@ -68,7 +120,7 @@ def test_suggest_use_and_undo_without_moving_the_page(page: Page, server: Prosev
     card = page.locator("#hlSuggestCard")
     top = _scroll_top(page)
 
-    card.get_by_role("button", name="Suggest with Codex").click()
+    _suggest_with(card, "Codex")
     card.locator(".hl-card-option").first.wait_for()
     assert card.locator(".hl-card-option").count() == 3
     assert card.locator(".hl-card-option-why").first.inner_text().strip()
@@ -90,14 +142,14 @@ def test_suggest_use_and_undo_without_moving_the_page(page: Page, server: Prosev
     assert choice in page.locator("#sceneProseHost").inner_text()
     on_disk = (server.root / "manuscript" / scene).read_text(encoding="utf-8")
     assert choice in on_disk, "Use saves the scene"
-    assert _scroll_top(page) == top
+    assert _unmoved(page, top)
 
     card.get_by_role("button", name="Undo").click()
     _wait_until(lambda: choice not in (server.root / "manuscript" / scene).read_text(encoding="utf-8"),
                 message="Undo did not restore and save the original")
     assert choice not in page.locator("#sceneProseHost").inner_text()
     assert card.locator(".hl-card-use").count() == 3, "after Undo the options can be used again"
-    assert _scroll_top(page) == top
+    assert _unmoved(page, top)
 
 
 def test_the_card_shows_the_agent_working_until_the_options_arrive(page: Page, server: ProseviewServer):
@@ -105,7 +157,7 @@ def test_the_card_shows_the_agent_working_until_the_options_arrive(page: Page, s
     card = page.locator("#hlSuggestCard")
     top = _scroll_top(page)
     with server.hold_codex_request("turn/start") as reached:
-        card.get_by_role("button", name="Suggest with Codex").click()
+        _suggest_with(card, "Codex")
         _wait_until(reached.exists, message="the suggestion never reached the agent")
         card.locator(".hl-card-spinner").wait_for()
         assert "Asking Codex" in card.locator(".hl-card-wait").inner_text()
@@ -137,8 +189,15 @@ def _received_turns(server: ProseviewServer) -> int:
 
 
 def _reopen(page: Page) -> None:
+    """Leave the mark and come back to it: Esc and a click for a floating
+    card, the arrows for the pane's card, which Esc does not close."""
+    card = page.locator("#hlSuggestCard")
+    if "is-docked" in (card.get_attribute("class") or ""):
+        card.get_by_role("button", name=re.compile("Next")).click()
+        card.get_by_role("button", name=re.compile("Previous")).click()
+        return
     page.keyboard.press("Escape")
-    page.locator("#hlSuggestCard").wait_for(state="hidden")
+    card.wait_for(state="hidden")
     page.locator("#sceneProseHost .hl-filter").first.click()
     page.wait_for_selector("#hlSuggestCard:not([hidden])")
 
@@ -147,7 +206,7 @@ def test_suggestions_are_still_there_when_the_mark_is_clicked_again(page: Page, 
     _open_card(page, server)
     card = page.locator("#hlSuggestCard")
     top = _scroll_top(page)
-    card.get_by_role("button", name="Suggest with Codex").click()
+    _suggest_with(card, "Codex")
     card.locator(".hl-card-option").first.wait_for()
     assert _scroll_top(page) == top
     options = card.locator(".hl-card-option-text").all_inner_texts()
@@ -173,7 +232,7 @@ def test_try_again_asks_afresh(page: Page, server: ProseviewServer):
     _open_card(page, server)
     card = page.locator("#hlSuggestCard")
     top = _scroll_top(page)
-    card.get_by_role("button", name="Suggest with Codex").click()
+    _suggest_with(card, "Codex")
     card.locator(".hl-card-option").first.wait_for()
     asked = _received_turns(server)
 
@@ -189,11 +248,11 @@ def test_try_again_asks_afresh(page: Page, server: ProseviewServer):
 
 
 def test_closing_the_card_mid_request_does_not_cancel_it(page: Page, server: ProseviewServer):
-    _open_card(page, server)
+    _open_card(page, server, floating=True)
     card = page.locator("#hlSuggestCard")
     top = _scroll_top(page)
     with server.hold_codex_request("turn/start") as reached:
-        card.get_by_role("button", name="Suggest with Codex").click()
+        _suggest_with(card, "Codex")
         _wait_until(reached.exists, message="the suggestion never reached the agent")
         _reopen(page)
         card.locator(".hl-card-spinner").wait_for()
@@ -210,7 +269,7 @@ def test_closing_the_card_mid_request_does_not_cancel_it(page: Page, server: Pro
 
 
 def test_the_gear_opens_suggestion_settings_which_save_and_can_be_tried(page: Page, server: ProseviewServer):
-    _open_card(page, server)
+    _open_card(page, server, floating=True)
     page.locator("#hlSuggestCard .hl-card-gear").click()
     page.wait_for_selector("#settingsDialog[open]")
     page.wait_for_selector("#settingsPanelSuggestions:not([hidden]) .suggestion-grid")
@@ -252,7 +311,7 @@ def test_the_gear_opens_suggestion_settings_which_save_and_can_be_tried(page: Pa
 def test_hovering_suggested_by_names_the_model(page: Page, server: ProseviewServer):
     _open_card(page, server)
     card = page.locator("#hlSuggestCard")
-    card.get_by_role("button", name="Suggest with Codex").click()
+    _suggest_with(card, "Codex")
     card.locator(".hl-card-option").first.wait_for()
     title = card.locator(".hl-card-by").get_attribute("title") or ""
     assert title.strip(), "the model is named on hover"
@@ -298,21 +357,29 @@ def test_both_agents_can_be_asked_and_keep_their_own_answers(page: Page, server:
     _open_card(page, server)
     card = page.locator("#hlSuggestCard")
     top = _scroll_top(page)
-    assert card.get_by_role("button", name="Suggest with Codex").is_visible()
-    assert card.get_by_role("button", name="Suggest with Claude").is_visible()
+    card.get_by_role("button", name="Suggest", exact=True).click()
+    assert card.page.get_by_role("menuitem", name="Suggest with Codex").is_visible()
+    assert card.page.get_by_role("menuitem", name="Suggest with Claude").is_visible()
+    page.keyboard.press("Escape")
 
     with server.hold_codex_request("turn/start") as reached:
-        card.get_by_role("button", name="Suggest with Codex").click()
+        _suggest_with(card, "Codex")
         _wait_until(reached.exists, message="Codex was never asked")
         # Claude can be asked while Codex is still working.
-        card.get_by_role("button", name="Suggest with Claude").click()
+        _suggest_with(card, "Claude")
         card.locator('.hl-card-group[data-agent="codex"] .hl-card-spinner').wait_for()
         card.locator('.hl-card-group[data-agent="claude"] .hl-card-by').wait_for(timeout=20000)
         assert "Suggested by Claude in" in card.locator('.hl-card-group[data-agent="claude"] .hl-card-by').inner_text()
     card.locator('.hl-card-group[data-agent="codex"] .hl-card-by').wait_for()
     assert card.locator(".hl-card-group").count() == 2
     assert card.locator(".hl-card-again").count() == 2, "each answer has its own Try again"
-    assert card.get_by_role("button", name="Suggest with Codex").count() == 0
+    # Agents already asked drop out of the Suggest menu.
+    suggest = card.get_by_role("button", name="Suggest", exact=True)
+    if suggest.count():
+        suggest.click()
+        assert page.get_by_role("menuitem", name="Suggest with Codex").count() == 0
+        assert page.get_by_role("menuitem", name="Suggest with Claude").count() == 0
+        page.keyboard.press("Escape")
     assert _scroll_top(page) == top
 
     # Both are still there when the mark is clicked again.
@@ -321,17 +388,22 @@ def test_both_agents_can_be_asked_and_keep_their_own_answers(page: Page, server:
 
 
 def _apply_first_option(page: Page, server: ProseviewServer) -> tuple[str, str, str]:
+    # Short enough that the scene scrolls well past a line either way, so
+    # "the text did not move" is not decided by where scrolling ends.
+    page.set_viewport_size({"width": 1500, "height": 800})
     scene, _word = _open_card(page, server)
     card = page.locator("#hlSuggestCard")
     original = page.evaluate("_hlCard.text")
-    card.get_by_role("button", name="Suggest with Codex").click()
+    _suggest_with(card, "Codex")
     card.locator(".hl-card-option").first.wait_for()
     choice = card.locator(".hl-card-option-text").first.inner_text()
     card.locator(".hl-card-use").first.click()
     _wait_until(lambda: "Applied ·" in card.locator(".hl-card-applied").inner_text(),
                 message="the rewrite was not applied and saved")
-    page.keyboard.press("Escape")
-    card.wait_for(state="hidden")
+    # The pane's card stays; moving on to the next mark leaves this one.
+    card.get_by_role("button", name=re.compile("Next")).click()
+    _wait_until(lambda: card.locator(".hl-card-applied").count() == 0, message="the card stayed on the applied mark")
+    page.wait_for_timeout(300)  # the short scroll to the next mark, if any
     return scene, original, choice
 
 
@@ -400,7 +472,7 @@ def test_history_names_the_suggestion(page: Page, server: ProseviewServer):
 
 def test_no_keep_as_is_and_marks_have_no_hover_card(page: Page, server: ProseviewServer):
     """The click card is a mark's only card; nothing appears on hover."""
-    _open_card(page, server)
+    _open_card(page, server, floating=True)
     card = page.locator("#hlSuggestCard")
     assert card.get_by_role("button", name="Keep as is").count() == 0, "x closes the card"
     card.get_by_role("button", name="Close").click()
@@ -461,7 +533,7 @@ def test_echoes_are_numbered_and_light_their_partners(page: Page, server: Prosev
     first.click()
     page.wait_for_selector("#hlSuggestCard:not([hidden])")
     echo_note = page.locator("#hlSuggestCard .hl-card-note").inner_text()
-    assert f"1 of {len(groups[group])} \u00b7 " in echo_note, echo_note
+    assert f"1 of {len(groups[group])} in this echo \u00b7 " in echo_note, echo_note
 
 
 def test_a_repeated_word_lights_its_other_uses(page: Page, server: ProseviewServer):
@@ -544,7 +616,7 @@ def test_todo_unstick_card_suggests_and_replaces_todo_with_prose(page: Page, ser
     card.wait_for(state="visible")
     assert "Suggest for TODO" in card.locator(".hl-card-title").inner_text()
 
-    card.get_by_role("button", name="Suggest with Codex").click()
+    _suggest_with(card, "Codex")
     page.wait_for_selector("#hlSuggestCard .hl-card-option")
     assert len(requests) == 1
     assert requests[0]["pass"] == "todo_unstick"
@@ -652,7 +724,7 @@ def test_where_you_left_off_preview_and_overview_scene_cards_and_filters(page: P
 
     # Return to dashboard and switch the Overview scene list to Cards view + filters.
     page.evaluate("closeSceneModal()")
-    page.locator('.tab-nav button[data-tab="outline"]').click()
+    page.locator('#activityBar [data-tab="outline"]').click()
     page.wait_for_selector("#sceneViewCardsBtn", state="visible")
     page.click("#sceneViewCardsBtn")
     grid = page.locator("#sceneCardsGrid")
@@ -1695,3 +1767,350 @@ def test_group_recovers_an_unsent_outbox_before_opening_an_older_group(page: Pag
     assert pane.locator(".is-user").count() == pane.locator(".is-critic-2").count() == 1
     assert "recover this new discussion" in pane.locator(".is-user").inner_text()
     assert pane.locator(".is-critic-1").count() == 0
+
+
+def _card_place(page: Page) -> str:
+    return page.locator("#hlSuggestCard .hl-card-pos").inner_text()
+
+
+def test_the_card_steps_through_a_checks_marks_in_reading_order(page: Page, server: ProseviewServer):
+    # Short enough that some marks are off screen and stepping must scroll.
+    page.set_viewport_size({"width": 1400, "height": 640})
+    scene = _scene_with_hits(server, PASS)
+    open_scene(page, server, scene)
+    open_scene_analysis(page)
+    page.click(f"#pass-row-{PASS}")
+    marks = page.locator("#sceneProseHost .hl-filter")
+    marks.first.wait_for(state="visible")
+    keys = page.evaluate("""() => [...new Set([...document.querySelectorAll('#sceneProseHost [data-hl-key^="filter_verbs:"]')]
+        .map(el => el.dataset.hlKey))]""")
+    if len(keys) < 3:
+        pytest.skip("the demo scene needs three filter verbs")
+    # The pane's count stays a plain number while the check is on.
+    assert page.locator(f"#pass-row-{PASS} .scene-pass-count").inner_text().strip().isdigit()
+    # Floating, by its mark: the Analysis pane shows another tab.
+    _float_card(page)
+    page.evaluate("() => openFirstHighlightCard('filter_verbs')")
+    card = page.locator("#hlSuggestCard")
+    card.wait_for(state="visible")
+    page.wait_for_timeout(300)  # the one short scroll to the first mark
+    assert _card_place(page) == f"1 of {len(keys)}"
+    assert card.get_by_role("button", name=re.compile("Previous")).is_disabled()
+    ring = page.locator("#sceneProseHost .hl-current")
+    assert ring.first.get_attribute("data-hl-key") == keys[0]
+
+    # Stepping never moves the card: the arrow stays under the pointer and
+    # only the ring (and, when needed, the text) moves.
+    def rect():
+        return card.evaluate("el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width]; }")
+
+    def visible_and_clear(key):
+        return page.locator(f'#sceneProseHost [data-hl-key="{key}"]').first.evaluate("""el => {
+            const r = el.getBoundingClientRect(), c = document.getElementById('hlSuggestCard').getBoundingClientRect();
+            const b = document.querySelector('#sceneModal .modal-content').getBoundingClientRect();
+            const under = r.top < c.bottom && r.bottom > c.top && r.left < c.right && r.right > c.left;
+            return r.top >= b.top && r.bottom <= b.bottom && !under; }""")
+
+    pinned = rect()
+    next_on_screen = visible_and_clear(keys[1])
+    before = _scroll_top(page)
+    card.get_by_role("button", name=re.compile("Next")).click()
+    assert _card_place(page) == f"2 of {len(keys)}"
+    assert rect() == pinned
+    assert ring.first.get_attribute("data-hl-key") == keys[1]
+    assert page.locator("#sceneProseHost .hl-current").evaluate_all(
+        f"els => els.every(el => el.dataset.hlKey === {json.dumps(keys[1])})")
+    if next_on_screen:
+        assert _scroll_top(page) == before, "the next mark was on screen, so nothing scrolls"
+    # Focus stays on the arrow, so the arrow keys keep stepping.
+    assert page.evaluate("() => document.activeElement.dataset.dir") == "next"
+    page.keyboard.press("ArrowLeft")
+    assert _card_place(page) == f"1 of {len(keys)}"
+    page.keyboard.press("ArrowRight")
+    assert _card_place(page) == f"2 of {len(keys)}"
+
+    # To the end: > stops there and says so; nothing wraps. Each step keeps
+    # the card where it is and its mark in view, out from under the card.
+    scrolled = False
+    for i in range(2, len(keys)):
+        start_top = _scroll_top(page)
+        page.keyboard.press("ArrowRight")
+        page.wait_for_timeout(250)
+        scrolled = scrolled or _scroll_top(page) != start_top
+        assert rect() == pinned, f"the card moved on step {i + 1}"
+        assert visible_and_clear(keys[i]), f"mark {i + 1} is off screen or under the card"
+    page.keyboard.press("ArrowRight")
+    assert _card_place(page) == f"{len(keys)} of {len(keys)}"
+    assert card.get_by_role("button", name=re.compile("Next")).is_disabled()
+    assert "Last filter verb in this scene" in card.locator(".hl-card-last").inner_text()
+    assert rect() == pinned
+    if not scrolled:
+        pytest.fail("no step needed a scroll; the scene's marks all fit on screen")
+
+    # The reader's own scroll lets the card follow its mark again.
+    page.mouse.move(250, 120)
+    page.mouse.wheel(0, -120)
+    page.wait_for_timeout(250)
+    assert rect() != pinned
+
+    # Esc closes only the card, and the ring goes with it.
+    page.keyboard.press("Escape")
+    card.wait_for(state="hidden")
+    assert page.locator("#sceneModal").is_visible()
+    assert page.locator("#sceneProseHost .hl-current").count() == 0
+
+
+def test_echoes_step_one_echo_at_a_time(page: Page, server: ProseviewServer):
+    scene = _scene_with_hits(server, "echoes")
+    open_scene(page, server, scene)
+    open_scene_analysis(page)
+    page.click("#pass-row-echoes")
+    page.locator("#sceneProseHost .hl-echo").first.wait_for()
+    shown = int(page.locator("#pass-row-echoes .scene-pass-count").inner_text())
+    # Turning the check on filled the pane's card.
+    page.wait_for_selector("#hlSuggestCard:not([hidden])")
+    at = int(_card_place(page).split(" of ")[0])
+    assert _card_place(page) == f"{at} of {shown}", "an echo is one step, as the row counts it"
+    if at < shown:
+        page.locator("#hlSuggestCard").get_by_role("button", name=re.compile("Next")).click()
+        assert _card_place(page) == f"{at + 1} of {shown}"
+        ring = page.locator("#sceneProseHost .hl-current").first
+        assert "is-first" in (ring.get_attribute("class") or ""), "lands on the echo's first word"
+
+
+def test_a_dragged_card_stays_where_it_was_put(page: Page, server: ProseviewServer):
+    page.set_viewport_size({"width": 1400, "height": 640})
+    scene = _scene_with_hits(server, PASS)
+    open_scene(page, server, scene)
+    open_scene_analysis(page)
+    page.click(f"#pass-row-{PASS}")
+    page.locator("#sceneProseHost .hl-filter").first.wait_for(state="visible")
+    _float_card(page)
+    page.evaluate("() => openFirstHighlightCard('filter_verbs')")
+    card = page.locator("#hlSuggestCard")
+    card.wait_for(state="visible")
+    page.wait_for_timeout(300)
+    if page.locator("#hlSuggestCard .hl-card-pos").count() == 0:
+        pytest.skip("the scene needs two filter verbs")
+    title = card.locator(".hl-card-title").bounding_box()
+    sx, sy = title["x"] + 20, title["y"] + title["height"] / 2
+    page.mouse.move(sx, sy)
+    page.mouse.down()
+    page.mouse.move(sx + 30, sy + 40, steps=4)
+    page.mouse.move(140 + 20, 90, steps=4)
+    page.mouse.up()
+
+    def rect():
+        return card.evaluate("el => { const r = el.getBoundingClientRect(); return [r.left, r.top]; }")
+
+    placed = rect()
+    assert placed[1] < 120, placed
+    total = int(page.locator("#hlSuggestCard .hl-card-pos").inner_text().split(" of ")[1])
+    for _ in range(min(total - 1, 6)):
+        page.keyboard.press("ArrowRight") if page.evaluate(
+            "() => document.getElementById('hlSuggestCard').contains(document.activeElement)") else \
+            card.get_by_role("button", name=re.compile("Next")).click()
+        page.wait_for_timeout(200)
+        assert rect() == placed
+    # The reader's own scroll leaves it there too.
+    page.mouse.move(250, 400)
+    page.mouse.wheel(0, -200)
+    page.wait_for_timeout(200)
+    assert rect() == placed
+    # The next card opens there as well, until a double-click puts it back.
+    page.keyboard.press("Escape")
+    card.wait_for(state="hidden")
+    page.evaluate("() => openFirstHighlightCard('filter_verbs')")
+    card.wait_for(state="visible")
+    page.wait_for_timeout(300)
+    assert rect() == placed
+    card.locator(".hl-card-title").dblclick()
+    page.wait_for_timeout(100)
+    assert rect() != placed
+    mark = page.locator("#sceneProseHost .hl-current").first.bounding_box()
+    box = card.bounding_box()
+    assert box["y"] >= mark["y"] + mark["height"] - 1 or box["y"] + box["height"] <= mark["y"] + 1
+
+
+def test_only_this_word_keeps_the_arrows_to_one_repeated_word(page: Page, server: ProseviewServer):
+    scene = _scene_with_hits(server, "repeats")
+    open_scene(page, server, scene)
+    open_scene_analysis(page)
+    page.click("#pass-row-repeats")
+    page.locator("#sceneProseHost .hl-repeat").first.wait_for()
+    # A word the scene uses at least three times, and its marks in order.
+    groups = page.evaluate("""() => {
+        const hits = highlightsByPath[paths[curIdx]].highlights.repeats;
+        const out = {};
+        const seen = new Set();
+        document.querySelectorAll('#sceneProseHost [data-hl-key^="repeats:"]').forEach(el => {
+            const key = el.dataset.hlKey;
+            if (seen.has(key)) return;
+            seen.add(key);
+            const h = hits[Number(key.split(':')[1])];
+            const g = h.group || h.text.toLowerCase();
+            (out[g] = out[g] || []).push(key);
+        });
+        return out;
+    }""")
+    word, keys = max(groups.items(), key=lambda kv: len(kv[1]))
+    if len(keys) < 3:
+        pytest.skip("the demo scene needs a word repeated three times")
+    total = sum(len(v) for v in groups.values())
+    mark = page.locator(f'#sceneProseHost [data-hl-key="{keys[0]}"]').first
+    mark.evaluate("el => el.scrollIntoView({block: 'center'})")
+    mark.click()
+    card = page.locator("#hlSuggestCard")
+    card.wait_for(state="visible")
+    only = card.locator(".hl-card-only")
+    assert only.get_attribute("aria-pressed") == "false"
+    assert card.locator(".hl-card-pos").inner_text().endswith(f" of {total}")
+
+    only.click()
+    assert card.locator(".hl-card-only").get_attribute("aria-pressed") == "true"
+    assert card.locator(".hl-card-pos").inner_text() == f"1 of {len(keys)}"
+    # Matches the small numbers after each use in the text and the card's note.
+    assert f"1 of {len(keys)} in this scene" in card.locator(".hl-card-note").inner_text()
+    card.get_by_role("button", name=re.compile("Next")).click()
+    assert card.locator(".hl-card-pos").inner_text() == f"2 of {len(keys)}"
+    assert page.locator("#sceneProseHost .hl-current").first.get_attribute("data-hl-key") == keys[1]
+    for _ in range(len(keys)):
+        page.keyboard.press("ArrowRight")
+    assert card.locator(".hl-card-pos").inner_text() == f"{len(keys)} of {len(keys)}"
+    assert card.locator(".hl-card-last").inner_text().startswith("Last \u201c")
+
+    # Kept for the tab: the next card opens narrowed too, until it is turned off.
+    mark.click()
+    card.wait_for(state="visible")
+    assert card.locator(".hl-card-only").get_attribute("aria-pressed") == "true"
+    card.locator(".hl-card-only").click()
+    assert card.locator(".hl-card-pos").inner_text().endswith(f" of {total}")
+
+
+def test_only_this_word_narrows_an_echo_to_its_own_words(page: Page, server: ProseviewServer):
+    scene = _scene_with_hits(server, "echoes")
+    open_scene(page, server, scene)
+    open_scene_analysis(page)
+    page.click("#pass-row-echoes")
+    page.locator("#sceneProseHost .hl-echo").first.wait_for()
+    card = page.locator("#hlSuggestCard")
+    card.wait_for(state="visible")
+    group = page.locator("#sceneProseHost .hl-current").first.get_attribute("data-hl-group")
+    size = page.evaluate(f"""() => new Set([...document.querySelectorAll('#sceneProseHost [data-hl-group="{group}"]')]
+        .map(el => el.dataset.hlKey)).size""")
+    card.locator(".hl-card-only").click()
+    assert card.locator(".hl-card-pos").inner_text() == f"1 of {size}"
+    # Focus stays on the toggle, in the card, so the arrow keys step.
+    page.keyboard.press("ArrowRight")
+    assert card.locator(".hl-card-pos").inner_text() == f"2 of {size}"
+    assert page.locator("#sceneProseHost .hl-current").first.get_attribute("data-hl-group") == group
+    card.locator(".hl-card-only").click()
+
+
+def _docked_card_checks(page: Page) -> None:
+    """The Analysis pane's card slot, from the first check turned on to the last
+    turned off. Call with the pane open and no check on."""
+    pane_row = page.locator("#pass-row-sentence_starts")
+    text_top = _scroll_top(page)
+    pane = "document.getElementById('sceneAnalysisPane')"
+    row_y = pane_row.bounding_box()["y"]
+    slot = page.locator("#hlCardSlot")
+    # Before any check is on, the slot holds one quiet line, at its full height.
+    assert page.evaluate(f"() => {pane}.firstElementChild.id") == "hlCardSlot"
+    assert slot.locator(".hl-card-slot-empty").is_visible()
+    slot_box = slot.bounding_box()
+
+    # Turning a check on fills the slot with its card: nothing below moves,
+    # the text does not scroll, and focus stays on the row.
+    page.click(f"#pass-row-{PASS}")
+    card = page.locator("#hlSuggestCard")
+    card.wait_for(state="visible")
+    assert page.evaluate(f"() => {pane}.contains(document.getElementById('hlSuggestCard'))")
+    assert card.locator(".hl-card-head.is-draggable").count() == 0
+    assert card.get_by_role("button", name=re.compile("Close")).count() == 0
+    assert slot.bounding_box() == slot_box
+    assert pane_row.bounding_box()["y"] == row_y
+    assert _scroll_top(page) == text_top
+    assert page.evaluate("() => document.activeElement.id") == f"pass-row-{PASS}"
+    ring = page.locator("#sceneProseHost .hl-current").first
+    visible = """el => { const r = el.getBoundingClientRect();
+        const b = document.querySelector('#sceneModal .modal-content').getBoundingClientRect();
+        return r.bottom > b.top && r.top < b.bottom; }"""
+    any_visible = page.locator('#sceneProseHost [data-hl-key^="filter_verbs:"]').evaluate_all(
+        f"els => els.some({visible})")
+    if any_visible:
+        assert ring.evaluate(visible), "the card starts on a mark already on screen"
+    assert page.locator(f"#pass-row-{PASS} .scene-pass-count").inner_text().strip().isdigit()
+
+    # Stepping: neither the card nor the checks move, and the pane never scrolls.
+    card_box = card.bounding_box()
+    pane_top = page.evaluate(f"() => {pane}.scrollTop")
+    total = int(card.locator(".hl-card-pos").inner_text().split(" of ")[1]) if card.locator(".hl-card-pos").count() else 1
+    for _ in range(min(total - 1, 3)):
+        nxt = card.get_by_role("button", name=re.compile("Next"))
+        if nxt.is_disabled():
+            break
+        nxt.click()
+        page.wait_for_timeout(200)
+        assert card.bounding_box() == card_box
+        assert pane_row.bounding_box()["y"] == row_y
+        assert page.evaluate(f"() => {pane}.scrollTop") == pane_top
+        assert page.locator("#sceneProseHost .hl-current").first.evaluate(visible)
+    where = card.locator(".hl-card-pos").inner_text() if card.locator(".hl-card-pos").count() else ""
+
+    # A second check: a tab each, the new one selected, still nothing moves.
+    # (A word two checks mark carries only one of them, so a check whose
+    # marks all sit on filter verbs has no tab; the next one is tried.)
+    text_top = _scroll_top(page)  # stepping may have scrolled to a mark
+    candidates = page.evaluate("""() => [...document.querySelectorAll('#scenePassList .scene-pass-row')]
+        .map(r => r.dataset.pass).filter(p => p !== 'filter_verbs' && p !== 'dialogue'
+            && +document.querySelector(`#pass-row-${p} .scene-pass-count`).textContent > 0)""")
+    other = None
+    for name in candidates:
+        if page.locator(f"#pass-row-{name}").is_hidden():
+            continue
+        page.click(f"#pass-row-{name}")
+        page.wait_for_timeout(150)
+        if card.locator(".hl-card-tab").count() == 2:
+            other = name
+            break
+        page.click(f"#pass-row-{name}")
+    if other:
+        assert card.locator('.hl-card-tab[aria-selected="true"]').get_attribute("data-pass") == other
+        assert slot.bounding_box() == slot_box
+        assert pane_row.bounding_box()["y"] == row_y
+        assert _scroll_top(page) == text_top
+        # The first tab comes back where it was.
+        card.locator(f'.hl-card-tab[data-pass="{PASS}"]').click()
+        assert card.locator('.hl-card-tab[aria-selected="true"]').get_attribute("data-pass") == PASS
+        if where:
+            assert card.locator(".hl-card-pos").inner_text() == where
+        # Turning it off leaves one check: the strip goes, its space stays.
+        page.click(f"#pass-row-{other}")
+        _wait_until(lambda: card.locator(".hl-card-tab").count() == 0, message="the tab stayed")
+        assert slot.bounding_box() == slot_box
+        assert pane_row.bounding_box()["y"] == row_y
+
+    # The last check off: back to the quiet line, at the same height.
+    page.click(f"#pass-row-{PASS}")
+    card.wait_for(state="hidden")
+    assert slot.locator(".hl-card-slot-empty").is_visible()
+    assert slot.bounding_box() == slot_box
+    assert pane_row.bounding_box()["y"] == row_y
+
+    # With the pane closed, a mark's card floats by it, and nothing opens
+    # the pane again.
+    page.click(f"#pass-row-{PASS}")
+    card.wait_for(state="visible")
+    _float_card(page)
+    page.evaluate("() => openFirstHighlightCard('filter_verbs')")
+    card.wait_for(state="visible")
+    assert page.evaluate("() => document.getElementById('hlSuggestCard').parentElement === document.body")
+    assert page.locator("#sceneAnalysisPane").is_hidden()
+
+
+def test_with_the_analysis_pane_open_the_card_docks_at_its_top(page: Page, server: ProseviewServer):
+    page.set_viewport_size({"width": 1400, "height": 640})
+    open_scene(page, server, _scene_with_hits(server, PASS))
+    open_scene_analysis(page)
+    _docked_card_checks(page)

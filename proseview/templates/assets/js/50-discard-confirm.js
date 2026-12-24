@@ -320,6 +320,13 @@
             // scene belongs to the whole chapter, so only with no filter.
             document.querySelectorAll('#sceneCardsGrid .scene-cards-chapter').forEach(function(h) {
                 var shown = false;
+                // In Cards each chapter is a lane: it hides as a whole.
+                var lane = h.closest('.scene-cards-lane');
+                if (lane) {
+                    shown = Array.prototype.some.call(lane.querySelectorAll('.scene-overview-card'), function(c) { return c.style.display !== 'none'; });
+                    lane.style.display = shown ? '' : 'none';
+                    return;
+                }
                 for (var el = h.nextElementSibling; el && !el.classList.contains('scene-cards-chapter'); el = el.nextElementSibling) {
                     if (el.classList.contains('scene-overview-card') && el.style.display !== 'none') { shown = true; break; }
                 }
@@ -582,7 +589,7 @@
                 more.setAttribute('aria-label', 'Scene actions for ' + (m.title || p));
                 more.setAttribute('aria-haspopup', 'dialog');
                 more.setAttribute('aria-expanded', 'false');
-                more.title = 'Scene actions: plan, TODO, note, status, new scene';
+                more.title = 'Add a plan, a TODO, a note or a new scene, or change the status';
                 more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
                 more.addEventListener('click', function() { withCardTools(function(tools) { tools.toggleMenu(more, p); }); });
                 wrap.appendChild(more);
@@ -698,9 +705,10 @@
             grid.replaceChildren();
             if (typeof paths === 'undefined' || typeof meta === 'undefined') return;
             // Grouped by chapter, as in the Table. A chapter's heading can add
-            // a planned scene at its end. On the Board each chapter is a column.
+            // a planned scene at its end. In Cards each chapter is a lane, its
+            // name in a narrow column at the left; on the Board, a column.
             var board = grid.classList.contains('is-board');
-            var chapter = null, into = grid;
+            var chapter = null, into = grid, cardsInto = grid;
             paths.forEach(function(p, i) {
                 var ch = String((meta[p] && meta[p].chapter) || '');
                 if (ch !== chapter) {
@@ -709,6 +717,14 @@
                         into = document.createElement('section');
                         into.className = 'scene-board-col';
                         into.style.setProperty('--chapter-color', _cardChapterColor(ch));
+                        grid.appendChild(into);
+                        cardsInto = into;
+                    } else {
+                        into = document.createElement('section');
+                        into.className = 'scene-cards-lane';
+                        into.style.setProperty('--chapter-color', _cardChapterColor(ch));
+                        cardsInto = document.createElement('div');
+                        cardsInto.className = 'scene-cards-lane-body';
                         grid.appendChild(into);
                     }
                     var mine = paths.filter(function(q) { return String((meta[q] && meta[q].chapter) || '') === ch; });
@@ -726,12 +742,16 @@
                     facts.textContent = mine.length + (mine.length === 1 ? ' scene' : ' scenes') + ' · ' + chWords.toLocaleString() + ' words';
                     head.append(h, facts);
                     into.appendChild(head);
+                    if (!board) {
+                        into.setAttribute('aria-label', h.textContent);
+                        into.appendChild(cardsInto);
+                    }
                     if (_cardsEditable() && !window.PROSEVIEW_STATIC) {
                         var add = _cardAddButton(mine[mine.length - 1], h.textContent);
                         if (board) into._addButton = add; else head.appendChild(add);
                     }
                 }
-                into.appendChild(_buildOverviewSceneCard(p));
+                cardsInto.appendChild(_buildOverviewSceneCard(p));
                 // On the Board, adding a scene sits at the foot of its column.
                 var next = paths[i + 1];
                 if (board && into._addButton && (!next || String((meta[next] && meta[next].chapter) || '') !== ch)) into.appendChild(into._addButton);
@@ -913,5 +933,60 @@
                 btn.classList.toggle('is-active', m === mode);
                 btn.setAttribute('aria-pressed', m === mode ? 'true' : 'false');
             });
+            _syncCardsWrap(grid, mode === 'cards');
             applyIssueFilter();
+            _markCardsOverflow(grid);
         };
+
+        // Cards: a chapter's scenes stay on one row and scroll sideways, or
+        // wrap onto more rows. One row is the default.
+        function _cardsWrapOn() {
+            try { return localStorage.getItem('proseview.cardsWrap') === 'wrap'; } catch (e) { return false; }
+        }
+        function _syncCardsWrap(grid, show) {
+            if (!grid) return;
+            grid.classList.toggle('is-nowrap', !_cardsWrapOn());
+            var btn = document.getElementById('sceneCardsWrapBtn');
+            if (!btn && show) {
+                var cardsBtn = document.getElementById('sceneViewCardsBtn'), sw = cardsBtn && cardsBtn.closest('.scene-view-switch');
+                if (!sw) return;
+                btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = 'sceneCardsWrapBtn';
+                btn.className = 'scene-view-btn scene-cards-wrap-btn';
+                btn.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h9a2 2 0 0 1 0 4H8m0 0 1.5-1.5M8 12l1.5 1.5M2 12h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Wrap</span>';
+                btn.title = 'Wrap each chapter’s scenes onto more rows, instead of one row you scroll sideways';
+                btn.addEventListener('click', function() {
+                    try { localStorage.setItem('proseview.cardsWrap', _cardsWrapOn() ? 'nowrap' : 'wrap'); } catch (e) {}
+                    _syncCardsWrap(document.getElementById('sceneCardsGrid'), true);
+                    _markCardsOverflow(document.getElementById('sceneCardsGrid'));
+                });
+                sw.insertAdjacentElement('afterend', btn);
+            }
+            if (!btn) return;
+            btn.hidden = !show;
+            btn.setAttribute('aria-pressed', _cardsWrapOn() ? 'true' : 'false');
+        }
+
+        // The Outline's sideways views scroll with the trackpad or Shift+wheel
+        // and show no scroll bars of their own: an edge with more beyond it
+        // fades instead. pvMarkSideScroll(el) keeps those fades current.
+        function pvMarkSideScroll(el) {
+            if (!el) return;
+            var room = el.scrollWidth - el.clientWidth;
+            el.classList.toggle('has-more', room > 1 && el.scrollLeft < room - 1);
+            el.classList.toggle('has-less', room > 1 && el.scrollLeft > 1);
+            if (!el._fadeWatch) {
+                el._fadeWatch = true;
+                el.addEventListener('scroll', function() { pvMarkSideScroll(el); }, { passive: true });
+            }
+        }
+        window.pvMarkSideScroll = pvMarkSideScroll;
+        function _markCardsOverflow(grid) {
+            if (!grid) return;
+            if (grid.classList.contains('is-board')) pvMarkSideScroll(grid);
+            else grid.classList.remove('has-more', 'has-less');
+            grid.querySelectorAll('.scene-cards-lane-body').forEach(pvMarkSideScroll);
+            pvMarkSideScroll(document.querySelector('#sceneGridView .scene-grid-scroll'));
+        }
+        window.addEventListener('resize', function() { _markCardsOverflow(document.getElementById('sceneCardsGrid')); });

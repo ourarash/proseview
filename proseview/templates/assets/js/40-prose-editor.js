@@ -76,7 +76,8 @@
                         if (typeof removeSceneImageFromScene === 'function') removeSceneImageFromScene();
                     };
 
-                    actions.append(regenBtn, chatBtn, removeBtn);
+                    if (AI_ON) actions.append(regenBtn, chatBtn);
+                    actions.append(removeBtn);
                     dom.appendChild(actions);
                 }
             }
@@ -567,6 +568,10 @@
             var decoSet = PM.DecorationSet.create(doc, decorations);
             var tr = _pmView.state.tr.setMeta(PM.hlPluginKey, decoSet);
             _pmView.dispatch(tr);
+            // The open card's ring, which redrawn marks lose, and the pane's
+            // card once marks that were loading arrive.
+            if (typeof hlRefreshRing === 'function') hlRefreshRing();
+            if (window._hlCardLoaded && typeof hlSyncDock === 'function') hlSyncDock(null);
         }
 
         // The paragraph at the top of the reading view and where it sits, so
@@ -1262,7 +1267,7 @@
                 ageTip = 'frontmatter_updated is ' + updatedIso + ' (at least as recent as the last file edit).';
             } else {
                 ageText.textContent = 'No sync date';
-                ageTip = 'This scene has no frontmatter_updated date yet, so Proseview cannot tell whether its YAML fields match the drafted prose. Use "Update from scene" to sync them.';
+                ageTip = 'This scene has no frontmatter_updated date yet, so Proseview cannot tell whether its YAML fields match the drafted prose.' + (AI_ON ? ' Use "Update from scene" to sync them.' : '');
             }
             if (ageTip) {
                 age.dataset.tip = ageTip;
@@ -1272,7 +1277,7 @@
 
             var syncBtn = document.createElement('button');
             syncBtn.type = 'button';
-            syncBtn.className = 'fm-sync-btn';
+            syncBtn.className = 'fm-sync-btn ai-only';
             syncBtn.textContent = syncing ? 'Updating…' : 'Update from scene';
             syncBtn.disabled = !!syncing;
             var syncTip = 'Draft a prompt in Discuss to rewrite story YAML fields from the current scene prose without sending it yet.';

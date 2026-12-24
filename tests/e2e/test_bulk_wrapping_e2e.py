@@ -177,3 +177,16 @@ def test_scene_list_shows_the_shared_skeleton_while_loading(page,bulk_book,serve
     expect(lst.locator('[data-bulk-scene]')).to_have_count(5)
     expect(lst.locator('.reentry-skeleton')).to_have_count(0)
     assert lst.get_attribute('aria-busy') is None
+
+
+def test_a_chapter_folder_in_files_rewraps_that_chapter(page,bulk_book,server):
+    page.goto(server.base_url + '/#/tab/outline', wait_until='load')
+    # Outline is for planning: rewrapping lives with the files.
+    expect(page.locator('#tab-outline').get_by_role('button',name='Rewrap scenes…')).to_have_count(0)
+    page.get_by_role('button',name='More actions for ch02',exact=True).click()
+    page.get_by_role('menuitem',name='Rewrap this chapter…',exact=True).click()
+    expect(page.get_by_role('dialog',name='Rewrap scenes',exact=True)).to_be_visible()
+    expect(page.locator('#bulkWrapList [data-bulk-scene]')).to_have_count(5)
+    expect(page.locator('#bulkWrapList [data-bulk-scene]:checked')).to_have_count(3)
+    for rel in (C, D, E):
+        expect(page.locator(f'#bulkWrapList [data-bulk-scene="{rel}"]')).to_be_checked()

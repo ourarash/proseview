@@ -339,7 +339,7 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     assert seen_rr_requests == []
 
     # Open the Reading Room tab and verify cards + monogram + companion blocks.
-    page.locator("#navReadingRoomTab").click()
+    page.locator("#activityBar [data-tab='reading-room']").click()
     page.wait_for_selector(".rr-lead-title")
     assert any("/api/reading-room/issue" in u for u in seen_rr_requests)
     assert "Anne Carson" in page.locator(".rr-lead-title").inner_text()
@@ -435,7 +435,7 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     issue_building["active"] = False
     page.wait_for_function("() => !document.querySelector('.rr-refresh-btn')?.disabled && document.querySelectorAll('.rr-lead-card').length === 1")
     assert seen_refresh_bodies == [{"force": True}]
-    assert "Reading Room refreshed" in page.locator("#sidebarFileToast").inner_text()
+    assert "Inspiration refreshed" in page.locator("#sidebarFileToast").inner_text()
     page.unroute("**/api/reading-room/refresh", _mock_refresh)
     page.unroute("**/api/reading-room/issue*", _mock_building_issue)
 
@@ -635,7 +635,7 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     # Check 1024px toolbar layout has zero overlap and lead card stacks image above text.
     page.set_viewport_size({"width": 1024, "height": 768})
     layout_1024 = page.evaluate("""() => {
-        const rr = document.getElementById('navReadingRoomTab')?.getBoundingClientRect();
+        const rr = document.querySelector('.tab-nav [data-tab="arcs"]')?.getBoundingClientRect();
         const fl = document.getElementById('sidebarOpenBtn')?.getBoundingClientRect();
         const img = document.querySelector('.rr-lead-card .rr-media')?.getBoundingClientRect();
         const body = document.querySelector('.rr-lead-card .rr-card-body')?.getBoundingClientRect();
@@ -853,7 +853,7 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
 
     # Settings modal uses dedicated Reading Room tab, stays bounded within 85vh, and scrolls internally.
     page.set_viewport_size({"width": 1024, "height": 768})
-    page.locator("#settingsOpenBtn").click()
+    page.locator("#activitySettingsBtn").click()
     page.wait_for_selector("#settingsDialog[open]")
     dlg_metrics = page.evaluate("""() => {
         const dlg = document.getElementById('settingsDialog');
@@ -1315,7 +1315,7 @@ def test_reading_room_general_discuss_tools_off_gate(
     page2.locator(".rr-lead-card .rr-discuss-btn").click()
     page2.wait_for_selector("#discussPanel[data-reading-room-scope='true']:not([hidden])")
     page2.wait_for_selector("#discussContext .rr-discuss-scope-chip")
-    assert "Reading Room · No book access" in page2.locator("#discussContext").inner_text()
+    assert "Inspiration · No book access" in page2.locator("#discussContext").inner_text()
     assert page2.locator("#discussContextButton").is_hidden()
     assert page2.locator("#utilityTabCodex").is_hidden()
     assert page2.locator("#utilityTabClaude").is_visible()
@@ -1357,7 +1357,7 @@ def test_forum_sources_memory_saved_snapshots_and_phone_tabs(browser: Browser, s
     context.route('https://example.com/**', lambda route: route.fulfill(status=200, body='Discussion'))
     page = context.new_page()
     page.goto(server.base_url, wait_until='load')
-    page.locator('#navReadingRoomTab').click()
+    page.locator('#activityBar [data-tab="reading-room"]').click()
     card = page.locator('.rr-forums-card')
     page.wait_for_selector('.rr-forum-item')
     assert card.locator('.rr-forum-source-tab').count() == 5
@@ -1428,7 +1428,7 @@ def test_forum_sources_memory_saved_snapshots_and_phone_tabs(browser: Browser, s
         method: 'POST', headers: pvHeaders(), body: JSON.stringify({source: 'writing_forums', sort: 'creation'})
     })).status""")
     assert bad_status == 400
-    page.locator('#settingsOpenBtn').click()
+    page.locator('#activitySettingsBtn').click()
     page.locator('#settingsTabReadingroom').click()
     checkbox = page.locator('[data-forum-source="worldbuilding_se"]')
     checkbox.uncheck()

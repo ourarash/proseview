@@ -268,6 +268,8 @@
         var SETTINGS_TABS = ['general', 'appearance', 'readingroom', 'suggestions', 'group', 'beatmap', 'sceneimage', 'discuss'];
 
         function selectSettingsTab(name) {
+            // An AI section is not on the page with AI off; General stands in.
+            if (!document.getElementById('settingsTab' + name.charAt(0).toUpperCase() + name.slice(1))) name = 'general';
             SETTINGS_TABS.forEach(function(tab) {
                 var on = tab === name;
                 var id = tab.charAt(0).toUpperCase() + tab.slice(1);

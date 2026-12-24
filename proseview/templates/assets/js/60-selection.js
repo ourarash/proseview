@@ -423,12 +423,12 @@
                 '</div>' +
                 '<div class="selection-pill-menu" id="selectionPillMenu" role="menu" aria-label="Work with selected text" hidden>' +
                     '<div id="selectionMenuRoot" role="none">' +
-                        '<button class="selection-pill-action" id="selectionRewriteBtn" type="button" role="menuitem" tabindex="-1" aria-haspopup="menu" aria-controls="selectionRewriteMenu" aria-expanded="false">Rewrite <span aria-hidden="true">›</span></button>' +
-                        '<button class="selection-pill-action" id="selectionCritiqueBtn" type="button" role="menuitem" tabindex="-1" aria-haspopup="menu" aria-controls="selectionCritiqueMenu" aria-expanded="false">Critique <span aria-hidden="true">›</span></button>' +
-                        '<button class="selection-pill-action" id="selectionCodexBtn" type="button" role="menuitem" tabindex="-1" aria-keyshortcuts="A">Ask about selection<kbd class="selection-pill-kbd" aria-hidden="true">A</kbd></button>' +
-                        '<button class="selection-pill-action" id="selectionPolishBtn" type="button" role="menuitem" tabindex="-1" aria-keyshortcuts="P">Polish selection<kbd class="selection-pill-kbd" aria-hidden="true">P</kbd></button>' +
-                        '<div class="selection-pill-separator" role="separator"></div>' +
-                        '<button class="selection-pill-action" id="selectionSkillsBtn" type="button" role="menuitem" tabindex="-1">Skills…</button>' +
+                        '<button class="selection-pill-action ai-only" id="selectionRewriteBtn" type="button" role="menuitem" tabindex="-1" aria-haspopup="menu" aria-controls="selectionRewriteMenu" aria-expanded="false">Rewrite <span aria-hidden="true">›</span></button>' +
+                        '<button class="selection-pill-action ai-only" id="selectionCritiqueBtn" type="button" role="menuitem" tabindex="-1" aria-haspopup="menu" aria-controls="selectionCritiqueMenu" aria-expanded="false">Critique <span aria-hidden="true">›</span></button>' +
+                        '<button class="selection-pill-action ai-only" id="selectionCodexBtn" type="button" role="menuitem" tabindex="-1" aria-keyshortcuts="A">Ask about selection<kbd class="selection-pill-kbd" aria-hidden="true">A</kbd></button>' +
+                        '<button class="selection-pill-action ai-only" id="selectionPolishBtn" type="button" role="menuitem" tabindex="-1" aria-keyshortcuts="P">Polish selection<kbd class="selection-pill-kbd" aria-hidden="true">P</kbd></button>' +
+                        '<div class="selection-pill-separator ai-only" role="separator"></div>' +
+                        '<button class="selection-pill-action ai-only" id="selectionSkillsBtn" type="button" role="menuitem" tabindex="-1">Skills…</button>' +
                         '<button class="selection-pill-action" id="selectionTodoBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionTodoForm" aria-expanded="false">Add TODO</button>' +
                         '<button class="selection-pill-action" id="selectionNoteBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionNoteForm" aria-expanded="false">Add Note</button>' +
                         '<button class="selection-pill-action" id="selectionBookmarkBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionBookmarkForm" aria-expanded="false">Add Bookmark</button>' +
@@ -731,6 +731,7 @@
             }
 
             function handoffSelectionToDiscuss(options) {
+                if (!AI_ON) return;
                 var frozen = pendingSelectionActionContext;
                 var selection = frozen ? frozen.selection : currentSelectionText.trim();
                 var selectionRange = frozen ? frozen.range : currentSelectionFlatRange();
@@ -809,6 +810,7 @@
             // A and P act on the reading-mode selection, as the menu's items
             // do. Reading only: in the editor, A and P are letters being typed.
             function selectionShortcutApplies(e) {
+                if (!AI_ON) return false;
                 if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return false;
                 if (document.documentElement.dataset.view !== 'scene' || _pmEditMode) return false;
                 const target = e.target;

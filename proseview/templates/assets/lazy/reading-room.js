@@ -154,6 +154,11 @@
                 methodLabel = 'Chosen by ' + ag + ' curator' + md;
                 var poolLimit = Math.min(60, Number(meta.candidate_count) || 60);
                 explainText = ag + ' picks 5 highlights editorially from the top ' + poolLimit + ' candidates ranked by the pre-filter score below.';
+                if (!AI_ON) {
+                    // No-AI mode: an issue built earlier keeps its picks without naming the agent.
+                    methodLabel = 'Chosen for this issue';
+                    explainText = 'Picked from the top ' + poolLimit + ' candidates ranked by the pre-filter score below.';
+                }
             } else if (meta.picked_by === 'extra_fill') {
                 methodLabel = 'Filled Page-1 slot by priority score';
                 explainText = 'Added from the highest-scoring remaining candidates to fill your Page-1 count.';
@@ -191,7 +196,7 @@
             }
             if (card && card.article_grounded) {
                 pop.appendChild(_rrEl('p', 'rr-pop-foot', 'Summary and “Why read” note were generated from the full fetched article text.'));
-            } else if (card && card.reason) {
+            } else if (card && card.reason && AI_ON) {
                 pop.appendChild(_rrEl('p', 'rr-pop-foot', 'Curator’s note was written by ' + ag + ' from RSS metadata (full text not fetched).'));
             }
         });
@@ -212,7 +217,7 @@
 
         _rrOpenAnchoredPopover(triggerEl, 'rr-funnel-popover', function(pop) {
             var head = _rrEl('div', 'rr-pop-head');
-            head.appendChild(_rrEl('strong', 'rr-pop-title', 'How today’s Reading Room was selected'));
+            head.appendChild(_rrEl('strong', 'rr-pop-title', 'How today’s issue was selected'));
             var closeX = _rrEl('span', 'rr-pop-close', '×');
             closeX.setAttribute('role', 'button');
             closeX.tabIndex = 0;
@@ -280,7 +285,7 @@
 
     function _rrMakeTextSizeControl() {
         var wrap = _rrEl('label', 'rr-text-size-ctrl');
-        wrap.title = 'Adjust Reading Room text size (images stay fixed) · Double-click label to reset';
+        wrap.title = 'Adjust Inspiration text size (images stay fixed) · Double-click label to reset';
         var lbl = _rrEl('span', 'rr-text-size-label', 'Text');
         var slider = document.createElement('input');
         slider.type = 'range';
@@ -289,7 +294,7 @@
         slider.max = '150';
         slider.step = '5';
         slider.value = String(_rrTextPct);
-        slider.setAttribute('aria-label', 'Reading Room text size');
+        slider.setAttribute('aria-label', 'Inspiration text size');
         var out = _rrEl('output', 'rr-text-size-out', String(_rrTextPct) + '%');
         slider.addEventListener('input', function() { _rrApplyTextPct(slider.value, true); });
         slider.addEventListener('change', function() { _rrApplyTextPct(slider.value, true); });
@@ -2007,7 +2012,7 @@
                 liveBtn.classList.remove('is-spinning');
                 var liveLabel = liveBtn.querySelector('.rr-refresh-label');
                 if (liveLabel) liveLabel.textContent = 'Refresh';
-                liveBtn.title = 'Refresh Reading Room';
+                liveBtn.title = 'Refresh Inspiration';
             }
             var st = document.querySelector('#readingRoomContent .rr-masthead-status');
             if (st) {
@@ -2033,7 +2038,7 @@
                 if (!res.ok) {
                     var errMsg = (res.body && res.body.error)
                         ? res.body.error
-                        : ('Could not refresh Reading Room (HTTP ' + res.status + '). Reload the page if Proseview restarted.');
+                        : ('Could not refresh Inspiration (HTTP ' + res.status + '). Reload the page if Proseview restarted.');
                     _restoreAfterFail(errMsg, res.status !== 429);
                     return;
                 }
@@ -2041,7 +2046,7 @@
                 _rrLoadIssue('', { force: true });
             })
             .catch(function() {
-                _restoreAfterFail('Could not reach Proseview to refresh Reading Room.', true);
+                _restoreAfterFail('Could not reach Proseview to refresh Inspiration.', true);
             });
     }
 
@@ -2093,7 +2098,7 @@
         }
 
         if (!posts.length && !handles.length) {
-            sec.appendChild(_rrEl('p', 'rr-empty-note', 'Follow literary agents on Bluesky in Settings › Reading Room to see their recent posts here.'));
+            sec.appendChild(_rrEl('p', 'rr-empty-note', 'Follow literary agents on Bluesky in Settings › Inspiration to see their recent posts here.'));
         } else if (posts.length) {
             var list = _rrEl('ul', 'rr-agents-list');
             posts.forEach(function(post) {
@@ -2237,7 +2242,7 @@
         head.appendChild(links);
         sec.appendChild(head);
         if (!available.length) {
-            sec.appendChild(_rrEl('p', 'rr-empty-note', 'Choose forum sources in Settings › Reading Room.'));
+            sec.appendChild(_rrEl('p', 'rr-empty-note', 'Choose forum sources in Settings › Inspiration.'));
             return sec;
         }
         if (mutable) {
@@ -2453,8 +2458,8 @@
         if (!data || data.enabled === false) {
             mount.style.minHeight = '';
             var offCard = _rrEl('section', 'card rr-empty-card');
-            offCard.appendChild(_rrEl('h2', '', 'Reading Room is turned off'));
-            offCard.appendChild(_rrEl('p', '', 'Turn it back on in Settings › Reading Room to browse today’s literary issue.'));
+            offCard.appendChild(_rrEl('h2', '', 'Inspiration is turned off'));
+            offCard.appendChild(_rrEl('p', '', 'Turn it back on in Settings › Inspiration to browse today’s literary issue.'));
             mount.appendChild(offCard);
             return;
         }
@@ -2492,7 +2497,7 @@
             if (issue && issue.mode === 'curator') {
                 var agentName = _rrCapWord(issue.agent || 'Claude');
                 var modelSuffix = issue.curator_model ? (' (' + issue.curator_model + ')') : '';
-                bylineBits.push('Curated by ' + agentName + modelSuffix);
+                if (AI_ON) bylineBits.push('Curated by ' + agentName + modelSuffix);
             } else if (issue) {
                 if (issue.fallback_reason) {
                     var shortReason = String(issue.fallback_reason).split('(')[0].replace(/\.$/, '').trim();
@@ -2549,8 +2554,8 @@
             refreshBtn.type = 'button';
             refreshBtn.appendChild(_rrRefreshIcon());
             refreshBtn.appendChild(_rrEl('span', 'rr-refresh-label', isBusy ? 'Refreshing…' : 'Refresh'));
-            refreshBtn.setAttribute('aria-label', isBusy ? 'Refreshing Reading Room' : 'Refresh Reading Room');
-            refreshBtn.title = isBusy ? 'Build running…' : 'Refresh Reading Room';
+            refreshBtn.setAttribute('aria-label', isBusy ? 'Refreshing Inspiration' : 'Refresh Inspiration');
+            refreshBtn.title = isBusy ? 'Build running…' : 'Refresh Inspiration';
             refreshBtn.disabled = isBusy;
             refreshBtn.addEventListener('click', function() { _rrRequestRefresh(refreshBtn); });
             right.appendChild(refreshBtn);
@@ -2653,7 +2658,7 @@
             // Every feed is off: say so instead of showing an empty issue.
             var noFeeds = _rrEl('section', 'card rr-empty-card');
             noFeeds.appendChild(_rrEl('h2', '', 'All feed sources are off'));
-            noFeeds.appendChild(_rrEl('p', '', 'Turn on at least one source in Settings › Reading Room to get stories. The craft technique, writer and On this day still appear.'));
+            noFeeds.appendChild(_rrEl('p', '', 'Turn on at least one source in Settings › Inspiration to get stories. The craft technique, writer and On this day still appear.'));
             if (!window.PROSEVIEW_STATIC && typeof openReadingRoomSettings === 'function') {
                 var noFeedsBtn = _rrEl('button', 'rr-action-btn', 'Choose sources');
                 noFeedsBtn.type = 'button';
@@ -2666,7 +2671,7 @@
         } else if (!issue) {
             var empty = _rrEl('section', 'card rr-empty-card');
             empty.appendChild(_rrEl('h2', '', 'No issue cached yet'));
-            empty.appendChild(_rrEl('p', '', 'Unlock the privacy screen or click Refresh to build today’s Reading Room issue.'));
+            empty.appendChild(_rrEl('p', '', 'Unlock the privacy screen or click Refresh to build today’s Inspiration issue.'));
             articleNodes.push(empty);
         } else {
             var allIssueCards = [];
@@ -2899,7 +2904,7 @@
 
         if (sectionDefs.length > 1) {
             var secNav = _rrEl('nav', 'rr-section-tabs');
-            secNav.setAttribute('aria-label', 'Reading Room sections');
+            secNav.setAttribute('aria-label', 'Inspiration sections');
             var _addSectionTab = function(secId, secLabel) {
                 var isOn = _rrSectionTab === secId;
                 var tabBtn = _rrEl('button', 'rr-section-tab' + (isOn ? ' is-active' : ''), secLabel);
@@ -3010,7 +3015,7 @@
                         _rrWasBuilding = false;
                         _rrPendingRefresh = false;
                         if (wasActive && data.issue && typeof sidebarShowToast === 'function') {
-                            sidebarShowToast('Reading Room refreshed.', false);
+                            sidebarShowToast('Inspiration refreshed.', false);
                         }
                     }
                     if (!_rrUpdateBuildProgressInPlace(mount, data)) _rrRenderState(mount, data);
@@ -3033,7 +3038,7 @@
                 if (!_rrLastData) {
                     mount.innerHTML = '';
                     var errCard = _rrEl('section', 'card rr-empty-card');
-                    errCard.appendChild(_rrEl('h2', '', 'Could not load Reading Room'));
+                    errCard.appendChild(_rrEl('h2', '', 'Could not load Inspiration'));
                     errCard.appendChild(_rrEl('p', '', 'Try refreshing in a moment.'));
                     mount.appendChild(errCard);
                 } else {

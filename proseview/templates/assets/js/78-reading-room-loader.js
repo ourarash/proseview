@@ -30,13 +30,13 @@
             if (window.PROSEVIEW_STATIC) return;
             var root = document.getElementById('readingRoomContent');
             if (root && !root.childElementCount) {
-                root.innerHTML = '<div class="analysis-skeleton" aria-hidden="true"></div><span class="sr-only">Loading the Reading Room</span>';
+                root.innerHTML = '<div class="analysis-skeleton" aria-hidden="true"></div><span class="sr-only">Loading Inspiration</span>';
             }
             var stub = window.buildReadingRoomTab;
             ensureReadingRoomScript().then(function() {
                 if (window.buildReadingRoomTab !== stub) window.buildReadingRoomTab();
             }, function() {
-                if (root) root.innerHTML = '<div class="notes-empty">The Reading Room could not load. Reload the page to try again.</div>';
+                if (root) root.innerHTML = '<div class="notes-empty">Inspiration could not load. Reload the page to try again.</div>';
             });
         };
 

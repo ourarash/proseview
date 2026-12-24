@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No-AI mode proposal</title>
+<meta name="claude:search" content="A product proposal for a no-AI mode in a Markdown novel-writing app. It shows before-and-after mocks of the app with AI features hidden, a calm-UI requirement, a settings switch with an in-place confirm, a three-layer design that keeps the mode reliable, and a prioritised list of every AI surface to gate.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1114);--ink:light-dark(#16181c,#e8eaee);--mute:light-dark(#5d6470,#9aa2ae);--line:light-dark(#e2e5ea,#2a2e35);--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--panel:light-dark(#f5f6f8,#171a1f);--app:light-dark(#fbfbfa,#1b1d21);--appline:light-dark(#e4e4e0,#30333a);--ok:light-dark(#1f7a4d,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 14px}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 10px;font-weight:600}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.hero{background:var(--sea);color:#fff}
+.hero p{color:#d7e6f5}
+.lead{font-size:18px}
+.ask{display:inline-block;background:var(--pink);color:#fff;font-weight:600;padding:6px 12px;border-radius:6px;margin-top:6px}
+.scroll{overflow-x:auto;display:flex;gap:18px;padding:10px 0;white-space:nowrap}
+.scroll a{color:var(--sky);text-decoration:none;font-weight:600}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:22px;margin-top:22px}
+.cap{font-size:14px;color:#bcd3ea;margin:8px 0 0}
+.cap b{color:#fff}
+/* mock app */
+.app{background:var(--app);color:var(--ink);border-radius:10px;overflow:hidden;font-size:13px;box-shadow:0 10px 30px #0006;border:1px solid var(--appline)}
+.bar{display:flex;align-items:center;gap:4px;padding:8px 10px;border-bottom:1px solid var(--appline);flex-wrap:wrap}
+.bar b{margin-right:8px;font-size:14px}
+.tab{padding:3px 8px;border-radius:5px;color:var(--mute)}
+.tab.on{background:light-dark(#e9eaee,#2a2e35);color:var(--ink)}
+.tab.ai{outline:2px dashed var(--pink);outline-offset:-2px;color:var(--pink)}
+.body{display:grid;grid-template-columns:110px minmax(0,1fr) 34px;min-height:250px}
+.side{border-right:1px solid var(--appline);padding:8px;color:var(--mute);line-height:1.9}
+.side i{font-style:normal;color:var(--ink)}
+.page{padding:14px 16px;font-family:Literata,Georgia,serif;font-size:13.5px;line-height:1.6}
+.page h4{font-family:"Hanken Grotesk",sans-serif;margin:0 0 6px;font-size:14px}
+.sel{background:light-dark(#fde7a8,#5a4a15);border-radius:2px}
+.menu{display:inline-flex;gap:2px;background:light-dark(#22252b,#e8eaee);color:light-dark(#fff,#16181c);border-radius:6px;padding:3px;font-family:"Hanken Grotesk",sans-serif;font-size:12px;margin:6px 0}
+.menu span{padding:2px 7px;border-radius:4px}
+.menu .ai{background:var(--pink);color:#fff}
+.rail{border-left:1px solid var(--appline);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:8px}
+.ri{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font-size:10px;font-weight:700;background:light-dark(#ececec,#2a2e35);color:var(--mute)}
+.ri.ai{background:var(--pink);color:#fff}
+.mark{border-bottom:2px solid #e3a008}
+.card{font-family:"Hanken Grotesk",sans-serif;border:1px solid var(--appline);border-radius:8px;padding:8px 10px;margin-top:8px;background:var(--bg);font-size:12px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.btn{border:1px solid var(--appline);border-radius:5px;padding:2px 8px}
+.btn.ai{border-color:var(--pink);color:var(--pink)}
+/* sections */
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;margin-top:18px}
+.layer{border-top:4px solid var(--sea);padding-top:12px}
+:root[data-theme=dark] .layer,.layer{border-top-color:light-dark(var(--sea),var(--sky))}
+.layer .n{font-size:40px;font-weight:300;line-height:1;color:light-dark(var(--sea),var(--sky))}
+.settings{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;max-width:560px}
+.row{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.sw{flex:none;width:44px;height:26px;border-radius:13px;background:#9aa2ae;position:relative}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.sw.on{background:var(--ok)}.sw.on::after{left:21px}
+.small{font-size:14px;color:var(--mute)}
+.confirm{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px;font-size:14px}
+.confirm .btns .btn{padding:6px 12px;background:var(--bg)}
+.confirm .btns .go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.p{display:inline-block;font-weight:700;font-size:12px;padding:1px 7px;border-radius:10px;color:#fff}
+.p0{background:var(--pink)}.p1{background:#d9822b}.p2{background:#6b7480}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:14px}
+.step{background:var(--panel);border-radius:10px;padding:14px}
+.step ul{margin:6px 0 0;padding-left:18px}
+.legend{font-size:14px;color:#bcd3ea;margin-top:10px}
+.legend span{display:inline-block;width:12px;height:12px;border:2px dashed var(--pink);vertical-align:-1px;margin-right:4px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.body{grid-template-columns:0 minmax(0,1fr) 34px}.side{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band hero">
+<div class="wrap">
+<h1>No-AI mode: one switch, and every AI feature disappears</h1>
+<p class="lead">Yes, it can be done reliably. One setting turns AI off; the server then refuses every AI request and never starts Codex, Claude or Agy, the page leaves the AI parts out, and one test fails if a new feature forgets to say whether it uses AI. Nothing in the book is deleted, so switching back on brings everything back.</p>
+<span class="ask">Decided by Ari: one app-wide switch that covers every book; it covers everything, including local AI; and it keeps proseview's calm UI.</span>
+<nav class="scroll" aria-label="Sections"><a href="#mocks">Mocks</a><a href="#calm">Calm UI</a><a href="#switch">The switch</a><a href="#reliable">Why it's reliable</a><a href="#surfaces">What gets hidden</a><a href="#plan">Plan</a><a href="#open">Decisions</a></nav>
+
+<div class="pair" id="mocks">
+<figure style="margin:0">
+<div class="app" aria-label="Mock of proseview today, AI features marked">
+<div class="bar"><b>proseview</b><span class="tab on">Overview</span><span class="tab">Outline</span><span class="tab">Analysis</span><span class="tab">Timeline</span><span class="tab ai">Links</span><span class="tab ai">Arcs</span><span class="tab">Tasks</span><span class="tab">Plans</span><span class="tab">Reading Room</span></div>
+<div class="body">
+<div class="side"><i>Ch 3</i><br>03 The call<br>04 Harbour<br>05 Night shift</div>
+<div class="page"><h4>04 · Harbour</h4>
+She waited by the rail. <span class="sel">The ferry was late again, and nobody seemed to mind.</span>
+<div class="menu"><span>Note</span><span>TODO</span><span>Highlight</span><span class="ai">Ask (A)</span><span class="ai">Polish (P)</span></div><br>
+The gulls were <span class="mark">loud</span>, loud as ever.
+<div class="card"><b>Echo</b> · "loud" twice in 4 words
+<div class="btns"><span class="btn ai">Suggest with Claude</span><span class="btn ai">Discuss in chat</span><span class="btn">×</span></div></div>
+</div>
+<div class="rail"><span class="ri">An</span><span class="ri">Hi</span><span class="ri ai">Bt</span><span class="ri ai">Cx</span><span class="ri ai">Cl</span><span class="ri ai">Ag</span><span class="ri ai">Gr</span></div>
+</div></div>
+<figcaption class="cap"><b>Today.</b> AI surfaces marked in pink.</figcaption>
+</figure>
+
+<figure style="margin:0">
+<div class="app" aria-label="Mock of proseview with no-AI mode on">
+<div class="bar"><b>proseview</b><span class="tab on">Overview</span><span class="tab">Outline</span><span class="tab">Analysis</span><span class="tab">Timeline</span><span class="tab">Tasks</span><span class="tab">Plans</span><span class="tab">Reading Room</span></div>
+<div class="body">
+<div class="side"><i>Ch 3</i><br>03 The call<br>04 Harbour<br>05 Night shift</div>
+<div class="page"><h4>04 · Harbour</h4>
+She waited by the rail. <span class="sel">The ferry was late again, and nobody seemed to mind.</span>
+<div class="menu"><span>Note</span><span>TODO</span><span>Highlight</span></div><br>
+The gulls were <span class="mark">loud</span>, loud as ever.
+<div class="card"><b>Echo</b> · "loud" twice in 4 words
+<div class="btns"><span class="btn">×</span></div></div>
+</div>
+<div class="rail"><span class="ri">An</span><span class="ri">Hi</span></div>
+</div></div>
+<figcaption class="cap"><b>No-AI mode.</b> Same layout, nothing greyed out or "locked": the AI parts are simply not there.</figcaption>
+</figure>
+</div>
+<p class="legend"><span></span>Rail: An Analysis, Hi History, Bt Beat map, Cx Codex, Cl Claude, Ag Agy, Gr Group. Mock content is sample text.</p>
+</div>
+</section>
+
+<section class="band" id="calm">
+<div class="wrap">
+<h2>Requirement: no-AI mode keeps proseview calm</h2>
+<p>With AI off, proseview should feel like it was never built with AI: no reminders, no gaps, nothing that asks for attention.</p>
+<div class="grid3">
+<div><h3>One quiet sign that AI is off</h3><p>No banner, badge, toast, lock icon, greyed-out button or "upgrade" style hint. Besides the switch, one small icon says it: "AI" in a thin circle with a slash, in the toolbar's muted icon colour, no red and no fill. It sits where the AI buttons were, beside Settings on the dashboard and beside the panel button in a scene, and gives way in the crowded phone scene toolbar. Its tooltip reads "AI features are off. Turn them on in Settings &gt; General." Clicking it opens Settings on General with the switch focused; it never turns AI on.</p></div>
+<div><h3>No holes</h3><p>Rows, menus and the right rail close up where items were, so spacing looks designed, not emptied. A card with no buttons left drops its button row. If a tab with nothing in it would remain, it goes too.</p></div>
+<div><h3>Quiet switch</h3><p>One plain line in Settings, the same toggle style as the others, confirm in place in neutral colours. After the reload you land where you were: same scene, same scroll, same tab, no "done" message. A remembered AI tab falls back to Analysis; A, P and old AI links quietly do nothing.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="switch">
+<div class="wrap">
+<h2>The switch lives at the top of Settings › General, and confirms in place</h2>
+<p>No pop-up, matching how Delete works for plan comments. After confirming, the page simply reloads: no server restart, no message. If an agent is mid-reply, one line in place says so and the switch stays on. Turning AI back on is one click with no confirm. The setting is saved next to the privacy settings on this computer, never in the book, and never marks Settings as unsaved.</p>
+<div class="grid3">
+<div class="settings" aria-label="Mock of the settings switch">
+<div class="row"><div><b>AI features</b><div class="small">Chat with Codex, Claude and Agy, suggestions, Beat map, Links, Arcs and more. Saved on this computer, not in your book.</div></div><span class="sw on" aria-hidden="true"></span></div>
+<div class="row"><div><b>Theme</b><div class="small">Graphite light</div></div></div>
+</div>
+<div class="settings" aria-label="Mock of the in-place confirm">
+<div class="row" style="border:0"><div><b>AI features</b><div class="small">Chat with Codex, Claude and Agy, suggestions, Beat map, Links, Arcs and more.</div></div><span class="sw" aria-hidden="true"></span></div>
+<div class="confirm"><b>Turn off all AI features?</b><br>They'll be hidden everywhere and no agent will run. Your files, chats, beat maps and links stay on disk.
+<div class="btns"><span class="btn">Cancel</span><span class="btn go">Turn off AI</span></div></div>
+</div>
+</div>
+<p class="small" style="margin-top:14px">Left: today's state. Right: after flipping the switch.</p>
+</div>
+</section>
+
+<section class="band" style="background:var(--panel)" id="reliable">
+<div class="wrap">
+<h2>Three layers make it reliable, not a pile of hide rules</h2>
+<p>Hiding buttons alone is fragile: one forgotten button or shortcut and AI leaks back in. So the guarantee sits in the server, and the page and one test back it up. The static demo already hides Links and Arcs with a template flag, so this reuses a pattern that exists.</p>
+<div class="grid3">
+<div class="layer"><div class="n">1</div><h3>Server refuses AI</h3><p>One <code>ai_enabled()</code> check in the request handler. With AI off, every AI route answers "AI is off" before any agent code runs: all of <code>/api/discuss/*</code> and <code>/ai/*</code>, beat map generate/patch, Links run/edit, Arcs run/edit/ends, highlight suggest, scene image, Catch me up, Reading Room craft example. Read-aloud routes stay, but drop Kokoro inside the handler so macOS say keeps working. Agent discovery (finding the <code>claude</code>/<code>codex</code> binaries, model lists) is skipped, and the Reading Room curator is forced to its existing "off" path. Proseview cannot start an agent process, whatever the page does.</p></div>
+<div class="layer"><div class="n">2</div><h3>Page hides AI</h3><p>One <code>ai</code> flag on the page and one class, <code>ai-only</code>, hidden by a CSS rule under <code>html[data-ai="off"]</code>. Anything the JS touches keeps its element and is just hidden: the AI tabs and panes in the shared right dock (Analysis and History stay), Ask and Polish in the selection menu, Mention in chat, the phone Ask button. That avoids null checks all over the shared JS. Only self-contained pieces are left out with <code>{% if ai %}</code>: the Links and Arcs tabs and the AI tabs in Settings.</p></div>
+<div class="layer"><div class="n">3</div><h3>One test catches new leaks</h3><p>Every <code>/api/</code> and <code>/ai/</code> route is listed once as AI or not AI, and the test fails if a new route isn't listed, so each new feature has to decide. With AI off, every AI route returns the refusal and no agent process starts.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="surfaces">
+<div class="wrap">
+<h2>Every AI surface found in the current tree, and what happens to it</h2>
+<p>Read from the working tree on your Mac, including the uncommitted Plans, Arcs and Outline Board/Grid. Rule of thumb: counts and frontmatter views stay; anything that asks an agent goes.</p>
+<div class="tbl">
+<table class="stack">
+<thead><tr><th>Where</th><th>AI part</th><th>With AI off</th><th>Priority</th></tr></thead>
+<tbody>
+<tr><td>Chat panel and rail</td><td>Codex, Claude, Agy, Group tabs; history, fork, archive; skills ($); @ context; model picker; follow-ups; Group / Send to Group; quote compare; chat images</td><td>AI tabs and panes in the dock hidden (Analysis, History stay); routes refused</td><td><span class="p p0">P0</span></td></tr>
+<tr><td>Selection menu</td><td>Ask about selection (A), Polish selection (P), Mention in chat</td><td>Removed; Note, TODO, Highlight stay</td><td><span class="p p0">P0</span></td></tr>
+<tr><td>Analysis</td><td>Suggest with Codex/Claude, Discuss in chat on highlight cards</td><td>Card keeps the explanation and ×; all counts, echoes, sticky sentences, rhythm strip stay</td><td><span class="p p0">P0</span></td></tr>
+<tr><td>Beat map</td><td>Rail tab, Generate, $beat skill, Apply cards</td><td>Tab hidden; saved maps kept on disk, not shown</td><td><span class="p p0">P0</span></td></tr>
+<tr><td>Links and Arcs tabs</td><td>Agent finds links and rates arcs</td><td>Tabs not rendered; saved data kept</td><td><span class="p p0">P0</span></td></tr>
+<tr><td>Overview</td><td>Catch me up and its model chip</td><td>Hidden; Pick up (picked without AI) and Where next stay</td><td><span class="p p0">P0</span></td></tr>
+<tr><td>Scene and file view</td><td>Update frontmatter, scene image (Generate, Insert)</td><td>Hidden; the frontmatter box itself stays</td><td><span class="p p0">P0</span></td></tr>
+<tr><td>Settings</td><td>Suggestions, Group, Beat Map, Scene Image, Discuss tabs; effort slider</td><td>Tabs not rendered; General gets the switch</td><td><span class="p p0">P0</span></td></tr>
+<tr><td>Plans</td><td>Plan | Global chat switch, plan chats, Move to plan, Copy to plan</td><td>Plans, comments, pin and links stay; chat parts hidden</td><td><span class="p p1">P1</span></td></tr>
+<tr><td>Tasks</td><td>Suggest for TODO</td><td>Hidden</td><td><span class="p p1">P1</span></td></tr>
+<tr><td>Reading Room</td><td>Curator briefs, agent-written sections, craft-guide "Ask questions"</td><td>Curator forced off and its controls hidden (existing fallback picks articles); the "AI &amp; publishing" news filter is a topic, so it stays</td><td><span class="p p1">P1</span></td></tr>
+<tr><td>Copy that mentions AI</td><td>Manuscript setup hint ("ask Codex, Claude, or Agy"), TODO card text ("or Discuss in chat")</td><td>Plain wording without the AI part</td><td><span class="p p1">P1</span></td></tr>
+<tr><td>Phone remote mode</td><td>Chat tabs on the phone</td><td>Same flag, so they go too</td><td><span class="p p1">P1</span></td></tr>
+<tr><td>Read aloud</td><td>Kokoro (local neural voice) vs macOS say</td><td>Kokoro left out of the voice list and refused in the audio handler; macOS say stays</td><td><span class="p p1">P1</span></td></tr>
+<tr><td>Landing page and README</td><td>Sells "your own Codex or Claude"</td><td>Add one line: "AI optional. Switch it off completely."</td><td><span class="p p1">P1</span></td></tr>
+</tbody>
+</table>
+</div>
+<p class="small" style="margin-top:10px">Stays untouched with AI off: Outline (Table, Cards, Board, Grid), Timeline, Analysis counts, Mermaid diagrams in files, Export, History, privacy screen, editor. Anything an agent already wrote into a scene is just text and stays.</p>
+</div>
+</section>
+
+<section class="band" style="background:var(--panel)" id="plan">
+<div class="wrap">
+<h2>Under a day of work</h2>
+<div class="steps">
+<div class="step"><h3><span class="p p0">P0</span> The mode</h3><ul><li>Setting <code>ai: false</code> in the app-wide settings file</li><li>Server gate and the route list with its test</li><li>Template flag and <code>ai-only</code> class on inline buttons</li><li>Switch with in-place confirm and a plain page reload</li></ul></div>
+<div class="step"><h3><span class="p p1">P1</span> Edges and docs</h3><ul><li>Plans, Tasks, Reading Room, phone mode, Kokoro read-aloud</li><li>One line on the landing page and in the README</li><li>Full test suite with AI on to confirm nothing changed</li></ul></div>
+<div class="step"><h3><span class="p p2">P2</span> Only if writers ask</h3><ul><li><code>--no-ai</code> start flag that locks the switch</li><li>CLI commands refusing when AI is off</li><li>Offer "Write without AI" when no agent is installed</li></ul></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="open">
+<div class="wrap">
+<h2>Decisions</h2>
+<p><b>1. App-wide.</b> One setting in the app's own settings file covers every book. No per-book flag in <code>.proseview.yaml</code>, so nothing in a book's files can turn AI back on.</p>
+<p><b>2. Everything counts.</b> Local AI is included: Kokoro read-aloud is hidden; macOS say stays because it's the system voice, not an AI model.</p>
+<p><b>3. Saved AI results are hidden</b> (beat maps, links, arcs, chats), never deleted.</p>
+<p><b>4. Calm UI.</b> No banners, badges or greyed-out leftovers; layouts close up; the switch is quiet and keeps your place.</p>
+<p><b>5. One quiet "AI off" icon.</b> Ari asked for it after trying the mode: a small slashed "AI" icon in the toolbar, with a tooltip that says how to turn AI back on. It replaces "nothing outside Settings mentions AI being off". It opens the switch and never flips it.</p>
+</div>
+</section>
+
+</body>
+</html>

@@ -153,7 +153,7 @@ def test_without_a_manuscript_folder_the_folder_opens_as_markdown(page: Page, vi
     setup = page.get_by_role("region", name="This folder is open as Markdown files")
     expect(setup).to_be_visible()
     # The book features wait; nothing pretends there is a book.
-    expect(page.locator(".tab-nav")).to_be_hidden()
+    expect(page.locator("#activityBar .activity-book-views")).to_be_hidden()
     expect(page.locator("#exportOpenBtn")).to_be_hidden()
     expect(page.locator("#bookOpenBtn")).to_be_hidden()
     # A link to the book view lands on the folder instead of an empty book.
@@ -175,7 +175,7 @@ def test_without_a_manuscript_folder_the_folder_opens_as_markdown(page: Page, vi
     chooser = page.get_by_role("dialog", name="Where is the book?")
     chooser.get_by_label("Book/").check()
     chooser.get_by_role("button", name="Use this folder").click()
-    expect(page.locator(".tab-nav")).to_be_visible()
+    expect(page.locator("#activityBar .activity-book-views")).to_be_visible()
     expect(page.locator("#bookOpenBtn")).to_be_visible()
     expect(setup).to_have_count(0)
     assert "manuscript_path: Book/" in (viewer_server.root / ".proseview.yaml").read_text(encoding="utf-8")

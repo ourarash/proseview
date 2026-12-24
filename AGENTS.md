@@ -97,10 +97,17 @@ agent-specific project instructions.
   scoped so dismissing a menu does not also close the scene or discard an edit.
   Support `⌘↵` / `Ctrl+Enter` to submit multi-line forms, notes, and comments;
   preserve established chat shortcuts and `⌘S` / `Ctrl+S` for saving prose.
-- **Keep navigation and chrome compact:** Preserve the existing Overview,
-  Analysis, Timeline, Tasks, and Reading Room navigation, the manuscript file
-  tree in the left sidebar, and analysis/history/agent tools in the right
-  utility dock. Keep the scene toolbar on one row at supported desktop widths,
+- **Keep navigation and chrome compact:** Above 700px a narrow activity bar
+  on the far left (`#activityBar`) holds every way between views: Files
+  (opens and closes the file browser), the story views (Overview, Outline,
+  Analysis, Timeline, Links, Arcs), the lists the writer works from (Plans,
+  Tasks, Inspiration), and Settings at the bottom. It replaces the top tab
+  strip and the header Files and Settings buttons there; add new views to
+  the bar, not to the header. Below 700px, on a phone and in CSS zoom the bar
+  hides and the tab strip and header buttons return. Left offsets add
+  `--activity-w`, which is 0 wherever the bar is hidden. Preserve the
+  manuscript file tree in the left sidebar and the analysis/history/agent
+  tools in the right utility dock. Keep the scene toolbar on one row at supported desktop widths,
   including when both side panes are open; use anchored overflow menus for
   secondary actions and respect the existing focus and auto-hide modes.
 - **Consistent loading and empty states:** Reuse Proseview's existing skeleton

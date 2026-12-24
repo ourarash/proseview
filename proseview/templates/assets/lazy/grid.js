@@ -87,7 +87,7 @@ window.proseviewGrid = (function() {
     }
 
     function loadArcs() {
-        if (arcsAsked || window.PROSEVIEW_STATIC) return;
+        if (arcsAsked || window.PROSEVIEW_STATIC || !AI_ON) return;
         arcsAsked = true;
         fetch('/api/arcs').then(function(r) { return r.json(); }).then(function(answer) {
             arcs = answer && answer.ok && Array.isArray(answer.arcs) ? answer.arcs : [];
@@ -159,7 +159,7 @@ window.proseviewGrid = (function() {
         var m = model();
         var scroller = host.querySelector('.scene-grid-scroll');
         var keep = scroller ? [scroller.scrollLeft, scroller.scrollTop] : null;
-        var grid = el('div', {className: 'scene-grid', role: 'table', 'aria-label': 'Storylines, characters and arcs by chapter'});
+        var grid = el('div', {className: 'scene-grid', role: 'table', 'aria-label': AI_ON ? 'Storylines, characters and arcs by chapter' : 'Storylines and characters by chapter'});
         grid.style.setProperty('--grid-chapters', String(m.columns.length));
 
         // Chapters across.
@@ -201,7 +201,7 @@ window.proseviewGrid = (function() {
             section(grid, m, 'Characters', picker);
             chosen.forEach(function(name) {
                 var actions = [];
-                if (!window.PROSEVIEW_STATIC) actions.push(el('button', {type: 'button', className: 'scene-grid-rowbtn',
+                if (!window.PROSEVIEW_STATIC && AI_ON) actions.push(el('button', {type: 'button', className: 'scene-grid-rowbtn',
                     text: 'Make an arc', title: 'Follow ' + name + ' in the Arcs tab, rated scene by scene',
                     onclick: function() { openArcs({a: name}); }}));
                 actions.push(el('button', {type: 'button', className: 'scene-grid-rowbtn scene-grid-remove',
@@ -222,7 +222,7 @@ window.proseviewGrid = (function() {
         }
 
         if (arcs && arcs.length) {
-            section(grid, m, 'Arcs', el('span', {className: 'scene-grid-section-note', text: 'bar: where the scene sits on the arc’s line'}));
+            section(grid, m, 'Arcs', el('span', {className: 'scene-grid-section-note', text: 'The bar shows where each scene sits between the arc’s two ends; ◆ marks a turn'}));
             arcs.forEach(function(a) {
                 var byPath = {}, turns = {};
                 (a.scenes || []).forEach(function(s) { byPath[s.path] = s; });
@@ -241,10 +241,11 @@ window.proseviewGrid = (function() {
 
         var wrap = el('div', {className: 'scene-grid-scroll', tabindex: '0', 'aria-label': 'Grid: scroll to see every chapter'}, [grid]);
         if (!m.threads.length && !m.ranked.length) {
-            wrap = el('p', {className: 'scene-grid-empty', text: 'The Grid needs a storyline field (' + (m.threadKey || 'thread') + ':) or a characters: list in your scenes’ frontmatter.'});
+            wrap = el('p', {className: 'scene-grid-empty', text: 'Nothing to lay out yet. Add a storyline (' + (m.threadKey || 'thread') + ': rabbit) or a characters: list to your scenes’ frontmatter, and each one becomes a row here.'});
         }
         host.replaceChildren(wrap);
         if (keep && wrap.classList.contains('scene-grid-scroll')) { wrap.scrollLeft = keep[0]; wrap.scrollTop = keep[1]; }
+        if (typeof pvMarkSideScroll === 'function') pvMarkSideScroll(wrap.classList.contains('scene-grid-scroll') ? wrap : null);
     }
 
     // The Arcs tab passes its arcs on whenever they change (lazy/arcs.js).

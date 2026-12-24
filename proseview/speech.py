@@ -126,8 +126,10 @@ class SpeechService:
             self._kokoro_capabilities = {"available": bool(voices), "voices": voices}
             return self._kokoro_capabilities
 
-    def capabilities(self) -> dict:
-        return {"ok": True, "engines": {"say": self._say_capabilities(), "kokoro": self._kokoro_info()}}
+    def capabilities(self, *, kokoro: bool = True) -> dict:
+        """The voices on offer; ``kokoro=False`` leaves the neural voice out unprobed."""
+        kokoro_info = self._kokoro_info() if kokoro else {"available": False, "voices": []}
+        return {"ok": True, "engines": {"say": self._say_capabilities(), "kokoro": kokoro_info}}
 
     @staticmethod
     def _session(value: object) -> str:

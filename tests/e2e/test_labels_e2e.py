@@ -76,7 +76,7 @@ def test_sidebar_overview_book_and_appearance_label_modes(page: Page, labels_ser
     assert sidebar_b.get_attribute("data-label-color") is None
 
     # Overview Table: shows dot + pill, filter isolates labeled or unlabeled scenes.
-    page.locator('.tab-nav button[data-tab="outline"]').click()
+    page.locator('#activityBar [data-tab="outline"]').click()
     row_a = page.locator(f'#sceneTable tr.scene-row[data-label="Main Plot"]')
     expect(row_a.locator(".table-label-dot")).to_be_visible()
     expect(row_a.locator(".label-pill")).to_have_text("Main Plot")
@@ -95,7 +95,7 @@ def test_sidebar_overview_book_and_appearance_label_modes(page: Page, labels_ser
     assert border_left == "3px"
 
     # Appearance setting: Subtle -> Soft sidebar rows -> Off (persists across reload)
-    page.click("#settingsOpenBtn")
+    page.click("#activitySettingsBtn")
     page.click("#settingsTabAppearance")
     expect(page.locator("#setting_label_mode")).to_have_value("subtle")
     page.select_option("#setting_label_mode", "rows")
@@ -112,7 +112,7 @@ def test_sidebar_overview_book_and_appearance_label_modes(page: Page, labels_ser
     expect(page.locator("html")).to_have_attribute("data-label-mode", "off")
 
     # Restore subtle mode and verify Read the book scene dot updates live when recolored.
-    page.click("#settingsOpenBtn")
+    page.click("#activitySettingsBtn")
     page.click("#settingsTabAppearance")
     page.select_option("#setting_label_mode", "subtle")
     page.keyboard.press("Escape")
@@ -307,7 +307,7 @@ def test_settings_label_add_rename_and_remove_syncs_disk_and_ui(
     page.evaluate("() => setSidebarOpen(true)")
     page.locator('#sidebarTree .dir-toggle[data-path="manuscript/ch01"]').click()
 
-    page.click("#settingsOpenBtn")
+    page.click("#activitySettingsBtn")
     page.click("#settingsTabAppearance")
     palette_row = page.locator("#settingsLabelPaletteRow")
     expect(palette_row).to_be_visible()
@@ -358,7 +358,7 @@ def test_settings_label_add_rename_and_remove_syncs_disk_and_ui(
 
     # Reload and verify Flashback stays and Hero Arc remains removed.
     page.reload(wait_until="load")
-    page.click("#settingsOpenBtn")
+    page.click("#activitySettingsBtn")
     page.click("#settingsTabAppearance")
     expect(
         page.locator('#settingsLabelPaletteList .settings-label-palette-item[data-label-name="Flashback"]')

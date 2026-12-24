@@ -605,6 +605,8 @@
         function toggleHighlight(id) {
             hls[id] = !hls[id];
             _applyHighlightChange();
+            // The Analysis pane's card follows: a check turned on fills it.
+            if (typeof hlChecksChanged === 'function') hlChecksChanged(hls[id] ? id : null);
         }
 
         function syncAllBtn() {
@@ -621,6 +623,7 @@
             const anyOn = PASS_ORDER.some(k => hls[k]);
             PASS_ORDER.forEach(k => { hls[k] = !anyOn; });
             _applyHighlightChange();
+            if (typeof hlChecksChanged === 'function') hlChecksChanged(null);
         }
 
         function attrEscape(s) {

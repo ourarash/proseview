@@ -32,7 +32,9 @@ function bulkWrapBlocked(scene) {
     return '';
 }
 
-function openBulkWrapping(opener) {
+// chapterKey, from a chapter folder's menu in Files, starts with that
+// chapter's scenes chosen, as opening from a scene does.
+function openBulkWrapping(opener, chapterKey) {
     if (window.PROSEVIEW_STATIC) return;
     var s = _bulkWrap, dialog = bulkWrapEl('bulkWrappingDialog');
     if (dialog.open || s.writing) return;
@@ -43,6 +45,7 @@ function openBulkWrapping(opener) {
     var request = ++s.request;
     var current = document.documentElement.dataset.view === 'scene' && typeof curIdx !== 'undefined' && curIdx >= 0 ? paths[curIdx] : '';
     s.currentChapter = current ? current.split('/').slice(0,-1).join('/') || '.' : '';
+    if (chapterKey) { current = chapterKey; s.currentChapter = chapterKey; }
     var width = typeof _sceneWrap !== 'undefined' ? _sceneWrap.width : sourceWrappingConfig.width;
     var select = bulkWrapEl('bulkWrapWidth');
     if (!Array.from(select.options).some(function(o) { return Number(o.value) === width; })) {

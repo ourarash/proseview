@@ -7,9 +7,10 @@
     display: none !important;
 }
 
+/* Only sideways: the page scrolls down. */
 .scene-grid-scroll {
-    overflow: auto;
-    max-height: min(78vh, 900px);
+    overflow-x: auto;
+    overflow-y: hidden;
     border: 1px solid var(--border);
     border-radius: var(--radius-md, 8px);
 }

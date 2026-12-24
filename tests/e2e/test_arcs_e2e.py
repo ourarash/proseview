@@ -33,7 +33,7 @@ def test_nothing_loads_until_the_tab_opens_and_pairs_are_suggested(page, server)
     page.goto(f"{server.base_url}#/tab/timeline", wait_until="load")
     page.wait_for_selector(".story-map")
     assert asked == []
-    page.locator(".tab-nav").get_by_role("button", name="Arcs").click()
+    page.locator("#activityBar").get_by_role("button", name="Arcs").click()
     root = page.locator("#arcsRoot")
     expect(root).to_contain_text("No arcs yet")
     expect(root.locator(".arcs-suggest", has_text="Patel and Rena")).to_contain_text("3 scenes")
@@ -125,7 +125,9 @@ def test_dots_sit_on_the_line_on_a_narrow_page(page, server):
     root = _arcs(page, server)
     expect(root.locator(".arcs-dots .arcs-dot")).to_have_count(3)
     box = root.locator(".arcs-chart-wrap").bounding_box()
-    assert abs(box["width"] / box["height"] - 1080 / 300) < 0.05
+    # The box keeps the drawing's own shape, which follows the width, so the dots placed in % land on the line.
+    view_w, view_h = root.locator(".arcs-chart").get_attribute("viewBox").split()[2:]
+    assert abs(box["width"] / box["height"] - float(view_w) / float(view_h)) < 0.05
 
 
 def test_a_scene_that_will_not_load_says_so_and_can_be_tried_again(page, server):

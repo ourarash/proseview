@@ -2955,6 +2955,12 @@ class DiscussManager:
         All agent tabs always exist, so an agent that cannot start must explain
         itself rather than quietly disappear from the dock.
         """
+        from .ai_mode import AI_OFF_ERROR, ai_enabled
+        if not ai_enabled():
+            # No-AI mode: nothing is probed, so no binary is looked up.
+            return [{"id": agent, "label": _AGENT_LABELS.get(agent, agent.title()),
+                     "available": False, "reason": AI_OFF_ERROR, "tools_off": False}
+                    for agent in DISCUSS_AGENTS]
         rows: list[dict[str, Any]] = []
         for agent in DISCUSS_AGENTS:
             row: dict[str, Any] = {
@@ -3051,7 +3057,7 @@ class DiscussManager:
         item = self.context.validate_document(document)
         agent = self.normalized_agent(agent)
         if str(document.get("kind") or "") == "reading-room" and not self._agent_supports_tools_off(agent):
-            raise ContextError("Reading Room general discussions require an agent with tools turned off (Claude).")
+            raise ContextError("Inspiration general discussions require an agent with tools turned off (Claude).")
         normalized = {"kind": str(document["kind"]), "path": str(document["path"])}
         conversation_id = self._conversation_id(normalized, agent)
         conversation = self._conversations.get(conversation_id)
@@ -5024,7 +5030,7 @@ class DiscussManager:
             "path": str(turn_document_raw.get("path") or "").strip() if turn_document_raw.get("kind") == "reading-room" else Path(str(turn_document_raw.get("path") or "")).as_posix(),
         }
         if turn_document["kind"] == "reading-room" and not self._agent_supports_tools_off(conversation.agent):
-            raise ContextError("Reading Room general discussions require an agent with tools turned off (Claude).")
+            raise ContextError("Inspiration general discussions require an agent with tools turned off (Claude).")
         retry_id = str(retry_of_task_id or "").strip()
         if len(retry_id) > 128:
             raise ContextError("retry_of_task_id must be at most 128 characters")
@@ -5173,7 +5179,7 @@ class DiscussManager:
         context_sent_adjacent = eff_adjacent
         if turn_document["kind"] == "reading-room":
             if action_id or attachments or scenes is not None or live_document is not None or skill:
-                raise ContextError("Reading Room discussions do not attach manuscript files, actions, or skills.")
+                raise ContextError("Inspiration discussions do not attach manuscript files, actions, or skills.")
             from .reading_room import build_reading_room_discuss_context
 
             inline_item = prompt_context.get("reading_room_item") if isinstance(prompt_context, dict) else None
@@ -6149,7 +6155,7 @@ class DiscussManager:
         target_doc = document or conversation.document
         if target_doc.get("kind") == "reading-room":
             if not self._agent_supports_tools_off(conversation.agent):
-                raise ContextError("Reading Room general discussions require an agent with tools turned off.")
+                raise ContextError("Inspiration general discussions require an agent with tools turned off.")
             from .reading_room import reading_room_dir
             rr_cwd = reading_room_dir() / "curator"
             rr_cwd.mkdir(parents=True, exist_ok=True)

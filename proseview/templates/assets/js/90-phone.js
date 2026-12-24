@@ -341,7 +341,7 @@
                         if (t && t.kind === 'scene') openBookView(t.path, {layout: 'text'});
                     }}),
                     el('button', {type: 'button', id: 'pvEditBtn', className: 'pv-bar-btn', text: 'Edit', onclick: function() { openQuickEdit(); }}),
-                    el('button', {type: 'button', id: 'pvAskBtn', className: 'pv-bar-btn', text: 'Ask', onclick: function(event) { openAsk(event.currentTarget); }}),
+                    AI_ON ? el('button', {type: 'button', id: 'pvAskBtn', className: 'pv-bar-btn', text: 'Ask', onclick: function(event) { openAsk(event.currentTarget); }}) : null,
                     el('button', {type: 'button', className: 'pv-bar-btn pv-cover-btn', text: 'Cover', 'aria-label': 'Cover the screen',
                                   onclick: function() { cover(); }}),
                 ]);

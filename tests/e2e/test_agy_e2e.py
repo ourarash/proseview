@@ -46,7 +46,8 @@ def test_agy_dock_chat_streams_filters_thoughts_and_runs_seeded_btw(page: Page, 
 def test_agy_highlight_suggestion_card_extracts_fenced_json_and_applies(page: Page, server: ProseviewServer):
     _scene, _word = _open_card(page, server)
     card = page.locator("#hlSuggestCard")
-    agy_btn = card.get_by_role("button", name="Suggest with Agy")
+    card.get_by_role("button", name="Suggest", exact=True).click()
+    agy_btn = card.page.get_by_role("menuitem", name="Suggest with Agy")
     assert agy_btn.is_visible()
 
     agy_btn.click()

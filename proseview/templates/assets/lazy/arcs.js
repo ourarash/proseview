@@ -151,20 +151,24 @@ window.proseviewArcs = (function() {
             var a = arc(), job = data.job;
             var picker = data.arcs.length > 1 ? select('Arc', view.arc, data.arcs.map(function(x) { return [x.id, x.name + ' · ' + x.label]; }),
                 function(v) { view.arc = v; view.sel = view.turn = view.leadup = ''; view.confirm = ''; drawBody(); drawHead(); }) : null;
-            kids.push(el('div', {className: 'setup-links-bar'}, [
-                el('span', {text: a ? a.name + ' · ' + a.label : 'Follow a relationship or a character across the scenes they share.'}),
-                el('span', {className: 'setup-links-actions'}, [picker, data.arcs.length ? button('New arc', function() { openForm({}); }, {'data-key': 'new'}) : null])]));
+            var todo = a && !(job && job.active) ? a.pending.length + a.unchecked.length : 0;
+            kids.push(el('div', {className: 'setup-links-bar arcs-toolbar'}, [
+                a ? el('span', {className: 'arcs-toolbar-name'}, [picker || el('b', {text: a.name + ' · ' + a.label}),
+                    el('span', {className: 'setup-links-muted', text: plural(a.scenes.length, 'scene') + ' from frontmatter'})])
+                    : el('span', {text: 'Follow a relationship or a character across the scenes they share.'}),
+                el('span', {className: 'setup-links-actions'}, [
+                    todo ? button(a.scenes.some(function(s) { return s.value !== undefined; }) ? 'Update' : 'Read the scenes', function() { run(a); }, {className: 'setup-links-btn is-primary', 'data-key': 'update'}) : null,
+                    data.arcs.length ? button('New arc', function() { openForm({}); }, {'data-key': 'new'}) : null,
+                    a ? deleteControl(a) : null])]));
             if (job && job.active) kids.push(progress(job));
             else if (a) {
-                var todo = a.pending.length + a.unchecked.length;
                 var note = job && job.arc === a.id && job.error ? 'Reading stopped: ' + job.error
                     : job && job.arc === a.id && job.stopped ? 'Stopped. Scenes already read are kept.'
                     : job && job.arc === a.id && job.failed ? plural(job.failed, 'request') + ' failed. Update to try again.' : '';
                 if (todo) {
-                    kids.push(el('div', {className: 'setup-links-bar'}, [
-                        el('span', {className: 'setup-links-muted', text: [a.pending.length ? plural(a.pending.length, 'scene') + ' to read' : '', a.unchecked.length ? plural(a.unchecked.length, 'turn') + ' to check for lead-ups' : ''].filter(Boolean).join(' · ')}),
-                        button(a.scenes.some(function(s) { return s.value !== undefined; }) ? 'Update' : 'Read the scenes', function() { run(a); }, {className: 'setup-links-btn is-primary'})]));
-                    kids.push(workers());
+                    kids.push(el('div', {className: 'arcs-todo'}, [
+                        el('span', {className: 'setup-links-muted', text: [a.pending.length ? plural(a.pending.length, 'scene') + ' to read' : '', a.unchecked.length ? plural(a.unchecked.length, 'turn') + ' to check for lead-ups' : ''].filter(Boolean).join(' · ') + '. Read with:'}),
+                        workers()]));
                 }
                 if (note) kids.push(el('p', {className: 'setup-links-error', text: note}));
             }
@@ -307,7 +311,9 @@ window.proseviewArcs = (function() {
     }
 
     // ── the line ──
+    // W follows the space the chart has, so its labels stay the size of the page text at any width.
     var W = 1080, H = 300, TOP = 44, BOTTOM = 264;
+    function fitWidth() { var w = tab && tab.body.clientWidth; return w ? Math.round(Math.max(420, Math.min(1120, w))) : W; }
     function y(v) { return BOTTOM - (BOTTOM - TOP) * v / 100; }
     function hueAt(v) { return Math.round(250 + Math.max(0, Math.min(100, v)) * 1.35) % 360; }
     function layout(a) {
@@ -409,11 +415,24 @@ window.proseviewArcs = (function() {
             ['is-yours', 'A value you set', has(function(s) { return s.source === 'writer'; })]];
         return el('div', {className: 'arcs-legend', 'aria-label': 'What the dots mean'}, items.filter(function(i) { return i[2]; }).map(function(i) {
             return el('span', {}, [el('span', {className: 'arcs-dot is-key ' + i[0], 'aria-hidden': 'true'}), i[1]]);
+        }).concat([el('span', {className: 'arcs-legend-note', text: 'Heights are the agent\u2019s reading, not a measurement'})]));
+    }
+    // What to do with an arc, in order; each step shows as done once it is.
+    function steps(a) {
+        var checked = a.turns.length && a.turns.every(function(t) { return t.checked; });
+        var items = [
+            [!!view.sel, 'Click a dot', 'to see why the scene sits there, and read it'],
+            [a.turns.length > 0, 'Mark a turn', 'on a scene where things change between them'],
+            [!!checked, 'Update', 'to find what earlier scenes lead up to each turn'],
+            [false, 'Ask \u201cwhat if\u2026\u201d in chat', 'to try a change on the line before you write it']];
+        return el('ol', {className: 'arcs-steps', 'aria-label': 'What you can do'}, items.map(function(i, n) {
+            return el('li', {className: i[0] ? 'is-done' : ''}, [el('span', {className: 'arcs-step-num', 'aria-hidden': 'true', text: i[0] ? '\u2713' : String(n + 1)}),
+                el('span', {}, [el('b', {text: i[1]}), ' ' + i[2]]), i[0] ? el('span', {className: 'sr-only', text: ' (done)'}) : null]);
         }));
     }
     function selected(a) {
         var sc = sceneOf(a, view.sel);
-        if (!sc) return el('p', {className: 'setup-links-muted arcs-hint', text: 'Select a scene to see why it sits where it does.'});
+        if (!sc) return null;
         var t = turnOf(a, sc.path);
         var markRow = view.naming === sc.path ? namingForm(a, sc) : el('span', {className: 'setup-links-actions'}, [
             sc.line ? button('Go to', function() { goTo(sc.path, sc.line); }, {'aria-label': 'Go to this quote in ' + sc.title}) : button('Open scene', function() { goTo(sc.path); }),
@@ -476,7 +495,7 @@ window.proseviewArcs = (function() {
         return f;
     }
     function turnChips(a) {
-        if (!a.turns.length) return el('p', {className: 'setup-links-muted', text: 'No turns yet. Select a scene where things change, then Mark as turn. Each turn lists what earlier in the book leads up to it.'});
+        if (!a.turns.length) return null;
         return el('div', {className: 'scene-view-switch arcs-turns', role: 'group', 'aria-label': 'Turns'}, a.turns.map(function(t) {
             return el('button', {type: 'button', className: 'scene-view-btn', 'aria-pressed': String(view.turn === t.path), 'data-key': 'turn:' + t.path,
                 onclick: function() { view.turn = view.turn === t.path ? '' : t.path; view.sel = t.path; view.leadup = ''; drawBody(); refocus('turn:' + t.path); }},
@@ -593,12 +612,12 @@ window.proseviewArcs = (function() {
         if (view.confirm === a.id) {
             return el('span', {className: 'setup-links-actions'}, [
                 button('Confirm delete', function() { view.confirm = ''; act('edit', {action: 'delete', id: a.id}); }, {className: 'setup-links-btn is-danger', 'data-key': 'confirm'}),
-                button('Cancel', function() { view.confirm = ''; drawBody(); refocus('delete'); })]);
+                button('Cancel', function() { view.confirm = ''; drawHead(); refocus('delete'); })]);
         }
-        return button('Delete arc', function() { view.confirm = a.id; drawBody(); refocus('confirm'); }, {'data-key': 'delete'});
+        return button('Delete arc', function() { view.confirm = a.id; drawHead(); refocus('confirm'); }, {'data-key': 'delete'});
     }
     function refocus(key) {
-        var again = key && Array.from(tab.body.querySelectorAll('[data-key]')).find(function(n) { return n.dataset.key === key; });
+        var again = key && Array.from(tab.root.querySelectorAll('[data-key]')).find(function(n) { return n.dataset.key === key; });
         if (again) again.focus({preventScroll: true});
     }
     function drawBody() {
@@ -609,13 +628,12 @@ window.proseviewArcs = (function() {
         else if (view.leadup) kids.push(sideBySide(a));
         else {
             var wi = whatif && whatif.arc === a.id;
-            kids.push(el('div', {className: 'setup-links-bar'}, [
-                el('span', {className: 'setup-links-muted', text: 'Top: ' + a.hi + ' · Bottom: ' + a.lo + ' · ' + plural(a.scenes.length, 'scene') + ' that list ' + (a.b ? 'both' : a.a) + ' in their frontmatter characters. Values are the agent\u2019s reading, not a measurement.'}),
-                deleteControl(a)]));
+            kids.push(steps(a));
             if (wi) kids.push(el('div', {className: 'arcs-whatif-banner', role: 'status'}, [
                 el('span', {}, [el('b', {text: 'What if, from chat '}), whatif.spec.title || '', '. The dashed line is the change. Your scenes are unchanged.']),
                 button('Hide', function() { whatif = null; drawBody(); paintCards(); })]));
-            kids.push(el('div', {className: 'arcs-chart-wrap'}, [chart(a), dots(a)]));
+            W = fitWidth();
+            kids.push(el('div', {className: 'arcs-chart-wrap', style: 'aspect-ratio: ' + W + ' / ' + H}, [chart(a), dots(a)]));
             kids.push(legend(a));
             kids.push(selected(a));
             kids.push(turnChips(a));
@@ -748,7 +766,7 @@ window.proseviewArcs = (function() {
                 root.replaceChildren(head, body);
                 tab = {root: root, head: head, body: body};
                 if (sizes) sizes.disconnect();
-                if (typeof ResizeObserver === 'function') { sizes = new ResizeObserver(arrows); sizes.observe(body); }
+                if (typeof ResizeObserver === 'function') { sizes = new ResizeObserver(function() { if (data && arc() && !view.form && !view.leadup && Math.abs(fitWidth() - W) > 24) drawBody(); else arrows(); }); sizes.observe(body); }
             }
             draw();
             refresh().then(startFromGrid);

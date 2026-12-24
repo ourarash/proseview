@@ -13,9 +13,9 @@ pytestmark = pytest.mark.e2e_browser
 
 def _open_plans(page, server):
     page.goto(f"{server.base_url}#/tab/tasks", wait_until="load")
-    # Plans is its own tab; Tasks keeps only TODOs and notes.
+    # Plans opens from the activity bar; Tasks keeps only TODOs and notes.
     expect(page.locator('#tab-tasks')).not_to_contain_text('New plan')
-    page.locator('.tab-nav').get_by_role('button', name='Plans').click()
+    page.locator('#activityBar [data-tab="plans"]').click()
     expect(page).to_have_url(re.compile(r"#/tab/plans$"))
     page.wait_for_selector('#plansRoot .plan-toolbar')
 
@@ -32,12 +32,12 @@ def test_create_work_on_and_close_a_plan(page, server):
     # New plan is its own page; Escape goes back to the list.
     root.get_by_role('button', name='New plan').click()
     expect(root.get_by_role('heading', name='New plan')).to_be_visible()
-    expect(page.locator('.tab-nav')).to_be_hidden()
+    expect(page.locator('#activityBar')).to_be_visible()
     expect(page.locator('#exportOpenBtn')).to_be_hidden()
     page.keyboard.type('Chapter 1 pacing')
     page.keyboard.press('Escape')
     expect(root.locator('#planCreate')).to_have_count(0)
-    expect(page.locator('.tab-nav')).to_be_visible()
+    expect(page.locator('#activityBar')).to_be_visible()
     root.get_by_role('button', name='New plan').click()
     expect(root.get_by_label('Title', exact=True)).to_have_value('')
     page.keyboard.type('Chapter 1 pacing')
@@ -49,8 +49,8 @@ def test_create_work_on_and_close_a_plan(page, server):
     expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
     list_root, root = root, page.locator('#planPageRoot')
     expect(page.locator('#tab-plans')).to_be_hidden()
-    # The section tabs step aside on a plan page, and come back on the dashboard.
-    expect(page.locator('.tab-nav')).to_be_hidden()
+    # The book's own buttons step aside on a plan page; the activity bar stays.
+    expect(page.locator('#activityBar')).to_be_visible()
     expect(page.locator('#bookOpenBtn')).to_be_hidden()
     expect(page.locator('#exportOpenBtn')).to_be_hidden()
     ticket = root.locator('.plan-ticket')
@@ -98,7 +98,7 @@ def test_create_work_on_and_close_a_plan(page, server):
     expect(ticket.get_by_role('heading', level=1)).to_have_text('Chapter 1 middle')
     page.go_back()
     expect(page).to_have_url(re.compile(r"#/tab/plans$"))
-    expect(page.locator('.tab-nav')).to_be_visible()
+    expect(page.locator('#activityBar')).to_be_visible()
     expect(page.locator('#bookOpenBtn')).to_be_visible()
     page.go_forward()
     expect(ticket.get_by_role('heading', level=1)).to_have_text('Chapter 1 middle')

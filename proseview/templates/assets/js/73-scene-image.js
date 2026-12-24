@@ -96,7 +96,7 @@
     }
 
     function _siEnsureMetaLoaded() {
-        if (window.PROSEVIEW_STATIC) return Promise.resolve(null);
+        if (window.PROSEVIEW_STATIC || !AI_ON) return Promise.resolve(null);
         if (_siSettingsData) return Promise.resolve(_siSettingsData);
         return fetch('/api/discuss/scene-image-settings', {headers: pvHeaders()})
             .then(function(r) { return r.json(); })
@@ -158,7 +158,7 @@
         _siSteerOpen = false;
         _siPromptOpen = false;
         _siStopPolling();
-        if (window.PROSEVIEW_STATIC || !scenePath) {
+        if (window.PROSEVIEW_STATIC || !AI_ON || !scenePath) {
             _siStatus = null;
             syncSceneImageToolbarState();
             renderSceneImageStage();

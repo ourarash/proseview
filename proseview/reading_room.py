@@ -3331,8 +3331,12 @@ def _build_companions(
     }
 
 
-def load_settings(state_dir: Path | None = None) -> dict[str, Any]:
-    """Read Reading Room settings stored in app state (never per book)."""
+def load_settings(state_dir: Path | None = None, *, saved: bool = False) -> dict[str, Any]:
+    """Read Reading Room settings stored in app state (never per book).
+
+    In no-AI mode the curator reads as ``"off"`` unless *saved* asks for the
+    stored choice, which saving keeps for when AI comes back.
+    """
     store_dir = reading_room_dir(state_dir)
     raw = _read_json(store_dir / "settings.json", {})
     if not isinstance(raw, dict):
@@ -3352,6 +3356,10 @@ def load_settings(state_dir: Path | None = None) -> dict[str, Any]:
                 disabled_sources.append(clean_sid)
     curator_raw = str(raw.get("curator") or "auto").strip().lower()
     curator = curator_raw if curator_raw in CURATOR_OPTIONS else "auto"
+    from .ai_mode import ai_enabled
+    if not saved and not ai_enabled():
+        # No-AI mode takes the existing rules-only path.
+        curator = "off"
     try:
         curator_model = normalize_curator_model(raw.get("curator_model") or "")
     except ValueError:
@@ -3470,7 +3478,7 @@ def save_settings(updates: dict[str, Any], state_dir: Path | None = None) -> dic
         raise ValueError("forum_sorts must be an object.")
     store_dir = reading_room_dir(state_dir)
     with _file_lock(store_dir / ".lock", blocking=True):
-        current = load_settings(store_dir)
+        current = load_settings(store_dir, saved=True)
         if validated_curator is not None:
             current["curator"] = validated_curator
         if validated_model is not None:
@@ -4092,7 +4100,7 @@ def toggle_saved_item(
         if want_saved and not currently_saved:
             stored = find_stored_item(store_dir, clean_id)
             if stored is None:
-                raise ValueError("Item not found in Reading Room.")
+                raise ValueError("Item not found in Inspiration.")
             snap = _public_snapshot_card(stored)
             snap["saved_at"] = datetime.now(timezone.utc).isoformat()
             new_items = [snap, *existing]
@@ -4126,7 +4134,7 @@ def fetch_reading_room_article(
     store_dir = reading_room_dir(state_dir)
     item = find_stored_item(store_dir, item_id)
     if item is None:
-        return 404, {"ok": False, "error": "Reading Room item not found."}
+        return 404, {"ok": False, "error": "Inspiration item not found."}
     url = canonicalize_url(str(item.get("url") or ""))
     if not url:
         return 400, {"ok": False, "error": "Item has no readable URL."}
@@ -5469,7 +5477,7 @@ def request_refresh(
     if locked:
         return 423, {"ok": False, "error": "Locked behind privacy screen."}
     if static or not settings["enabled"]:
-        return 400, {"ok": False, "error": "Reading Room is disabled."}
+        return 400, {"ok": False, "error": "Inspiration is turned off."}
     if _build_locked_or_running(store_dir):
         return 200, {"ok": True, "building": True}
 

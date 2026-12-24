@@ -366,8 +366,11 @@
             el('div', {className: 'plan-filter-pills', role: 'group', 'aria-label': 'Plan status'}),
         ]);
         put(root, [
-            el('div', {className: 'plans-page-header'}, [
-                el('h1', {text: 'Plans'}),
+            el('header', {className: 'view-header plans-page-header'}, [
+                el('div', {className: 'view-header-text'}, [
+                    el('h2', {className: 'view-title', text: 'Plans'}),
+                    el('p', {className: 'view-description', text: "Changes you mean to make to the book, like a beat to add or a thread to fix. Each plan is a Markdown file in the book's plans/ folder."}),
+                ]),
                 el('button', {type: 'button', className: 'plan-primary-pill plan-new-btn', 'aria-label': 'New plan', onclick: function() { resetDraft(); go('new'); }},
                    [el('span', {'aria-hidden': 'true', text: '+'}), ' New plan']),
             ]),
@@ -425,7 +428,7 @@
                 el('p', {className: 'plan-row-summary', text: planSummary(c)}),
                 el('div', {className: 'plan-row-meta'}, [
                     scenes ? el('span', {text: scenes}) : null,
-                    (c.threads || []).length ? el('span', {text: c.threads.length + (c.threads.length === 1 ? ' chat' : ' chats')}) : null,
+                    AI_ON && (c.threads || []).length ? el('span', {text: c.threads.length + (c.threads.length === 1 ? ' chat' : ' chats')}) : null,
                     el('span', {text: count ? count + (count === 1 ? ' comment' : ' comments') : 'No comments'}),
                     el('span', {text: 'Updated ' + displayDate(c.updated)}),
                 ]),
@@ -620,7 +623,7 @@
                         ]),
                         el('div', {className: 'plan-topbar-actions'}, [
                             pill('Plan chat', function() { setChatScope('plan'); }, false,
-                                 {className: 'plan-pill-btn plan-file-btn plan-chat-btn', title: 'Chat with an agent inside this plan'}),
+                                 {className: 'plan-pill-btn plan-file-btn plan-chat-btn ai-only', title: 'Chat with an agent inside this plan'}),
                             cv.compact ? null : pinButton(c),
                             pill('Open file', function() { previewRepoFile(c.path); }, false, {className: 'plan-pill-btn plan-file-btn', title: c.path}),
                             deletePlanButton(),
@@ -764,7 +767,8 @@
                                   onclick: function() { save({scenes: c.scenes.filter(function(p) { return p !== path; })}).then(cv.draw, fail); }}),
                 ]);
             });
-            var chats = c.threads.map(function(thread) {
+            // Linked chats open an agent conversation, so they go with AI.
+            var chats = (AI_ON ? c.threads : []).map(function(thread) {
                 var agent = capitalize(thread.agent);
                 return el('span', {className: 'plan-chip'}, [
                     el('button', {type: 'button', className: 'plan-chip-link', title: 'Open in the ' + agent + ' chat',
@@ -905,7 +909,7 @@
             });
             return list.map(function(m) {
                 var isAgent = m.author === 'agent';
-                var thread = isAgent && m.source ? c.threads.filter(function(t) { return t.thread_id === m.source; })[0] : null;
+                var thread = AI_ON && isAgent && m.source ? c.threads.filter(function(t) { return t.thread_id === m.source; })[0] : null;
                 var author = el('div', {className: 'plan-comment-meta'}, [
                     el('span', {className: 'plan-comment-num', text: '#' + m.n}),
                     el('strong', {className: 'plan-comment-author', text: isAgent ? capitalize(m.agent || 'agent') : 'You'}),

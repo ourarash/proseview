@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 {% from 'read-aloud.html.j2' import read_aloud_controls %}
-<html lang="en" data-theme="graphite-light"{% if static_snapshot %} data-static-snapshot="{{ static_snapshot }}"{% endif %}{% if manuscript_missing %} data-manuscript="missing"{% endif %}>
+<html lang="en" data-theme="graphite-light"{% if static_snapshot %} data-static-snapshot="{{ static_snapshot }}"{% endif %}{% if manuscript_missing %} data-manuscript="missing"{% endif %}{% if not ai %} data-ai="off"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -168,6 +168,54 @@
         </table></div>
     </dialog>
     {% if static_snapshot %}<p class="static-snapshot-note" role="note">{% if static_snapshot == "demo" %}Demo: edits stay in this tab and are never uploaded. {% else %}Read-only snapshot. {% endif %}Made with <a href="https://github.com/ourarash/proseview" target="_blank" rel="noopener">Proseview</a></p>{% endif %}
+    {#- The activity bar: every view of the book, and the lists the writer
+        works from, one click away from anywhere, as in VS Code. Files opens
+        and closes the file browser; the rest open their #/tab/ view in the
+        main area. Below 700px and on a phone it hides and the tab strip
+        holds the views instead. -#}
+    {%- set story_views = [
+        ('overview', 'Overview', '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>'),
+        ('outline', 'Outline', '<path d="M4 6h16"/><path d="M8.5 12H20"/><path d="M8.5 18H20"/><path d="M4.5 10v6.5a1.5 1.5 0 0 0 1.5 1.5"/>'),
+        ('analysis', 'Analysis', '<path d="M4 20h16"/><path d="M7 16.5v-5M12 16.5V5.5M17 16.5V9"/>'),
+        ('timeline', 'Timeline', '<path d="M3 12h2.5M9.5 12h3M16.5 12H21"/><circle cx="7.5" cy="12" r="2"/><circle cx="14.5" cy="12" r="2"/>'),
+    ] -%}
+    {%- if not static_snapshot and ai -%}
+    {%- set story_views = story_views + [
+        ('links', 'Links', '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>'),
+        ('arcs', 'Arcs', '<path d="M4 18.5C6.5 8 17.5 8 20 18.5"/><circle cx="4" cy="18.5" r="1.3"/><circle cx="20" cy="18.5" r="1.3"/>'),
+    ] -%}
+    {%- endif -%}
+    {%- set view_tips = {
+        'overview': 'Progress and where to pick up',
+        'outline': 'Chapters and scenes in order',
+        'analysis': 'Patterns in your prose',
+        'timeline': 'When scenes happen in story time',
+        'links': 'Setups and their payoffs',
+        'arcs': 'How characters and storylines change',
+        'plans': 'Changes you mean to make',
+        'tasks': 'TODOs and notes from your scenes',
+        'reading-room': 'A daily read for writers',
+    } -%}
+    {%- set work_views = [('tasks', 'Tasks', '<path d="M4 6h1.5M4 12h1.5M4 18h1.5"/><path d="M9 6h11M9 12h11M9 18h11"/>')] -%}
+    {%- if not static_snapshot -%}
+    {%- set work_views = [('plans', 'Plans', '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>')] + work_views + [('reading-room', 'Inspiration', '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/>')] -%}
+    {%- endif %}
+    <nav id="activityBar" class="activity-bar" aria-label="Views">
+        <button type="button" id="activityFilesBtn" class="activity-btn" onclick="setSidebarOpen(document.documentElement.dataset.sidebar==='closed')" aria-pressed="false" aria-keyshortcuts="B" aria-label="Files" aria-description="Your book's folders and files" data-tip="Your book's folders and files" data-tip-key="B"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg></button>
+        <div class="activity-group activity-book-views" role="group" aria-label="Book views">
+        {%- for tab, label, icon in story_views %}
+            <button type="button" class="activity-btn{% if tab == 'overview' %} active{% endif %}" data-tab="{{ tab }}" onclick="openWorkView('{{ tab }}')" aria-label="{{ label }}" aria-description="{{ view_tips[tab] }}" data-tip="{{ view_tips[tab] }}"{% if tab == 'overview' %} aria-current="page"{% endif %}><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ icon | safe }}</svg></button>
+        {%- endfor %}
+        </div>
+        <div class="activity-group activity-work-views" role="group" aria-label="Plans and tasks">
+        {%- for tab, label, icon in work_views %}
+            <button type="button" class="activity-btn" data-tab="{{ tab }}" onclick="openWorkView('{{ tab }}')" aria-label="{{ label }}" aria-description="{{ view_tips[tab] }}" data-tip="{{ view_tips[tab] }}"{% if tab == 'reading-room' and not reading_room_enabled %} hidden{% endif %}><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ icon | safe }}</svg></button>
+        {%- endfor %}
+        </div>
+        <span class="activity-spacer" aria-hidden="true"></span>
+        {% if not ai %}<button type="button" id="dashboardAiOffBtn" class="activity-btn activity-ai-off ai-off-btn" onclick="openAiFeaturesSetting()" aria-label="AI features are off. Turn them on in Settings &gt; General." data-tip="AI features are off. Turn them on in Settings &gt; General."><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"></circle><path d="M7.9 15.4 10.3 8.6l2.4 6.8M8.75 13h3.1M15.8 8.6v6.8"></path><path d="m5.3 5.3 2.1 2.1m9.2 9.2 2.1 2.1"></path></svg></button>{% endif %}
+        <button type="button" id="activitySettingsBtn" class="activity-btn" onclick="openSettings()" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="Settings" aria-description="Preferences for Proseview and this book" data-tip="Preferences for Proseview and this book"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
+    </nav>
     <nav id="repoSidebar" class="repo-sidebar" aria-label="Repository files">
         <div class="sidebar-header">
             <span class="sidebar-title">Files</span>
@@ -412,15 +460,15 @@
             <button data-tab="outline" onclick="showTab('outline')">Outline</button>
             <button data-tab="analysis" onclick="showTab('analysis')">Analysis</button>
             <button data-tab="timeline" onclick="showTab('timeline')">Timeline</button>
-            {% if not static_snapshot %}<button data-tab="links" onclick="showTab('links')">Links</button><button data-tab="arcs" onclick="showTab('arcs')">Arcs</button>{% endif %}
+            {% if not static_snapshot and ai %}<button data-tab="links" onclick="showTab('links')">Links</button><button data-tab="arcs" onclick="showTab('arcs')">Arcs</button>{% endif %}
             <button data-tab="tasks" onclick="showTab('tasks')">Tasks</button>
             {% if not static_snapshot %}
             <button data-tab="plans" onclick="showTab('plans')">Plans</button>
-            <button id="navReadingRoomTab" data-tab="reading-room" onclick="showTab('reading-room')"{% if not reading_room_enabled %} hidden{% endif %}>Reading Room</button>
+            <button id="navReadingRoomTab" data-tab="reading-room" onclick="showTab('reading-room')"{% if not reading_room_enabled %} hidden{% endif %}>Inspiration</button>
             {% endif %}
         </nav>
         <div class="toolbar-actions modal-header-controls">
-            <button id="dashboardSearchBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="focusSearch()" aria-label="Search files" aria-keyshortcuts="Meta+K Control+K" title="Search scenes, notes, and files (⌘K / Ctrl+K)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></button>
+            <button id="dashboardSearchBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="focusSearch()" aria-label="Search files" aria-keyshortcuts="Meta+K Control+K" title="Search scenes, notes, and files (⌘K / Ctrl+K)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg><span class="search-pill-label" aria-hidden="true">Search scenes, notes and files</span><kbd class="search-pill-kbd" aria-hidden="true">⌘K</kbd></button>
             <div id="dashboardSearchMount" class="dashboard-search-mount" hidden>
                 <div id="searchMenu" class="search-menu">
                     <div class="search-palette-header">
@@ -446,7 +494,7 @@
             <button id="bookOpenBtn" class="theme-toggle scene-toolbar-button book-open-btn" type="button" onclick="openBookView()" aria-label="Read the book" title="Read the whole manuscript from start to finish, as one continuous text"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"></path><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"></path></svg><span class="theme-toggle-label">Read</span></button>
             <button id="exportOpenBtn" class="theme-toggle scene-toolbar-button scene-toolbar-icon-button export-open-btn" type="button" onclick="openExportDialog()" aria-haspopup="dialog" aria-label="Export" title="Export the book as an e-book"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 19h14"></path></svg><span class="theme-toggle-label">Export</span></button>
             {% if not static_snapshot %}
-            <button id="dashboardAgentBtn" class="theme-toggle scene-toolbar-button scene-toolbar-icon-button dashboard-agent-btn" type="button" onclick="toggleDashboardDiscuss(this)" aria-label="Agent sidebar" title="Show or hide the agent panel"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M15 4v16"></path></svg><span class="theme-toggle-label">Agent</span></button>
+            <button id="dashboardAgentBtn" class="theme-toggle scene-toolbar-button scene-toolbar-icon-button dashboard-agent-btn ai-only" type="button" onclick="toggleDashboardDiscuss(this)" aria-label="Agent sidebar" title="Show or hide the agent panel"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M15 4v16"></path></svg><span class="theme-toggle-label">Agent</span></button>{% if not ai %}<button id="headerAiOffBtn" type="button" class="theme-toggle scene-toolbar-button scene-toolbar-icon-button ai-off-btn" onclick="openAiFeaturesSetting()" aria-label="AI features are off. Turn them on in Settings &gt; General." title="AI features are off. Turn them on in Settings &gt; General."><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"></circle><path d="M7.9 15.4 10.3 8.6l2.4 6.8M8.75 13h3.1M15.8 8.6v6.8"></path><path d="m5.3 5.3 2.1 2.1m9.2 9.2 2.1 2.1"></path></svg></button>{% endif %}
             {% endif %}
             <button type="button" id="settingsOpenBtn" class="theme-toggle scene-toolbar-button scene-toolbar-icon-button settings-open-btn" onclick="openSettings()" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="Settings" title="Settings"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
         </div>
@@ -456,7 +504,7 @@
     {% if manuscript_missing %}
     <section id="manuscriptSetup" class="manuscript-setup" aria-labelledby="manuscriptSetupTitle">
         <h2 id="manuscriptSetupTitle">This folder is open as Markdown files</h2>
-        <p>Read, edit and search any file here, and ask Codex, Claude, or Agy about it. The book features (scene counts, Analysis, Timeline, Goals and Export) need to know where the book is: a manuscript folder of chapter folders, one Markdown file per scene.</p>
+        <p>Read, edit and search any file here{% if ai %}, and ask Codex, Claude, or Agy about it{% endif %}. The book features (scene counts, Analysis, Timeline, Goals and Export) need to know where the book is: a manuscript folder of chapter folders, one Markdown file per scene.</p>
         <pre class="manuscript-setup-layout">manuscript/
   ch01/
     01-opening.md
@@ -476,7 +524,14 @@
         </form>
     </dialog>
     {% endif %}
+    {#- One header for every tab: its name, large, and a quiet line on what it
+        is for. Plans draws the same markup itself (lazy/plans.js), with its
+        New plan button on the right. -#}
+    {%- macro view_header(title, description, id='') -%}
+        <header class="view-header"><div class="view-header-text"><h2 class="view-title"{% if id %} id="{{ id }}"{% endif %}>{{ title }}</h2><p class="view-description">{{ description | safe }}</p></div></header>
+    {%- endmacro %}
     <div id="tab-overview" class="tab-panel active">
+        {{ view_header('Overview', 'Your book at a glance: words written, your writing rhythm, and the scene to pick up next.') }}
         <div class="overview-desk-row{{ '' if recent_changes_card else ' is-single' }}">
             {{ progress_card | safe }}
             {% if recent_changes_card %}<div class="card-split-handle" id="overviewSplitHandle" role="separator" tabindex="0" aria-label="Resize Progress and Pick up where you left off" aria-orientation="vertical" title="Drag to resize · Double-click to reset"></div>{% endif %}
@@ -489,13 +544,26 @@
             <p>Each chapter is a folder inside <code>{{ manuscript_path_text }}/</code>, and each scene is a Markdown file in a chapter folder, such as <code>{{ manuscript_path_text }}/ch01/01-opening.md</code>. Open Files to add your first chapter and scene.</p>
             <button type="button" class="primary-button" onclick="setSidebarOpen(true)">Open Files</button>
         </section>
-        {% else %}
-        {# The scene list lives in the Outline tab. #}
-
+        {% elif not manuscript_missing %}
+        {#- The other views, each with one live fact (lazy/around-book.js), so
+            the Overview says where to go next. Every card is a link. -#}
+        <section id="aroundBook" class="around-book" aria-labelledby="aroundBookTitle">
+            <h2 id="aroundBookTitle" class="card-title around-book-title">Around your book</h2>
+            <div class="around-book-grid">
+            {%- for tab, label, icon in story_views[1:] + work_views %}
+                <a class="around-card" href="#/tab/{{ tab }}" data-around="{{ tab }}"{% if tab == 'reading-room' and not reading_room_enabled %} hidden{% endif %}>
+                    <span class="around-card-head"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ icon | safe }}</svg>{{ label }}</span>
+                    <span class="around-card-fact" data-around-fact><span class="analysis-sk-bar around-card-sk" aria-hidden="true"></span><span class="sr-only">Loading</span></span>
+                    <span class="around-card-more" data-around-more></span>
+                </a>
+            {%- endfor %}
+            </div>
+        </section>
         {% endif %}
     </div>
 
     <div id="tab-outline" class="tab-panel">
+        {{ view_header('Outline', 'Every chapter and scene in order, with summaries and word counts. Switch between Table and Cards to see the book different ways.' if static_snapshot else 'Every chapter and scene in order, with summaries and word counts. Switch between Table, Cards, Board, and Grid to see the book different ways.', id='sceneListTitle') }}
         {% if scene_count == 0 and not manuscript_missing %}
         <section class="card empty-book" aria-labelledby="outlineEmptyTitle">
             <h2 id="outlineEmptyTitle" class="card-title">Your book has no scenes yet</h2>
@@ -504,19 +572,19 @@
         </section>
         {% else %}
         <section class="card scene-list-card" aria-labelledby="sceneListTitle">
-            <div class="card-header"><h2 id="sceneListTitle" class="card-title">Outline<span class="info-tip" tabindex="0" role="img" aria-label="Your book scene by scene, by chapter. Table compares word count, dialogue, sentence length and status. Cards shows each scene&#39;s summary, Goal / Conflict / Outcome and planning note from YAML frontmatter, which you can edit in place, with plans, TODOs, status and new scenes in each card&#39;s ⋯ menu. Board lays the chapters out as columns of index cards. Grid puts storylines, characters and arcs in rows across the chapters. Use the filter to find scenes with TODOs, short stub drafts under 200 words, or scenes missing Goal/Conflict." data-tip="Your book scene by scene, by chapter. Table compares word count, dialogue, sentence length and status. Cards shows each scene&#39;s summary, Goal / Conflict / Outcome and planning note from YAML frontmatter, which you can edit in place, with plans, TODOs, status and new scenes in each card&#39;s ⋯ menu. Board lays the chapters out as columns of index cards. Grid puts storylines, characters and arcs in rows across the chapters. Use the filter to find scenes with TODOs, short stub drafts under 200 words, or scenes missing Goal/Conflict.">i</span></h2>
+            <div class="card-header">
             <div class="scene-list-controls">
             <div class="scene-view-switch" role="group" aria-label="Scene list view">
-                <button type="button" class="scene-view-btn is-active" id="sceneViewTableBtn" data-scene-view="table" onclick="setOverviewSceneView('table')" aria-pressed="true" data-tip="Table view: compare word count, dialogue %, sentence length, and status across all scenes.">Table</button>
-                <button type="button" class="scene-view-btn" id="sceneViewCardsBtn" data-scene-view="cards" onclick="setOverviewSceneView('cards')" aria-pressed="false" data-tip="Cards view: scenes grouped by chapter. Edit the summary, Goal / Conflict / Outcome and note in place; add plans, TODOs and new scenes from each scene's ⋯ menu.">Cards</button>
+                <button type="button" class="scene-view-btn is-active" id="sceneViewTableBtn" data-scene-view="table" onclick="setOverviewSceneView('table')" aria-pressed="true" data-tip="Table: one row per scene, with its word count, share of dialogue, sentence length and status. Use it to compare scenes across the book; select a scene to open it.">Table</button>
+                <button type="button" class="scene-view-btn" id="sceneViewCardsBtn" data-scene-view="cards" onclick="setOverviewSceneView('cards')" aria-pressed="false" data-tip="Cards: one card per scene, each chapter on its own row. Click the summary, Goal, Conflict, Outcome or note to edit it; it saves to the scene's frontmatter. A card's ⋯ menu adds a plan, a TODO or a new scene after it.">Cards</button>
 {% if not static_snapshot %}
-                <button type="button" class="scene-view-btn" id="sceneViewBoardBtn" data-scene-view="board" onclick="setOverviewSceneView('board')" aria-pressed="false" data-tip="Board view: one column per chapter, with a compact index card for each scene. Scroll sideways to see the whole book.">Board</button>
-                <button type="button" class="scene-view-btn" id="sceneViewGridBtn" data-scene-view="grid" onclick="setOverviewSceneView('grid')" aria-pressed="false" data-tip="Grid view: chapters across; storylines, characters and arcs down. Each cell holds the scenes where that row moves in that chapter.">Grid</button>{% endif %}
+                <button type="button" class="scene-view-btn" id="sceneViewBoardBtn" data-scene-view="board" onclick="setOverviewSceneView('board')" aria-pressed="false" data-tip="Board: one column per chapter, with a short card for each scene showing its summary and Goal. Scroll sideways with the trackpad or Shift + wheel to see every chapter.">Board</button>
+                <button type="button" class="scene-view-btn" id="sceneViewGridBtn" data-scene-view="grid" onclick="setOverviewSceneView('grid')" aria-pressed="false" data-tip="Grid: chapters across the top; storylines, characters{% if ai %} and arcs{% endif %} down the side. A cell lists the scenes in that chapter where that storyline runs or that character appears. Rows come from each scene's frontmatter{% if ai %} and from the Arcs tab{% endif %}.">Grid</button>{% endif %}
             </div>
             <label class="sr-only" for="issueFilter">Show</label>
-            <select id="issueFilter" class="issue-filter" onchange="applyIssueFilter()" title="Filter scenes by TODOs, notes, short stub drafts (< 200 words), missing Goal/Conflict in frontmatter, status, or label">
+            <select id="issueFilter" class="issue-filter" onchange="applyIssueFilter()" title="Show only some scenes: those with TODOs or notes, short drafts (under 200 words), a missing Goal or Conflict, a given status, or a label">
                 <option value="all">All scenes</option><option value="todos">With TODOs</option><option value="notes">With notes</option><option value="stubs" title="Scenes with fewer than 200 words of prose that still need drafting">Short drafts / stubs (&lt; 200 words)</option><option value="missing-beats" title="Scenes without goal: or conflict: set in their YAML frontmatter">Missing Goal or Conflict in frontmatter</option><option disabled>──────</option><option value="status-draft">Draft</option><option value="status-revision">In revision</option><option value="status-done">Done</option><option value="status-unknown">No status</option>{% if label_catalog %}<option disabled>──────</option>{% for entry in label_catalog %}<option value="label:{{ entry.label }}">Label: {{ entry.label }} ({{ entry.count }})</option>{% endfor %}<option value="label:__none__">No label</option>{% endif %}
-            </select>{% if not static_snapshot %}<button type="button" class="scene-view-btn" onclick="openBulkWrapping(this)" aria-haspopup="dialog">Rewrap scenes…</button>{% endif %}</div></div>
+            </select></div></div>
             <table id="sceneTable"><thead><tr><th aria-sort="none"><button type="button" class="table-sort-button" onclick="sortTable(0)" aria-label="Sort by Scene">Scene</button></th><th aria-sort="none" class="col-pov"><button type="button" class="table-sort-button" onclick="sortTable(1)" aria-label="Sort by POV">POV</button></th><th aria-sort="none" class="col-place"><button type="button" class="table-sort-button" onclick="sortTable(2)" aria-label="Sort by Place">Place</button></th><th aria-sort="none" class="col-status"><button type="button" class="table-sort-button" onclick="sortTable(3)" aria-label="Sort by Status">Status</button></th><th aria-sort="none" class="num-col col-dlg"><button type="button" class="table-sort-button" onclick="sortTable(4)" aria-label="Sort by Dialogue">Dialogue</button></th><th aria-sort="none" class="num-col"><button type="button" class="table-sort-button" onclick="sortTable(5)" aria-label="Sort by Words">Words</button></th><th aria-sort="none" class="num-col running-col"><button type="button" class="table-sort-button" onclick="sortTable(6)" aria-label="Sort by Running total" title="Words in the book up to and including this row.">Running total</button></th></tr></thead><tbody>
                 {{ table_body | safe }}
             </tbody></table>
@@ -525,6 +593,7 @@
     </div>
 
     <div id="tab-analysis" class="tab-panel">
+        {{ view_header('Analysis', 'Patterns across the whole manuscript, like repeated words, dialogue, and sentence rhythm. Proseview counts these itself, with no AI, so the same text always gives the same numbers. Click a scene under a finding to open it.') }}
         <p id="analysisStatus" class="section-note" role="status" aria-live="polite">Preparing the analysis…</p>
         <div id="analysisContent" hidden>
             <section class="card analysis-findings" aria-labelledby="findingsTitle"><h2 id="findingsTitle" class="card-title">What stands out</h2><ul id="analysisFindings" class="findings-list"></ul></section>
@@ -676,10 +745,12 @@
     </div>
 
     <div id="tab-timeline" class="tab-panel">
+        {{ view_header('Timeline', "When each scene happens in story time, taken from the day field in each scene's frontmatter. Scenes with no day yet are listed so you can add one.") }}
         <div id="timelineContent"></div>
     </div>
 
     <div id="tab-tasks" class="tab-panel">
+        {{ view_header('Tasks', 'Every TODO and note you left inside your scenes, in one list. Add one in a scene with <code>&lt;!-- TODO: … --&gt;</code> or <code>&lt;!-- NOTE: … --&gt;</code>.') }}
         <section class="tasks-section" aria-labelledby="todosHeading">
             <h2 id="todosHeading" class="tasks-heading">TODOs</h2>
             <div id="todosTabContent"></div>
@@ -700,14 +771,15 @@
         </section>
     </div>
     {% if not static_snapshot %}
-    <div id="tab-links" class="tab-panel"><div id="linksRoot"></div></div>
-    <div id="tab-arcs" class="tab-panel"><div id="arcsRoot"></div></div>
+    <div id="tab-links" class="tab-panel">{{ view_header('Links', 'Where something set up in one scene pays off in another. Your agent finds the links; select one to read both scenes side by side.') }}<div id="linksRoot"></div></div>
+    <div id="tab-arcs" class="tab-panel">{{ view_header('Arcs', 'How a character or storyline changes from scene to scene. Pick a suggested arc or add your own, then mark its turning points.') }}<div id="arcsRoot"></div></div>
     <div id="tab-plans" class="tab-panel"><div id="plansRoot"></div></div>
     <div id="tab-plan" class="tab-panel"><div id="planPageRoot"></div></div>
     {% endif %}
 
     {% if not static_snapshot %}
     <div id="tab-reading-room" class="tab-panel"{% if not reading_room_enabled %} hidden{% endif %}>
+        {{ view_header('Inspiration', 'A short daily read for writers: essays, a craft technique, and a writer to discover. Nothing from your book is sent anywhere.') }}
         <div id="readingRoomContent" class="reading-room-shell"></div>
     </div>
     {% endif %}
@@ -787,7 +859,7 @@
             <div class="modal-header-controls">
                 {{ file_path_copy_controls('file') }}
                 <button type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="focusSearch()" aria-label="Search files" aria-keyshortcuts="Meta+K Control+K" title="Search scenes, notes, and files (⌘K / Ctrl+K)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></button>
-                <button type="button" class="scene-toolbar-button scene-toolbar-icon-button discuss-open-btn" onclick="toggleScenePanel(this)" aria-label="Show or hide the scene panel" title="Show or hide side panel (Analysis, History, Discuss)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg></button>
+                <button type="button" class="scene-toolbar-button scene-toolbar-icon-button discuss-open-btn" onclick="toggleScenePanel(this)" aria-label="Show or hide the scene panel" title="Show or hide side panel (Analysis, History{% if ai %}, Discuss{% endif %})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg></button>
                 <button type="button" id="filePreviewEditBtn" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleFileEdit()" aria-keyshortcuts="E" aria-label="Edit" title="Edit file in place (E)" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button>
                 <div class="scene-toolbar-menu-wrap"><button id="fileAppearanceBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleSceneToolbarMenu('fileAppearanceMenu', this)" aria-label="Reading appearance" aria-haspopup="dialog" aria-controls="fileAppearanceMenu" aria-expanded="false" title="Reading appearance (text size, line width, font, theme)">Aa</button><section id="fileAppearanceMenu" class="scene-toolbar-popover scene-appearance-menu" role="dialog" aria-label="Reading appearance" hidden>
                     <div class="scene-toolbar-menu-heading">Reading appearance</div>
@@ -894,18 +966,36 @@
                 <button type="button" role="tab" id="settingsTabGeneral" class="settings-tab" aria-selected="true" aria-controls="settingsPanelGeneral" onclick="selectSettingsTab('general')">General</button>
                 <button type="button" role="tab" id="settingsTabAppearance" class="settings-tab" aria-selected="false" aria-controls="settingsPanelAppearance" tabindex="-1" onclick="selectSettingsTab('appearance')">Appearance</button>
                 {% if not static_snapshot %}
-                <button type="button" role="tab" id="settingsTabReadingroom" class="settings-tab" aria-selected="false" aria-controls="settingsPanelReadingroom" tabindex="-1" onclick="selectSettingsTab('readingroom')">Reading Room</button>
+                <button type="button" role="tab" id="settingsTabReadingroom" class="settings-tab" aria-selected="false" aria-controls="settingsPanelReadingroom" tabindex="-1" onclick="selectSettingsTab('readingroom')">Inspiration</button>
                 {% endif %}
+                {% if ai %}
                 <button type="button" role="tab" id="settingsTabSuggestions" class="settings-tab settings-tab-group-start" aria-selected="false" aria-controls="settingsPanelSuggestions" tabindex="-1" onclick="selectSettingsTab('suggestions')">Suggestions</button>
                 <button type="button" role="tab" id="settingsTabGroup" class="settings-tab" aria-selected="false" aria-controls="settingsPanelGroup" tabindex="-1" onclick="selectSettingsTab('group')">Group</button>
                 <button type="button" role="tab" id="settingsTabBeatmap" class="settings-tab" aria-selected="false" aria-controls="settingsPanelBeatmap" tabindex="-1" onclick="selectSettingsTab('beatmap')">Beat Map</button>
                 <button type="button" role="tab" id="settingsTabSceneimage" class="settings-tab" aria-selected="false" aria-controls="settingsPanelSceneimage" tabindex="-1" onclick="selectSettingsTab('sceneimage')">Scene Image</button>
                 <button type="button" role="tab" id="settingsTabDiscuss" class="settings-tab" aria-selected="false" aria-controls="settingsPanelDiscuss" tabindex="-1" onclick="selectSettingsTab('discuss')">Discuss</button>
+                {% endif %}
             </div>
             <div class="settings-body">
             <div id="settingsPanelGeneral" role="tabpanel" aria-labelledby="settingsTabGeneral">
             {% if not config_exists %}
             <p id="settingsEmptyBanner" class="settings-note">Proseview is using its default settings. Saving creates a <code>.proseview.yaml</code> file in your book's folder.</p>
+            {% endif %}
+
+            {% if not static_snapshot %}
+            {#- No-AI mode: app-wide, saved beside the privacy settings (80-settings.js). #}
+            <div class="settings-row" id="aiFeaturesRow">
+                <label for="settingAiFeatures">AI features<span class="settings-hint">Chat with Codex, Claude and Agy, suggestions, Beat map, Links, Arcs and more. Saved on this computer, not in your book.</span></label>
+                <span class="settings-field"><label class="export-switch"><input type="checkbox" id="settingAiFeatures" role="switch"{% if ai %} checked{% endif %} onchange="setAiFeatures(this)"><span class="export-switch-track" aria-hidden="true"></span></label></span>
+            </div>
+            <div id="aiFeaturesConfirm" class="settings-ai-confirm" role="group" aria-labelledby="aiFeaturesConfirmTitle" hidden>
+                <p class="settings-note"><strong id="aiFeaturesConfirmTitle">Turn off all AI features?</strong> They'll be hidden everywhere and no agent will run. Your files, chats, beat maps and links stay on disk.</p>
+                <span class="settings-field">
+                    <span id="aiFeaturesMsg" class="settings-unit" role="status"></span>
+                    <button type="button" class="settings-plain-btn" onclick="cancelAiFeaturesOff()">Cancel</button>
+                    <button type="button" id="aiFeaturesOffBtn" class="settings-plain-btn" onclick="saveAiFeatures(false)">Turn off AI</button>
+                </span>
+            </div>
             {% endif %}
 
             <section id="settingsRemote" class="settings-remote-section" aria-labelledby="settingsRemoteTitle" hidden>
@@ -988,7 +1078,7 @@
             </div>
             {% if not static_snapshot %}
             <div class="settings-row" id="restartProseviewRow">
-                <span class="settings-label">Restart Proseview<span class="info-tip" tabindex="0" role="img" aria-label="Starts the server again with the same book, options and port, so code changes take effect, then reloads this page. Waits until no agent is working and nothing is left unsaved." data-tip="Starts the server again with the same book, options and port, so code changes take effect, then reloads this page. Waits until no agent is working and nothing is left unsaved.">i</span></span>
+                <span class="settings-label">Restart Proseview<span class="info-tip" tabindex="0" role="img" aria-label="Starts the server again with the same book, options and port, so code changes take effect, then reloads this page. Waits until {% if ai %}no agent is working and {% endif %}nothing is left unsaved." data-tip="Starts the server again with the same book, options and port, so code changes take effect, then reloads this page. Waits until {% if ai %}no agent is working and {% endif %}nothing is left unsaved.">i</span></span>
                 <span class="settings-field">
                     <span id="restartProseviewMsg" class="settings-unit" role="status"></span>
                     <button type="button" id="restartProseviewBtn" class="settings-plain-btn" onclick="restartProseview()">Restart</button>
@@ -1060,14 +1150,14 @@
             </div>
             {% if not static_snapshot %}
             <div id="settingsPanelReadingroom" role="tabpanel" aria-labelledby="settingsTabReadingroom" hidden>
-                <p class="settings-note">A daily curated reading room of literary essays, craft techniques, and writers. Nothing is fetched until you open the tab, nothing from your book leaves your computer, and changes here save automatically across all books.</p>
+                <p class="settings-note">A daily issue of literary essays, craft techniques, and writers. Nothing is fetched until you open it, nothing from your book leaves your computer, and changes here save automatically across all books.</p>
                 <div class="settings-row">
                     <span class="settings-label">Tab visibility</span>
                     <span class="settings-field">
-                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomEnabled" role="switch" checked onchange="setReadingRoomSetting('enabled', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>Show Reading Room tab</label>
+                        <label class="export-switch"><input type="checkbox" id="settingsReadingRoomEnabled" role="switch" checked onchange="setReadingRoomSetting('enabled', this.checked)"><span class="export-switch-track" aria-hidden="true"></span>Show Inspiration</label>
                     </span>
                 </div>
-                <div class="settings-row">
+                <div class="settings-row ai-only">
                     <label for="settingsReadingRoomCurator" class="settings-label">Curator</label>
                     <span class="settings-field settings-reading-room-toggles">
                         <div class="settings-rr-agents-row">
@@ -1112,7 +1202,7 @@
                     </div>
                 </div>
                 <div class="settings-row">
-                    <label for="settingsReadingRoomAgents" class="settings-label">Literary agents<span class="settings-hint">Bluesky handles (max 20) shown in the Reading Room sidebar.</span></label>
+                    <label for="settingsReadingRoomAgents" class="settings-label">Literary agents<span class="settings-hint">Bluesky handles (max 20) shown in Inspiration's side column.</span></label>
                     <span class="settings-field settings-reading-room-toggles">
                         <div class="settings-rr-agents-row">
                             <input type="text" id="settingsReadingRoomAgents" class="settings-input settings-rr-agents-input" placeholder="e.g. agent.bsky.social, other.bsky.social">
@@ -1198,9 +1288,10 @@
                 <button type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="focusSearch()" aria-label="Search files" aria-keyshortcuts="Meta+K Control+K" title="Search scenes, notes, and files (⌘K / Ctrl+K)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></button>
                 <div id="sceneBookmarksWrap" class="scene-toolbar-menu-wrap scene-bookmarks-wrap"><button type="button" id="sceneBookmarksBtn" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleSceneBookmarksMenu(this)" aria-label="Scene bookmarks" aria-haspopup="dialog" aria-controls="sceneBookmarksMenu" aria-expanded="false" title="Bookmarks in this scene (⌘⇧B / Ctrl+⇧B)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg><span id="sceneBookmarksBadge" class="scene-bookmarks-badge" hidden></span></button><section id="sceneBookmarksMenu" class="scene-toolbar-popover scene-bookmarks-menu" role="dialog" aria-label="Bookmarks in this scene" hidden></section></div>
                 {% if not static_snapshot %}<div id="scenePlansWrap" class="scene-toolbar-menu-wrap scene-plans-wrap" hidden><button type="button" id="scenePlansBtn" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleScenePlansMenu(this)" aria-label="Plans for this scene" aria-haspopup="dialog" aria-controls="scenePlansMenu" aria-expanded="false" title="Plans for this scene"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><path d="M3 13h18"></path></svg></button><section id="scenePlansMenu" class="scene-toolbar-popover scene-plans-menu" role="dialog" aria-label="Plans for this scene" hidden></section></div>{% endif %}
-                <button type="button" id="sceneBeatMapBtn" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleBeatMapPlacement()" aria-label="Show or hide scene beat map strip" title="Show or hide scene beat map strip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg></button>
-                <div id="sceneImageMenuWrap" class="scene-toolbar-menu-wrap scene-image-toolbar-wrap"><button type="button" id="sceneImageBtn" class="scene-toolbar-button scene-toolbar-icon-button" onclick="handleSceneImageToolbarClick()" aria-label="Generate scene illustration" title="Generate scene illustration (1 click)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.2"></rect><circle cx="8.5" cy="9.5" r="1.4"></circle><path d="m21 16-4.8-4.8a1.4 1.4 0 0 0-2 0L6 19.5"></path></svg><span id="sceneImageDot" class="scene-image-toolbar-dot" hidden></span></button><button type="button" id="sceneImageOptionsBtn" class="scene-toolbar-button scene-image-chevron-btn" onclick="toggleSceneImagePopover(this)" aria-label="Scene image styles and options" aria-haspopup="dialog" aria-controls="sceneImageMenu" aria-expanded="false" title="Scene image styles, agent, and optional direction"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><section id="sceneImageMenu" class="scene-toolbar-popover scene-image-popover" role="dialog" aria-label="Scene image options" hidden></section></div>
-                <button type="button" class="scene-toolbar-button scene-toolbar-icon-button discuss-open-btn" onclick="toggleScenePanel(this)" aria-label="Show or hide the scene panel" title="Show or hide side panel (Analysis, History, Discuss)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg></button>
+                <button type="button" id="sceneBeatMapBtn" class="scene-toolbar-button scene-toolbar-icon-button ai-only" onclick="toggleBeatMapPlacement()" aria-label="Show or hide scene beat map strip" title="Show or hide scene beat map strip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg></button>
+                <div id="sceneImageMenuWrap" class="scene-toolbar-menu-wrap scene-image-toolbar-wrap ai-only"><button type="button" id="sceneImageBtn" class="scene-toolbar-button scene-toolbar-icon-button" onclick="handleSceneImageToolbarClick()" aria-label="Generate scene illustration" title="Generate scene illustration (1 click)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.2"></rect><circle cx="8.5" cy="9.5" r="1.4"></circle><path d="m21 16-4.8-4.8a1.4 1.4 0 0 0-2 0L6 19.5"></path></svg><span id="sceneImageDot" class="scene-image-toolbar-dot" hidden></span></button><button type="button" id="sceneImageOptionsBtn" class="scene-toolbar-button scene-image-chevron-btn" onclick="toggleSceneImagePopover(this)" aria-label="Scene image styles and options" aria-haspopup="dialog" aria-controls="sceneImageMenu" aria-expanded="false" title="Scene image styles, agent, and optional direction"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><section id="sceneImageMenu" class="scene-toolbar-popover scene-image-popover" role="dialog" aria-label="Scene image options" hidden></section></div>
+                {% if not ai %}<button id="sceneAiOffBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button ai-off-btn" onclick="openAiFeaturesSetting()" aria-label="AI features are off. Turn them on in Settings &gt; General." title="AI features are off. Turn them on in Settings &gt; General."><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"></circle><path d="M7.9 15.4 10.3 8.6l2.4 6.8M8.75 13h3.1M15.8 8.6v6.8"></path><path d="m5.3 5.3 2.1 2.1m9.2 9.2 2.1 2.1"></path></svg></button>{% endif %}
+                <button type="button" class="scene-toolbar-button scene-toolbar-icon-button discuss-open-btn" onclick="toggleScenePanel(this)" aria-label="Show or hide the scene panel" title="Show or hide side panel (Analysis, History{% if ai %}, Discuss{% endif %})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg></button>
                 <button id="sceneReadAloudBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleReadAloud()" aria-pressed="false" aria-keyshortcuts="R" aria-label="Read aloud from here (R)" title="Read aloud from here (R)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg></button>
                 <button id="sceneEditBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleSceneEdit()" aria-label="Edit scene" aria-keyshortcuts="E" title="Edit scene in place (E)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button>
                 <div class="scene-toolbar-menu-wrap"><button id="sceneAppearanceBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleSceneToolbarMenu('sceneAppearanceMenu', this)" aria-label="Appearance and toolbar settings" aria-haspopup="dialog" aria-controls="sceneAppearanceMenu" aria-expanded="false" title="Reading appearance and toolbar settings (font, text size, theme)">Aa</button><section id="sceneAppearanceMenu" class="scene-toolbar-popover scene-appearance-menu" role="dialog" aria-label="Appearance and toolbar settings" hidden>
@@ -1255,10 +1346,10 @@
     <aside id="discussPanel" class="discuss-panel" aria-labelledby="discussTitle" hidden>
         <div id="discussResizeHandle" class="discuss-resize-handle" role="separator" tabindex="0" aria-label="Resize Discuss" aria-orientation="vertical" aria-valuemin="340" aria-valuemax="540" aria-valuenow="420"></div>
         <div class="discuss-shell">
-            {% if not static_snapshot %}<div id="discussPlanScope" class="discuss-plan-scope" role="group" aria-label="Conversation scope" hidden><button type="button" class="discuss-plan-scope-pill" data-chat-scope="plan" aria-pressed="false" onclick="setDiscussPlanScope('plan')">Plan <span id="discussPlanScopeNumber"></span></button><button type="button" class="discuss-plan-scope-pill" data-chat-scope="global" aria-pressed="true" onclick="setDiscussPlanScope('global')">Global</button></div>{% endif %}
+            {% if not static_snapshot %}<div id="discussPlanScope" class="discuss-plan-scope ai-only" role="group" aria-label="Conversation scope" hidden><button type="button" class="discuss-plan-scope-pill" data-chat-scope="plan" aria-pressed="false" onclick="setDiscussPlanScope('plan')">Plan <span id="discussPlanScopeNumber"></span></button><button type="button" class="discuss-plan-scope-pill" data-chat-scope="global" aria-pressed="true" onclick="setDiscussPlanScope('global')">Global</button></div>{% endif %}
             <header class="discuss-header">
                 <div class="utility-tabs" role="tablist" aria-label="Right utility dock">
-                    <button type="button" id="utilityTabAnalysis" class="utility-tab active" role="tab" aria-selected="true" onclick="showScenePanelTab('analysis')" title="Scene analysis: dialogue ratio, word variety, and prose checks" data-tip="Scene analysis: dialogue ratio, word variety, and prose checks">Analysis</button><button type="button" id="utilityTabHistory" class="utility-tab" role="tab" aria-selected="false" onclick="showScenePanelTab('history')" title="File history: view past versions, changes, and snapshots" data-tip="File history: view past versions, changes, and snapshots">History</button><button type="button" id="utilityTabBeats" class="utility-tab" role="tab" aria-selected="false" onclick="showScenePanelTab('beats')" title="Beat map: narrative progression, tension curve, and story beats" data-tip="Beat map: narrative progression, tension curve, and story beats">Beats</button><button type="button" id="utilityTabCodex" class="utility-tab" role="tab" aria-selected="false" onclick="showDiscussAgentTab('codex', this)" title="Codex: discuss, brainstorm, and revise your manuscript with Codex" data-tip="Codex: discuss, brainstorm, and revise your manuscript with Codex">Codex</button><button type="button" id="utilityTabClaude" class="utility-tab" role="tab" aria-selected="false" onclick="showDiscussAgentTab('claude', this)" title="Claude: discuss, brainstorm, and revise your manuscript with Claude" data-tip="Claude: discuss, brainstorm, and revise your manuscript with Claude">Claude</button><button type="button" id="utilityTabAgy" class="utility-tab" role="tab" aria-selected="false" onclick="showDiscussAgentTab('agy', this)" title="Agy: discuss, brainstorm, and revise your manuscript with Agy" data-tip="Agy: discuss, brainstorm, and revise your manuscript with Agy">Agy</button><button type="button" id="utilityTabGroup" class="utility-tab" role="tab" aria-selected="false" onclick="showScenePanelTab('group')" title="Group: two AI critics debate this scene and propose revisions" data-tip="Group: two AI critics debate this scene and propose revisions">Group</button>
+                    <button type="button" id="utilityTabAnalysis" class="utility-tab active" role="tab" aria-selected="true" onclick="showScenePanelTab('analysis')" title="Scene analysis: dialogue ratio, word variety, and prose checks" data-tip="Scene analysis: dialogue ratio, word variety, and prose checks">Analysis</button><button type="button" id="utilityTabHistory" class="utility-tab" role="tab" aria-selected="false" onclick="showScenePanelTab('history')" title="File history: view past versions, changes, and snapshots" data-tip="File history: view past versions, changes, and snapshots">History</button><button type="button" id="utilityTabBeats" class="utility-tab ai-only" role="tab" aria-selected="false" onclick="showScenePanelTab('beats')" title="Beat map: narrative progression, tension curve, and story beats" data-tip="Beat map: narrative progression, tension curve, and story beats">Beats</button><button type="button" id="utilityTabCodex" class="utility-tab ai-only" role="tab" aria-selected="false" onclick="showDiscussAgentTab('codex', this)" title="Codex: discuss, brainstorm, and revise your manuscript with Codex" data-tip="Codex: discuss, brainstorm, and revise your manuscript with Codex">Codex</button><button type="button" id="utilityTabClaude" class="utility-tab ai-only" role="tab" aria-selected="false" onclick="showDiscussAgentTab('claude', this)" title="Claude: discuss, brainstorm, and revise your manuscript with Claude" data-tip="Claude: discuss, brainstorm, and revise your manuscript with Claude">Claude</button><button type="button" id="utilityTabAgy" class="utility-tab ai-only" role="tab" aria-selected="false" onclick="showDiscussAgentTab('agy', this)" title="Agy: discuss, brainstorm, and revise your manuscript with Agy" data-tip="Agy: discuss, brainstorm, and revise your manuscript with Agy">Agy</button><button type="button" id="utilityTabGroup" class="utility-tab ai-only" role="tab" aria-selected="false" onclick="showScenePanelTab('group')" title="Group: two AI critics debate this scene and propose revisions" data-tip="Group: two AI critics debate this scene and propose revisions">Group</button>
                 </div>
                 <div class="discuss-heading"><div class="discuss-heading-title"><h2 id="discussTitle">Codex</h2><span id="discussConnection" class="discuss-connection" aria-live="polite">Restoring conversation</span></div><div class="discuss-conversation-actions"><button id="discussHistoryClear" type="button" class="discuss-secondary" onclick="clearDiscussHistory()" title="Clear assistance results from this conversation" hidden>Clear results</button><button id="discussNewConversation" type="button" class="discuss-icon-button" onclick="openNewDiscussConversationDialog()" aria-label="New conversation" title="New conversation"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button id="discussFork" type="button" class="discuss-icon-button" onclick="forkDiscussConversation()" aria-label="Fork conversation" title="Fork conversation" data-tip="Fork into a new conversation" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="18" r="2.5"/><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M18 8.5v1.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8.5"/><path d="M12 12v3.5"/></svg></button><button id="discussHistory" type="button" class="discuss-icon-button" onclick="toggleDiscussHistoryMenu()" aria-label="Conversation history" title="Conversation history" aria-haspopup="dialog" aria-expanded="false" aria-controls="discussHistoryMenu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button><button id="discussArchive" type="button" class="discuss-icon-button" onclick="toggleDiscussArchiveConfirm()" aria-label="Archive conversation" title="Archive conversation" aria-haspopup="dialog" aria-expanded="false" aria-controls="discussArchiveConfirm" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="4.5" rx="1"/><path d="M5 8.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5"/><path d="M10 12.5h4"/></svg></button></div></div>
                 <button type="button" class="discuss-close" id="discussClose" onclick="closeDiscuss()" aria-label="Close the agent panel">&times;</button>
@@ -1705,9 +1796,11 @@
                             makeBtn('Edit', () => { this.startEdit(!window._pmEditMode); })
                         );
                         if (/^\/repo-asset\//.test(imgSrc)) {
-                            actions.append(
+                            if (document.documentElement.dataset.ai !== 'off') actions.append(
                                 makeBtn('Style / refine…', () => { if (typeof window.openSceneImagePopover === 'function') window.openSceneImagePopover(); }),
                                 makeBtn('Iterate in chat', () => { if (typeof window.iterateSceneImageInChat === 'function') window.iterateSceneImageInChat(imgSrc); }),
+                            );
+                            actions.append(
                                 makeBtn('Remove', () => {
                                     const wasReading = !window._pmEditMode;
                                     if (wasReading && typeof window.toggleSceneEdit === 'function') {
@@ -2188,7 +2281,7 @@
                     this.save(editable.innerText);
                 };
 
-                if (parsed.kind === 'todo') {
+                if (parsed.kind === 'todo' && document.documentElement.dataset.ai !== 'off') {
                     const unstickTip = 'Ask Codex or Claude to suggest 3 ways to write or bridge this TODO beat using the paragraphs before and after it.';
                     const unstickEdit = document.createElement('button');
                     unstickEdit.type = 'button';

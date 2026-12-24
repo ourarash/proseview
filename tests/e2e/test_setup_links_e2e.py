@@ -49,7 +49,7 @@ def test_nothing_loads_until_the_tab_opens(page, server):
     page.goto(f"{server.base_url}#/tab/timeline", wait_until="load")
     page.wait_for_selector(".story-map")
     assert asked == []
-    page.locator(".tab-nav").get_by_role("button", name="Links").click()
+    page.locator("#activityBar").get_by_role("button", name="Links").click()
     expect(page.locator("#linksRoot")).to_contain_text("Find what one scene sets up")
 
 

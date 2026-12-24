@@ -7,6 +7,7 @@ Opt-in, like the rest of the browser tier: ``pytest -m e2e_browser``.
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 from typing import Iterator
@@ -271,3 +272,26 @@ def test_the_first_menu_opens_even_if_its_card_is_redrawn_meanwhile(page: Page, 
     page.evaluate("p => rerenderOverviewSceneCard(p)", SCENE_A)
     held[0].continue_()
     expect(page.locator("#sceneCardMenu")).to_be_visible()
+
+
+def test_cards_keep_a_chapter_on_one_row_until_wrap_is_on(page: Page, cards_server: ProseviewServer):
+    page.set_viewport_size({"width": 900, "height": 900})
+    _open_cards(page, cards_server)
+    wrap = page.locator("#sceneCardsWrapBtn")
+    expect(wrap).to_be_visible()
+    expect(wrap).to_have_attribute("aria-pressed", "false")
+    body = page.locator(".scene-cards-lane-body").nth(3)  # four scenes
+    tops = body.locator(".scene-overview-card").evaluate_all("cs => cs.map(c => Math.round(c.getBoundingClientRect().top))")
+    assert len(set(tops)) == 1
+    assert body.evaluate("b => b.scrollWidth > b.clientWidth")
+    expect(body).to_have_class(re.compile(r"\bhas-more\b"))
+    body.evaluate("b => { b.scrollLeft = b.scrollWidth; b.dispatchEvent(new Event('scroll')); }")
+    expect(body).not_to_have_class(re.compile(r"\bhas-more\b"))
+    wrap.click()
+    expect(wrap).to_have_attribute("aria-pressed", "true")
+    tops = body.locator(".scene-overview-card").evaluate_all("cs => cs.map(c => Math.round(c.getBoundingClientRect().top))")
+    assert len(set(tops)) > 1
+    page.reload(wait_until="load")
+    expect(page.locator("#sceneCardsWrapBtn")).to_have_attribute("aria-pressed", "true")
+    page.click("#sceneViewTableBtn")
+    expect(page.locator("#sceneCardsWrapBtn")).to_be_hidden()

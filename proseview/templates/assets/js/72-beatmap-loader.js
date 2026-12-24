@@ -29,6 +29,7 @@ function ensureBeatMapScript(opener) {
 var BEATMAP_PIN_KEY = 'proseview_beatmap_pinned';
 
 function beatMapIsPinned() {
+    if (!AI_ON) return false;
     try { return localStorage.getItem(BEATMAP_PIN_KEY) === '1'; } catch (e) { return false; }
 }
 
@@ -59,7 +60,7 @@ function beatMapPinVisible(panel) {
  'jumpToActiveMoment', 'deleteSceneBeatMap'].forEach(function (name) {
     var stub = function () {
         var args = arguments;
-        if (window.PROSEVIEW_STATIC) return;
+        if (window.PROSEVIEW_STATIC || !AI_ON) return;
         ensureBeatMapScript(name).then(function () {
             if (window[name] !== stub) window[name].apply(window, args);
         }, function () {

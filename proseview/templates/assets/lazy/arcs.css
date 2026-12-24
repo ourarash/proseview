@@ -64,3 +64,19 @@
 .arcs-scene-text.analysis-skeleton { height: 120px; }
 .arcs-selected:has(.links-prose) .arcs-quote { display: none; }
 .arcs-scene-text.links-prose { padding-top: 8px; border-top: 1px solid var(--border); }
+
+/* One column at a reading width, so the chart's labels stay the size of the text around them. */
+#arcsRoot { max-width: 1120px; }
+.arcs-toolbar { flex-wrap: wrap; gap: 8px 12px; }
+.arcs-toolbar-name { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.arcs-toolbar-name select { max-width: 320px; }
+.arcs-todo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.arcs-todo .links-workers { margin-top: 0; }
+.arcs-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 14px; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.4; color: var(--text-muted); }
+.arcs-steps li { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-card); }
+.arcs-steps b { color: var(--text-main); font-weight: 600; }
+.arcs-step-num { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface-muted); color: var(--text-main); font-size: 11px; font-weight: 600; }
+.arcs-steps li.is-done { opacity: .65; }
+.arcs-steps li.is-done .arcs-step-num { background: color-mix(in srgb, var(--success) 25%, transparent); color: var(--success); }
+.arcs-legend-note { margin-left: auto; font-style: italic; }
+@media (max-width: 760px) { .arcs-steps { grid-template-columns: minmax(0, 1fr); gap: 2px; } .arcs-steps li { padding: 2px 0; border: 0; background: none; } .arcs-legend-note { margin-left: 0; } }

@@ -444,10 +444,19 @@
         }
 
         html:not([data-sidebar="closed"]) body {
-            margin-left: var(--sidebar-w);
+            margin-left: calc(var(--activity-w) + var(--sidebar-w));
             margin-right: 0;
-            width: calc(100vw - var(--sidebar-w));
+            width: calc(100vw - var(--activity-w) - var(--sidebar-w));
             max-width: none;
+        }
+
+        @media (min-width: 701px) {
+            html[data-sidebar="closed"]:not(.pv-phone):not(.pv-bar-retracted):not([data-css-zoom="true"]) body {
+                margin-left: var(--activity-w);
+                margin-right: 0;
+                width: calc(100vw - var(--activity-w));
+                max-width: none;
+            }
         }
 
         html[data-css-zoom="true"] body {
@@ -460,7 +469,7 @@
             width: var(--sidebar-w);
             height: 100vh;
             position: fixed;
-            left: 0;
+            left: var(--activity-w);
             top: 0;
             z-index: 200;
             display: flex;
@@ -472,7 +481,7 @@
         }
 
         [data-sidebar="closed"] .repo-sidebar {
-            transform: translateX(calc(-1 * var(--sidebar-w)));
+            transform: translateX(calc(-1 * (var(--activity-w) + var(--sidebar-w))));
             pointer-events: none;
         }
 
@@ -832,6 +841,82 @@
         .book-header .pwa-nav-controls {
             padding-right: 8px;
             margin-right: 0;
+        }
+
+        /* ── Shared buttons ───────────────────────────────────────────────
+           One set for small controls in panes and cards: .btn is the outline
+           default; .btn-primary (one per surface at most), .btn-ghost and
+           .btn-icon are its variants. All 28px tall. */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 28px;
+            padding: 0 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-main);
+            font: inherit;
+            font-size: 12px;
+            font-weight: 500;
+            line-height: 1;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background .12s, color .12s, border-color .12s;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: var(--surface-muted);
+        }
+
+        .btn:focus-visible {
+            outline: 3px solid color-mix(in srgb, var(--primary) 55%, transparent);
+            outline-offset: 1px;
+        }
+
+        .btn:disabled {
+            opacity: .4;
+            cursor: default;
+        }
+
+        /* A toggle that is on. */
+        .btn[aria-pressed="true"] {
+            background: var(--surface-muted);
+            color: var(--text-main);
+        }
+
+        .btn-primary {
+            border-color: var(--primary);
+            background: var(--primary);
+            color: var(--text-inverse);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary);
+            filter: brightness(1.08);
+        }
+
+        .btn-ghost {
+            border-color: transparent;
+            color: var(--text-soft);
+        }
+
+        .btn-ghost:hover:not(:disabled) {
+            color: var(--text-main);
+        }
+
+        .btn-icon {
+            width: 28px;
+            padding: 0;
+            flex: none;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .btn {
+                transition: none;
+            }
         }
 
         /* Shared clickable Proseview home link across Dashboard, Scene Viewer,
@@ -1929,7 +2014,8 @@
             right: auto;
         }
 
-        .scene-toolbar-popover {
+        .scene-toolbar-popover,
+        .hl-suggest-menu {
             position: absolute;
             top: calc(100% + 8px);
             right: 0;
@@ -3467,6 +3553,34 @@
 
         /* Rendered outside scrolling cards, with its position kept inside
            the viewport by 02-info-tooltips.js. */
+        .info-tooltip.is-bar-tip {
+            display: grid;
+            gap: 2px;
+            padding: 7px 10px 8px;
+        }
+
+        .info-tooltip-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-main);
+            font-size: 12.5px;
+            font-weight: 500;
+        }
+
+        .info-tooltip-text {
+            color: var(--text-muted);
+        }
+
+        .info-tooltip-key {
+            margin-left: auto;
+            padding: 0 5px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-muted);
+            font: 11px/1.5 Inter, system-ui, sans-serif;
+        }
+
         .info-tooltip {
             position: fixed;
             inset: auto;
@@ -3568,6 +3682,60 @@
             display: block;
         }
 
+        /* Every tab opens with the same header: its name, large, and one
+           quiet line on what it is for; a view's main action, such as New
+           plan, sits on the right. */
+        .view-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px 20px;
+            margin: 4px 0 18px;
+        }
+
+        .view-header-text {
+            flex: 1 1 320px;
+            min-width: 0;
+        }
+
+        .view-title {
+            margin: 0;
+            font-family: Inter, system-ui, sans-serif;
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 1.25;
+            letter-spacing: -.4px;
+            color: var(--text-main);
+        }
+
+        .view-description {
+            max-width: 72ch;
+            margin: 6px 0 0;
+            font-size: 14px;
+            line-height: 1.5;
+            color: var(--text-muted);
+        }
+
+        .view-description code {
+            font-size: .92em;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 760px) {
+            .view-title {
+                font-size: 22px;
+            }
+
+            .view-description {
+                font-size: 13px;
+            }
+
+            .view-header {
+                margin-bottom: 14px;
+            }
+        }
+
         [data-view="file"] .tab-panel,
         [data-view="book"] .tab-panel,
         [data-view="scene"] .tab-panel,
@@ -3621,7 +3789,7 @@
         html:not([data-sidebar="closed"])[data-view="scene"] body,
         html:not([data-sidebar="closed"])[data-view="book"] body,
         html:not([data-sidebar="closed"])[data-view="file"] body {
-            margin-left: var(--sidebar-w);
+            margin-left: calc(var(--activity-w) + var(--sidebar-w));
             padding: 0;
         }
 
@@ -3742,7 +3910,7 @@
            and where you are, which opens the chapter list. Quiet until used. */
         .book-nav {
             position: fixed;
-            left: 0;
+            left: var(--activity-w);
             right: 0;
             bottom: 0;
             z-index: 6;
@@ -3755,7 +3923,7 @@
         }
 
         html:not([data-sidebar="closed"]) .book-nav {
-            left: var(--sidebar-w);
+            left: calc(var(--activity-w) + var(--sidebar-w));
         }
 
         .book-nav-progress {
@@ -3921,7 +4089,7 @@
         #book-panel.is-focus .book-header {
             position: fixed;
             top: 0;
-            left: 0;
+            left: var(--activity-w);
             right: 0;
             padding-inline: 60px;
             transform: translateY(-100%);
@@ -3930,7 +4098,7 @@
         }
 
         html:not([data-sidebar="closed"]) #book-panel.is-focus .book-header {
-            left: var(--sidebar-w);
+            left: calc(var(--activity-w) + var(--sidebar-w));
         }
 
         #book-panel.is-focus .book-nav {
@@ -4643,7 +4811,7 @@
 
         .sidebar-file-toast {
             position: fixed;
-            left: max(16px, calc(var(--sidebar-w) + 18px));
+            left: max(16px, calc(var(--activity-w) + var(--sidebar-w) + 18px));
             bottom: 18px;
             z-index: 1300;
             max-width: min(420px, calc(100vw - 32px));
@@ -12307,7 +12475,7 @@
             }
 
             body.discuss-open .repo-sidebar {
-                transform: translateX(calc(-1 * var(--sidebar-w)));
+                transform: translateX(calc(-1 * (var(--activity-w) + var(--sidebar-w))));
                 pointer-events: none;
             }
 
@@ -12318,11 +12486,11 @@
 
         @media (min-width: 1121px) {
             html:not([data-sidebar="closed"]) body.discuss-open {
-                width: calc(100vw - var(--sidebar-w) - var(--utility-dock-w));
+                width: calc(100vw - var(--activity-w) - var(--sidebar-w) - var(--utility-dock-w));
             }
 
             html[data-sidebar="closed"] body.discuss-open {
-                width: calc(100vw - var(--utility-dock-w));
+                width: calc(100vw - var(--activity-w) - var(--utility-dock-w));
             }
         }
 
@@ -12499,7 +12667,7 @@
             }
 
             html:not([data-sidebar="closed"]) .repo-sidebar {
-                transform: translateX(calc(-1 * var(--sidebar-w)));
+                transform: translateX(calc(-1 * (var(--activity-w) + var(--sidebar-w))));
                 pointer-events: none;
             }
         }
@@ -12509,7 +12677,7 @@
         }
 
         html[data-css-zoom="true"] .repo-sidebar {
-            transform: translateX(calc(-1 * var(--sidebar-w)));
+            transform: translateX(calc(-1 * (var(--activity-w) + var(--sidebar-w))));
             pointer-events: none;
         }
 
@@ -14914,21 +15082,9 @@
             color: var(--primary);
         }
 
+        /* A shared ghost button, its height taken out of the heading line. */
         .scene-pass-all {
-            margin-left: auto;
-            border: none;
-            background: transparent;
-            color: var(--text-muted);
-            font: inherit;
-            font-size: 10px;
-            font-weight: 500;
-            padding: 0 2px;
-            cursor: pointer;
-        }
-
-        .scene-pass-all:hover {
-            color: var(--text-main);
-            border-color: var(--text-muted);
+            margin: -8px -4px -8px auto;
         }
 
         .scene-pass-list {
@@ -15096,9 +15252,15 @@
             background: var(--surface-muted);
         }
 
+        /* A soft tint: the switch carries the colour. */
         .scene-pass-row.is-on {
-            background: var(--surface-selection);
+            background: color-mix(in srgb, var(--surface-muted) 70%, transparent);
         }
+
+        .scene-pass-row.is-on:hover {
+            background: var(--surface-muted);
+        }
+
 
         /* A pass with no matches still shows, so "nothing here" costs no click.
            It is not disabled, so it does not look it: only its 0 is muted. */
@@ -15114,8 +15276,8 @@
         .scene-pass-switch {
             position: relative;
             flex: 0 0 auto;
-            width: 24px;
-            height: 14px;
+            width: 28px;
+            height: 16px;
             border: 1px solid var(--border);
             border-radius: 8px;
             background: var(--surface-muted);
@@ -15125,10 +15287,10 @@
         .scene-pass-switch::after {
             content: "";
             position: absolute;
-            top: 2px;
-            left: 2px;
-            width: 8px;
-            height: 8px;
+            top: 1px;
+            left: 1px;
+            width: 12px;
+            height: 12px;
             border-radius: 50%;
             background: var(--text-muted);
             transition: left 0.12s, background 0.12s;
@@ -15140,7 +15302,7 @@
         }
 
         .scene-pass-row.is-on .scene-pass-switch::after {
-            left: 12px;
+            left: 13px;
             background: #fff;
         }
 
@@ -15281,15 +15443,29 @@
             display: none;
         }
 
+        /* Focus rests on the card itself after a step that has no button
+           left to land on; its controls show their own rings. */
+        .hl-card:focus {
+            outline: none;
+        }
+
         .hl-card-head {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 4px;
+            margin-right: -6px;
         }
 
         .hl-card-title {
             flex: 1;
             min-width: 0;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        .hl-card-word {
+            color: var(--text-soft);
         }
 
         .hl-card-title strong {
@@ -15342,7 +15518,7 @@
             gap: 8px;
         }
 
-        .hl-card-wait .hl-card-link {
+        .hl-card-wait .btn {
             margin-left: 4px;
         }
 
@@ -15432,55 +15608,216 @@
         .hl-card-actions {
             display: flex;
             flex-wrap: wrap;
+            align-items: center;
             gap: 6px;
             margin-top: 10px;
-        }
-
-        .hl-card-btn {
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            background: transparent;
-            color: var(--text-main);
-            font: inherit;
-            font-size: 12px;
-            padding: 3px 9px;
-            cursor: pointer;
-        }
-
-        .hl-card-btn:hover {
-            background: var(--surface-muted);
-        }
-
-        .hl-card-btn:focus-visible {
-            outline: 3px solid color-mix(in srgb, var(--primary) 55%, transparent);
-            outline-offset: 1px;
-        }
-
-        .hl-card-primary {
-            background: var(--primary);
-            border-color: var(--primary);
-            color: #fff;
-        }
-
-        .hl-card-primary:hover {
-            background: var(--primary);
-            filter: brightness(1.08);
         }
 
         .hl-card-use {
             margin-top: 6px;
         }
 
-        .hl-card-close,
-        .hl-card-link {
-            border: none;
-            padding: 0 4px;
+        /* Suggest ▾ and Discuss in chat, quiet, at the row's end. */
+        .hl-card-actions {
+            justify-content: flex-end;
+        }
+
+        .hl-card-suggest svg {
+            margin-right: -3px;
+        }
+
+        /* The toolbar menus' look, but its own class: those close on any
+           pointerdown outside the toolbar. */
+        .hl-suggest-menu.hl-suggest-menu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: auto;
+            z-index: 9001;
+            width: 150px;
+            padding: 4px;
+            border-radius: 8px;
+        }
+
+        .hl-suggest-menu .scene-toolbar-menu-action {
+            min-height: 30px;
+        }
+
+        /* The Analysis pane's card slot: first in the pane, one height
+           whether empty or holding a card, with or without tabs, so nothing
+           below it moves. Kept in view as the pane scrolls. */
+        .hl-card-slot {
+            position: sticky;
+            top: -14px;
+            z-index: 5;
+            display: flex;
+            height: 190px;
+            margin: -14px -14px 12px;
+            padding: 10px 14px 0;
+            background: var(--surface-card);
+        }
+
+        .hl-card-slot-empty {
+            margin: auto;
+            font-size: 12px;
             color: var(--text-muted);
         }
 
-        .hl-card-link {
-            text-decoration: underline;
+        .hl-card-slot.has-card .hl-card-slot-empty {
+            display: none;
+        }
+
+        .hl-card.is-docked {
+            position: static;
+            flex: 1;
+            width: auto;
+            max-height: none;
+            min-height: 0;
+            box-shadow: none;
+        }
+
+        /* One tab per check that is on. With one check its space is kept,
+           so the card's lines sit where they will with two. */
+        .hl-card-tabs {
+            display: flex;
+            gap: 2px;
+            height: 28px;
+            margin: -2px -6px 4px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .hl-card-tabs.is-single {
+            visibility: hidden;
+        }
+
+        .hl-card-tab {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 0 8px;
+            border: 0;
+            border-bottom: 2px solid transparent;
+            background: transparent;
+            color: var(--text-soft);
+            font: inherit;
             font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .hl-card-tab:hover {
+            color: var(--text-main);
+        }
+
+        .hl-card-tab.is-selected {
+            border-bottom-color: var(--primary);
+            color: var(--text-main);
+        }
+
+        .hl-card-tab:focus-visible {
+            outline: 3px solid color-mix(in srgb, var(--primary) 55%, transparent);
+            outline-offset: -3px;
+        }
+
+        .hl-card-tab-n {
+            font-variant-numeric: tabular-nums;
+            color: var(--text-muted);
+        }
+
+        /* The header moves the card. */
+        .hl-card-head.is-draggable {
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+        }
+
+        .hl-card-head.is-dragging {
+            cursor: grabbing;
+        }
+
+        .hl-card-nav {
+            display: inline-flex;
+            align-items: center;
+            flex: none;
+        }
+
+        .hl-card-pos {
+            min-width: 54px;
+            font-size: 12px;
+            color: var(--text-soft);
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .hl-card-divider {
+            flex: none;
+            width: 1px;
+            height: 16px;
+            margin: 0 2px;
+            background: var(--border);
+        }
+
+        .hl-card-head .btn-icon {
+            color: var(--text-muted);
+        }
+
+        .hl-card-head .btn-icon:hover:not(:disabled) {
+            color: var(--text-main);
+        }
+
+        .hl-card-sub {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 2px 8px;
+            margin-top: 2px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .hl-card-about {
+            margin-left: -10px;
+        }
+
+        .hl-card-note + .hl-card-about {
+            margin-left: -4px;
+        }
+
+        .hl-card-about::after {
+            content: "";
+            width: 5px;
+            height: 5px;
+            margin-top: -3px;
+            border-right: 1.5px solid currentColor;
+            border-bottom: 1.5px solid currentColor;
+            transform: rotate(45deg);
+        }
+
+        .hl-card-about[aria-expanded="true"]::after {
+            margin-top: 3px;
+            transform: rotate(-135deg);
+        }
+
+        .hl-card-last {
+            margin-left: auto;
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+
+        .hl-card-why[hidden] {
+            display: none;
+        }
+
+        /* The mark the card is about. */
+        #sceneProseHost .hl-current {
+            border-radius: 3px;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 75%, transparent);
+            -webkit-box-decoration-break: clone;
+            box-decoration-break: clone;
         }
 
         /* A mark can be clicked for its card while reading. */
@@ -17646,48 +17983,114 @@
             cursor: default;
         }
 
-        /* Read the book is what the dashboard is for: the one compact filled button. */
-        .toolbar-actions .book-open-btn {
-            height: 30px;
-            min-width: 30px;
-            padding: 0 11px;
+        /* Read, Export and Agent: equal, quiet buttons, an icon and a short
+           label while there is room. The top bar carries no accent colour;
+           that is for a view's own main action, such as New plan. */
+        .toolbar-actions .theme-toggle {
+            width: auto;
+            height: 32px;
+            min-width: 32px;
+            padding: 0 10px;
             gap: 6px;
-            border-color: var(--primary);
-            border-radius: 7px;
-            background: var(--primary);
-            color: var(--text-inverse);
-            box-shadow: none;
-            font-size: 12px;
-            font-weight: 650;
-        }
-
-        .toolbar-actions .book-open-btn:hover {
-            background: color-mix(in srgb, var(--primary) 88%, #000);
-            color: var(--text-inverse);
-        }
-
-        .toolbar-actions .theme-toggle:not(.book-open-btn) {
-            width: 34px;
-            min-width: 34px;
-            height: 34px;
-            padding: 0;
-            gap: 0;
             border: 1px solid transparent;
             border-radius: 8px;
             background: transparent;
             color: var(--text-soft);
             box-shadow: none;
+            font-size: 12.5px;
+            font-weight: 550;
         }
 
-        .toolbar-actions .theme-toggle:not(.book-open-btn):hover,
-        .toolbar-actions .theme-toggle:not(.book-open-btn)[aria-pressed="true"] {
+        .toolbar-actions .theme-toggle .sidebar-chrome-icon {
+            flex: 0 0 auto;
+        }
+
+        .toolbar-actions .theme-toggle:not(:has(.theme-toggle-label)) {
+            width: 34px;
+            min-width: 34px;
+            height: 34px;
+            padding: 0;
+            gap: 0;
+        }
+
+        .toolbar-actions .theme-toggle:hover,
+        .toolbar-actions .theme-toggle[aria-pressed="true"] {
             background: var(--button-hover);
+            border-color: transparent;
             color: var(--text-main);
         }
 
-        .toolbar-actions .export-open-btn .theme-toggle-label,
-        .toolbar-actions .dashboard-agent-btn .theme-toggle-label {
+        /* Search reads as a field in the middle of the bar, as VS Code's
+           command center does; it opens the same palette as the icon. While
+           the tab strip is on screen (narrow, phone) it stays an icon. */
+        #dashboardSearchBtn .search-pill-label,
+        #dashboardSearchBtn .search-pill-kbd {
             display: none;
+        }
+
+        @media (min-width: 701px) {
+            html:not(.pv-phone):not(.pv-bar-retracted):not([data-css-zoom="true"]) .top-banner #dashboardSearchBtn {
+                width: clamp(220px, 34cqi, 400px);
+                min-width: 0;
+                height: 32px;
+                margin-inline: auto;
+                padding: 0 6px 0 10px;
+                justify-content: flex-start;
+                gap: 8px;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                background: var(--surface-muted);
+                color: var(--text-muted);
+                font: 12.5px/1 Inter, system-ui, sans-serif;
+            }
+
+            html:not(.pv-phone):not(.pv-bar-retracted):not([data-css-zoom="true"]) .top-banner #dashboardSearchBtn:hover {
+                border-color: var(--border-strong, var(--border));
+                color: var(--text-soft);
+            }
+
+            html:not(.pv-phone):not(.pv-bar-retracted):not([data-css-zoom="true"]) .top-banner #dashboardSearchBtn :is(.search-pill-label, .search-pill-kbd) {
+                display: inline;
+            }
+
+            html:not(.pv-phone):not(.pv-bar-retracted):not([data-css-zoom="true"]) .top-banner .toolbar-actions {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+        }
+
+        .search-pill-label {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .search-pill-kbd {
+            margin-left: auto;
+            padding: 2px 5px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--surface-card);
+            color: var(--text-muted);
+            font: 11px/1.2 Inter, system-ui, sans-serif;
+            white-space: nowrap;
+        }
+
+        @container app-header (max-width: 760px) {
+            html:not(.pv-phone) .top-banner #dashboardSearchBtn {
+                width: 34px !important;
+                height: 34px !important;
+                margin-inline: auto 0 !important;
+                padding: 0 !important;
+                justify-content: center !important;
+                border-color: transparent !important;
+                background: transparent !important;
+            }
+
+            html:not(.pv-phone) .top-banner #dashboardSearchBtn :is(.search-pill-label, .search-pill-kbd) {
+                display: none !important;
+            }
         }
 
         .top-banner .dashboard-search-mount {
@@ -17730,15 +18133,15 @@
             white-space: nowrap;
         }
 
-        @container app-header (max-width: 1120px) {
-            .top-banner .book-open-btn {
+        @container app-header (max-width: 1000px) {
+            .top-banner .toolbar-actions .theme-toggle {
                 width: 34px;
                 height: 34px;
                 padding: 0;
-                border-radius: 8px;
+                gap: 0;
             }
 
-            .top-banner .book-open-btn .theme-toggle-label {
+            .top-banner .toolbar-actions .theme-toggle-label {
                 display: none;
             }
         }
@@ -20187,6 +20590,31 @@
             text-align: left;
         }
 
+        /* Settings > General > AI features: turning off asks in place. */
+        .settings-ai-confirm {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .settings-ai-confirm[hidden] {
+            display: none;
+        }
+
+        .settings-ai-confirm .settings-note {
+            flex: 1 1 260px;
+            margin: 0;
+        }
+
+        .settings-ai-confirm strong {
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
         .settings-page .theme-menu-list {
             right: 0;
         }
@@ -20894,11 +21322,13 @@
             display: none !important;
         }
 
+        /* One card style for Cards and the Board: the scene's number, then
+           its title; compact padding. The Board shows fewer fields. */
         .scene-overview-card {
             display: flex;
             flex-direction: column;
-            gap: 8px;
-            padding: 12px 14px;
+            gap: 6px;
+            padding: 10px 12px;
             border: 1px solid var(--border);
             border-radius: 8px;
             background: var(--bg-card);
@@ -20915,9 +21345,20 @@
             gap: 8px;
         }
 
+        .scene-overview-card-head[data-n]::before {
+            content: attr(data-n);
+            flex: none;
+            min-width: 1.6em;
+            margin-right: -2px;
+            color: var(--text-muted);
+            font-size: 11.5px;
+            font-variant-numeric: tabular-nums;
+        }
+
         .scene-overview-card-title {
             font-weight: 600;
-            font-size: 15px;
+            font-size: 14px;
+            line-height: 1.3;
             color: var(--text-primary, var(--text-main));
             text-decoration: none;
         }
@@ -20939,7 +21380,7 @@
         }
 
         .scene-overview-card-sub {
-            font-size: 12.5px;
+            font-size: 12px;
             color: var(--text-muted);
         }
 
@@ -20947,14 +21388,14 @@
             margin: 0;
             display: flex;
             flex-direction: column;
-            gap: 5px;
+            gap: 4px;
             font-size: 13px;
             line-height: 1.45;
         }
 
         .scene-overview-card-beat {
             display: grid;
-            grid-template-columns: 68px 1fr;
+            grid-template-columns: 64px 1fr;
             gap: 6px;
             align-items: baseline;
         }
@@ -20976,7 +21417,7 @@
 
         .scene-overview-card-summary {
             margin: 0;
-            font-size: 14px;
+            font-size: 13.5px;
             line-height: 1.45;
         }
 
@@ -21084,6 +21525,142 @@
         .scene-overview-card[data-chapter-color] {
             border-left-width: 3px;
             border-left-color: color-mix(in srgb, var(--chapter-color) 70%, var(--border));
+        }
+
+        /* Cards: each chapter is a lane. Its name and counts sit in a narrow
+           column at the left; the lane's tint and edge carry the chapter's
+           color, so the cards inside go back to a plain edge. */
+        .scene-cards-grid:has(> .scene-cards-lane) {
+            grid-template-columns: 1fr;
+            gap: 10px;
+            container-type: inline-size;
+        }
+
+        .scene-cards-lane {
+            display: grid;
+            grid-template-columns: 168px minmax(0, 1fr);
+            gap: 12px;
+            padding: 10px;
+            border: 1px solid color-mix(in srgb, var(--chapter-color) 22%, var(--border));
+            border-left: 3px solid color-mix(in srgb, var(--chapter-color) 70%, var(--border));
+            border-radius: 10px;
+            background: color-mix(in srgb, var(--chapter-color) 7%, transparent);
+        }
+
+        .scene-cards-lane > .scene-cards-chapter {
+            grid-column: auto;
+            flex-direction: column;
+            align-items: flex-start;
+            align-self: start;
+            gap: 3px;
+            margin: 0;
+            padding: 4px 2px;
+            position: sticky;
+            top: 8px;
+        }
+
+        .scene-cards-lane > .scene-cards-chapter .scene-cards-chapter-dot {
+            display: none;
+        }
+
+        .scene-cards-lane > .scene-cards-chapter h3 {
+            line-height: 1.3;
+            overflow-wrap: anywhere;
+        }
+
+        .scene-cards-lane > .scene-cards-chapter .scene-cards-add {
+            margin: 6px 0 0 -9px;
+        }
+
+        .scene-cards-lane-body {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .scene-cards-lane .scene-overview-card[data-chapter-color]:not([data-label-color]) {
+            border-left-width: 1px;
+            border-left-color: var(--border);
+        }
+
+        /* One row per chapter (the default): scroll the lane sideways. */
+        .scene-cards-grid.is-nowrap .scene-cards-lane-body {
+            grid-template-columns: none;
+            grid-auto-flow: column;
+            /* About three and a third cards: the next one peeks in. */
+            grid-auto-columns: max(260px, calc((100% - 36px) / 3.3));
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            scroll-snap-type: x proximity;
+            padding-bottom: 6px;
+        }
+
+        /* Sideways scrolling in the Outline: no scroll bar of its own (the
+           page keeps the only ones); an edge with more beyond it fades. */
+        .scene-cards-grid.is-nowrap .scene-cards-lane-body,
+        .scene-cards-grid.is-board,
+        .scene-grid-scroll {
+            scrollbar-width: none;
+        }
+
+        .scene-cards-grid.is-nowrap .scene-cards-lane-body::-webkit-scrollbar,
+        .scene-cards-grid.is-board::-webkit-scrollbar,
+        .scene-grid-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        :is(.scene-cards-lane-body, .scene-cards-grid.is-board, .scene-grid-scroll).has-more {
+            -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+            mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+        }
+
+        :is(.scene-cards-lane-body, .scene-cards-grid.is-board, .scene-grid-scroll).has-less {
+            -webkit-mask-image: linear-gradient(to right, transparent, #000 48px);
+            mask-image: linear-gradient(to right, transparent, #000 48px);
+        }
+
+        :is(.scene-cards-lane-body, .scene-cards-grid.is-board, .scene-grid-scroll).has-more.has-less {
+            -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+            mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+        }
+
+        .scene-cards-grid.is-nowrap .scene-cards-lane-body > .scene-overview-card {
+            scroll-snap-align: start;
+        }
+
+        .scene-cards-wrap-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .scene-cards-wrap-btn[hidden] {
+            display: none;
+        }
+
+        .scene-cards-wrap-btn svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        /* Too narrow for a side column: the chapter's name goes on top. */
+        @container (max-width: 620px) {
+            .scene-cards-lane {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 8px;
+            }
+
+            .scene-cards-lane > .scene-cards-chapter {
+                position: static;
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+            }
+
+            .scene-cards-lane > .scene-cards-chapter .scene-cards-add {
+                margin: 0 0 0 auto;
+            }
         }
 
                 .scene-cards-chapter h3 {
@@ -21250,7 +21827,7 @@
 
         .scene-overview-card-note {
             display: grid;
-            grid-template-columns: 68px 1fr;
+            grid-template-columns: 64px 1fr;
             gap: 6px;
             align-items: baseline;
             padding-top: 6px;
@@ -24778,11 +25355,11 @@
 
         @media (min-width: 1121px) {
             html:not([data-sidebar="closed"]) body.discuss-open.btw-split-open:not(.btw-split-stacked) {
-                width: calc(100vw - var(--sidebar-w) - (var(--btw-main-w, var(--utility-dock-w)) + var(--btw-split-w) + 8px));
+                width: calc(100vw - var(--activity-w) - var(--sidebar-w) - (var(--btw-main-w, var(--utility-dock-w)) + var(--btw-split-w) + 8px));
             }
 
             html[data-sidebar="closed"] body.discuss-open.btw-split-open:not(.btw-split-stacked) {
-                width: calc(100vw - (var(--btw-main-w, var(--utility-dock-w)) + var(--btw-split-w) + 8px));
+                width: calc(100vw - var(--activity-w) - (var(--btw-main-w, var(--utility-dock-w)) + var(--btw-split-w) + 8px));
             }
         }
 
@@ -27403,3 +27980,307 @@ li.task-list-item > p:first-of-type { display: inline; }
 .scene-plans-empty { padding: 8px; font-size: 12.5px; color: var(--text-muted); }
 .scene-plans-new { width: 100%; border-top: 1px solid var(--border); border-radius: 0 0 6px 6px; margin-top: 2px; }
 
+
+        /* ── Activity bar ───────────────────────────────────────────────
+           A narrow column on the far left, as in VS Code: Files opens and
+           closes the file browser, then the book views, then the lists the
+           writer works from, and Settings at the bottom. It replaces the
+           top tab strip, the header Files and Settings buttons, at desktop
+           widths. Below 700px, on a phone and in CSS zoom it hides, and the
+           tab strip and header buttons come back. --activity-w is 0 there,
+           so every offset that adds it stays as it was. */
+        html {
+            --activity-w: 48px;
+        }
+
+        @media (max-width: 700px) {
+            html {
+                --activity-w: 0px;
+            }
+        }
+
+        html.pv-phone,
+        html.pv-bar-retracted,
+        html[data-css-zoom="true"] {
+            --activity-w: 0px;
+        }
+
+        .activity-bar {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 210;
+            width: var(--activity-w);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 8px 0 10px;
+            border-right: 1px solid var(--border);
+            background: var(--surface-card);
+            overflow-x: hidden;
+            overflow-y: auto;
+            scrollbar-width: none;
+        }
+
+        .activity-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .activity-group::before {
+            content: "";
+            width: 22px;
+            height: 1px;
+            margin: 5px 0;
+            background: var(--border);
+        }
+
+        .activity-spacer {
+            flex: 1 1 auto;
+            min-height: 8px;
+        }
+
+        .activity-btn {
+            position: relative;
+            flex: 0 0 auto;
+            width: 36px;
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: background .15s, color .15s;
+        }
+
+        .activity-btn .sidebar-chrome-icon {
+            width: 20px;
+            height: 20px;
+        }
+
+        .activity-btn:hover {
+            background: var(--button-hover);
+            color: var(--text-main);
+        }
+
+        .activity-btn:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: -1px;
+        }
+
+        .activity-btn[aria-pressed="true"],
+        .activity-btn[data-tab].active {
+            color: var(--text-main);
+        }
+
+        .activity-btn[data-tab].active .sidebar-chrome-icon {
+            color: var(--primary);
+        }
+
+        /* The marker on the bar's left edge: the open file browser, and the
+           view on screen. A scene, file or the book is not a tab, so no tab
+           is marked while one is open. */
+        .activity-btn[aria-pressed="true"]::before,
+        .activity-btn[data-tab].active::before {
+            content: "";
+            position: absolute;
+            left: -6px;
+            top: 8px;
+            bottom: 8px;
+            width: 2px;
+            border-radius: 0 2px 2px 0;
+            background: var(--primary);
+        }
+
+        html[data-view] .activity-btn[data-tab].active {
+            color: var(--text-muted);
+        }
+
+        html[data-view] .activity-btn[data-tab].active .sidebar-chrome-icon {
+            color: inherit;
+        }
+
+        html[data-view] .activity-btn[data-tab].active::before {
+            content: none;
+        }
+
+        .activity-btn[hidden] {
+            display: none;
+        }
+
+        @media (max-width: 700px) {
+            .activity-bar {
+                display: none;
+            }
+        }
+
+        html.pv-phone .activity-bar,
+        html.pv-bar-retracted .activity-bar,
+        html[data-css-zoom="true"] .activity-bar {
+            display: none;
+        }
+
+        /* With the bar on screen, the strip and buttons it replaces go. The
+           tab buttons stay in the page for showTab and the routes. */
+        @media (min-width: 701px) {
+            html:not(.pv-phone):not(.pv-bar-retracted):not([data-css-zoom="true"]) :is(.tab-nav, #sidebarOpenBtn, #modalSidebarBtn, #fileSidebarBtn, #bookSidebarBtn, #settingsOpenBtn, #headerAiOffBtn, #sceneAiOffBtn) {
+                display: none !important;
+            }
+        }
+
+        /* No manuscript folder: only Files in the bar, as the dashboard is a
+           Markdown viewer then and Settings is about the book. */
+        html[data-manuscript="missing"] .activity-group,
+        html[data-manuscript="missing"] #activitySettingsBtn,
+        html[data-static-snapshot] #activitySettingsBtn {
+            display: none !important;
+        }
+
+        /* No-AI mode (Settings > General > AI features): AI controls the
+           page keeps for its scripts are simply not there. */
+        html[data-ai="off"] .ai-only { display: none !important; }
+        /* The docked card's divider only set the hidden gear apart. */
+        html[data-ai="off"] .hl-card.is-docked .hl-card-divider { display: none; }
+        /* Its "AI off" icon: on the dashboard header everywhere; in the
+           crowded phone scene toolbar it gives way, as secondary controls do. */
+        @media (max-width: 699px) {
+            #sceneAiOffBtn { display: none; }
+        }
+
+        /* ── Around your book (Overview) ────────────────────────────────
+           The other views as quiet link cards at the foot of the Overview,
+           each with one live fact. No fill, no shadow; the border firms up
+           on hover. */
+        .around-book {
+            margin: 8px 0 28px;
+        }
+
+        .around-book-title {
+            margin: 0 0 12px;
+        }
+
+        .around-book-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        @media (max-width: 1180px) {
+            .around-book-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 560px) {
+            .around-book-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        .around-card {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+            min-height: 104px;
+            padding: 14px 16px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface-card);
+            color: var(--text-main);
+            text-decoration: none;
+            transition: border-color .15s;
+        }
+
+        .around-card:hover {
+            border-color: var(--border-strong, var(--text-muted));
+        }
+
+        .around-card:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .around-card[hidden] {
+            display: none;
+        }
+
+        .around-card-head {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            color: var(--text-muted);
+            font-size: 12.5px;
+        }
+
+        .around-card-head .sidebar-chrome-icon {
+            width: 15px;
+            height: 15px;
+        }
+
+        .around-card-fact {
+            font-size: 14.5px;
+            font-weight: 600;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+        }
+
+        .around-card-fact.is-quiet {
+            font-weight: 400;
+            color: var(--text-soft);
+        }
+
+        .around-card-sk {
+            width: 70%;
+            margin: 4px 0 0;
+        }
+
+        .around-card-more {
+            color: var(--text-muted);
+            font-size: 12.5px;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+        }
+
+        .around-card-more:empty {
+            display: none;
+        }
+
+        .around-strip {
+            display: flex;
+            gap: 2px;
+            height: 6px;
+            margin-top: auto;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .around-strip span {
+            min-width: 2px;
+            background: color-mix(in srgb, var(--text-muted) 45%, transparent);
+        }
+
+        .around-strip span:nth-child(even) {
+            background: color-mix(in srgb, var(--text-muted) 28%, transparent);
+        }
+
+        .around-spark {
+            display: block;
+            width: 100%;
+            height: 22px;
+            margin-top: auto;
+            color: var(--text-muted);
+        }
+
+        html.pv-phone .around-book,
+        html[data-manuscript="missing"] .around-book {
+            display: none;
+        }

@@ -1529,7 +1529,7 @@ class ClaudeAgentClient:
         explicit_tools = session.thread_params.get("tools")
         if isinstance(explicit_tools, list) and not session.thread_params.get("ephemeral"):
             if tool not in explicit_tools:
-                return self._hook_decision("deny", "Tools are turned off for this Reading Room conversation.")
+                return self._hook_decision("deny", "Tools are turned off for this Inspiration conversation.")
         if tool in WRITE_TOOLS:
             if not session.may_write:
                 return self._hook_decision("deny", "This is a reading pass; it does not change files.")
@@ -1545,7 +1545,7 @@ class ClaudeAgentClient:
         if isinstance(explicit_tools, list) and not session.thread_params.get("ephemeral"):
             if tool in explicit_tools:
                 return {"behavior": "allow"}
-            return {"behavior": "deny", "message": "Tools are turned off for this Reading Room conversation."}
+            return {"behavior": "deny", "message": "Tools are turned off for this Inspiration conversation."}
         # A one-off request has no panel to ask in: the tools it was given
         # are allowed, and nothing else.
         if session.thread_params.get("ephemeral"):

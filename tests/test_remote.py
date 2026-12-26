@@ -13,6 +13,7 @@ Covers:
 
 from __future__ import annotations
 
+import gzip
 import http.client
 import json
 import shutil
@@ -182,6 +183,14 @@ def test_the_page_says_which_side_it_is_on(listeners):
     _, laptop = listeners("laptop", "GET", "/", [("Host", "localhost")])
     assert b'data-remote="phone"' in phone and f'data-remote-url="https://{DNS}"'.encode() in phone
     assert b'data-remote="phone"' not in laptop and f'data-remote-url="https://{DNS}"'.encode() in laptop
+
+
+def test_the_page_is_compressed_for_the_phone_only(listeners):
+    accepts = [("Accept-Encoding", "gzip, deflate, br")]
+    _, packed = listeners("phone", "GET", "/", GOOD + accepts)
+    _, laptop = listeners("laptop", "GET", "/", [("Host", "localhost")] + accepts)
+    assert packed[:2] == b"\x1f\x8b" and b'data-remote="phone"' in gzip.decompress(packed)
+    assert laptop.startswith(b"<!doctype html>")
 
 
 @pytest.mark.parametrize("path", sorted(remote_mod.LAPTOP_ONLY_PATHS))

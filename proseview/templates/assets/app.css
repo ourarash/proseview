@@ -3617,6 +3617,18 @@
             display: block;
         }
 
+        /* While a refreshed plan, scene or view is still loading: a
+           placeholder instead of Overview, and no view marked as open. */
+        .opening-view {
+            display: none;
+            max-width: 720px;
+            padding: 24px clamp(14px, 3vw, 30px);
+        }
+        html[data-opening] .opening-view { display: block; }
+        html[data-opening] .tab-panel { display: none; }
+        html[data-opening] .tab-nav { visibility: hidden; }
+        html:is([data-opening="scene"], [data-opening="file"], [data-opening="book"]) .top-banner > * { visibility: hidden; }
+
         /* Every tab opens with the same header: its name, large, and one
            quiet line on what it is for; a view's main action, such as New
            plan, sits on the right. */
@@ -28107,15 +28119,15 @@ li.task-list-item > p:first-of-type { display: inline; }
             background: var(--primary);
         }
 
-        html[data-view] .activity-btn[data-tab].active {
+        html:is([data-view], [data-opening]) .activity-btn[data-tab].active {
             color: var(--text-muted);
         }
 
-        html[data-view] .activity-btn[data-tab].active .sidebar-chrome-icon {
+        html:is([data-view], [data-opening]) .activity-btn[data-tab].active .sidebar-chrome-icon {
             color: inherit;
         }
 
-        html[data-view] .activity-btn[data-tab].active::before {
+        html:is([data-view], [data-opening]) .activity-btn[data-tab].active::before {
             content: none;
         }
 

@@ -89,6 +89,18 @@
                 // Ignore storage errors and keep the default open state.
             }
         })();
+        (function() {
+            // A refresh on a plan, scene or other view must not show Overview
+            // while the rest of the page is still arriving, which takes
+            // seconds on a phone. A placeholder stands in until
+            // applyHashRoute (70-dashboard.js) opens the view.
+            const root = document.documentElement;
+            const route = /^#\/([a-z]+)(?:\/([^/]*))?/.exec(location.hash);
+            if (!route || (route[1] === 'tab' && (!route[2] || route[2] === 'overview'))) return;
+            root.dataset.opening = route[1];
+            // Never leave the placeholder up if the scripts fail.
+            document.addEventListener('DOMContentLoaded', () => { delete root.dataset.opening; });
+        })();
         // The privacy screen's tab icon: a plain grid. A covered screen stays
         // covered across a reload -- the server marks the page, or with no
         // server this browser remembers it (03-privacy.js) -- so the tab
@@ -532,6 +544,7 @@
     {%- macro view_header(title, description, id='') -%}
         <header class="view-header"><div class="view-header-text"><h2 class="view-title"{% if id %} id="{{ id }}"{% endif %}>{{ title }}</h2><p class="view-description">{{ description | safe }}</p></div></header>
     {%- endmacro %}
+    <div class="opening-view" role="status"><span class="sr-only">Opening the page</span><div class="reentry-skeleton" aria-hidden="true"><span class="is-title"></span><span></span><span></span><span class="is-short"></span></div></div>
     <div id="tab-overview" class="tab-panel active">
         {{ view_header('Overview', 'Your book at a glance: words written, your writing rhythm, and the scene to pick up next.') }}
         <div class="overview-desk-row{{ '' if recent_changes_card else ' is-single' }}">

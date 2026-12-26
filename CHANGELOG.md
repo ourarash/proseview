@@ -47,6 +47,9 @@ section here becomes the release notes on GitHub.
   pushes scenes off the right edge, which made the phone zoom the page out.
   Outline and Timeline fit the screen, and leaving a scene while editing keeps the text as a draft. The phone pop-up on the Mac shows the QR
   code and address with a Copy button.
+- **Faster phone refresh.** The page is compressed on its way to the phone,
+  about a quarter of its size. Refreshing a plan, scene or other view shows a
+  placeholder until it opens, not Overview first.
 - **Overview and Analysis cards** keep at least 280 to 320px each, even with
   a divider position saved on a wider screen. The Overview cards stack when an
   open side panel leaves them little room.

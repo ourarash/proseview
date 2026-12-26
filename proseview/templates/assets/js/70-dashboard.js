@@ -2110,6 +2110,8 @@
         if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
         if (window.location.hash && window.location.hash !== '#' && window.location.hash !== '#/') {
             applyHashRoute();
+            // The view is open: drop the placeholder set before first paint.
+            delete document.documentElement.dataset.opening;
         } else {
             restoreActiveScrollPosition();
         }

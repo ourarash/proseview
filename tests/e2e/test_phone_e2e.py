@@ -27,7 +27,10 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Iterator
 
@@ -541,3 +544,49 @@ def test_desktop_view_on_a_phone_keeps_welcome_back_readable(browser: Browser, b
                 assert page.locator(card).bounding_box()["width"] >= 300, (width, card)
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("route", ["#/plan/PL-1001", "#/tab/tasks", f"#/scene/{SCENE}"])
+def test_a_slow_refresh_never_shows_overview_first(browser: Browser, book_server: ProseviewServer, route: str):
+    """The page is megabytes, so a phone used to sit on Overview until the
+    scripts at its end arrived and opened the plan."""
+    (book_server.root / "plans").mkdir(exist_ok=True)
+    (book_server.root / "plans" / "PL-1001.md").write_text(
+        "---\nid: PL-1001\ntitle: A plan\nstatus: open\n---\n\nText.\n", encoding="utf-8")
+    html = urllib.request.urlopen(book_server.url("/")).read()
+    cut = html.index(b'<script id="proseview-data"')
+    rest = threading.Event()
+
+    class Slow(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/":
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(html[:cut])
+            self.wfile.flush()
+            rest.wait(20)
+            self.wfile.write(html[cut:])
+
+        def log_message(self, *args):
+            pass
+
+    slow = ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=slow.serve_forever, daemon=True).start()
+    context = browser.new_context(**PIXEL_7, service_workers="block")
+    try:
+        page = context.new_page()
+        page.goto(f"http://127.0.0.1:{slow.server_address[1]}/{route}", wait_until="commit")
+        expect(page.locator(".opening-view")).to_be_visible()
+        expect(page.locator("#tab-overview")).to_be_hidden()
+        rest.set()
+        expect(page.locator("html")).not_to_have_attribute("data-opening", re.compile(".*"))
+        expect(page.locator(".opening-view")).to_be_hidden()
+        expect(page.locator("#tab-overview")).to_be_hidden()
+    finally:
+        rest.set()
+        context.close()
+        slow.shutdown()
+        slow.server_close()

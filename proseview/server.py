@@ -9,6 +9,7 @@ POST /insert-todo  Insert a TODO comment into a manuscript file.
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib as _hashlib
 from html import escape as html_escape
 import json
@@ -4054,6 +4055,12 @@ class _Handler(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        if self.remote is not None and "gzip" in self.headers.get("Accept-Encoding", ""):
+            # The whole book is in the page: megabytes that a phone waits
+            # for on every refresh. The laptop reads it from its own disk.
+            html = gzip.compress(html, compresslevel=5)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(html)))
         self.end_headers()
         self.wfile.write(html)

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import expect
+
+pytest.importorskip("playwright.sync_api", reason="pip install -e '.[e2e]'")
+from playwright.sync_api import expect  # noqa: E402
 
 pytestmark = pytest.mark.e2e_browser
 

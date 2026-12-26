@@ -165,7 +165,7 @@ def test_manuscript_is_standard_submission_format(tmp_path: Path, book: Path):
         paragraphs[0] == ("TitlePageDetails", "Lewis Carroll\tabout 27,000 words")
     assert paragraphs[1:3] == [("TitlePageDetails", "lewis@example.com"), ("TitlePageDetails", "+44 1865 000000")]
     assert ("Title", "Alice") in paragraphs and ("TitlePageAuthor", "by Lewis Carroll") in paragraphs
-    assert ("Heading1", "Chapter 1\nI. Down the Rabbit-Hole") in paragraphs
+    assert ("Heading1", "I. Down the Rabbit-Hole") in paragraphs
     assert ("SceneBreak", "#") in paragraphs
     # No front or back matter: agents ask for the story.
     assert not any("Copyright" in text for _, text in paragraphs)
@@ -207,12 +207,13 @@ def test_a_book_has_its_title_page_matter_and_chapter_openers(tmp_path: Path, bo
     assert paragraphs[:3] == [("Title", "Alice"), ("Subtitle", "A Tale"), ("TitlePageAuthor", "Lewis Carroll")]
     assert ("Dedication", "For Alice Liddell") in paragraphs
     assert any(kind == "MatterText" and text.startswith("Copyright ©") for kind, text in paragraphs)
-    opener = paragraphs.index(("Heading1", "Chapter One\nI. Down the Rabbit-Hole"))
+    opener = paragraphs.index(("Heading1", "I. Down the Rabbit-Hole"))
     assert paragraphs[opener + 1][0] == "FirstParagraph" and paragraphs[opener + 2][0] == "Normal"
     assert ("SceneBreak", "*   *   *") in paragraphs
 
     document = _parts(result.path)["word/document.xml"].decode()
-    assert '<w:rStyle w:val="ChapterNumber"/>' in document and '<w:rStyle w:val="ChapterTitle"/>' in document
+    # Every demo chapter name carries its own numeral, so only the title prints.
+    assert '<w:rStyle w:val="ChapterNumber"/>' not in document and '<w:rStyle w:val="ChapterTitle"/>' in document
     # Front matter starts its own page without an empty paragraph to do it.
     records = document_paragraphs(result.path.read_bytes())
     dedication = next(r for r in records if r["style"] == "Dedication")
@@ -222,7 +223,7 @@ def test_a_book_has_its_title_page_matter_and_chapter_openers(tmp_path: Path, bo
 
 def test_styles_number_chapters_their_own_way(tmp_path: Path, book: Path):
     modern = _paragraphs(_docx(tmp_path, book, style="modern").path)
-    assert ("Heading1", "1\nI. Down the Rabbit-Hole") in modern
+    assert ("Heading1", "I. Down the Rabbit-Hole") in modern
     assert ("SceneBreak", "·  ·  ·") in modern
     titled = _paragraphs(_docx(tmp_path, book, scene_titles=True).path)
     plain = _paragraphs(_docx(tmp_path, book).path)
@@ -307,7 +308,7 @@ def test_the_preview_is_a_page_per_chapter(tmp_path: Path, book: Path):
     files, pages = preview_pages(path.read_bytes(), "book", load_style("classic"))
     assert pages[0]["label"] == "Title page" and pages[0]["href"].startswith("word/page-")
     chapters = [page for page in pages if page["href"].startswith("word/chapter-")]
-    assert len(chapters) == 12 and chapters[0]["label"] == "Chapter One · I. Down the Rabbit-Hole"
+    assert len(chapters) == 12 and chapters[0]["label"] == "I. Down the Rabbit-Hole"
     page = files[chapters[0]["href"]].decode()
     assert ET.fromstring(page.split("\n", 2)[2]) is not None  # well-formed XHTML
     assert 'class="Heading1"' in page and "font-family:'Georgia'" in page

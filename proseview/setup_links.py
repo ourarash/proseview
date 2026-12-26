@@ -528,12 +528,13 @@ def _parse_json(raw: str) -> dict[str, Any]:
 
 def _ask_agent(root: Path, manager: Any, using: dict[str, str], prompt: str,
                schema: dict[str, Any], job: dict[str, Any]) -> str:
-    from .discuss import _OneOff
+    from .discuss import _AGENT_LABELS, _OneOff
+    _agent_name = lambda name: _AGENT_LABELS.get(name, name.title())  # noqa: E731
 
     agent = using["agent"]
     client = manager._client_for(agent)
     if not client:
-        raise RuntimeError(f"{agent} could not be started.")
+        raise RuntimeError(f"{_agent_name(agent)} could not be started.")
     thread_params: dict[str, Any] = {"cwd": str(root), "approvalPolicy": "never", "ephemeral": True}
     if agent == "claude":
         thread_params.update({"tools": [], "settingSources": [], "mcpServers": {}})
@@ -557,7 +558,7 @@ def _ask_agent(root: Path, manager: Any, using: dict[str, str], prompt: str,
         if job["stopped"]:
             raise _Stopped()
         if not ok:
-            raise RuntimeError(holder.error or f"{agent} did not answer.")
+            raise RuntimeError(holder.error or f"{_agent_name(agent)} did not answer.")
         return holder.text
     finally:
         with _guard:

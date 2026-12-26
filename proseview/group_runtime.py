@@ -484,7 +484,7 @@ class GroupRuntime:
         if append:
             total_invitations = sum(1 for s in group["steps"] if s.get("kind") == "invitation" and not s.get("recap") and s.get("state") != "cancelled")
             has_recap = any(s.get("recap") for s in invitations)
-            group["badge"] = f"{total_invitations} invitations" + (" + recap" if has_recap else "")
+            group["badge"] = f"{total_invitations} {'turn' if total_invitations == 1 else 'turns'}" + (" + recap" if has_recap else "")
 
     def _active(self, group: dict[str, Any]) -> dict[str, Any] | None:
         return next((step for step in group["steps"] if step["id"] == group.get("active_step")), None)

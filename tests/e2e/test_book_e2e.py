@@ -145,7 +145,7 @@ def test_edit_from_the_book_and_come_back_to_the_same_scene(page: Page, book_ser
     _wait_until(lambda: "The kettle ticked." in path.read_text(encoding="utf-8"), message="the save did not reach the file")
     page.wait_for_function("() => window._pmEditMode === false")
 
-    page.get_by_role("button", name="Close scene and return to dashboard").first.click()
+    page.get_by_role("button", name="Close scene and return to Overview").first.click()
     expect(page.locator("#book-panel")).to_be_visible()
     page.wait_for_function(f"() => bookCurrentScene() === {scene!r}")
     expect(page.locator(f'.book-scene[data-path="{scene}"]')).to_contain_text("The kettle ticked.")
@@ -374,7 +374,7 @@ def test_see_in_print_layout_from_a_scene_and_back_to_it(page: Page, book_server
     page.wait_for_function(f"() => document.querySelector('#sceneModal .modal-content').scrollTop === {left_at}")
 
     # The dashboard opens the book in the view used last.
-    page.get_by_role("button", name="Close scene and return to dashboard").first.click()
+    page.get_by_role("button", name="Close scene and return to Overview").first.click()
     page.locator("#bookOpenBtn").click()
     expect(page.get_by_role("radio", name="Print layout")).to_have_attribute("aria-checked", "true")
     expect(stage.locator(".pdf-page canvas").first).to_be_visible(timeout=20_000)
@@ -454,3 +454,39 @@ def test_print_layout_style_and_size_are_exports_own(page: Page, book_server: Pr
     page.get_by_role("button", name="← Back").click()
     page.evaluate("openExportDialog()")
     page.wait_for_function("() => exportState.details && exportState.details.style === 'manuscript' && exportState.details.format === 'pdf-share'")
+
+
+def _solid_png(rgb, size=64):
+    import struct
+    import zlib
+    raw = b"".join(b"\x00" + bytes(rgb) * size for _ in range(size))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+def test_print_layout_keeps_illustrations_in_their_colors_in_a_dark_theme(page: Page, tmp_path: Path, agent_bin: Path, fake_home: Path):
+    root = tmp_path / "alice"
+    shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("exports", ".proseview"))
+    scene = sorted((root / "manuscript").glob("ch01/*.md"))[0]
+    (scene.parent / "red.png").write_bytes(_solid_png((220, 30, 30)))
+    text = scene.read_text(encoding="utf-8")
+    head, sep, body = text.partition("\n---\n") if text.startswith("---") else ("", "", text)
+    scene.write_text(head + sep + "![A red card](red.png)\n\n" + body, encoding="utf-8")
+    server = _start_server(root, agent_bin, fake_home)
+    try:
+        rel = scene.relative_to(root / "manuscript").as_posix()
+        page.goto(server.url("/#/book/" + rel.replace("/", "%2F")), wait_until="load")
+        page.evaluate("selectTheme('dark')")
+        page.get_by_role("radio", name="Print layout").click()
+        page.locator("#bookPages .pdf-page canvas").first.wait_for(timeout=30_000)
+        # The text is drawn in the theme's colors, the picture in its own.
+        page.wait_for_function("""() => [...document.querySelectorAll('#bookPages canvas')].some(c => {
+            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            for (let i = 0; i < d.length; i += 16) if (d[i] > 180 && d[i + 1] < 80 && d[i + 2] < 80) return true;
+            return false;
+        })""", timeout=30_000)
+    finally:
+        _close_open_pages()
+        _stop_server(server)

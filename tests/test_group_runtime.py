@@ -516,6 +516,6 @@ def test_preset_can_continue_from_three_debate_runs_to_five_with_recap(tmp_path,
         command(manager, "preset", append=True, invitations=extra_steps)
         state = wait_for(lambda: (s := command(manager))["status"] == "idle" and len([t for t in s["turns"] if t["role"] == "critic"]) == 7 and s)
         assert calls == [1, 2, 1, 2, 2, 1, 2]
-        assert state["badge"] == "5 invitations + recap"
+        assert state["badge"] == "5 turns + recap"
     finally:
         manager.close()

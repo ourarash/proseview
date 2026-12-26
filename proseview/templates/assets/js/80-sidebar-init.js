@@ -6,12 +6,17 @@
             var startX, startW;
             var html = document.documentElement;
 
-            function setSidebarWidth(w) {
+            // The width the writer chose. A narrow window or the dock squeezes
+            // what is shown, but only a drag or the arrow keys change the choice,
+            // so the tree grows back when there is room again.
+            var preferred = 280;
+            function setSidebarWidth(w, remember) {
                 var bounds = workspaceSidebarWidthBounds();
                 w = Math.max(bounds.min, Math.min(bounds.max, w));
+                if (remember) preferred = w;
                 html.style.setProperty('--sidebar-w', w + 'px');
                 updateSeparatorValue(handle, w, bounds.min, bounds.max);
-                try { localStorage.setItem('proseview-sidebar-w', w); } catch(e) {}
+                if (remember) { try { localStorage.setItem('proseview-sidebar-w', w); } catch(e) {} }
             }
 
             handle.addEventListener('mousedown', function(e) {
@@ -39,11 +44,11 @@
                 if (e.key === 'Home') next = bounds.min;
                 else if (e.key === 'End') next = bounds.max;
                 else next += (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 50 : 20);
-                setSidebarWidth(next);
+                setSidebarWidth(next, true);
                 e.preventDefault();
             });
 
-            function onMove(e) { setSidebarWidth(startW + (e.clientX - startX)); }
+            function onMove(e) { setSidebarWidth(startW + (e.clientX - startX), true); }
             function onUp() {
                 document.removeEventListener('mousemove', onMove);
                 document.removeEventListener('mouseup', onUp);
@@ -52,16 +57,12 @@
             }
 
             try {
-                var saved = localStorage.getItem('proseview-sidebar-w');
-                if (saved) setSidebarWidth(+saved);
-                else setSidebarWidth(document.getElementById('repoSidebar').getBoundingClientRect().width);
+                var saved = +localStorage.getItem('proseview-sidebar-w');
+                if (saved > 0) preferred = saved;
             } catch(e) {}
-            window.addEventListener('resize', function() {
-                setSidebarWidth(document.getElementById('repoSidebar').getBoundingClientRect().width / workspaceZoomFactor());
-            });
-            window.addEventListener('proseview:workspace-metrics', function() {
-                setSidebarWidth(parseFloat(getComputedStyle(html).getPropertyValue('--sidebar-w')) || 280);
-            });
+            setSidebarWidth(preferred);
+            window.addEventListener('resize', function() { setSidebarWidth(preferred); });
+            window.addEventListener('proseview:workspace-metrics', function() { setSidebarWidth(preferred); });
         })();
 
         function setSidebarOpen(open) {

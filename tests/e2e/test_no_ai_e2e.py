@@ -17,7 +17,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api", reason="pip install -e '.[e2e]'")
 
-from playwright.sync_api import Page  # noqa: E402
+from playwright.sync_api import Page, expect  # noqa: E402
 
 from .conftest import SCENE_REL, _start_server, _stop_server  # noqa: E402
 
@@ -52,11 +52,15 @@ def no_ai_server(repo: Path, agent_bin: Path, tmp_path: Path, monkeypatch: pytes
 
 
 def _visible_ai_words(page: Page) -> list[str]:
-    # The switch is the one place that names the AI features.
+    # The switch is the one place that names the AI features: its hint, and
+    # the note under it on which agents Proseview works through.
     text = page.evaluate(
         "() => { const row = document.getElementById('aiFeaturesRow');"
         " const hint = row && row.querySelector('.settings-hint');"
-        " return document.body.innerText.replace(hint ? hint.innerText : '', ''); }"
+        " const note = document.getElementById('aiLocalNote');"
+        " let text = document.body.innerText;"
+        " for (const el of [hint, note]) if (el && el.innerText) text = text.replace(el.innerText, '');"
+        " return text; }"
     )
     return sorted(set(AI_WORDS.findall(text)))
 
@@ -157,6 +161,15 @@ def test_with_ai_off_a_scene_keeps_its_panel_with_analysis_and_history(page: Pag
     assert page.locator("#sceneAnalysisPane").is_visible()
 
 
+def test_with_ai_off_the_frontmatter_has_no_sync_date_or_update(page: Page, no_ai_server):
+    from .test_browser_e2e import open_scene
+
+    open_scene(page, no_ai_server)
+    page.locator("#sceneFrontmatter").wait_for()
+    assert page.locator("#sceneFrontmatter .fm-age").is_hidden()
+    assert page.locator("#sceneFrontmatter .fm-sync-btn").is_hidden()
+
+
 AI_OFF_TIP = "AI features are off. Turn them on in Settings > General."
 
 
@@ -235,3 +248,93 @@ def test_with_ai_off_links_and_arcs_are_nowhere(page: Page, no_ai_server):
     assert grid.get_attribute("aria-label") == "Storylines and characters by chapter"
     assert page.get_by_role("button", name="Make an arc").count() == 0
     assert "arc" not in (page.locator("#sceneViewGridBtn").get_attribute("data-tip") or "").lower()
+
+
+def test_with_ai_off_inspiration_shows_only_the_rules_built_issue(page: Page, no_ai_server):
+    """An issue an agent curated is hidden while AI is off: the page shows the
+    day's rules-built issue, with no agent's notes or credit, and says so."""
+    from datetime import datetime, timedelta, timezone
+
+    store = _state_file(Path(no_ai_server.home)).parent / "reading-room"
+    today_date = datetime.now().astimezone().date()
+
+    def issue(folder: str, day, mode: str, title: str) -> None:
+        path = store / folder / f"{day.isoformat()}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lead = {"id": title, "title": title, "url": f"https://example.com/{title}", "source": "Literary Hub",
+                "source_id": "lit_hub", "kind": "essay", "summary": "A piece about revision.",
+                "reason": "Claude says read this for its candour." if mode == "curator" else "",
+                "selection_meta": {"picked_by": mode, "rank": 1, "candidate_count": 9, "score": 1.2}}
+        path.write_text(json.dumps({
+            "date": day.isoformat(), "built_at": datetime.now(timezone.utc).isoformat(), "mode": mode,
+            "agent": "claude" if mode == "curator" else "", "companions_attempted": True,
+            "sources_ok": 3, "sources_total": 3, "lead": lead, "picks": [], "extra_picks": [],
+            "writer": None, "on_this_day": [],
+        }), encoding="utf-8")
+
+    issue("issues", today_date, "curator", "Curated lead")
+    issue("issues-noai", today_date, "rules", "Rules lead")
+    issue("issues", today_date - timedelta(days=1), "curator", "Yesterday curated")
+
+    page.goto(f"{no_ai_server.base_url}#/tab/reading-room", wait_until="load")
+    root = page.locator("#readingRoomContent")
+    root.get_by_text("Rules lead").first.wait_for()
+    text = page.locator("#tab-reading-room").inner_text()
+    assert "Curated lead" not in text and "Yesterday curated" not in text
+    assert not re.search(r"\b(Claude|Codex|Agy|[Cc]urat\w*)\b", text), text
+    assert "Proseview picked and ordered these itself, with no AI." in text
+    # Saved, not deleted: the curated issues come back when AI is on.
+    assert (store / "issues" / f"{today_date.isoformat()}.json").is_file()
+
+
+_LOCAL_NOTE = "doesn't call AI APIs itself or ask for API keys"
+
+
+def test_settings_says_ai_runs_through_the_agents_on_this_computer(page: Page, server):
+    # AI on: the note sits under the switch, with each agent's status.
+    page.goto(server.base_url, wait_until="load")
+    page.evaluate("openAiFeaturesSetting()")
+    note = page.locator("#aiLocalNote")
+    assert note.is_visible()
+    assert _LOCAL_NOTE in note.inner_text()
+    statuses = note.locator("[data-agent-status]")
+    assert statuses.count() == 3
+    page.wait_for_function(
+        "[...document.querySelectorAll('#aiLocalNote [data-agent-status]')].every(s => s.textContent)")
+    assert set(statuses.all_inner_texts()) <= {"Installed", "Not found", "Not set up"}
+    assert "Ready" not in note.inner_text()
+
+
+
+def test_with_ai_off_settings_keeps_the_note_without_statuses(page: Page, no_ai_server):
+    # The same line and names, no statuses, and no agent asked.
+    requests: list[str] = []
+    page.on("request", lambda r: AI_ROUTE.search(r.url) and requests.append(r.url))
+    page.goto(no_ai_server.base_url, wait_until="load")
+    page.evaluate("openAiFeaturesSetting()")
+    note = page.locator("#aiLocalNote")
+    assert note.is_visible() and _LOCAL_NOTE in note.inner_text()
+    assert note.locator("li").all_inner_texts() == ["Codex", "Claude Code", "Agy"]
+    assert note.locator("[data-agent-status]").count() == 0
+    page.wait_for_timeout(300)
+    assert requests == []
+
+    # A phone wraps it without spilling sideways.
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert note.evaluate("el => el.scrollWidth <= el.clientWidth")
+
+
+def test_with_ai_off_a_plans_markdown_can_be_edited(page: Page, no_ai_server):
+    page.goto(no_ai_server.url("/"), wait_until="load")
+    page.evaluate("""() => fetch('/api/plans/create', {method: 'POST', headers: pvHeaders(),
+        body: JSON.stringify({title: 'Tighten the opening'})})""")
+    page.goto(no_ai_server.url("/#/plan/PL-1001"), wait_until="load")
+    root = page.locator('#planPageRoot')
+    expect(root.get_by_role('button', name='Plan chat')).to_have_count(0)
+    root.get_by_role('group', name='Show this plan as').get_by_role('button', name='Markdown').click()
+    field = root.get_by_role('textbox', name='Markdown of PL-1001')
+    expect(field).to_have_value(re.compile('title: Tighten the opening'))
+    field.fill(field.input_value().replace('Tighten the opening', 'Tighten the first page'))
+    root.get_by_role('button', name='Save').click()
+    expect(root.locator('.plan-source-status')).to_have_text('Saved')
+    assert 'Tighten the first page' in (no_ai_server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')

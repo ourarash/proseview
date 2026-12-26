@@ -560,7 +560,7 @@
                         if (typeof sidebarShowToast === 'function') {
                             sidebarShowToast('Could not insert TODO: ' + err, true);
                         } else {
-                            alert('Could not insert TODO: ' + err);
+                            sidebarShowToast('Could not insert TODO: ' + err, true);
                         }
                     }
                 }).catch(function(err) {
@@ -568,7 +568,7 @@
                     if (typeof sidebarShowToast === 'function') {
                         sidebarShowToast('Request failed: ' + (err.message || err), true);
                     } else {
-                        alert('Request failed: ' + err);
+                        sidebarShowToast('Request failed: ' + err, true);
                     }
                 });
             });
@@ -628,7 +628,7 @@
                         if (typeof sidebarShowToast === 'function') {
                             sidebarShowToast('Could not insert note: ' + err, true);
                         } else {
-                            alert('Could not insert note: ' + err);
+                            sidebarShowToast('Could not insert note: ' + err, true);
                         }
                     }
                 }).catch(function(err) {
@@ -636,7 +636,7 @@
                     if (typeof sidebarShowToast === 'function') {
                         sidebarShowToast('Request failed: ' + (err.message || err), true);
                     } else {
-                        alert('Request failed: ' + err);
+                        sidebarShowToast('Request failed: ' + err, true);
                     }
                 });
             });
@@ -1430,6 +1430,48 @@
             return typeof _sceneWrap !== 'undefined' && _sceneWrap.writing;
         }
 
+        // A scene with unsaved edits changed on disk (an agent, git, another
+        // editor). The editor keeps the writer's words; this line says it
+        // happened, and Show changes compares the two before any Save.
+        var _sceneDiskChangePath = '';
+
+        function showSceneDiskChangeNotice(scenePath) {
+            var notice = typeof document.getElementById === 'function' && document.getElementById('sceneDiskChangeNotice');
+            if (!notice) return;
+            // The watcher also reports this page's own saves: show the line
+            // only when the file on disk is newer than the one being edited.
+            fetch('/scene-data?path=' + encodeURIComponent(scenePath), {cache: 'no-store'}).then(function(r) {
+                return r.ok ? r.json() : null;
+            }).then(function(data) {
+                var disk = data && data.meta && data.meta[scenePath] && data.meta[scenePath].mtime;
+                // The editor's base, as Save's conflict check uses it, read
+                // now: a save's answer may have moved it since the event.
+                var known = (typeof _pmOpenMtime !== 'undefined' && _pmOpenMtime) || (meta[scenePath] && meta[scenePath].mtime);
+                if (!disk || Math.abs(Number(disk) - Number(known)) < 0.001 || paths[curIdx] !== scenePath || !_pmEditMode || !_pmDirty) return;
+                _sceneDiskChangePath = scenePath;
+                notice.hidden = false;
+            }).catch(function() {});
+        }
+
+        function hideSceneDiskChangeNotice() {
+            var notice = document.getElementById('sceneDiskChangeNotice');
+            if (notice) notice.hidden = true;
+            _sceneDiskChangePath = '';
+        }
+
+        function showSceneDiskChange() {
+            if (typeof showConflictDiff === 'function') showConflictDiff();
+        }
+
+        // The notice belongs to one scene's unsaved edits: leaving the
+        // editor, saving or moving to another scene takes it away. Checked
+        // on a slow tick rather than from each of those paths.
+        if (typeof setInterval === 'function') setInterval(function() {
+            if (!_sceneDiskChangePath) return;
+            var view = document.documentElement.dataset.view || '';
+            if (view !== 'scene' || !_pmEditMode || !_pmDirty || paths[curIdx] !== _sceneDiskChangePath) hideSceneDiskChangeNotice();
+        }, 500);
+
         function refreshContent(changedPaths) {
             var view = document.documentElement.dataset.view || '';
             if (view === 'file') {
@@ -1447,6 +1489,12 @@
             // An open editor with nothing unsaved takes the change too (an
             // agent's edit, say); one with unsaved work keeps it, and its
             // save's conflict check covers the change on disk.
+            if (view === 'scene' && curIdx >= 0 && _pmEditMode && _pmDirty && !sceneSourceWriteInFlight()
+                    && pathListContains(changedPaths, paths[curIdx])) {
+                // Say so now, not at Save: the words are safe either way.
+                showSceneDiskChangeNotice(paths[curIdx]);
+                return;
+            }
             if (view !== 'scene' || curIdx < 0 || (_pmEditMode && _pmDirty) || sceneParagraphSourceEditing() || sceneSourceWriteInFlight()) return;
             var scenePath = paths[curIdx];
             if (!pathListContains(changedPaths, scenePath)) return;
@@ -1552,15 +1600,10 @@
         }
 
         function showAssetReloadBanner(customMsg) {
-            // The only thing a reload destroys is an in-progress unsaved
-            // edit. So we only surface the banner when the user is in edit
-            // mode (or when customMsg is passed) -- otherwise just refresh silently.
-            var msg = customMsg || 'Page assets updated';
-            var editing = ((typeof _pmEditMode !== 'undefined') && _pmEditMode) || sceneParagraphSourceEditing();
-            if (!customMsg && !editing) {
-                location.reload();
-                return;
-            }
+            // Proseview's own code changed (an update, or a developer editing
+            // it). A silent reload here took the page away mid-task: open
+            // panes, scroll, a half-typed chat. The writer reloads when ready.
+            var msg = customMsg || 'Proseview was updated. Reload to use the new version.';
             var existing = document.getElementById('assetReloadBanner');
             if (existing) {
                 var label = existing.querySelector('.asset-reload-banner-msg');
@@ -1572,7 +1615,7 @@
             banner.className = 'asset-reload-banner';
             banner.innerHTML =
                 '<span class="asset-reload-banner-msg">' + msg + '</span>' +
-                '<button type="button" class="asset-reload-banner-btn" onclick="location.reload()">Reload</button>' +
+                '<button type="button" class="asset-reload-banner-btn" onclick="if (typeof saveDiscussDraft === \'function\') saveDiscussDraft(); location.reload()">Reload</button>' +
                 '<button type="button" class="asset-reload-banner-dismiss" title="Dismiss" onclick="this.parentElement.remove()">&times;</button>';
             document.body.appendChild(banner);
         }

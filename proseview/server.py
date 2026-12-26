@@ -110,7 +110,7 @@ _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 #: contained. ``/delete-fm-todo`` was missing for exactly that reason.
 #: ``tests/test_server.py`` reads the dispatch back and fails on a new gap.
 _ABS_PATH_ENDPOINTS: frozenset[str] = frozenset({
-    "/insert-todo", "/edit-todo", "/delete-todo", "/delete-fm-todo",
+    "/insert-todo", "/edit-todo", "/delete-todo", "/delete-fm-todo", "/todo-to-plan",
     "/add-note", "/edit-note", "/delete-note",
     "/add-bookmark", "/edit-bookmark", "/delete-bookmark", "/clear-bookmarks",
     "/save-scene", "/scene-diff", "/add-frontmatter",
@@ -506,6 +506,42 @@ def _resolve_ai_target(repo_root: str, scene_rel: str, quote: str, range_value: 
 
 
 # ── Scene editor ─────────────────────────────────────────────────────────────
+
+
+_ERRNO_WORDS = {
+    "Permission denied": "Proseview isn't allowed to change {path}. Check the file's permissions.",
+    "Operation not permitted": "Proseview isn't allowed to change {path}. Check the file's permissions.",
+    "No such file or directory": "{path} isn't there any more. It may have been moved or deleted.",
+    "File exists": "{path} already exists. Choose another name.",
+    "Is a directory": "{path} is a folder, not a file.",
+    "Not a directory": "{path} is not a folder.",
+    "Directory not empty": "{path} still has files in it.",
+    "No space left on device": "The disk is full, so {path} could not be saved.",
+    "Read-only file system": "{path} is on a disk that can't be written to.",
+    "File name too long": "That name is too long for the disk.",
+}
+
+
+def plain_error(text: str, root: Path | None = None) -> str:
+    """An OS error ("[Errno 13] Permission denied: '/abs/path'") in words a
+    writer can act on, with the path shown relative to the book. Other
+    messages, which the handlers already write for people, pass through."""
+    match = re.match(r"^\[Errno \d+\] ([^:]+)(?:: '([^']*)')?", text)
+    if not match:
+        return text
+    reason, raw_path = match.group(1).strip(), match.group(2) or ""
+    shown = raw_path
+    if raw_path and root is not None:
+        try:
+            shown = Path(raw_path).resolve().relative_to(Path(root).resolve()).as_posix()
+        except (ValueError, OSError):
+            shown = Path(raw_path).name
+    template = _ERRNO_WORDS.get(reason)
+    if template is None:
+        return f"{reason}{': ' + shown if shown else ''}."
+    if not shown:
+        return template.format(path="the file").replace("the file", "The file", 1) if template.startswith("{path}") else template.format(path="the file")
+    return template.format(path=shown)
 
 class _FileConflictError(Exception):
     pass
@@ -1565,6 +1601,145 @@ def delete_fm_todo(abs_path: str, todo_text: str, open_mtime: float | None = Non
         raise ValueError(f"Frontmatter TODO not found: {todo_text!r}")
 
 
+class _TodoNotFound(ValueError):
+    """The TODO being turned into a plan is not in the scene any more."""
+
+
+_TODO_NOT_FOUND = "Couldn\u2019t find this TODO in the scene. It may have changed; reload and try again."
+
+
+def _remove_todo_comment(path: Path, raw: str, todo_text: str, line: int | None) -> None:
+    """Take out the ``<!-- TODO: … -->`` comment whose words are *todo_text*.
+
+    The scene sends a TODO as one line of text, while the file may wrap it
+    over several lines, so the words are matched with any whitespace between
+    them. Of several matches, the one nearest *line* (1-based) goes.
+    """
+    words = str(todo_text or "").split()
+    if not words:
+        raise _TodoNotFound(_TODO_NOT_FOUND)
+    pattern = re.compile(r"<!--\s*TODO:\s*" + r"\s+".join(re.escape(w) for w in words) + r"\s*-->")
+    matches = list(pattern.finditer(raw))
+    if not matches:
+        raise _TodoNotFound(_TODO_NOT_FOUND)
+    def distance(match: re.Match[str]) -> int:
+        start_line = raw.count("\n", 0, match.start()) + 1
+        end_line = start_line + match.group(0).count("\n")
+        if not line:
+            return 0
+        return 0 if start_line <= line <= end_line else min(abs(line - start_line), abs(line - end_line))
+    match = min(matches, key=distance)
+    line_start = raw.rfind("\n", 0, match.start()) + 1
+    line_end = raw.find("\n", match.end())
+    line_end = len(raw) if line_end < 0 else line_end + 1
+    before, after = raw[line_start:match.start()], raw[match.end():line_end]
+    if (before + after).strip(" \t\r\n>*+-"):
+        # The comment shares its lines with prose: take out only the comment.
+        if before[-1:] in {"", " "} and after[:1] == " ":
+            after = after[1:]
+        elif not after.strip():
+            before = before.rstrip(" ")
+        new_raw = raw[:line_start] + before + after + raw[line_end:]
+    else:
+        new_raw = raw[:line_start] + raw[line_end:]
+        # Leave no double blank line where the comment stood.
+        head, tail = new_raw[:line_start], new_raw[line_start:]
+        while head.endswith("\n\n") and tail.startswith("\n"):
+            tail = tail[1:]
+        if not tail.strip() and head.strip():
+            head, tail = head.rstrip("\n") + "\n", ""
+        new_raw = head + tail
+    _atomic_write_text(path, new_raw)
+
+
+#: Undo records for TODOs turned into plans, newest last: what the scene
+#: held before, what it holds after, and the plan that was made.
+_todo_plan_undos: dict[str, dict[str, Any]] = {}
+_todo_plan_lock = threading.Lock()
+
+
+def _tick_task(path: Path, raw: str, task_text: str, line: int | None, number: str) -> None:
+    """Tick the ``- [ ]`` task whose words are *task_text*, noting its plan.
+
+    An Obsidian task is ticked rather than removed, so the note keeps its
+    list; the plan number after it says where the work went.
+    """
+    from .scenes import TASK_RE
+    want = " ".join(str(task_text or "").split())
+    best = None
+    for match in TASK_RE.finditer(raw):
+        if " ".join(match.group(1).split()) != want:
+            continue
+        at = raw[:match.start()].count("\n") + 1
+        distance = abs(at - line) if line else 0
+        if best is None or distance < best[0]:
+            best = (distance, match)
+    if best is None:
+        raise _TodoNotFound(_TODO_NOT_FOUND)
+    match = best[1]
+    box = raw.index("[ ]", match.start())
+    updated = raw[:box] + "[x]" + raw[box + 3:match.end()] + f" ({number})" + raw[match.end():]
+    _atomic_write_text(path, updated)
+
+
+def todo_to_plan(root: Path, abs_path: str, scene: str, todo_text: str, line: int | None = None,
+                 source: str = "inline", open_mtime: float | None = None) -> dict[str, Any]:
+    """Make a plan from a TODO, linked to its scene, then take the TODO out.
+
+    The plan is made first; if the TODO then cannot be removed the plan is
+    deleted again, so a failure leaves the scene and the plans as they were.
+    """
+    from . import plans
+    import secrets
+    text = " ".join(str(todo_text or "").split())
+    if not text:
+        raise ValueError("The TODO is empty")
+    title = text if len(text) <= 120 else text[:117].rsplit(" ", 1)[0] + "\u2026"
+    where = f"`{scene}`" + (f", line {line}" if line else "")
+    description = f"From a TODO in {where}." + ("" if title == text else f"\n\n> {text}")
+    path, before, lines = _resolve_annotation_target(abs_path, open_mtime)
+    plan = plans.create_plan(root, {"title": title, "description": description, "scenes": [scene]})
+    try:
+        if source == "frontmatter":
+            try:
+                delete_fm_todo(str(path), str(todo_text))
+            except ValueError:
+                raise _TodoNotFound(_TODO_NOT_FOUND) from None
+        elif source == "task":
+            _tick_task(path, before, todo_text, line, plan["number"])
+        else:
+            _remove_todo_comment(path, before, todo_text, line)
+    except Exception:
+        plans.delete_plan(root, {"number": plan["number"]})
+        raise
+    undo_id = secrets.token_hex(8)
+    with _todo_plan_lock:
+        _todo_plan_undos[undo_id] = {"path": str(path), "before": before, "after": read_repo_text(path),
+                                     "number": plan["number"], "hash": plan["hash"]}
+        while len(_todo_plan_undos) > 20:
+            _todo_plan_undos.pop(next(iter(_todo_plan_undos)))
+    return {"plan": plan, "undo": undo_id}
+
+
+def undo_todo_to_plan(root: Path, undo_id: str) -> dict[str, Any]:
+    """Put the TODO back and delete the plan, if neither changed since."""
+    from . import plans
+    with _todo_plan_lock:
+        record = _todo_plan_undos.get(str(undo_id or ""))
+        if record is None:
+            raise ValueError("This can no longer be undone")
+        path = Path(record["path"])
+        if read_repo_text(path) != record["after"]:
+            raise ValueError("The scene changed since, so the TODO was not put back. The plan is still there.")
+        try:
+            plans.delete_plan(root, {"number": record["number"], "hash": record["hash"]})
+        except plans.PlanError as exc:
+            raise ValueError(f"The plan changed since, so it was kept: {exc}") from exc
+        _atomic_write_text(path, record["before"])
+        _todo_plan_undos.pop(str(undo_id), None)
+    return {"number": record["number"], "path": record["path"]}
+
+
 def _note_comment(note_text: str, tag: str) -> str:
     """Render the NOTE comment for *note_text*, tagged unless the tag is the default."""
     tag = tag.strip().lower() if tag and tag.strip() else "note"
@@ -1823,6 +1998,8 @@ class _Handler(BaseHTTPRequestHandler):
         return building and load_settings(saved=True).get("curator", "off") != "off"
 
     def _send_json(self, data: dict, status: int = 200, *, cache_control: str | None = None) -> None:
+        if status >= 400 and isinstance(data.get("error"), str):
+            data = {**data, "error": plain_error(data["error"], getattr(self, "repo_root", None))}
         body = json.dumps(data).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -2072,6 +2249,9 @@ class _Handler(BaseHTTPRequestHandler):
         root = Path(self.repo_root)
         try:
             number = (query.get("number") or [""])[0]
+            if number and (query.get("source") or [""])[0]:
+                self._send_json({"ok": True, **plans.get_plan_source(root, number)})
+                return
             self._send_json({"ok": True, "plan": plans.get_plan(root, number)} if number
                             else {"ok": True, **plans.list_plans(root)})
         except plans.PlanError as exc:
@@ -2111,12 +2291,10 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if self.command == "GET":
                 if path == "/api/arcs/scene":
-                    query = parse_qs(urlparse(self.path).query)
-                    self._send_json(arcs.read_scene(root, (query.get("arc") or [""])[0], (query.get("path") or [""])[0]))
-                elif path == "/api/arcs/passages":
-                    query = parse_qs(urlparse(self.path).query)
-                    first = lambda name: (query.get(name) or [""])[0]  # noqa: E731
-                    self._send_json(arcs.read_passages(root, first("arc"), first("turn"), first("id")))
+                    query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+                    quote = query.get("quote")
+                    self._send_json(arcs.read_scene(root, (query.get("arc") or [""])[0], (query.get("path") or [""])[0],
+                                                    quote[0] if quote else None))
                 else:
                     self._send_json(arcs.get_arcs(root))
                 return
@@ -2131,6 +2309,15 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_json(arcs.edit_arcs(root, body))
             elif path == "/api/arcs/ends":
                 self._send_json(arcs.suggest_ends(root, body, manager))
+            elif path == "/api/arcs/copy-to-plan":
+                from . import plans
+                try:
+                    result = arcs.copy_to_plan(root, body)
+                except plans.PlanError as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, 400)
+                    return
+                self.invalidate("content", (result["plan"]["path"],))
+                self._send_json(result)
             else:
                 self._send_json({"ok": False, "error": "unknown action"}, 404)
         except (ContextError, ValueError) as exc:
@@ -2147,6 +2334,7 @@ class _Handler(BaseHTTPRequestHandler):
         "/api/plans/comment/save": "edit_comment",
         "/api/plans/comment/delete": "delete_comment",
         "/api/plans/delete": "delete_plan",
+        "/api/plans/source/save": "save_plan_source",
     }
 
     def _handle_cases_post(self, path: str) -> None:
@@ -3259,7 +3447,7 @@ class _Handler(BaseHTTPRequestHandler):
         if discuss_path in ("/api/setup-links", "/api/setup-links/passages"):
             self._handle_setup_links(discuss_path)
             return
-        if discuss_path in ("/api/arcs", "/api/arcs/passages", "/api/arcs/scene"):
+        if discuss_path in ("/api/arcs", "/api/arcs/scene"):
             self._handle_arcs(discuss_path)
             return
         if discuss_path == "/api/plans":
@@ -4585,6 +4773,7 @@ class _Handler(BaseHTTPRequestHandler):
                         question_match.group(1),
                         client_request_id=body.get("client_request_id", ""),
                         prompt_suggestions=body.get("prompt_suggestions") is True,
+                        view=body.get("view") if isinstance(body.get("view"), dict) else None,
                         question=body.get("question", ""),
                         document=body.get("document") if isinstance(body.get("document"), dict) else None,
                         selection=body.get("selection", ""),
@@ -4926,6 +5115,35 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": False, "error": str(exc), "conflict": True}, 409)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 500)
+        elif self.path == "/todo-to-plan":
+            from . import plans as _plans
+            try:
+                line = body.get("line")
+                result = todo_to_plan(Path(self.repo_root), body["abs_path"], str(body.get("scene") or ""),
+                                      str(body.get("todo_text") or ""), int(line) if line else None,
+                                      str(body.get("source") or "inline"), _annotation_open_mtime(body))
+                self.invalidate()
+                self._send_json({"ok": True, **result})
+            except _FileConflictError:
+                self._send_json({"ok": False, "conflict": True,
+                                 "error": "The scene changed since it was opened. Reload and try again."}, 409)
+            except _TodoNotFound as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 409)
+            except _plans.PlanError as exc:
+                self._send_json({"ok": False, "error": f"Couldn\u2019t make the plan: {exc}"}, 400)
+            except ValueError:
+                self._send_json({"ok": False, "error": "Couldn\u2019t turn this TODO into a plan. Reload and try again."}, 400)
+            except Exception:
+                self._send_json({"ok": False, "error": "Couldn\u2019t turn this TODO into a plan. Reload and try again."}, 500)
+        elif self.path == "/todo-to-plan/undo":
+            try:
+                undo_todo_to_plan(Path(self.repo_root), str(body.get("undo") or ""))
+                self.invalidate()
+                self._send_json({"ok": True})
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 409)
+            except Exception:
+                self._send_json({"ok": False, "error": "Couldn\u2019t undo. The TODO and the plan are as they were."}, 500)
         elif self.path == "/add-note":
             try:
                 add_note(

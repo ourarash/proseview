@@ -8,8 +8,7 @@
                 '.activity-btn[data-tab]',
                 '.file-link[data-path]',
                 '.scene-table-link[data-scene-path]',
-                '.notes-scene-link[data-scene-path]',
-                '.ledger-scene[data-scene-path]',
+                '.wc-scene[data-scene-path]',
             ].join(', ');
             var IS_MAC = /Mac/.test(navigator.platform || '');
 

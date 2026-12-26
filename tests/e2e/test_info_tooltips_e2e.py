@@ -13,7 +13,11 @@ pytestmark = pytest.mark.e2e_browser
 def assert_readable(page, mark):
     tip = page.locator('.info-tooltip')
     expect(tip).to_be_visible()
-    expect(tip).to_have_text(mark.get_attribute('data-tip'))
+    # Its words, an opening line and then "- " bullets, as paragraphs and a list.
+    lines = [line.strip() for line in mark.get_attribute('data-tip').split('\n') if line.strip()]
+    shown = [t.strip() for t in tip.locator('.tip-p, .tip-list li').all_inner_texts()]
+    assert shown == [line[2:] if line.startswith('- ') else line for line in lines], shown
+    assert tip.locator('.tip-list li').count() == sum(line.startswith('- ') for line in lines)
     bounds = tip.evaluate("""el => {
         const r = el.getBoundingClientRect();
         const view = window.visualViewport;
@@ -125,3 +129,59 @@ def test_info_tooltip_flips_and_dismisses_without_closing_scene(page, shared_ser
     assert_readable(page, goal)
     page.locator('#setting_target_words').click()
     expect(page.locator('.info-tooltip')).to_be_hidden()
+
+
+def test_a_control_with_a_sentence_tip_uses_the_readable_bubble(page, shared_server):
+    """Long tips are Proseview's own bubble at 13px, not the browser's small
+    title tooltip, and they never catch the clicks meant for what is below."""
+    page.set_viewport_size({'width': 1400, 'height': 900})
+    open_dashboard(page, shared_server)
+    button = page.locator('#sidebarCollapseAllBtn')
+    assert button.get_attribute('title') is None
+    button.hover()
+    tip = page.locator('.info-tooltip')
+    expect(tip).to_have_text(button.get_attribute('data-tip'))
+    assert tip.evaluate("n => getComputedStyle(n).fontSize") == '13px'
+    assert tip.evaluate("n => getComputedStyle(n).pointerEvents") == 'none'
+    page.mouse.move(700, 450)
+    expect(tip).to_be_hidden()
+    # Keyboard focus shows it at once.
+    button.focus()
+    page.keyboard.press('Shift+Tab')
+    page.keyboard.press('Tab')
+    expect(tip).to_be_visible()
+
+
+def test_a_control_with_a_plain_title_shows_the_same_bubble(page, shared_server):
+    """One tooltip style: a title left on a control becomes the bubble the
+    first time it is pointed at, and its words stay for screen readers."""
+    page.set_viewport_size({'width': 1400, 'height': 900})
+    open_dashboard(page, shared_server)
+    button = page.locator('#exportOpenBtn')
+    words = button.get_attribute('title')
+    assert words
+    button.hover()
+    tip = page.locator('.info-tooltip')
+    expect(tip).to_have_text(words)
+    assert button.get_attribute('title') is None
+    assert button.get_attribute('aria-description') == words
+    assert tip.evaluate("n => getComputedStyle(n).fontSize") == '13px'
+
+
+
+def test_outline_view_buttons_use_the_shared_bubble(page, shared_server):
+    """Cards / Board / Grid once drew a CSS bubble that ran its bullets into
+    one line and clipped off the card's left edge. They now use the shared
+    bubble: shown at once on keyboard focus, inside the window."""
+    page.set_viewport_size({'width': 1400, 'height': 900})
+    page.goto(shared_server.url('/#/tab/outline'), wait_until='load')
+    button = page.locator('#sceneViewTableBtn')
+    assert button.evaluate("n => getComputedStyle(n, '::after').content") in ('none', 'normal')
+    button.focus()
+    page.keyboard.press('Tab')
+    page.keyboard.press('Shift+Tab')
+    tip = page.locator('.info-tooltip')
+    expect(tip).to_be_visible()
+    box = tip.bounding_box()
+    assert box['x'] >= 0 and box['x'] + box['width'] <= 1400, box
+    assert ' - ' not in tip.inner_text()

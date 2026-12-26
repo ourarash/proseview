@@ -1,0 +1,62 @@
+/* What changed as a map of the book (lazy/what-changed.js). */
+.ledger-cut { color: var(--text-warning); }
+.wc-section { margin-top: 16px; }
+.wc-head { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text-soft); }
+.wc-head-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.wc-head-row .wc-head { margin-bottom: 0; }
+.wc-muted { color: var(--text-muted); font-size: 12px; }
+
+.wc-up, .wc-down { display: flex; justify-content: center; width: 100%; }
+.wc-up { align-items: flex-end; }
+.wc-down { align-items: flex-start; }
+.wc-up i, .wc-down i { display: block; width: 70%; max-width: 28px; }
+.wc-up i { background: var(--success); border-radius: 2px 2px 0 0; }
+.wc-down i { background: var(--warning); border-radius: 0 0 2px 2px; }
+.wc-axis { height: 1px; width: 100%; background: var(--border-strong); }
+
+.wc-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.wc-days.is-month { grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 2px; }
+.wc-day { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.wc-day .wc-up { height: 34px; }
+.wc-day .wc-down { height: 22px; }
+.wc-day.is-missing .wc-axis { background: var(--border); background-image: repeating-linear-gradient(90deg, var(--border-strong) 0 3px, transparent 3px 6px); }
+.wc-day-label, .wc-day-net { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.wc-day.is-today .wc-day-label { color: var(--text-main); font-weight: 600; }
+.is-month .wc-day-label { overflow: visible; }
+/* Today's label sits in the last column; let it run left, not out of the dialog. */
+.is-month .wc-day.is-today .wc-day-label { align-self: flex-end; }
+
+.wc-map { display: flex; gap: 6px; padding-top: 12px; }
+.wc-chapter { flex: 1 1 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wc-chapter-scenes { display: flex; gap: 2px; }
+.wc-scene { position: relative; flex: 1 1 0; min-width: 2px; display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; border-radius: 3px; background: none; font: inherit; }
+button.wc-scene { cursor: pointer; }
+button.wc-scene:hover, .wc-scene.is-on { background: var(--surface-soft); }
+button.wc-scene:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.wc-scene .wc-up { height: 80px; }
+.wc-scene .wc-down { height: 44px; }
+.wc-scene.is-same .wc-axis { background: var(--border); }
+.wc-new { position: absolute; top: -12px; font-size: 9px; font-weight: 700; color: var(--text-success); }
+.wc-chapter-label { font-size: 11px; color: var(--text-muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wc-chapter.is-touched .wc-chapter-label { color: var(--text-main); font-weight: 600; }
+
+.wc-detail { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: 36px; box-sizing: border-box; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
+.wc-detail strong { font-size: 13px; }
+.wc-detail-nums { font-size: 12px; }
+.wc-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 11px; color: var(--text-muted); }
+.wc-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.wc-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.wc-legend i.is-written { background: var(--success); }
+.wc-legend i.is-cut { background: var(--warning); }
+.wc-removed { margin: 6px 0 0; }
+
+.wc-commits { display: flex; align-items: center; gap: 8px; }
+.wc-commit-track { position: relative; flex: 1 1 auto; min-width: 0; display: flex; justify-content: space-between; align-items: center; }
+.wc-commit-track::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; margin-top: -1px; background: var(--border-strong); }
+.wc-commit { position: relative; display: flex; align-items: center; justify-content: center; width: 22px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; flex: 0 1 22px; min-width: 8px; }
+.wc-commit span { display: block; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--text-muted); border-radius: 50%; background: var(--surface-card); }
+.wc-commit:hover span { border-color: var(--primary); }
+.wc-commit.is-on span { width: 16px; height: 16px; border-color: var(--primary); background: var(--primary); }
+.wc-commit:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; border-radius: 4px; }
+.wc-now { font-size: 11px; font-weight: 600; color: var(--text-success); }
+.wc-commit-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); }

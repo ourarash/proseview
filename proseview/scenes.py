@@ -19,6 +19,8 @@ from typing import Any
 
 TODO_RE = re.compile(r'<!--\s*TODO\s*:(.*?)-->', re.DOTALL | re.IGNORECASE)
 NOTE_RE = re.compile(r'<!--\s*NOTE(?:\[(\w+)\])?\s*:(.*?)-->', re.DOTALL | re.IGNORECASE)
+# An Obsidian task: an unticked Markdown checkbox, "- [ ] call the bank".
+TASK_RE = re.compile(r'^[ \t]*[-*+][ \t]+\[ \][ \t]+(\S.*?)[ \t]*$', re.MULTILINE)
 BOOKMARK_RE = re.compile(r'<!--\s*BOOKMARK(?:\s*:(.*?))?\s*-->', re.DOTALL | re.IGNORECASE)
 
 from .config import Config
@@ -160,6 +162,20 @@ def scan_todos(fm: dict, txt: str, txt_line_offset: int = 0) -> list:
                     break
         todos.append({'text': todo_text, 'line': line, 'paragraph_index': para_idx, 'source': 'inline'})
 
+    # Obsidian-style tasks, "- [ ] ...", outside fenced code and comments.
+    masked = re.sub(r'```.*?```|~~~.*?~~~|<!--.*?-->', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), txt, flags=re.DOTALL)
+    for match in TASK_RE.finditer(masked):
+        task_text = ' '.join(match.group(1).split())
+        if not task_text:
+            continue
+        line = txt[:match.start()].count('\n') + 1 + txt_line_offset
+        para_idx = 0
+        for i, offset in enumerate(para_offsets):
+            if offset <= match.start() < offset + len(paras[i]):
+                para_idx = i
+                break
+        todos.append({'text': task_text, 'line': line, 'paragraph_index': para_idx, 'source': 'task'})
+
     return todos
 
 
@@ -204,6 +220,20 @@ def scan_notes(fm: dict, txt: str, txt_line_offset: int = 0) -> list:
     return notes
 
 
+def _yaml_scalar(value: str) -> str:
+    """*value* without the quotes YAML wraps around it.
+
+    ``title: "Perkins's Office"`` is the title Perkins's Office: the quotes
+    are how YAML lets a value hold an apostrophe or a colon, not part of it.
+    """
+    if len(value) >= 2 and value[0] == value[-1] == "'":
+        return value[1:-1].replace("''", "'")
+    if len(value) >= 2 and value[0] == value[-1] == '"':
+        inner = value[1:-1]
+        return inner.replace('\\"', '"').replace("\\\\", "\\")
+    return value
+
+
 def parse_simple_yaml(text: str) -> dict[str, object]:
     data: dict[str, object] = {}
     current_key = None
@@ -212,7 +242,7 @@ def parse_simple_yaml(text: str) -> dict[str, object]:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if line.lstrip().startswith("- ") and current_key:
-            val = line.lstrip()[2:].strip()
+            val = _yaml_scalar(line.lstrip()[2:].strip())
             if current_key not in data:
                 data[current_key] = [val]
             elif isinstance(data[current_key], list):
@@ -232,7 +262,11 @@ def parse_simple_yaml(text: str) -> dict[str, object]:
         key, value = line.split(":", 1)
         key, value = key.strip(), value.strip()
         current_key = key
-        data[key] = value if value else []
+        if len(value) >= 2 and value[0] == "[" and value[-1] == "]":
+            # A flow list, ``tags: [draft, ch2]``, as Obsidian writes them.
+            data[key] = [_yaml_scalar(item.strip()) for item in value[1:-1].split(",") if item.strip()]
+            continue
+        data[key] = _yaml_scalar(value) if value else []
     return data
 
 
@@ -448,6 +482,18 @@ def iter_scene_paths(manuscript_dir: Path) -> list[Path]:
     return paths
 
 
+_SPECIAL_CHAPTER = re.compile(r"(?:^|[-_ ])(prolog|epilog)(?:ue)?(?:$|[-_ ])", re.IGNORECASE)
+_BARE_NUMBER_LABEL = re.compile(r"(?:(?:chapter|ch)\.?\s*)?\d+", re.IGNORECASE)
+
+
+def special_chapter(folder: str) -> str:
+    """``Prologue`` or ``Epilogue`` for a folder named that way (``ch00-prolog``), else empty."""
+    match = _SPECIAL_CHAPTER.search(folder or "")
+    if not match:
+        return ""
+    return "Prologue" if match.group(1).lower() == "prolog" else "Epilogue"
+
+
 def scene_chapter(path: Path, manuscript_dir: Path) -> str:
     """Default chapter label for a scene, when frontmatter does not name one.
 
@@ -564,6 +610,12 @@ def collect_scene_stats(
         ch = str(fm.get("chapter", "")).strip() if (fm and fm.get("chapter") is not None) else ""
         if not ch:
             ch = folder_chapters.get(p.parent, scene_chapter(p, man_dir))
+        # ``chapter: 0`` in a ch00-prolog folder is the prologue, not "Chapter 0".
+        special = special_chapter(p.parent.name)
+        if special and _BARE_NUMBER_LABEL.fullmatch(ch or p.parent.name):
+            ch = special
+        elif special and ch == p.parent.name:
+            ch = special
 
         scene_label, label_is_list = _extract_scene_label(fm, label_field)
 

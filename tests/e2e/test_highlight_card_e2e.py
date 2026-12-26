@@ -451,7 +451,9 @@ def test_cmd_z_while_reading_undoes_the_last_suggestion(page: Page, server: Pros
     _wait_until(lambda: "Undone" in page.locator("#sidebarFileToast").inner_text(),
                 message="no Undone note")
     assert page.locator("#sceneProseHost .hl-applied").count() == 0
-    assert _scroll_top(page) == top
+    # Back in reading mode the text is where it was (the edit in between
+    # holds the reading position for a few frames).
+    _wait_until(lambda: _scroll_top(page) == top, message="the text moved")
 
 
 def test_done_stops_marking_the_suggestion(page: Page, server: ProseviewServer):
@@ -1102,7 +1104,7 @@ def test_group_settings_can_create_profiles_and_presets_and_preview_a_different_
     page.click("#settingsSaveBtn")
     _wait_until(lambda: page.locator("#settingsSaveBtn").inner_text() == "Saved")
     page.click("#settingsDialog .ledger-close")
-    pane.get_by_role("button", name="Fresh reader discussion 2 invitations", exact=False).click()
+    pane.get_by_role("button", name="Fresh reader discussion 2 turns", exact=False).click()
     assert pane.get_by_role("combobox", name="Group participant 1", exact=True).input_value() == profile_id
     assert pane.get_by_role("combobox", name="Group participant 2", exact=True).input_value() == "story-editor"
     assert "@FirstReader, What questions would a new reader ask?" in pane.locator("#groupPresetPreview").inner_text()
@@ -2008,28 +2010,49 @@ def test_only_this_word_narrows_an_echo_to_its_own_words(page: Page, server: Pro
 
 
 def _docked_card_checks(page: Page) -> None:
-    """The Analysis pane's card slot, from the first check turned on to the last
-    turned off. Call with the pane open and no check on."""
-    pane_row = page.locator("#pass-row-sentence_starts")
-    text_top = _scroll_top(page)
-    pane = "document.getElementById('sceneAnalysisPane')"
-    row_y = pane_row.bounding_box()["y"]
+    """The Analysis pane's card, at the top of the pane, from the quiet card
+    shown while no check is on, through two checks, back to the quiet card.
+    Call with the pane open and no check on."""
+    pane_js = "document.getElementById('sceneAnalysisPane')"
     slot = page.locator("#hlCardSlot")
-    # Before any check is on, the slot holds one quiet line, at its full height.
-    assert page.evaluate(f"() => {pane}.firstElementChild.id") == "hlCardSlot"
-    assert slot.locator(".hl-card-slot-empty").is_visible()
-    slot_box = slot.bounding_box()
-
-    # Turning a check on fills the slot with its card: nothing below moves,
-    # the text does not scroll, and focus stays on the row.
-    page.click(f"#pass-row-{PASS}")
     card = page.locator("#hlSuggestCard")
-    card.wait_for(state="visible")
-    assert page.evaluate(f"() => {pane}.contains(document.getElementById('hlSuggestCard'))")
-    assert card.locator(".hl-card-head.is-draggable").count() == 0
-    assert card.get_by_role("button", name=re.compile("Close")).count() == 0
-    assert slot.bounding_box() == slot_box
-    assert pane_row.bounding_box()["y"] == row_y
+    row = page.locator(f"#pass-row-{PASS}")
+    marks = page.locator("#sceneProseHost [data-hl-key]")
+
+    def pane_top() -> float:
+        return page.evaluate(f"() => {pane_js}.scrollTop")
+
+    # With no check on, the slot shows "This scene": the summary line and
+    # what stands out, nothing marked in the text, nothing scrolled.
+    home = slot.locator(".hl-scene-home")
+    home.wait_for(state="visible")
+    assert page.evaluate(f"() => {pane_js}.firstElementChild.id") == "hlCardSlot"
+    assert home.locator("#sceneSummary").is_visible(), "the summary line lives in the tab"
+    _wait_until(lambda: home.locator('.hl-card-tab[data-pass="scene"][aria-selected="true"]').count() == 1,
+                message="no This scene tab")
+    assert 1 <= home.locator(".hl-scene-line, .hl-scene-quiet").count()
+    assert home.locator(".hl-scene-standout .hl-scene-line").count() <= 3
+    assert card.is_hidden()
+    assert marks.count() == 0, "the overview turns no check on"
+    assert _scroll_top(page) == 0, "opening the pane does not scroll the text"
+    height = slot.bounding_box()["height"]
+    assert page.evaluate("() => { const h = document.querySelector('#hlCardSlot .hl-scene-home'); return h.scrollHeight <= h.clientHeight; }"), \
+        "the slot fits the tab"
+    row_y = row.bounding_box()["y"]
+    text_top = _scroll_top(page)
+
+    # Turning a check on gives that check's card, in the same place at the
+    # same height: nothing below moves, the text does not scroll, and focus
+    # stays on the row.
+    page.click(f"#pass-row-{PASS}")
+    _wait_until(lambda: card.is_visible() and " of " in card.locator(".hl-card-pos").inner_text(),
+                message="the check's card did not open")
+    assert card.locator('.hl-card-tab[aria-selected="true"]').get_attribute("data-pass") == PASS
+    assert card.locator(".hl-card-tab").first.get_attribute("data-pass") == "scene"
+    assert home.is_hidden()
+    assert slot.bounding_box()["height"] == height
+    assert page.evaluate("() => { const c = document.getElementById('hlSuggestCard'); return c.scrollHeight <= c.clientHeight; }")
+    assert row.bounding_box()["y"] == row_y
     assert _scroll_top(page) == text_top
     assert page.evaluate("() => document.activeElement.id") == f"pass-row-{PASS}"
     ring = page.locator("#sceneProseHost .hl-current").first
@@ -2040,12 +2063,12 @@ def _docked_card_checks(page: Page) -> None:
         f"els => els.some({visible})")
     if any_visible:
         assert ring.evaluate(visible), "the card starts on a mark already on screen"
-    assert page.locator(f"#pass-row-{PASS} .scene-pass-count").inner_text().strip().isdigit()
+    assert row.locator(".scene-pass-count").inner_text().strip().isdigit()
 
     # Stepping: neither the card nor the checks move, and the pane never scrolls.
     card_box = card.bounding_box()
-    pane_top = page.evaluate(f"() => {pane}.scrollTop")
-    total = int(card.locator(".hl-card-pos").inner_text().split(" of ")[1]) if card.locator(".hl-card-pos").count() else 1
+    top1 = pane_top()
+    total = int(card.locator(".hl-card-pos").inner_text().split(" of ")[1])
     for _ in range(min(total - 1, 3)):
         nxt = card.get_by_role("button", name=re.compile("Next"))
         if nxt.is_disabled():
@@ -2053,10 +2076,10 @@ def _docked_card_checks(page: Page) -> None:
         nxt.click()
         page.wait_for_timeout(200)
         assert card.bounding_box() == card_box
-        assert pane_row.bounding_box()["y"] == row_y
-        assert page.evaluate(f"() => {pane}.scrollTop") == pane_top
+        assert row.bounding_box()["y"] == row_y
+        assert pane_top() == top1
         assert page.locator("#sceneProseHost .hl-current").first.evaluate(visible)
-    where = card.locator(".hl-card-pos").inner_text() if card.locator(".hl-card-pos").count() else ""
+    where = card.locator(".hl-card-pos").inner_text()
 
     # A second check: a tab each, the new one selected, still nothing moves.
     # (A word two checks mark carries only one of them, so a check whose
@@ -2071,37 +2094,57 @@ def _docked_card_checks(page: Page) -> None:
             continue
         page.click(f"#pass-row-{name}")
         page.wait_for_timeout(150)
-        if card.locator(".hl-card-tab").count() == 2:
+        if card.locator(".hl-card-tab").count() == 3:
             other = name
             break
         page.click(f"#pass-row-{name}")
-    if other:
-        assert card.locator('.hl-card-tab[aria-selected="true"]').get_attribute("data-pass") == other
-        assert slot.bounding_box() == slot_box
-        assert pane_row.bounding_box()["y"] == row_y
-        assert _scroll_top(page) == text_top
-        # The first tab comes back where it was.
-        card.locator(f'.hl-card-tab[data-pass="{PASS}"]').click()
-        assert card.locator('.hl-card-tab[aria-selected="true"]').get_attribute("data-pass") == PASS
-        if where:
-            assert card.locator(".hl-card-pos").inner_text() == where
-        # Turning it off leaves one check: the strip goes, its space stays.
-        page.click(f"#pass-row-{other}")
-        _wait_until(lambda: card.locator(".hl-card-tab").count() == 0, message="the tab stayed")
-        assert slot.bounding_box() == slot_box
-        assert pane_row.bounding_box()["y"] == row_y
+    assert other, "no second check gave a tab"
+    assert card.locator('.hl-card-tab[aria-selected="true"]').get_attribute("data-pass") == other
+    assert slot.bounding_box()["height"] == height
+    assert row.bounding_box()["y"] == row_y
+    assert _scroll_top(page) == text_top
+    # "This scene" shows the overview again; the checks stay on.
+    card.locator('.hl-card-tab[data-pass="scene"]').click()
+    home.wait_for(state="visible")
+    assert slot.bounding_box()["height"] == height
+    assert home.locator(".hl-card-tab").count() == 3
+    assert marks.count() > 0
+    # The first check's tab comes back where it was.
+    home.locator(f'.hl-card-tab[data-pass="{PASS}"]').click()
+    assert card.locator('.hl-card-tab[aria-selected="true"]').get_attribute("data-pass") == PASS
+    assert card.locator(".hl-card-pos").inner_text() == where
+    page.click(f"#pass-row-{other}")
+    _wait_until(lambda: card.locator(".hl-card-tab").count() == 2, message="the tab stayed")
+    assert slot.bounding_box()["height"] == height
 
-    # The last check off: back to the quiet line, at the same height.
+    # The last check off: back to "This scene" at the same height; nothing moves.
     page.click(f"#pass-row-{PASS}")
-    card.wait_for(state="hidden")
-    assert slot.locator(".hl-card-slot-empty").is_visible()
-    assert slot.bounding_box() == slot_box
-    assert pane_row.bounding_box()["y"] == row_y
+    home.wait_for(state="visible")
+    assert home.locator('.hl-card-tab[aria-selected="true"]').get_attribute("data-pass") == "scene"
+    assert home.locator(".hl-card-tab").count() == 1
+    assert slot.bounding_box()["height"] == height
+    assert row.bounding_box()["y"] == row_y
+    assert marks.count() == 0
+    # A line that stands out turns its check on and opens its tab, without
+    # scrolling the text.
+    line = home.locator(".hl-scene-standout .hl-scene-line").first
+    if line.count():
+        name = line.get_attribute("data-pass")
+        top = _scroll_top(page)
+        line.click()
+        _wait_until(lambda: card.is_visible() and " of " in card.locator(".hl-card-pos").inner_text(),
+                    message="the line did not open its check")
+        assert card.locator('.hl-card-tab[aria-selected="true"]').get_attribute("data-pass") == name
+        assert page.locator(f"#pass-row-{name}").get_attribute("aria-pressed") == "true"
+        assert _scroll_top(page) == top
+        assert slot.bounding_box()["height"] == height
+        page.click(f"#pass-row-{name}")
+        home.wait_for(state="visible")
+    page.click(f"#pass-row-{PASS}")
+    card.wait_for(state="visible")
 
     # With the pane closed, a mark's card floats by it, and nothing opens
     # the pane again.
-    page.click(f"#pass-row-{PASS}")
-    card.wait_for(state="visible")
     _float_card(page)
     page.evaluate("() => openFirstHighlightCard('filter_verbs')")
     card.wait_for(state="visible")
@@ -2114,3 +2157,109 @@ def test_with_the_analysis_pane_open_the_card_docks_at_its_top(page: Page, serve
     open_scene(page, server, _scene_with_hits(server, PASS))
     open_scene_analysis(page)
     _docked_card_checks(page)
+
+
+def test_a_scene_with_no_marks_shows_just_its_summary(page: Page, server: ProseviewServer):
+    scene = server.root / "manuscript" / "ch01" / "09-quiet.md"
+    scene.write_text("---\ntitle: Quiet\n---\n\nRain.\n", encoding="utf-8")
+    server.restart()
+    open_scene(page, server, "ch01/09-quiet.md")
+    open_scene_analysis(page)
+    page.wait_for_timeout(400)
+    counts = page.locator("#scenePassList .scene-pass-count").all_inner_texts()
+    if any(c.strip() not in ("", "0") for c in counts):
+        pytest.skip("the one-word scene still has a mark")
+    # Just the summary line, at its own small height, and no tabs.
+    assert page.locator("#hlCardSlot #sceneSummary").is_visible()
+    assert page.locator("#hlCardSlot .hl-card-tab").count() == 0
+    assert page.locator("#hlCardSlot").bounding_box()["height"] < 80
+    assert page.locator("#hlSuggestCard").is_hidden()
+
+
+def test_leans_on_opens_repeats_kept_to_that_word(page: Page, server: ProseviewServer):
+    page.set_viewport_size({"width": 1400, "height": 760})
+    open_scene(page, server, _scene_with_hits(server, "repeats"))
+    open_scene_analysis(page)
+    home = page.locator("#hlCardSlot .hl-scene-home")
+    home.wait_for(state="visible")
+    word = home.locator(".hl-scene-word").first
+    try:
+        word.wait_for(timeout=5000)  # drawn again once the scene's marks arrive
+    except Exception:
+        pass
+    if not word.count():
+        pytest.skip("the scene repeats no word")
+    group = word.get_attribute("data-word")
+    # Each word's number is its own uses in this scene: the N of the x/N on
+    # its marks, and how many marks Repeats has for it.
+    for w in home.locator(".hl-scene-word").all():
+        g = w.get_attribute("data-word")
+        shown = int(w.inner_text().split("\u00d7")[1])
+        own = page.evaluate(f"""() => {{
+            const hits = highlightsByPath[paths[curIdx]].highlights.repeats
+                .filter(h => (h.group || h.text.toLowerCase()) === {g!r});
+            return [hits.length, [...new Set(hits.map(h => String(h.note).split('/')[1]))]];
+        }}""")
+        assert own[0] == shown and own[1] == [str(shown)], (g, shown, own)
+    height = page.locator("#hlCardSlot").bounding_box()["height"]
+    top = _scroll_top(page)
+    word.click()
+    card = page.locator("#hlSuggestCard")
+    _wait_until(lambda: card.is_visible() and " of " in card.locator(".hl-card-pos").inner_text(),
+                message="the word did not open Repeats")
+    assert card.locator('.hl-card-tab[aria-selected="true"]').get_attribute("data-pass") == "repeats"
+    assert card.locator(".hl-card-only").get_attribute("aria-pressed") == "true"
+    current = page.locator("#sceneProseHost .hl-current").first
+    assert current.evaluate(f"""el => {{ const h = highlightsByPath[paths[curIdx]].highlights.repeats[+el.dataset.hlKey.split(':')[1]];
+        return (h.group || h.text.toLowerCase()) === {group!r}; }}""")
+    assert _scroll_top(page) == top or current.evaluate("el => el.getBoundingClientRect().top > 0")
+    assert page.locator("#hlCardSlot").bounding_box()["height"] == height
+
+
+def test_a_buttons_tip_waits_covers_no_control_and_stays_away_while_clicking(page: Page, server: ProseviewServer):
+    """Short button tips: shown after a pause, never on another control, and
+    not at all while the button is being clicked."""
+    _open_card(page, server, floating=True)
+    card = page.locator("#hlSuggestCard")
+    nxt = card.get_by_role("button", name=re.compile("Next"))
+    tip = page.locator(".info-tooltip")
+    box = nxt.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.wait_for_timeout(350)
+    assert tip.count() == 0 or tip.is_hidden(), "a button's tip waits longer than a pass"
+    page.wait_for_timeout(600)
+    if tip.count() and tip.is_visible():
+        # Where it shows, it covers no other control in the card.
+        t = tip.bounding_box()
+        for other in card.locator("button").all():
+            if other == nxt or not other.is_visible():
+                continue
+            o = other.bounding_box()
+            overlap = (o["x"] < t["x"] + t["width"] and o["x"] + o["width"] > t["x"]
+                       and o["y"] < t["y"] + t["height"] and o["y"] + o["height"] > t["y"])
+            assert not overlap, f"the tip covers {other.get_attribute('aria-label') or other.inner_text()}"
+        only = card.locator(".hl-card-only")
+        if only.count() and only.is_visible():
+            o = only.bounding_box()
+            assert not (o["y"] < t["y"] + t["height"] and o["y"] + o["height"] > t["y"]
+                        and o["x"] < t["x"] + t["width"] and o["x"] + o["width"] > t["x"])
+    # Clicking it again and again shows no tip, even after a pause.
+    page.mouse.down(); page.mouse.up()
+    page.wait_for_timeout(100)
+    nxt = card.get_by_role("button", name=re.compile("Next"))
+    if nxt.is_enabled():
+        page.mouse.down(); page.mouse.up()
+    page.wait_for_timeout(1000)
+    assert tip.count() == 0 or tip.is_hidden(), "a tip showed while clicking"
+
+
+def test_a_checks_about_reads_as_a_line_and_bullets(page: Page, server: ProseviewServer):
+    open_scene(page, server, _scene_with_hits(server, "echoes"))
+    open_scene_analysis(page)
+    info = page.locator("#pass-row-echoes ~ .scene-pass-info")
+    info.hover()
+    pop = page.locator("#pass-info-echoes")
+    pop.wait_for(state="visible")
+    assert pop.locator(".tip-p").first.inner_text() == "Marks words that come back within 50 words of each other."
+    assert pop.locator(".tip-list li").count() >= 3
+    assert pop.locator("script, img").count() == 0

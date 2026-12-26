@@ -24,7 +24,7 @@
         };
 
         var EXPORT_STEP_HINTS = {
-            1: 'Choose what goes into the e-book.',
+            1: 'Choose what goes into the export.',
             2: 'Choose the kind of book and how it looks.',
             3: 'Check the details readers and stores will see.',
             run: 'This takes a few seconds.',
@@ -236,7 +236,8 @@
         }
 
         function exportChapterHeading(chapter) {
-            return chapter.title ? chapter.label + ' · ' + chapter.title : chapter.label;
+            // A title that carries its own number ("I. Down the Rabbit-Hole") has no label.
+            return [chapter.label, chapter.title].filter(Boolean).join(' · ');
         }
 
         function exportRenderTree() {
@@ -254,7 +255,7 @@
                 toggle.type = 'button';
                 toggle.className = 'export-disclosure';
                 toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-                toggle.setAttribute('aria-label', (open ? 'Hide' : 'Show') + ' scenes in ' + chapter.label);
+                toggle.setAttribute('aria-label', (open ? 'Hide' : 'Show') + ' scenes in ' + exportChapterHeading(chapter));
                 toggle.innerHTML = '<span aria-hidden="true">&#9656;</span>';
                 toggle.addEventListener('click', function() {
                     if (exportState.expanded.has(chapter.number)) exportState.expanded.delete(chapter.number);
@@ -299,7 +300,7 @@
                 if (open) {
                     var list = document.createElement('ul');
                     list.className = 'export-scenes';
-                    list.setAttribute('aria-label', 'Scenes in ' + chapter.label);
+                    list.setAttribute('aria-label', 'Scenes in ' + exportChapterHeading(chapter));
                     chapter.scenes.forEach(function(scene) {
                         var item = document.createElement('li');
                         item.className = 'export-row export-scene-row';
@@ -344,7 +345,7 @@
             }
             for (var i = 0; i < chapters.length; i++) {
                 var scene = chapters[i].scenes.find(function(s) { return s.key === item.id; });
-                if (scene) return scene.title + ' — ' + chapters[i].label;
+                if (scene) return scene.title + ' — ' + (chapters[i].label || chapters[i].title);
             }
             return item.id;
         }

@@ -160,8 +160,9 @@ def test_page_weight_is_dominated_by_the_inlined_manuscript(book):
     )
 
     # 8.0 until 2026-12: the Reading Room, re-entry and writing rhythm added
-    # about 200 KB of script and CSS, which counts here too.
-    assert ratio < 8.5, (
+    # about 200 KB of script and CSS, which counts here too. 8.5 until
+    # 2026-12-23: plans, arcs and the activity bar left the page at 8.49x.
+    assert ratio < 9.0, (
         f"the dashboard now ships {ratio:.1f}x the manuscript's bytes; "
         "the inlined contents payload has grown"
     )

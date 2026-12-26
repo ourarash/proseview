@@ -91,14 +91,22 @@ def test_every_selection_type_is_sound_in_each_style(tmp_path: Path, style: str,
 
 
 def test_modern_opens_chapters_with_a_numeral_and_no_drop_cap(tmp_path: Path):
-    path = export_book(DEMO, Config.load(DEMO), tmp_path / "m.epub", style="modern",
+    import shutil
+    # The demo names its chapters "II. The Pool of Tears", which already carry
+    # a number and print without one; take the numeral off to see Modern's.
+    book = tmp_path / "book"
+    shutil.copytree(DEMO, book)
+    for scene in (book / "manuscript" / "ch02").glob("*.md"):
+        scene.write_text(scene.read_text(encoding="utf-8").replace("chapter: II. The Pool", "chapter: The Pool"),
+                         encoding="utf-8")
+    path = export_book(book, Config.load(book), tmp_path / "m.epub", style="modern",
                        selection=Selection(picks=(("chapter", "2"),))).path
     with zipfile.ZipFile(path) as archive:
         chapter = archive.read("OEBPS/text/chapter-001.xhtml").decode()
         nav = archive.read("OEBPS/text/nav.xhtml").decode()
     assert '<span class="chapter-number">2</span>' in chapter
-    assert "2. II. The Pool of Tears" in nav
-    source = typst_source(prepare_book(DEMO, Config.load(DEMO), Selection(picks=(("chapter", "2"),))),
+    assert "2. The Pool of Tears" in nav
+    source = typst_source(prepare_book(book, Config.load(book), Selection(picks=(("chapter", "2"),))),
                           PdfOptions(layout="print", style=load_style("modern")))
     assert 'heading-font: "Noto Sans"' in source and "drop-cap: false" in source and ", n: 2)" in source
 

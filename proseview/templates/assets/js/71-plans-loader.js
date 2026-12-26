@@ -56,10 +56,12 @@
             var parts = String(number).split('/');
             number = parts[0].toUpperCase();
             var comment = /^comment-(\d+)$/.exec(parts[1] || '');
-            routeToHash('/plan/' + encodeURIComponent(number) + (comment ? '/' + comment[0] : ''), true);
+            // #/plan/PL-1001/markdown shows its Markdown in the same page.
+            var mode = parts[1] === 'markdown' ? 'markdown' : 'plan';
+            routeToHash('/plan/' + encodeURIComponent(number) + (comment ? '/' + comment[0] : mode === 'markdown' ? '/markdown' : ''), true);
             if (!window.proseviewPlans) root.innerHTML = '<div class="analysis-skeleton" aria-hidden="true"></div><span class="sr-only">Loading plan</span>';
             ensurePlansScript().then(function() {
-                return window.proseviewPlans.page(root, number);
+                return window.proseviewPlans.page(root, number, mode);
             }).then(function() {
                 if (comment) window.proseviewPlans.showComment(Number(comment[1]));
             }, function() {
@@ -308,6 +310,7 @@
             }
             if (typeof renderBtwSplit === 'function') renderBtwSplit();
             discussPlanScopeSync();
+            if (window.proseviewPlans && window.proseviewPlans.syncPinButtons) window.proseviewPlans.syncPinButtons();
             if (number && typeof sidebarShowToast === 'function' && typeof beatMapPinFits === 'function' && !beatMapPinFits()) {
                 sidebarShowToast('Pinned ' + number + '. It shows beside the chat when the window is wider.');
             }

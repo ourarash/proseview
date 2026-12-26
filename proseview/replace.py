@@ -69,6 +69,9 @@ class ReplaceOptions:
     #: ``"scenes"`` for the manuscript only, ``"all"`` for every Markdown file
     #: the sidebar lists (story bible, notes, plans) as well.
     scope: str = "scenes"
+    #: For ``"scene"`` and ``"chapter"``: the scene the writer has open, as
+    #: its scene path; the chapter is that scene's folder.
+    within: str = ""
 
     @classmethod
     def from_body(cls, body: dict[str, Any]) -> "ReplaceOptions":
@@ -81,8 +84,11 @@ class ReplaceOptions:
         if not isinstance(replace, str):
             raise ReplaceError("replace must be text")
         scope = str(body.get("scope") or "scenes")
-        if scope not in {"scenes", "all"}:
-            raise ReplaceError("scope must be 'scenes' or 'all'")
+        if scope not in {"scenes", "all", "scene", "chapter"}:
+            raise ReplaceError("scope must be 'scenes', 'all', 'scene' or 'chapter'")
+        within = str(body.get("within") or "").strip().strip("/")
+        if scope in {"scene", "chapter"} and not within:
+            raise ReplaceError("Open a scene to replace within it or its chapter.")
         return cls(
             find=find,
             replace=replace,
@@ -91,6 +97,7 @@ class ReplaceOptions:
             preserve_case=bool(body.get("preserve_case", False)),
             include_frontmatter=bool(body.get("include_frontmatter", False)),
             scope=scope,
+            within=within,
         )
 
 
@@ -173,7 +180,7 @@ def _context(raw: str, match: re.Match[str]) -> tuple[str, str]:
     return tidy(before).lstrip(), tidy(after).rstrip()
 
 
-def candidate_files(root: Path, cfg: Config, scope: str) -> list[tuple[str, str | None]]:
+def candidate_files(root: Path, cfg: Config, scope: str, within: str = "") -> list[tuple[str, str | None]]:
     """``(repo path, scene path or None)`` for every file a replace may touch.
 
     The sidebar's own listing, so a replace reaches exactly the files the
@@ -184,8 +191,14 @@ def candidate_files(root: Path, cfg: Config, scope: str) -> list[tuple[str, str 
     for path, scene_path in files.items():
         if not path.lower().endswith(MARKDOWN_SUFFIXES):
             continue
-        if scope == "scenes" and scene_path is None:
+        if scope in {"scenes", "scene", "chapter"} and scene_path is None:
             continue
+        if scope == "scene" and scene_path != within:
+            continue
+        if scope == "chapter":
+            folder = within.rsplit("/", 1)[0] + "/" if "/" in within else ""
+            if not folder or not scene_path.startswith(folder) or "/" in scene_path[len(folder):]:
+                continue
         out.append((path, scene_path))
     return out
 
@@ -201,7 +214,7 @@ def preview(root: Path, cfg: Config, opts: ReplaceOptions) -> dict[str, Any]:
     root = root.resolve()
     files_out: list[dict[str, Any]] = []
     total = shown = 0
-    for rel, scene_path in candidate_files(root, cfg, opts.scope):
+    for rel, scene_path in candidate_files(root, cfg, opts.scope, opts.within):
         try:
             target = _resolve(root, rel)
             raw = read_repo_text(target)
@@ -250,7 +263,7 @@ def apply(root: Path, cfg: Config, opts: ReplaceOptions, selections: Any) -> dic
     if not isinstance(selections, list) or not selections:
         raise ReplaceError("Nothing is selected to replace.")
     root = root.resolve()
-    allowed = {rel for rel, _scene in candidate_files(root, cfg, opts.scope)}
+    allowed = {rel for rel, _scene in candidate_files(root, cfg, opts.scope, opts.within)}
     changed: list[dict[str, Any]] = []
     conflicts: list[str] = []
     undo_entries: list[tuple[Path, str, str, str]] = []

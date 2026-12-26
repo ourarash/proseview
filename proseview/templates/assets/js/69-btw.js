@@ -737,7 +737,7 @@
             var usable = Math.max(460, budget.maxCombined - 8);
             var splitCap = _btwSplitUncapped(panel) ? Infinity : 420;
             var clampedSplit = Math.max(220, Math.min(Math.min(splitCap, usable - 240), Math.round(splitW)));
-            var clampedMain = Math.max(240, Math.min(usable - clampedSplit, Math.round(mainW)));
+            var clampedMain = Math.max(DOCK_MIN_WIDTH, Math.min(usable - clampedSplit, Math.round(mainW)));
             root.setProperty('--btw-main-w', clampedMain + 'px');
             root.setProperty('--btw-split-w', clampedSplit + 'px');
             var handle = document.getElementById('btwResizeHandle');
@@ -923,7 +923,7 @@
                 // Grow/shrink /btw pane against spare room first, or borrow cleanly
                 // from main chat when at the combined manuscript-protection cap.
                 var nextMain = Math.min(startMain, usable - clampedSplit);
-                nextMain = Math.max(240, nextMain);
+                nextMain = Math.max(DOCK_MIN_WIDTH, nextMain);
                 _applyBtwSplitDimensions(nextMain, clampedSplit);
             }
             handle.addEventListener('mousedown', function(event) {

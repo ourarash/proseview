@@ -173,6 +173,11 @@ def _render(meta: dict[str, Any], description: str, comments: list[dict[str, Any
 
     ordered = {key: meta[key] for key in _META_ORDER if key in meta}
     ordered.update({k: v for k, v in meta.items() if k not in ordered})
+    # Bookkeeping with nothing to say stays out of the file: no conclusion
+    # yet, no comments yet, no linked chats.
+    for key, empty in (("resolution", ""), ("last_comment", 0), ("threads", [])):
+        if key in ordered and ordered[key] in (empty, None):
+            del ordered[key]
     front = yaml.safe_dump(ordered, sort_keys=False, allow_unicode=True, default_flow_style=False, width=1000)
     parts = [f"---\n{front}---\n# {meta['title']}\n"]
     if description.strip():
@@ -422,6 +427,41 @@ def save_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
             description = str(data["description"] or "").strip()
         meta["updated"] = _now()
         _write(root, meta, description, comments)
+        return get_plan(root, number)
+
+
+def get_plan_source(root: Path, number: Any) -> dict[str, Any]:
+    """A plan file's Markdown as written, for editing it whole."""
+    number = normalize_number(number)
+    path = plan_path(root, number)
+    if not path.is_file():
+        raise PlanError("Plan not found")
+    raw = path.read_bytes()
+    try:
+        source = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise PlanError("This plan file is not UTF-8 text") from None
+    return {"number": number, "path": f"{PLANS_DIR}/{number}.md", "source": source, "hash": _digest(raw)}
+
+
+def save_plan_source(root: Path, data: dict[str, Any]) -> dict[str, Any]:
+    """Replace a plan file with Markdown the writer edited whole.
+
+    Refuses a newer file, and Markdown that would no longer read as a plan,
+    so a slip in the frontmatter never leaves a broken plan behind.
+    """
+    number = normalize_number(data.get("number"))
+    source = data.get("source")
+    if not isinstance(source, str) or not source.strip():
+        raise PlanError("The plan file can't be empty")
+    with _lock(root):
+        if get_plan_source(root, number)["hash"] != data.get("hash"):
+            raise PlanError("This plan changed since you opened it. Reload it before saving.")
+        try:
+            _parse(source)
+        except PlanError as exc:
+            raise PlanError(f"Not saved: {exc}") from None
+        atomic_write_text(plan_path(root, number), source.rstrip("\n") + "\n")
         return get_plan(root, number)
 
 

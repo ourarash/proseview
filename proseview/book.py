@@ -21,6 +21,7 @@ from pathlib import Path
 
 from .callouts import CalloutColours
 from .config import ExportSelection
+from .scenes import special_chapter
 
 #: What a selection is shaped into. ``book`` is the whole manuscript;
 #: ``selection`` is several chapters or a mix of scenes; ``chapter`` and
@@ -200,10 +201,17 @@ def number_documents(documents: list[SceneDocument]) -> list[SceneDocument]:
     chapter_number = 0
     scene_number = 0
     previous: str | None = None
+    regular_seen = False
     for doc in documents:
         if doc.chapter != previous:
             previous = doc.chapter
-            chapter_number += 1
+            # A prologue ahead of the first chapter is chapter 0, so the
+            # chapter after it is Chapter One, as its ch01 folder says.
+            if special_chapter(doc.folder) == "Prologue" and not regular_seen:
+                chapter_number = 0
+            else:
+                chapter_number += 1
+                regular_seen = regular_seen or not special_chapter(doc.folder)
             scene_number = 0
         scene_number += 1
         numbered.append(
@@ -406,8 +414,24 @@ def chapter_title(scene: SceneDocument) -> str:
     return label
 
 
-def chapter_label(number: int, numbering: str) -> str:
-    """``Chapter One`` / ``Chapter 1`` / ``1`` / empty, per a style's numbering."""
+# A chapter name that already carries its number: "I. Down the Rabbit-Hole",
+# "7: The Storm", "XII) Home".
+_NUMBERED_TITLE = re.compile(r"^(?:[IVXLCDM]+|\d+)[.:)]\s+\S", re.IGNORECASE)
+
+
+def chapter_label(number: int, numbering: str, folder: str = "", title: str = "") -> str:
+    """``Chapter One`` / ``Chapter 1`` / ``1`` / empty, per a style's numbering.
+
+    A prologue or epilogue folder is named that, whatever the numbering, so a
+    prologue never prints as "Chapter One" and pushes every chapter after it
+    up by one. A *title* that starts with its own number ("I. Down the
+    Rabbit-Hole") is numbered already, so it gets no second label.
+    """
+    special = special_chapter(folder)
+    if special:
+        return special
+    if title and _NUMBERED_TITLE.match(title.strip()):
+        return ""
     if numbering == "words":
         return f"Chapter {number_to_words(number)}"
     if numbering == "numerals":

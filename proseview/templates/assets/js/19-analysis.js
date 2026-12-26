@@ -387,7 +387,7 @@
                 pMattr.textContent = (sc.mattr * 100).toFixed(1) + '%';
                 const pMtld = document.createElement('span');
                 pMtld.className = 'variety-mini-pill' + (sc.mtld < mtldFloor ? ' is-below' : '');
-                pMtld.textContent = Math.round(sc.mtld) + 'w';
+                pMtld.textContent = Math.round(sc.mtld) + '\u00a0words';
                 scores.append(pMattr, pMtld);
 
                 btn.append(left, scores);
@@ -447,7 +447,7 @@
                     tip.className = 'info-tip';
                     tip.tabIndex = 0;
                     tip.setAttribute('role', 'img');
-                    tip.setAttribute('aria-label', finding.tip);
+                    tip.setAttribute('aria-label', typeof tipPlain === 'function' ? tipPlain(finding.tip) : finding.tip);
                     tip.dataset.tip = finding.tip;
                     tip.textContent = 'i';
                     text.appendChild(tip);

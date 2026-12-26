@@ -378,7 +378,7 @@ class _Writer:
         return f'<p class="scene-break">{mark}</p>'
 
     def _chapter_heading_parts(self, chapter: BookChapter) -> tuple[str, str]:
-        return chapter_label(chapter.number, self.style.chapter_numbering), chapter.title
+        return chapter_label(chapter.number, self.style.chapter_numbering, chapter.scenes[0].folder, chapter.title), chapter.title
 
     def _chapter_nav_label(self, chapter: BookChapter) -> str:
         number, title = self._chapter_heading_parts(chapter)

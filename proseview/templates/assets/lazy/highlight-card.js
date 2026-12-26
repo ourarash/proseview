@@ -779,6 +779,12 @@ function _renderHighlightCard() {
     if (!card) { el.hidden = true; return; }
     _hlStopTickers(card);
     card.docked = !!_hlDockSlot();
+    if (card.scene) {
+        // "This scene" lives only in the pane.
+        if (!card.docked) { _hlCard = null; el.hidden = true; return; }
+        _renderSceneTab(card);
+        return;
+    }
     if (card.record) { _renderAppliedCard(card, el); return; }
 
     var label = card.label || PASS_LABELS[card.name] || card.name;
@@ -837,7 +843,8 @@ function _renderHighlightCard() {
         about.setAttribute('aria-expanded', _hlAboutOpen ? 'true' : 'false');
         about.setAttribute('aria-controls', 'hlCardWhy');
         sub.appendChild(about);
-        whyEl = _hlEl('p', 'hl-card-why', why);
+        whyEl = _hlEl('div', 'hl-card-why');
+        whyEl.appendChild(typeof tipNodes === 'function' ? tipNodes(why) : document.createTextNode(why));
         whyEl.id = 'hlCardWhy';
         whyEl.hidden = !_hlAboutOpen;
     }
@@ -979,8 +986,12 @@ function _hlTabKey(name) {
 
 // The first of a check's marks on screen, or failing that the first after
 // the reading position, so turning a check on never scrolls the text.
-function _hlFirstVisibleKey(name) {
+function _hlFirstVisibleKey(name, word) {
     var keys = _hlStepKeys(name);
+    if (word) {
+        var hits = _hlHits(name);
+        keys = keys.filter(function(k) { return _hlRepeatGroup(hits[Number(k.split(':')[1])] || {}) === word; });
+    }
     var scroller = document.querySelector('#sceneModal .modal-content');
     if (!keys.length || !scroller) return keys[0] || null;
     var box = scroller.getBoundingClientRect();
@@ -999,6 +1010,10 @@ function _hlFirstVisibleKey(name) {
 // screen. Takes no focus and scrolls nothing.
 function _hlOpenTab(name, keepFocus) {
     var key = _hlTabPos[_hlTabKey(name)];
+    if (name === 'repeats' && _hlPendingWord) {
+        key = _hlFirstVisibleKey(name, _hlPendingWord);
+        _hlPendingWord = null;
+    }
     var span = key && _hlFirstSpan(key);
     if (!span) { key = _hlFirstVisibleKey(name); span = key && _hlFirstSpan(key); }
     if (!span) return;
@@ -1011,37 +1026,78 @@ function _hlOpenTab(name, keepFocus) {
 // turnedOn names a check just switched on, whose tab is then selected.
 function hlSyncDock(turnedOn) {
     if (!_hlDockSlot()) return;
-    var floating = _hlCard && !_hlCard.docked;
     var tabs = _hlDockTabs();
-    if (!tabs.length) {
-        if (_hlCard && (_hlCard.docked || floating) && !_hlCard.record && _hlCard.name !== 'todo_unstick') closeHighlightCard({keepFocus: true});
-        _hlTabSelected = null;
+    var card = _hlCard;
+    // A check turned on whose marks are still on the way gets its tab once
+    // they arrive.
+    if (turnedOn) _hlPendingTab = turnedOn;
+    if (_hlPendingTab && tabs.indexOf(_hlPendingTab) >= 0) { _hlTabSelected = _hlPendingTab; _hlPendingTab = null; }
+    else if (_hlPendingTab && !hls[_hlPendingTab]) _hlPendingTab = null;
+    var want = _hlTabSelected || 'scene';
+    if (want !== 'scene' && tabs.indexOf(want) < 0) {
+        // The selected check went off: its neighbour in the pane's order,
+        // or "This scene" when none is left.
+        var all = _hlDockTabsAll();
+        var was = all.indexOf(want);
+        want = !tabs.length ? 'scene'
+            : tabs.filter(function(t) { return all.indexOf(t) > was; })[0] || tabs[tabs.length - 1];
+    }
+    // A card with work in it (an applied suggestion, a TODO, an applied
+    // record) is left alone, its strip redrawn.
+    var busy = card && !card.scene && (card.record || card.applied || card.name === 'todo_unstick');
+    if (busy && !turnedOn) { if (card.docked) _renderHighlightCard(); return; }
+    _hlTabSelected = want;
+    if (want === 'scene') {
+        if (card && card.scene) _renderHighlightCard();
+        else _hlOpenScene();
         return;
     }
-    var want = turnedOn && tabs.indexOf(turnedOn) >= 0 ? turnedOn : null;
-    if (!want && _hlTabSelected && tabs.indexOf(_hlTabSelected) >= 0) want = _hlTabSelected;
-    if (!want) {
-        // The selected check went off: its neighbour in the pane's order.
-        var was = _hlTabSelected ? _hlDockTabsAll().indexOf(_hlTabSelected) : -1;
-        want = tabs.filter(function(t) { return _hlDockTabsAll().indexOf(t) > was; })[0] || tabs[tabs.length - 1];
-    }
-    var card = _hlCard;
-    // A card with work in it (an applied suggestion, a TODO, an applied
-    // record) is left alone unless its check went away.
-    var busy = card && (card.record || card.applied || card.name === 'todo_unstick');
-    var ok = card && card.docked && card.name === want && _hlFirstSpan(card.key);
-    if (busy && tabs.indexOf(card.name) >= 0 && !turnedOn) { if (card.docked) _renderHighlightCard(); return; }
-    if (ok && !turnedOn) {
+    var ok = card && !card.scene && card.docked && card.name === want && _hlFirstSpan(card.key) && !_hlPendingWord;
+    if (ok) {
         // Only the tab strip may need redrawing (a check on or off).
         var shown = Array.prototype.map.call(document.querySelectorAll('#hlSuggestCard .hl-card-tab'), function(b) { return b.dataset.pass; });
-        if (shown.join() !== (tabs.length > 1 ? tabs.join() : '')) _renderHighlightCard();
+        if (shown.join() !== ['scene'].concat(tabs).join()) _renderHighlightCard();
         else if (!document.getElementById('hlCardSlot').contains(_hlCardEl())) _renderHighlightCard();
         return;
     }
-    _hlTabSelected = want;
     _hlOpenTab(want, true);
 }
 window.hlSyncDock = hlSyncDock;
+var _hlPendingTab = null;
+var _hlPendingWord = null;
+
+// "Leans on" in the This scene tab: Repeats on, kept to one word, starting
+// on its first use on screen.
+function hlOpenRepeatWord(word) {
+    _hlOnlyWord = true;
+    try { sessionStorage.setItem(HL_ONLY_WORD_STORAGE_KEY, '1'); } catch (e) {}
+    _hlPendingWord = word;
+    if (!hls.repeats) toggleHighlight('repeats');
+    else hlSyncDock('repeats');
+}
+window.hlOpenRepeatWord = hlOpenRepeatWord;
+
+// "This scene": the summary and what stands out, drawn by the pane itself
+// (68-discuss.js) in the slot; the card hides and lends it the tab strip.
+function _hlOpenScene() {
+    var returnFocus = _hlCard ? _hlCard.returnFocus : null;
+    if (_hlCard) closeHighlightCard({keepFocus: true});
+    _hlCard = {scene: true, name: 'scene', key: null, returnFocus: returnFocus};
+    _hlTabSelected = 'scene';
+    _renderHighlightCard();
+}
+
+function _renderSceneTab(card) {
+    var slot = document.getElementById('hlCardSlot');
+    var home = slot && slot.querySelector('.hl-scene-home');
+    _hlCardEl().hidden = true;
+    if (slot) slot.classList.remove('has-card');
+    if (!home) return;
+    var strip = _hlTabStrip(card);
+    var old = home.querySelector('.hl-card-tabs');
+    if (old) old.replaceWith(strip);
+    else home.insertBefore(strip, home.firstChild);
+}
 
 function _hlDockTabsAll() {
     var rows = Array.prototype.map.call(document.querySelectorAll('#scenePassList .scene-pass-row'), function(r) { return r.dataset.pass; });
@@ -1049,11 +1105,11 @@ function _hlDockTabsAll() {
 }
 
 function _hlTabStrip(card) {
-    var tabs = _hlDockTabs();
+    var tabs = ['scene'].concat(_hlDockTabs());
+    if (card.name && tabs.indexOf(card.name) < 0 && PASS_LABELS[card.name]) tabs.push(card.name);
     var strip = _hlEl('div', 'hl-card-tabs');
     strip.setAttribute('role', 'tablist');
-    strip.setAttribute('aria-label', 'Checks that are on');
-    if (tabs.length < 2) { strip.classList.add('is-single'); strip.setAttribute('aria-hidden', 'true'); return strip; }
+    strip.setAttribute('aria-label', 'Checks');
     tabs.forEach(function(name) {
         var on = name === card.name;
         var row = document.getElementById('pass-row-' + name);
@@ -1064,15 +1120,16 @@ function _hlTabStrip(card) {
         tab.setAttribute('role', 'tab');
         tab.setAttribute('aria-selected', on ? 'true' : 'false');
         tab.tabIndex = on ? 0 : -1;
-        tab.append(PASS_LABELS[name] || name);
+        tab.append(name === 'scene' ? 'This scene' : PASS_LABELS[name] || name);
         if (count) tab.appendChild(_hlEl('span', 'hl-card-tab-n', count.textContent));
         tab.onclick = function(e) {
             e.stopPropagation();
             if (name === (_hlCard && _hlCard.name)) return;
             _hlTabSelected = name;
-            _hlOpenTab(name, false);
-            var again = document.querySelector('#hlSuggestCard .hl-card-tab[data-pass="' + name + '"]');
-            if (again) again.focus({preventScroll: true});
+            if (name === 'scene') _hlOpenScene();
+            else _hlOpenTab(name, false);
+            var again = document.querySelector('#hlCardSlot .hl-card-tab[data-pass="' + name + '"]');
+            if (again && !again.closest('[hidden]')) again.focus({preventScroll: true});
         };
         strip.appendChild(tab);
     });

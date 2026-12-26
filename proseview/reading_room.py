@@ -1145,18 +1145,69 @@ def fetch_and_cache_feeds(
     }
 
 
+def _ai_on() -> bool:
+    from .ai_mode import ai_enabled
+    return ai_enabled()
+
+
+# With AI off, Inspiration is built and picked by rules alone. An issue an
+# agent curated stays in ``issues/`` untouched and comes back when AI is on;
+# while it is off the page shows only rules-built issues, and one built then
+# for a day that already has a curated issue goes to ``issues-noai/``.
+NO_AI_ISSUES_DIR = "issues-noai"
+
+
+def _visible_issue_path(store_dir: Path, issue_date: date) -> Path | None:
+    """The file that holds *issue_date*'s issue as the page shows it now."""
+    name = f"{issue_date.isoformat()}.json"
+    main = store_dir / "issues" / name
+    noai = store_dir / NO_AI_ISSUES_DIR / name
+    if _ai_on():
+        return main if main.is_file() else (noai if noai.is_file() else None)
+    if noai.is_file():
+        return noai
+    if main.is_file():
+        data = _read_json(main, None)
+        if isinstance(data, dict) and data.get("mode") != "curator":
+            return main
+    return None
+
+
+def _issue_write_path(store_dir: Path, issue_date: date) -> Path:
+    """Where a new build of *issue_date* is saved: never over a curated issue with AI off."""
+    name = f"{issue_date.isoformat()}.json"
+    if not _ai_on():
+        main = _read_json(store_dir / "issues" / name, None)
+        if isinstance(main, dict) and main.get("mode") == "curator":
+            return store_dir / NO_AI_ISSUES_DIR / name
+    return store_dir / "issues" / name
+
+
+def _visible_issue_files(store_dir: Path) -> list[tuple[date, Path]]:
+    """Each stored day's visible issue file, newest first."""
+    days: set[date] = set()
+    for folder in ("issues", NO_AI_ISSUES_DIR):
+        d = store_dir / folder
+        if not d.is_dir():
+            continue
+        for path in d.glob("*.json"):
+            try:
+                days.add(date.fromisoformat(path.stem))
+            except ValueError:
+                continue
+    out: list[tuple[date, Path]] = []
+    for day in sorted(days, reverse=True):
+        path = _visible_issue_path(store_dir, day)
+        if path is not None:
+            out.append((day, path))
+    return out
+
+
 def prior_featured_ids(store_dir: Path, *, before_date: date) -> tuple[set[str], set[str]]:
     """Collect item ids and canonical URLs featured in kept issues strictly before *before_date*."""
-    issues_dir = store_dir / "issues"
     seen_ids: set[str] = set()
     seen_urls: set[str] = set()
-    if not issues_dir.is_dir():
-        return seen_ids, seen_urls
-    for path in sorted(issues_dir.glob("*.json")):
-        try:
-            issue_date = date.fromisoformat(path.stem)
-        except ValueError:
-            continue
+    for issue_date, path in sorted(_visible_issue_files(store_dir)):
         if issue_date >= before_date:
             continue
         issue = _read_json(path, {})
@@ -2302,10 +2353,13 @@ def serve_issue(
 
 def prune_old_issues(store_dir: Path, *, ref_date: date, keep_days: int = ISSUE_RETENTION_DAYS) -> int:
     """Delete cached issue files older than *keep_days* before *ref_date* and prune orphaned lead images."""
-    issues_dir = store_dir / "issues"
     removed = 0
     referenced_images: set[str] = set()
-    if issues_dir.is_dir():
+    # Both folders: the hidden curated issues and their rules versions keep
+    # their images, and both age out together.
+    for issues_dir in (store_dir / "issues", store_dir / NO_AI_ISSUES_DIR):
+        if not issues_dir.is_dir():
+            continue
         cutoff = ref_date - timedelta(days=keep_days)
         for path in list(issues_dir.glob("*.json")):
             try:
@@ -2672,14 +2726,7 @@ def normalize_literary_agents(value: Any) -> list[str]:
 def _prior_agent_post_ids(store_dir: Path, *, before_date: date) -> tuple[set[str], set[str]]:
     seen_ids: set[str] = set()
     seen_urls: set[str] = set()
-    issues_dir = store_dir / "issues"
-    if not issues_dir.is_dir():
-        return seen_ids, seen_urls
-    for path in issues_dir.glob("*.json"):
-        try:
-            d = date.fromisoformat(path.stem)
-        except ValueError:
-            continue
+    for d, path in _visible_issue_files(store_dir):
         if d >= before_date:
             continue
         data = _read_json(path, None)
@@ -2854,15 +2901,8 @@ def list_past_issues(
     limit: int = PAST_ISSUES_LIMIT,
 ) -> list[str]:
     """Return up to *limit* descending ISO date strings of stored issues."""
-    issues_dir = store_dir / "issues"
-    if not issues_dir.is_dir():
-        return []
     dates: list[date] = []
-    for path in issues_dir.glob("*.json"):
-        try:
-            d = date.fromisoformat(path.stem)
-        except ValueError:
-            continue
+    for d, _ in _visible_issue_files(store_dir):
         if before_or_on is not None and d > before_or_on:
             continue
         dates.append(d)
@@ -3251,17 +3291,7 @@ def fetch_on_this_day(
 
 
 def _prior_writer_titles(store_dir: Path, *, before_date: date, limit: int = 7) -> set[str]:
-    issues_dir = store_dir / "issues"
-    if not issues_dir.is_dir():
-        return set()
-    recent_files: list[tuple[date, Path]] = []
-    for path in issues_dir.glob("*.json"):
-        try:
-            d = date.fromisoformat(path.stem)
-        except ValueError:
-            continue
-        if d < before_date:
-            recent_files.append((d, path))
+    recent_files = [(d, path) for d, path in _visible_issue_files(store_dir) if d < before_date]
     recent_files.sort(reverse=True)
     seen: set[str] = set()
     for _, path in recent_files[:limit]:
@@ -4035,9 +4065,8 @@ def find_stored_item(store_dir: Path, item_id: str) -> dict[str, Any] | None:
                 for post in entry.get("posts", []):
                     if str(post.get("id") or "") == target_id:
                         return dict(post)
-    issues_dir = store_dir / "issues"
-    if issues_dir.is_dir():
-        paths = sorted(issues_dir.glob("*.json"), reverse=True)
+    if True:
+        paths = [path for _, path in _visible_issue_files(store_dir)]
         for path in paths:
             data = _read_json(path, None)
             if not isinstance(data, dict):
@@ -5053,7 +5082,9 @@ def build_issue(
         if persist_issue:
             _note("Saving today's issue...")
             with _file_lock(store_dir / ".lock", blocking=True):
-                _atomic_write_json(store_dir / "issues" / f"{target_date.isoformat()}.json", issue_payload)
+                write_path = _issue_write_path(store_dir, target_date)
+                write_path.parent.mkdir(parents=True, exist_ok=True)
+                _atomic_write_json(write_path, issue_payload)
                 meta = _read_json(store_dir / "feeds.json", {})
                 if not isinstance(meta, dict):
                     meta = {}
@@ -5229,18 +5260,7 @@ def start_background_build(
 
 
 def _latest_stored_issue(store_dir: Path, *, before_or_on: date) -> dict[str, Any] | None:
-    issues_dir = store_dir / "issues"
-    if not issues_dir.is_dir():
-        return None
-    dated: list[tuple[date, Path]] = []
-    for path in issues_dir.glob("*.json"):
-        try:
-            d = date.fromisoformat(path.stem)
-        except ValueError:
-            continue
-        if d <= before_or_on:
-            dated.append((d, path))
-    dated.sort(reverse=True)
+    dated = [(d, path) for d, path in _visible_issue_files(store_dir) if d <= before_or_on]
     for _, path in dated:
         data = _read_json(path, None)
         if isinstance(data, dict):
@@ -5300,8 +5320,8 @@ def get_issue_state(
     else:
         req_date = today
 
-    exact_path = store_dir / "issues" / f"{req_date.isoformat()}.json"
-    stored = _read_json(exact_path, None)
+    exact_path = _visible_issue_path(store_dir, req_date)
+    stored = _read_json(exact_path, None) if exact_path is not None else None
     if not isinstance(stored, dict):
         stored = None
 
@@ -5313,7 +5333,12 @@ def get_issue_state(
             and stored.get("writer") is None
             and not stored.get("on_this_day")
         )
-        if stored is None or missing_companions:
+        # With AI off, today's curated issue is hidden: build its rules
+        # version now rather than wait out the cooldown of the curated build.
+        curated_hidden = stored is None and not _ai_on() and (store_dir / "issues" / f"{req_date.isoformat()}.json").is_file()
+        if curated_hidden:
+            needs_build = True
+        elif stored is None or missing_companions:
             needs_build = not _auto_build_on_cooldown(store_dir, now_utc=now_utc)
 
     if needs_build and not _build_locked_or_running(store_dir):
@@ -5542,9 +5567,9 @@ def refresh_forums(
         now_dt=now_dt,
     )
     now_utc = (now_dt or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    today_path = store_dir / "issues" / f"{now_utc.astimezone().date().isoformat()}.json"
+    today_path = _visible_issue_path(store_dir, now_utc.astimezone().date()) or (store_dir / "issues" / "_none.json")
     with _file_lock(store_dir / ".lock", blocking=True):
-        existing = _read_json(today_path, None)
+        existing = _read_json(today_path, None) if today_path.is_file() else None
         if isinstance(existing, dict):
             existing["forums"] = forums_data
             _atomic_write_json(today_path, existing)

@@ -39,6 +39,10 @@ section here becomes the release notes on GitHub.
 
 ### Changed
 
+- **Codex updates without restarting Proseview.** When Codex or its tool helper
+  changes on disk, Proseview waits for active work and approvals to finish,
+  restarts its Codex connection, and resumes the same conversations with their
+  history and model choices intact.
 - **Step through a check's marks.** A mark's card now has ‹ 2 of 17 › (or ←
   and →) to go to the check's next or previous mark in reading order. Echoes
   step one echo at a time. The card stays where it is, a ring shows which mark
@@ -46,12 +50,17 @@ section here becomes the release notes on GitHub.
   can drag the card by its header to a spot you like; double-click the header
   to put it back under the mark. For Repeats and Echoes, "Only “word”"
   keeps the arrows to that one word. With the Analysis pane open, the card
-  sits in a slot at the top of the pane that never changes height: turning a
-  check on fills it with that check's card, starting on a mark already on
-  screen, and with two or more checks on it has a tab for each. With the pane
-  closed, the card floats by its mark. The card is quieter too: the
-  explanation folds behind "About …", and asking an agent is one "Suggest ▾"
-  menu next to "Discuss in chat".
+  sits in a slot at the top of the pane that never changes height. Its first
+  tab, "This scene", holds the scene's word counts and variety, the words it
+  leans on most, and the checks that stand out; click one to turn it on.
+  Each check you turn on adds a tab with its card, starting on a mark
+  already on screen. With the pane closed, the card floats by its mark. The
+  card is quieter too: the explanation folds behind "About …", and asking an
+  agent is one "Suggest ▾" menu next to "Discuss in chat".
+- **Easier tooltips.** Long tooltips and ⓘ notes across Proseview are now a
+  short opening line and a few bullets. A button's tooltip waits a moment
+  before showing, stays away while you click, and opens on a side where it
+  covers no other control.
 - **`proseview` no longer opens your browser.** It prints the link to open
   instead. Pass `--open` to have it open the browser as before.
 

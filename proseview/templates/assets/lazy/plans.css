@@ -15,8 +15,7 @@
 :is(#plansRoot, #planPageRoot, #planPinHost) :is(input, select, textarea):focus-visible { outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset: 0; }
 :is(#plansRoot, #planPageRoot, #planPinHost) textarea { resize: vertical; line-height: 1.5; }
 
-/* Shared controls */
-.plan-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+/* Shared controls (the list card, search and pills are in app.css) */
 .plan-primary-pill {
     display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border: 0; border-radius: 999px;
     background: var(--primary); color: var(--text-inverse); font-size: 13px; font-weight: 600; cursor: pointer;
@@ -40,32 +39,17 @@
 .plan-badge-warn { background: var(--surface-warn); color: var(--text-warning); }
 .plan-badge-info { background: color-mix(in srgb, var(--secondary) 18%, var(--surface-card)); color: var(--text-main); }
 .plan-badge-ok { background: var(--surface-success); color: var(--text-success); }
+/* Priority and status in the list: a light tint by level, like the plan
+   page's pills. P0 high, P1 medium, P2 low and quiet. */
+.plan-badge-priority { background: var(--surface-muted); color: var(--text-soft); border-color: var(--border); }
+.plan-badge-priority.is-p0 { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--text-danger); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+.plan-badge-priority.is-p1 { background: color-mix(in srgb, var(--warning) 15%, transparent); color: var(--text-warning); border-color: color-mix(in srgb, var(--warning) 30%, transparent); }
+.plan-badge-open { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--text-success); border-color: color-mix(in srgb, var(--success) 28%, transparent); }
 
 /* List */
-.plans-page-header .plan-primary-pill { font-size: 14px; min-height: 38px; padding: 7px 16px; flex-shrink: 0; }
-.plan-toolbar { display: grid; gap: 12px; padding: 14px 18px; margin: 12px 0 16px; }
-.plan-toolbar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.plan-search { flex: 1 1 240px; min-width: 0; }
-.plan-search input { width: 100%; }
 .plan-inline-select { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-soft); }
-.plan-filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.plan-filter-pill {
-    background: transparent; border: 1px solid var(--border); color: var(--text-soft); border-radius: 6px;
-    padding: 5px 9px; font-size: 11.5px; cursor: pointer; white-space: nowrap;
-}
-.plan-filter-pill:hover, .plan-filter-pill.active { background: var(--surface-muted); color: var(--text-main); }
-.plan-filter-pill small { opacity: .75; margin-left: 3px; font-size: inherit; }
-.plan-list-card { padding: 6px 20px; }
-.plan-list-card > .plan-help { padding: 14px 0; margin: 0; }
-.plan-list-row { padding: 16px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.plan-list-row:last-child { border-bottom: 0; }
-.plan-row-heading { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.plan-row-title { font-size: 15px; text-align: left; color: var(--text-main); text-decoration: none; }
-.plan-row-title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .plan-list-row[data-status="closed"] .plan-row-title { color: var(--text-soft); }
 .plan-row-summary { margin: 6px 0 4px; font-size: 14px; color: var(--text-soft); line-height: 1.5; max-width: 72ch; }
-.plan-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
-.plan-row-meta > span:not(:last-child)::after { content: "·"; margin-left: 10px; opacity: .55; }
 .plan-file-errors { font-size: 12.5px; color: var(--text-danger); }
 
 /* New plan */
@@ -136,11 +120,43 @@
 .plan-chip-link, .plan-chip-remove { border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; }
 .plan-chip-link { padding: 3px 4px 3px 11px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-chip-link:hover { color: var(--text-main); }
-.plan-chip-agent { color: var(--text-muted); font-weight: 600; }
 .plan-chip-remove { padding: 2px 7px; color: var(--text-muted); border-radius: 50%; }
 .plan-chip-remove:hover { color: var(--text-danger); }
-.plan-chip-add { padding: 3px 11px; border-style: dashed; background: transparent; color: var(--text-muted); cursor: pointer; font: inherit; font-size: 13px; }
-.plan-chip-add:hover { color: var(--text-main); border-color: var(--border-strong); }
+/* A plan's links: quiet property rows, with unlink always available. */
+.plan-linked-resources {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
+    gap: 8px 14px; margin-top: 14px; min-width: 0; container-type: inline-size;
+}
+.plan-linked-resources.is-empty { display: flex; }
+.plan-cover-groups { display: grid; gap: 8px; min-width: 0; }
+.plan-link-group { display: grid; grid-template-columns: 102px minmax(0, 1fr); align-items: start; gap: 14px; min-width: 0; }
+.plan-link-label { padding-top: 4px; color: var(--text-muted); font-size: 12.5px; font-weight: 500; line-height: 1.45; }
+.plan-link-items { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
+.plan-resource { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; font-size: 13px; line-height: 1.45; }
+.plan-resource-link { min-width: 0; padding: 3px 0; border-radius: 4px; color: var(--text-soft); text-align: left; overflow-wrap: anywhere; }
+.plan-resource-link:hover { color: var(--text-main); text-decoration: underline; text-underline-offset: 3px; }
+.plan-resource-link:focus-visible, .plan-resource-add:focus-visible { outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset: 2px; }
+.plan-resource-remove { flex-shrink: 0; font-size: 16px; line-height: 1; }
+.plan-icon-btn.plan-resource-remove:hover { color: var(--text-danger); }
+.plan-linked-resources button:disabled { opacity: .6; cursor: default; }
+.plan-resource-add { padding: 4px 0; border-radius: 4px; color: var(--text-muted); font-size: 12.5px; line-height: 1.45; white-space: nowrap; }
+.plan-resource-add:hover { color: var(--text-main); }
+.plan-links-add-anchor { grid-column: 2; grid-row: 1; }
+.plan-conversation-group { grid-column: 1 / -1; }
+.plan-conversation-group .plan-link-items { display: grid; gap: 4px; }
+.plan-resource-chat { display: flex; gap: 8px; width: 100%; max-width: 850px; }
+.plan-resource-chat .plan-resource-link { flex: 1; }
+.plan-resource-agent { flex-shrink: 0; color: var(--text-muted); font-size: 11.5px; }
+.plan-links-add-anchor .plan-picker { left: auto; right: 0; width: min(300px, calc(100vw - 48px)); }
+/* With nothing linked yet, + Add link sits at the left edge: the picker
+   opens rightward from it instead of under the file browser. */
+.plan-linked-resources.is-empty .plan-links-add-anchor .plan-picker { left: 0; right: auto; }
+@container (max-width: 600px) {
+    .plan-cover-groups { grid-column: 1 / -1; }
+    .plan-link-group { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .plan-linked-resources:not(.is-empty) .plan-links-add-anchor { position: absolute; right: 0; top: 0; }
+    .plan-linked-resources .plan-link-group:first-child > .plan-link-label { padding-right: 80px; }
+}
 .plan-picker-anchor { position: relative; }
 .plan-picker {
     position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 300px; padding: 8px; box-sizing: border-box;
@@ -267,7 +283,6 @@
 .plan-pin-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .plan-pin-head .plan-number { font-size: 12px; }
 .plan-pin-spacer { flex: 1; }
-.plan-pin-close { font-size: 18px; line-height: 1; padding: 0 4px; }
 .plan-pin-head .plan-number-link { color: var(--text-main); cursor: pointer; }
 .plan-pin-btn[aria-pressed="true"] { background: var(--surface-muted); color: var(--text-main); }
 
@@ -315,7 +330,6 @@
 .plan-pin.is-full .plan-description .plan-markdown p { font-size: 14px; }
 .plan-pin.is-full .plan-comment-card { padding: 10px 12px; }
 .plan-pin.is-full .plan-comment-meta { flex-wrap: wrap; }
-.plan-pin.is-full .plan-pin-close { font-size: 18px; line-height: 1; padding: 0 4px; height: 26px; }
 
 /* Markdown fields: highlighted source under a transparent textarea */
 .plan-md-field { position: relative; display: block; min-width: 0; }
@@ -365,3 +379,10 @@
 .plan-confirm-delete:disabled { opacity: .6; cursor: default; }
 .plan-confirm-cancel { font-size: 12px; }
 
+
+/* A plan's Markdown, edited whole in the plan page (Plan | Markdown) */
+.plan-source .plan-description-heading { gap: 12px; flex-wrap: wrap; }
+.plan-source .plan-description-heading h2 { font-family: var(--plan-mono); text-transform: none; letter-spacing: 0; }
+#planPageRoot .plan-source .plan-source-input { width: 100%; min-height: max(360px, 60vh); resize: vertical; font: 13px/1.6 var(--plan-mono); tab-size: 4; }
+.plan-source > .plan-help { margin: 8px 0 0; font-size: 12px; }
+.plan-source-status.is-error { color: var(--text-danger); }

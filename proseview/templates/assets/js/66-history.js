@@ -5,7 +5,35 @@ function updateHistoryDiffFontSize(size) {
     var slider = document.getElementById('historyDiffFontSize');
     if (slider) slider.value = size;
 }
+// The file the History tab is about: the open scene, or the note or other
+// file being previewed. Hidden files such as .proseview.yaml keep no history.
+function sceneHistoryTarget() {
+    const view = document.documentElement.dataset.view;
+    if (view === 'file') {
+        const route = typeof parseHashRoute === 'function' ? parseHashRoute() : null;
+        const path = route && route.kind === 'file' ? route.arg : '';
+        if (!path || path.split('/').some(part => part.startsWith('.'))) return null;
+        return path;
+    }
+    return view === 'scene' && paths[curIdx] ? paths[curIdx] : null;
+}
+
+function renderSceneHistoryPane() {
+    const target = sceneHistoryTarget();
+    const container = document.getElementById("historyListContent");
+    const name = document.getElementById("sceneHistoryTargetName");
+    const clear = document.getElementById("sceneHistoryClearBtn");
+    if (name) name.textContent = target ? target.split('/').pop() : '';
+    if (clear) clear.hidden = !target;
+    if (!target) {
+        if (container) container.innerHTML = '<div class="history-empty">Proseview keeps no history for this file.</div>';
+        return;
+    }
+    loadSceneHistory(target);
+}
+
 function loadSceneHistory(scenePath) {
+    if (scenePath !== sceneHistoryTarget() && sceneHistoryTarget()) return;
     fetch(`/api/scene/history?path=${encodeURIComponent(scenePath)}`)
         .then(res => res.json())
         .then(data => {
@@ -104,7 +132,7 @@ function _showDiffModal(options) {
                 if (typeof sidebarShowToast === 'function') {
                     sidebarShowToast("Could not load diff: " + data.error, true);
                 } else {
-                    alert("Could not load diff: " + data.error);
+                    sidebarShowToast("Could not load diff: " + data.error, true);
                 }
                 return;
             }
@@ -182,7 +210,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (typeof sidebarShowToast === 'function') {
             sidebarShowToast("Please save your current changes before restoring an older version.", true);
         } else {
-            alert("Please save your current changes before restoring an older version.");
+            sidebarShowToast("Please save your current changes before restoring an older version.", true);
         }
         return;
     }
@@ -198,7 +226,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (typeof sidebarShowToast === 'function') {
                 sidebarShowToast("Failed to restore: " + data.error, true);
             } else {
-                alert("Failed to restore: " + data.error);
+                sidebarShowToast("Failed to restore: " + data.error, true);
             }
             return;
         }
@@ -218,11 +246,15 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 });
 
-function clearSceneHistory() {
-    if (!paths[curIdx]) return;
-    if (!confirm("Are you sure you want to clear all history for this file? This cannot be undone.")) return;
-    
-    fetch(`/api/scene/history?path=${encodeURIComponent(paths[curIdx])}`, {
+function clearSceneHistory(button) {
+    const target = sceneHistoryTarget();
+    if (!target) return;
+    if (button) {
+        pvConfirmInline(button, 'Confirm clear history of ' + target.split('/').pop(), function() { clearSceneHistory(); });
+        return;
+    }
+
+    fetch(`/api/scene/history?path=${encodeURIComponent(target)}`, {
         method: "DELETE",
         headers: pvHeaders()
     })
@@ -232,11 +264,11 @@ function clearSceneHistory() {
             if (typeof sidebarShowToast === 'function') {
                 sidebarShowToast("Failed to clear history: " + data.error, true);
             } else {
-                alert("Failed to clear history: " + data.error);
+                sidebarShowToast("Failed to clear history: " + data.error, true);
             }
             return;
         }
-        loadSceneHistory(paths[curIdx]);
+        loadSceneHistory(target);
     })
     .catch(err => console.error("Clear history error:", err));
 }

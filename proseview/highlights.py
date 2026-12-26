@@ -98,7 +98,7 @@ class HighlightInstance:
 
 
 _PARAGRAPH_SPLIT_RE = re.compile(r"\n\s*\n")
-_REPEAT_TERM_RE = re.compile(r"^(.+)x\d+$")
+_REPEAT_TERM_RE = re.compile(r"^(.+?)(?:\u00a0\u00d7|x)\d+$")
 
 
 def split_paragraphs(text: str) -> list[str]:
@@ -243,7 +243,7 @@ def repeats_pass(paragraphs: list[str], repeat_terms: Iterable[str]) -> list[Hig
             continue
         m = _REPEAT_TERM_RE.match(term)
         raw = m.group(1) if m else term
-        count_m = re.search(r"x(\d+)$", term)
+        count_m = re.search(r"(?:\u00d7|x)(\d+)$", term)
         note = count_m.group(1) if count_m else ""
         group_scene_count[raw] = note
         for w in raw.split("/"):

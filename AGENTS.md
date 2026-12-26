@@ -72,6 +72,14 @@ agent-specific project instructions.
   and spacing consistent. Reuse existing components, theme variables, and
   styles in `proseview/templates/assets/app.css`; avoid cluttered boxes,
   duplicate headings, and oversized native form controls.
+- **Don't ship a lesser version of what was asked:** When the user asks for
+  something that already exists elsewhere in Proseview, such as a chart,
+  picker or card, reuse the real component with the same look and
+  interactions, not a simplified stand-in. If you're about to build something
+  simpler than what was asked, flag it first: say what would be missing and
+  why, and let the user choose between the full version and dropping it.
+  Before calling UI work done,
+  open it, look at it and click through it as a writer would.
 - **Make the smallest useful change:** Preserve the existing navigation,
   visual style, components, and familiar reading, editing, and agent workflows
   unless the user explicitly requests a broader redesign.

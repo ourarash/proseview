@@ -14,9 +14,12 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 from collections import deque
 from pathlib import Path
 from typing import Any, Callable
+
+from .codex_installation import InstallationSignature, installation_signature
 
 
 class CodexError(RuntimeError):
@@ -42,6 +45,10 @@ class CodexRequestError(CodexError):
 
 
 class CodexAppServer:
+    UPDATE_POLL_INTERVAL = 1.0
+    UPDATE_SETTLE_SECONDS = 1.0
+    UPDATE_SETTLE_TIMEOUT = 15.0
+
     def __init__(
         self,
         *,
@@ -49,12 +56,14 @@ class CodexAppServer:
         cwd: Path | str,
         on_message: Callable[[dict[str, Any]], None] | None = None,
         on_failure: Callable[[BaseException], None] | None = None,
+        on_restart: Callable[[], None] | None = None,
         request_timeout: float = 15.0,
     ) -> None:
         self.executable = executable
         self.cwd = str(Path(cwd).resolve())
         self.on_message = on_message or (lambda _message: None)
         self.on_failure = on_failure or (lambda _error: None)
+        self.on_restart = on_restart or (lambda: None)
         self.request_timeout = request_timeout
         self.user_agent = ""
         self.capabilities: dict[str, Any] = {}
@@ -68,6 +77,23 @@ class CodexAppServer:
         self._stderr: deque[str] = deque(maxlen=50)
         self._reader: threading.Thread | None = None
         self._stderr_reader: threading.Thread | None = None
+        self._lifecycle_lock = threading.RLock()
+        self._starting = False
+        self._in_flight = 0
+        self._callbacks_in_flight = 0
+        self._startup_lock = threading.Lock()
+        self._startup_messages: deque[dict[str, Any]] = deque()
+        self._resume_lock = threading.Lock()
+        self._active_threads: set[str] = set()
+        self._prepared_ephemeral_threads: set[str] = set()
+        self._server_requests: set[int | str] = set()
+        self._resume_params: dict[str, dict[str, Any]] = {}
+        self._needs_resume: set[str] = set()
+        self._installation: InstallationSignature | None = None
+        self._update_candidate: InstallationSignature | None = None
+        self._update_seen_at = 0.0
+        self._watch_stop = threading.Event()
+        self._watcher: threading.Thread | None = None
 
     @property
     def alive(self) -> bool:
@@ -77,11 +103,13 @@ class CodexAppServer:
         with self._start_lock:
             if self.alive:
                 return
-            self.close()
+            self._stop_process(notify_failure=False)
             executable = self.executable or shutil.which("codex")
             if not executable:
                 raise CodexUnavailableError("Codex CLI is not installed or is not on PATH")
+            signature = installation_signature(executable)
             self._fatal = None
+            self._starting = True
             try:
                 self._proc = subprocess.Popen(
                     [executable, "app-server"],
@@ -98,9 +126,10 @@ class CodexAppServer:
                     start_new_session=os.name != "nt",
                 )
             except OSError as exc:
+                self._starting = False
                 raise CodexUnavailableError(f"Could not start Codex app-server: {exc}") from exc
-            self._reader = threading.Thread(target=self._read_loop, name="proseview-codex-reader", daemon=True)
-            self._stderr_reader = threading.Thread(target=self._stderr_loop, name="proseview-codex-stderr", daemon=True)
+            self._reader = threading.Thread(target=self._read_loop, args=(self._proc,), name="proseview-codex-reader", daemon=True)
+            self._stderr_reader = threading.Thread(target=self._stderr_loop, args=(self._proc,), name="proseview-codex-stderr", daemon=True)
             self._reader.start()
             self._stderr_reader.start()
             try:
@@ -116,11 +145,159 @@ class CodexAppServer:
                 account = self.request("account/read", {"refreshToken": False})
                 if account.get("requiresOpenaiAuth") and not account.get("account"):
                     raise CodexAuthError("Codex is not authenticated; sign in with `codex login` and try again")
-            except BaseException:
-                self.close()
+            except BaseException as exc:
+                # The caller reports bootstrap failures. During an idle
+                # update, invoking a consumer here can deadlock a request
+                # holding its domain lock while it waits for the restart.
+                self._stop_process(notify_failure=False)
+                self._fatal = exc
                 raise
+            finally:
+                with self._startup_lock:
+                    self._starting = False
+                    startup_messages = list(self._startup_messages)
+                    self._startup_messages.clear()
+            self._installation = signature
+            self._update_candidate = None
+            if self._watcher is None or not self._watcher.is_alive() or self._watch_stop.is_set():
+                self._watch_stop = threading.Event()
+                self._watcher = threading.Thread(
+                    target=self._watch_installation, args=(self._watch_stop,),
+                    name="proseview-codex-updates", daemon=True,
+                )
+                self._watcher.start()
+            if startup_messages:
+                # Consumers may hold their own locks while waiting for this
+                # restart. Don't block initialization's reader on those locks.
+                threading.Thread(
+                    target=self._deliver_startup_messages, args=(self._proc, startup_messages),
+                    name="proseview-codex-startup-notices", daemon=True,
+                ).start()
+
+    def _deliver_startup_messages(self, proc: subprocess.Popen[str], messages: list[dict[str, Any]]) -> None:
+        for message in messages:
+            self._deliver_message(proc, message)
+
+    def _watch_installation(self, stop: threading.Event) -> None:
+        while not stop.wait(self.UPDATE_POLL_INTERVAL):
+            try:
+                self.check_for_updates()
+            except (CodexError, OSError):
+                # An incomplete/failed installation must not erase a thread.
+                # Retry on the next check or normal connection attempt.
+                self._stderr.append("Codex update restart failed; will retry when idle")
+
+    def check_for_updates(self, *, wait: bool = False) -> bool:
+        """Restart an updated installation only between turns and requests.
+
+        The transport object and domain conversation stay intact. Codex's
+        durable threads are resumed lazily, with the same IDs, on their next
+        turn. Ephemeral threads cannot be resumed, so their first turn also
+        counts as work in progress before turn/start has reached the server.
+        """
+        with self._lifecycle_lock:
+            if (self._starting or not self.alive or self._in_flight or self._callbacks_in_flight
+                    or self._active_threads or self._prepared_ephemeral_threads or self._server_requests):
+                return False
+            deadline = time.monotonic() + self.UPDATE_SETTLE_TIMEOUT
+            while True:
+                executable = self.executable or shutil.which("codex")
+                signature = installation_signature(executable) if executable else None
+                if signature == self._installation:
+                    self._update_candidate = None
+                    return False
+                now = time.monotonic()
+                if signature is not None and signature != self._update_candidate:
+                    self._update_candidate, self._update_seen_at = signature, now
+                if signature is not None and now - self._update_seen_at >= self.UPDATE_SETTLE_SECONDS:
+                    previous_capabilities = self.capabilities
+                    try:
+                        inspected = self.inspect_capabilities()
+                    except BaseException:
+                        self.capabilities = previous_capabilities
+                        raise
+                    if installation_signature(executable) == signature:
+                        self.capabilities = dict(inspected)
+                        break
+                    # Installation changed again while its schema was read.
+                    # Wait for a complete, stable installation before launch.
+                    self.capabilities = previous_capabilities
+                    self._update_candidate = None
+                if not wait or self._watch_stop.is_set():
+                    return False
+                if now >= deadline:
+                    raise CodexUnavailableError("Codex is still being updated; try again when installation finishes")
+                time.sleep(min(0.1, self.UPDATE_POLL_INTERVAL))
+            self._stop_process(notify_failure=False)
+            self.start()
+            if not inspected.get("stable_discuss_protocol"):
+                self.probe_capabilities()
+            self._needs_resume.update(self._resume_params)
+            self.on_restart()
+            return True
 
     def request(
+        self,
+        method: str,
+        params: dict[str, Any] | None = None,
+        *,
+        timeout: float | None = None,
+    ) -> dict[str, Any]:
+        params = params or {}
+        thread_id = str(params.get("threadId") or "")
+        with self._lifecycle_lock:
+            if not self._starting:
+                self.check_for_updates(wait=True)
+            self._in_flight += 1
+            was_active = thread_id in self._active_threads
+            if method == "turn/start" and thread_id:
+                self._active_threads.add(thread_id)
+                self._prepared_ephemeral_threads.discard(thread_id)
+        try:
+            if method in {"turn/start", "thread/sample"}:
+                with self._resume_lock:
+                    if thread_id in self._needs_resume:
+                        self._request("thread/resume", dict(self._resume_params[thread_id]))
+                        with self._lifecycle_lock:
+                            self._needs_resume.discard(thread_id)
+            result = self._request(method, params, timeout=timeout)
+            with self._lifecycle_lock:
+                self._remember_thread(method, params, result)
+            return result
+        except BaseException as exc:
+            # A timeout doesn't prove the turn failed to start. Keep waiting
+            # for completion rather than killing a possibly running turn.
+            if method == "turn/start" and not was_active and isinstance(exc, CodexRequestError):
+                with self._lifecycle_lock:
+                    self._active_threads.discard(thread_id)
+            raise
+        finally:
+            with self._lifecycle_lock:
+                self._in_flight -= 1
+
+    def _remember_thread(self, method: str, params: dict[str, Any], result: dict[str, Any]) -> None:
+        if method in {"thread/start", "thread/fork", "thread/resume"}:
+            thread_id = str((result.get("thread") or {}).get("id") or "")
+            if not thread_id:
+                return
+            if params.get("ephemeral"):
+                self._prepared_ephemeral_threads.add(thread_id)
+            else:
+                resume = dict(self._resume_params.get(thread_id, {}))
+                resume.update({key: value for key, value in params.items() if key in {
+                    "cwd", "model", "modelProvider", "approvalPolicy", "approvalsReviewer", "sandbox",
+                    "config", "baseInstructions", "developerInstructions", "personality", "serviceTier",
+                }})
+                resume["threadId"] = thread_id
+                self._resume_params[thread_id] = resume
+                self._needs_resume.discard(thread_id)
+        elif method == "thread/unsubscribe":
+            thread_id = str(params.get("threadId") or "")
+            self._prepared_ephemeral_threads.discard(thread_id)
+            self._resume_params.pop(thread_id, None)
+            self._needs_resume.discard(thread_id)
+
+    def _request(
         self,
         method: str,
         params: dict[str, Any] | None = None,
@@ -167,9 +344,13 @@ class CodexAppServer:
 
     def respond(self, request_id: int | str, result: dict[str, Any]) -> None:
         self._send({"id": request_id, "result": result})
+        with self._lifecycle_lock:
+            self._server_requests.discard(request_id)
 
     def respond_error(self, request_id: int | str, message: str, code: int = -32601) -> None:
         self._send({"id": request_id, "error": {"code": code, "message": message}})
+        with self._lifecycle_lock:
+            self._server_requests.discard(request_id)
 
     def _send(self, message: dict[str, Any]) -> None:
         proc = self._proc
@@ -187,19 +368,22 @@ class CodexAppServer:
             self._fail(error)
             raise error from exc
 
-    def _read_loop(self) -> None:
-        proc = self._proc
+    def _read_loop(self, proc: subprocess.Popen[str]) -> None:
         if proc is None or proc.stdout is None:
             return
         try:
             for raw in proc.stdout:
+                if self._proc is not proc:
+                    return
                 try:
                     message = json.loads(raw)
                 except (ValueError, TypeError) as exc:
-                    self._fail(CodexProtocolError("Codex app-server emitted invalid JSON"))
+                    if self._proc is proc:
+                        self._fail(CodexProtocolError("Codex app-server emitted invalid JSON"))
                     return
                 if not isinstance(message, dict):
-                    self._fail(CodexProtocolError("Codex app-server emitted an invalid message"))
+                    if self._proc is proc:
+                        self._fail(CodexProtocolError("Codex app-server emitted an invalid message"))
                     return
                 request_id = message.get("id")
                 if request_id is not None and "method" not in message:
@@ -211,19 +395,44 @@ class CodexAppServer:
                         except queue.Full:
                             pass
                     continue
-                try:
-                    self.on_message(message)
-                except Exception:
-                    # A browser/domain consumer cannot be allowed to kill the
-                    # transport. Its own boundary reports the failure.
-                    continue
+                with self._startup_lock:
+                    if self._starting:
+                        self._startup_messages.append(message)
+                        continue
+                self._deliver_message(proc, message)
         finally:
             if self._fatal is None and self._proc is proc:
                 detail = "exited unexpectedly" if proc.poll() is not None else "connection closed unexpectedly"
                 self._fail(CodexProtocolError(f"Codex app-server {detail}"))
 
-    def _stderr_loop(self) -> None:
-        proc = self._proc
+    def _deliver_message(self, proc: subprocess.Popen[str], message: dict[str, Any]) -> None:
+        method = message.get("method")
+        params = message.get("params")
+        thread_id = str(params.get("threadId") or "") if isinstance(params, dict) else ""
+        with self._lifecycle_lock:
+            if self._proc is not proc:
+                return
+            self._callbacks_in_flight += 1
+            if method == "turn/started":
+                self._active_threads.add(thread_id)
+            elif method == "turn/completed":
+                # The completion callback can wake the next queued turn. Clear
+                # this turn first so it cannot later clear that newer one.
+                self._active_threads.discard(thread_id)
+            if message.get("id") is not None:
+                self._server_requests.add(message["id"])
+            if method == "serverRequest/resolved" and isinstance(params, dict):
+                self._server_requests.discard(params.get("requestId"))
+        try:
+            self.on_message(message)
+        except Exception:
+            # A browser/domain consumer cannot be allowed to kill the transport.
+            pass
+        finally:
+            with self._lifecycle_lock:
+                self._callbacks_in_flight -= 1
+
+    def _stderr_loop(self, proc: subprocess.Popen[str]) -> None:
         if proc is None or proc.stderr is None:
             return
         for raw in proc.stderr:
@@ -395,6 +604,13 @@ class CodexAppServer:
         self.request("thread/unsubscribe", {"threadId": thread_id}, timeout=5.0)
 
     def close(self) -> None:
+        self._watch_stop.set()
+        with self._lifecycle_lock:
+            self._stop_process()
+        if self._watcher is not None and self._watcher is not threading.current_thread():
+            self._watcher.join(timeout=2)
+
+    def _stop_process(self, *, notify_failure: bool = True) -> None:
         proc = self._proc
         self._proc = None
         if proc is None:
@@ -411,4 +627,8 @@ class CodexAppServer:
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait(timeout=2)
-        self._fail(CodexUnavailableError("Codex app-server stopped"))
+        self._active_threads.clear()
+        self._prepared_ephemeral_threads.clear()
+        self._server_requests.clear()
+        if notify_failure:
+            self._fail(CodexUnavailableError("Codex app-server stopped"))

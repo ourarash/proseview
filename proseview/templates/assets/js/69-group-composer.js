@@ -358,7 +358,12 @@ function createGroupComposer(session) {
     var plus = document.createElement('button'); plus.type = 'button'; plus.className = 'discuss-context-button'; plus.id = 'groupContextButton'; plus.textContent = '+';
     plus.setAttribute('aria-label', 'Add people, files and folders'); plus.setAttribute('aria-haspopup', 'listbox'); plus.onclick = function() { groupInsertContext('@'); };
     actions.appendChild(plus); (session.participants || []).forEach(function(profile) { actions.appendChild(createGroupModelControl(session, profile)); });
-    var sees = elementWith('discuss-sees-slot'), current = elementWith('discuss-sees', session.scene); current.title = 'Current scene shared with the Group: ' + session.scene; sees.appendChild(current); targetRow.appendChild(sees);
+    // Away from the scene the Group still works on it, so say which one.
+    var away = typeof _sceneScopedViewIsOpen === 'function' && !_sceneScopedViewIsOpen();
+    var sees = elementWith('discuss-sees-slot'), current = elementWith('discuss-sees', (away ? 'Last scene: ' : '') + session.scene);
+    current.dataset.scene = session.scene; current.dataset.away = String(away);
+    current.title = (away ? 'The Group works on the last scene you had open: ' : 'Current scene shared with the Group: ') + session.scene;
+    sees.appendChild(current); targetRow.appendChild(sees);
     var sendActions = elementWith('group-send-actions');
     var sendNow = document.createElement('button'); sendNow.type = 'button'; sendNow.id = 'groupSendNowBtn'; sendNow.className = 'group-send-now-btn'; sendNow.textContent = 'Send now';
     sendNow.hidden = !session.busy; sendNow.disabled = !_groupDraftInput.trim();

@@ -542,10 +542,14 @@
                     function(v) { profile.effort = v; }, prefix + ' effort'));
                 card.appendChild(effort);
                 var used = library.default_profiles.includes(profile.id) || library.presets.some(function(p) { return p.profiles.includes(profile.id); });
-                var remove = _sgEl('button', 'settings-plain-btn', 'Delete profile');
+                var remove = _sgEl('button', 'settings-danger-btn', 'Delete profile');
                 remove.type = 'button'; remove.disabled = used || library.profiles.length <= Math.max(2, library.default_profiles.length);
                 remove.title = used ? 'Choose another profile in defaults and presets before deleting this one.' : '';
-                remove.onclick = function() { library.profiles.splice(index, 1); _rmChanged(); renderGroupSettings(); };
+                remove.onclick = function() {
+                    pvConfirmInline(remove, 'Confirm delete ' + (profile.name || 'profile'), function() {
+                        library.profiles.splice(index, 1); _rmChanged(); renderGroupSettings();
+                    });
+                };
                 card.appendChild(remove);
                 body.appendChild(card);
             });
@@ -562,7 +566,7 @@
             library.presets.forEach(function(preset, index) {
                 var card = _sgEl('details', 'group-library-card');
                 var prefix = 'Preset ' + (index + 1);
-                card.appendChild(_sgEl('summary', '', preset.name + ' · ' + preset.invitations.length + ' invitations'));
+                card.appendChild(_sgEl('summary', '', preset.name + ' · ' + preset.invitations.length + (preset.invitations.length === 1 ? ' turn' : ' turns')));
                 _rmField(card, prefix + ' name', preset.name, function(v) { preset.name = v; }, false, 100);
                 _rmField(card, prefix + ' description', preset.description, function(v) { preset.description = v; }, true, 500);
                 var presetSizeWrap = _sgEl('label', 'group-library-field');
@@ -743,7 +747,7 @@
                 [{value: 'codex', label: 'Codex'}, {value: 'claude', label: 'Claude'}, {value: 'agy', label: 'Agy'}],
                 book.agent || 'codex',
                 function(v) { book.agent = v; },
-                'Default Discuss agent'
+                'Default chat agent'
             );
             agentSel.onchange = function() { book.agent = agentSel.value; _dsChanged(); };
 
@@ -754,7 +758,7 @@
                 'Codex reads: ' + codexFiles + ' · Claude reads: ' + claudeFiles + ' · Agy reads: ' + agyFiles);
 
             var rows = [
-                ['Default agent', 'Which tab opens first in the Discuss dock.', agentSel],
+                ['Default agent', 'Which tab opens first in the side panel.', agentSel],
                 ['Project instructions', 'Instruction files loaded directly by the underlying agent.', instrSummary],
                 ['Scene frontmatter', 'Attach YAML scene metadata in scene passes & Craft reviews.',
                     _dsCheckbox(book.include_frontmatter, 'Include scene frontmatter (title, pov, goal, conflict, outcome, frontmatter_updated)', function(v) {
@@ -780,7 +784,7 @@
             });
 
             var devDetails = _sgEl('details', 'suggestion-prompts');
-            devDetails.appendChild(_sgEl('summary', '', 'Developer instructions (Discuss & Group base rules)'));
+            devDetails.appendChild(_sgEl('summary', '', 'Developer instructions (chat and Group base rules)'));
             devDetails.appendChild(_sgEl('p', 'settings-unit',
                 'System-level tool, safety, and Beat Map rules sent when starting or resuming Discuss threads. Resetting returns to Proseview defaults.'));
             devDetails.appendChild(_dsPromptField(

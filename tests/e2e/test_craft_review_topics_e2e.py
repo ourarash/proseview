@@ -328,7 +328,7 @@ def test_update_from_scene_button_opens_discuss_prefills_prompt_without_sending(
     sync_btn = page.locator('#sceneFrontmatter .fm-sync-btn')
     age_el = page.locator('#sceneFrontmatter .fm-age')
     assert sync_btn.is_visible()
-    assert sync_btn.inner_text() == 'Update from scene'
+    assert sync_btn.inner_text() == 'Draft an update'
     assert sync_btn.get_attribute('data-tip')
     assert age_el.is_visible()
     assert age_el.get_attribute('data-tip')

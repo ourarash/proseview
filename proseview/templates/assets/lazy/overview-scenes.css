@@ -1,0 +1,294 @@
+/* The Overview's Scenes list (lazy/overview-scenes.js). It grows with the
+   page: no scroll box of its own. */
+.overview-scenes {
+    margin-top: 16px;
+    padding: 18px 20px 12px;
+}
+
+.ov-scenes-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin-bottom: 10px;
+}
+
+.ov-scenes-head .card-title {
+    margin: 0;
+}
+
+.ov-scenes-hint {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.ov-scenes-spacer {
+    flex: 1;
+}
+
+.ov-scenes-find {
+    width: 200px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface-soft, transparent);
+    color: var(--text-main);
+    font: inherit;
+    font-size: 13px;
+}
+
+.ov-scenes-find:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent);
+    outline-offset: 1px;
+}
+
+.ov-scenes-outline {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+}
+
+/* One set of columns for chapter lines and scene rows. */
+.ov-scenes-cols,
+.ov-scenes-chapter,
+.ov-scene {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) minmax(90px, 180px) 64px 64px 92px;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+}
+
+.ov-scenes-cols {
+    padding-bottom: 6px;
+    color: var(--text-muted);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.ov-scenes-group {
+    border-top: 1px solid var(--border);
+}
+
+.ov-scenes-chapter,
+.ov-scene {
+    width: 100%;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ov-scenes-chapter {
+    min-height: 40px;
+}
+
+.ov-scenes-chapter:hover,
+.ov-scene:hover {
+    background: var(--button-hover);
+}
+
+.ov-scenes-chapter:focus-visible,
+.ov-scene:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent);
+    outline-offset: -2px;
+}
+
+.ov-scenes-chev {
+    justify-self: center;
+    color: var(--text-muted);
+    font-size: 16px;
+    line-height: 1;
+    transition: transform 0.15s ease;
+}
+
+.ov-scenes-chapter[aria-expanded="true"] .ov-scenes-chev {
+    transform: rotate(90deg);
+}
+
+.ov-scenes-name {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    font-weight: 600;
+}
+
+.ov-scenes-dot {
+    flex: none;
+    align-self: center;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--chapter-color);
+}
+
+.ov-scenes-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ov-scenes-sub {
+    flex: none;
+    white-space: nowrap;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    font-weight: 400;
+}
+
+.ov-scenes-strip {
+    display: flex;
+    gap: 2px;
+    height: 8px;
+}
+
+.ov-scenes-strip i {
+    flex: 1;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--chapter-color) 75%, transparent);
+}
+
+.ov-scenes-strip i.is-sketch {
+    background: none;
+    border: 1px dashed color-mix(in srgb, var(--chapter-color) 70%, transparent);
+}
+
+.is-num {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ov-scenes-todo {
+    color: var(--amber, #d97706);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ov-scenes-body {
+    padding-bottom: 6px;
+}
+
+.ov-scene {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    border-left: 2px solid transparent;
+}
+
+.ov-scene:hover .ov-scene-t {
+    text-decoration: underline;
+}
+
+.ov-scene-n {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.ov-scene-text,
+.ov-scene-sub {
+    display: block;
+    min-width: 0;
+}
+
+.ov-scene-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ov-scene-t {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ov-scene-sub {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ov-scenes-pill {
+    flex: none;
+    padding: 0 7px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.ov-scenes-pill.is-sketch {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--amber, #d97706) 50%, transparent);
+    color: var(--amber, #d97706);
+}
+
+.ov-scene.is-here {
+    border-left-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.ov-scene-here {
+    flex: none;
+    color: var(--primary);
+    font-size: 11px;
+}
+
+.ov-scene-len {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface-soft, var(--border));
+}
+
+.ov-scene-len i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--chapter-color) 80%, transparent);
+}
+
+.ov-scenes-empty {
+    margin: 0;
+    padding: 14px 8px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+}
+
+/* Narrow: drop the strip, bars and dates; keep title, words and TODOs. */
+@container (max-width: 640px) {
+    .ov-scenes-cols,
+    .ov-scenes-chapter,
+    .ov-scene {
+        grid-template-columns: 22px minmax(0, 1fr) 56px 56px;
+    }
+
+    .ov-scenes-cols > :nth-child(3),
+    .ov-scenes-cols > :nth-child(6),
+    .ov-scenes-strip,
+    .ov-scene-len,
+    .ov-scenes-chapter > :last-child,
+    .ov-scene > :last-child {
+        display: none;
+    }
+
+    .ov-scenes-find {
+        width: 100%;
+    }
+}
+
+.overview-scenes {
+    container-type: inline-size;
+}

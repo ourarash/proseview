@@ -223,8 +223,10 @@ def test_working_copy_delta_measures_today_from_the_day_log(tiny_book: Path):
     assert yesterday in delta.worked_days
     assert delta.day_totals[today] == current
     assert first.scenes_touched_today >= 1
-    # Every commit is from today: nothing earlier to measure a ledger against.
-    assert first.ledger is None
+    # Every commit is from today: today is measured from the first of them,
+    # the book's starting point, not from an empty book.
+    assert first.ledger is not None and first.ledger.baseline_date == today
+    assert first.words_added_today < first.day_totals[today]
 
 
 def test_scenes_touched_today_ignores_edits_from_earlier_days(tiny_book: Path):
@@ -520,3 +522,29 @@ def test_blob_batch_reads_in_one_process_when_git_refuses_filters(tiny_book: Pat
     assert calls == [True, False]
     assert "---" in (texts["HEAD:manuscript/ch01/01-opening.md"] or "")
     assert texts["HEAD:missing.md"] is None
+
+
+def test_a_book_first_committed_today_starts_there(tmp_path: Path):
+    from datetime import date
+    """A vault imported today in one commit has written nothing yet today."""
+    import subprocess
+
+    root = tmp_path / "vault"
+    (root / "manuscript" / "ch01").mkdir(parents=True)
+    (root / "manuscript" / "ch01" / "01.md").write_text("One two three four five six.\n", encoding="utf-8")
+    (root / "manuscript" / "ch01" / "02.md").write_text("Seven eight nine ten.\n", encoding="utf-8")
+    for args in (["init", "-q"], ["add", "-A"], ["-c", "user.email=a@b", "-c", "user.name=A", "commit", "-qm", "Import"]):
+        subprocess.run(["git", *args], cwd=root, check=True)
+    cfg = Config()
+    delta = working_copy_delta(root, cfg, load_history(root, cfg))
+    assert delta.words_added_today == 0
+    assert delta.scenes_touched_today == 0
+    assert date.today().isoformat() not in delta.worked_days
+
+    # Writing after the import is today's writing.
+    scene = root / "manuscript" / "ch01" / "02.md"
+    scene.write_text("Seven eight nine ten eleven twelve.\n", encoding="utf-8")
+    delta = working_copy_delta(root, cfg, load_history(root, cfg))
+    assert delta.words_added_today == 2
+    assert delta.scenes_touched_today == 1
+    assert date.today().isoformat() in delta.worked_days

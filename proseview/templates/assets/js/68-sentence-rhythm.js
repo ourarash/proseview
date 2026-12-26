@@ -271,13 +271,14 @@
             wrap.appendChild(_rhythmLegend(view));
 
             var md = _rhythmMedians();
-            var line = 'Average ' + Math.round(avg) + ' words; most sentences '
-                + _rhythmRange(avg, _rhythmStdev(counts)) + ' words.';
+            // One line on this scene, then short bullets.
+            var line = 'Average ' + Math.round(avg) + ' words a sentence.\n'
+                + '- Most sentences: ' + _rhythmRange(avg, _rhythmStdev(counts)) + ' words.';
             if (typeof md.avg_sent === 'number') {
-                line += ' Your typical scene: ' + Math.round(md.avg_sent)
+                line += '\n- Your typical scene: ' + Math.round(md.avg_sent)
                     + (typeof md.sent_stdev === 'number' ? ', mostly ' + _rhythmRange(md.avg_sent, md.sent_stdev) : '') + '.';
             }
-            line += ' Darker bars are over ' + RHYTHM_LONG + ' words.';
+            line += '\n- Darker bars are over ' + RHYTHM_LONG + ' words.';
             // The numbers behind the graph, behind an ⓘ on the heading row:
             // shown on hover, focus or a click, and Esc puts them away.
             var info = _rhythmEl('button', 'rhythm-switch-btn rhythm-info', '\u24d8');
@@ -287,7 +288,9 @@
             var pop = _rhythmEl('span', 'rhythm-info-pop');
             pop.id = wrap.id + 'Info';
             pop.setAttribute('role', 'tooltip');
-            pop.appendChild(_rhythmEl('span', 'rhythm-note', line));
+            var note = _rhythmEl('span', 'rhythm-note');
+            note.appendChild(typeof tipNodes === 'function' ? tipNodes(line) : document.createTextNode(line));
+            pop.appendChild(note);
             pop.appendChild(_rhythmEl('span', 'rhythm-info-hint', 'Range is average \u00b1 one standard deviation.'));
             info.setAttribute('aria-describedby', pop.id);
             info.onclick = function() {

@@ -1,7 +1,6 @@
         // ── File browser mutations ───────────────────────────────────────────────
 
         var _sidebarMenuReturnFocus = null;
-        var _sidebarDeleteNode = null;
         var _sidebarCreateKind = 'file';
 
         function sidebarWalk(nodes, visit) {
@@ -356,9 +355,22 @@
                 menu.appendChild(sidebarMenuButton('Rename', 'rename', function() {
                     sidebarRunAfterDirtyGuard(function() { sidebarBeginRename(node, anchor); });
                 }));
-                menu.appendChild(sidebarMenuButton('Delete…', 'delete', function() {
-                    sidebarRunAfterDirtyGuard(function() { sidebarOpenDeleteDialog(node); });
-                }));
+                // Delete confirms in place: the first press asks, the second
+                // moves it to .proseview/trash. The menu stays open between.
+                var deleteItem = document.createElement('button');
+                deleteItem.type = 'button';
+                deleteItem.role = 'menuitem';
+                deleteItem.textContent = 'Delete…';
+                deleteItem.dataset.action = 'delete';
+                deleteItem.title = 'Moves it to .proseview/trash. Nothing is permanently erased.';
+                deleteItem.addEventListener('click', function(event) {
+                    event.stopPropagation();
+                    pvConfirmInline(deleteItem, node.is_file ? 'Move to trash' : 'Move folder and contents to trash', function() {
+                        sidebarCloseMenus(false);
+                        sidebarRunAfterDirtyGuard(function() { sidebarSubmitDelete(node); });
+                    });
+                });
+                menu.appendChild(deleteItem);
             }
             var x = point ? point.x : anchor.getBoundingClientRect().right - 8;
             var y = point ? point.y : anchor.getBoundingClientRect().bottom;
@@ -595,34 +607,13 @@
             input.setSelectionRange(0, extensionAt);
         }
 
-        function sidebarOpenDeleteDialog(node) {
-            var dialog = document.getElementById('sidebarDeleteDialog');
-            _sidebarDeleteNode = node;
-            document.getElementById('sidebarDeleteTitle').textContent = node.is_file ? 'Delete file?' : 'Delete folder?';
-            document.getElementById('sidebarDeleteDescription').textContent = node.is_file
-                ? '“' + node.name + '” will disappear from the file browser.'
-                : '“' + node.name + '” and everything inside it will disappear from the file browser.';
-            document.getElementById('sidebarDeleteError').hidden = true;
-            document.getElementById('sidebarDeleteConfirm').disabled = false;
-            dialog.showModal();
-        }
-
-        function sidebarSubmitDelete() {
-            if (!_sidebarDeleteNode) return;
-            var node = _sidebarDeleteNode;
-            var confirm = document.getElementById('sidebarDeleteConfirm');
-            var error = document.getElementById('sidebarDeleteError');
+        function sidebarSubmitDelete(node) {
             var activeBefore = sidebarCurrentPath();
             var routeBefore = typeof parseHashRoute === 'function' ? parseHashRoute() : null;
-            confirm.disabled = true;
-            error.hidden = true;
             sidebarApi('/api/files/delete', {path: node.path}).then(function(data) {
-                document.getElementById('sidebarDeleteDialog').close();
                 sidebarFinishMutation(data, activeBefore, routeBefore);
             }).catch(function(errorValue) {
-                error.textContent = errorValue.message;
-                error.hidden = false;
-                confirm.disabled = false;
+                sidebarShowToast(errorValue.message, true);
             });
         }
 
@@ -630,8 +621,7 @@
             var createButton = document.getElementById('sidebarCreateBtn');
             var createMenu = document.getElementById('sidebarCreateMenu');
             var createForm = document.getElementById('sidebarCreateForm');
-            var deleteForm = document.getElementById('sidebarDeleteForm');
-            if (!createButton || !createMenu || !createForm || !deleteForm) return;
+            if (!createButton || !createMenu || !createForm) return;
 
             createButton.addEventListener('click', function(event) {
                 event.stopPropagation();
@@ -678,10 +668,6 @@
             createForm.addEventListener('submit', function(event) {
                 event.preventDefault();
                 sidebarRunAfterDirtyGuard(sidebarSubmitCreate);
-            });
-            deleteForm.addEventListener('submit', function(event) {
-                event.preventDefault();
-                sidebarSubmitDelete();
             });
             document.querySelectorAll('.sidebar-file-dialog [data-dialog-cancel]').forEach(function(button) {
                 button.addEventListener('click', function() { button.closest('dialog').close(); });

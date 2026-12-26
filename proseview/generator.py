@@ -156,7 +156,17 @@ def info_tip(text: str) -> str:
     paragraph under it.
     """
     escaped = html.escape(text, quote=True)
-    return f'<span class="info-tip" tabindex="0" role="img" aria-label="{escaped}" data-tip="{escaped}">i</span>'
+    # The bubble shows each line as a paragraph and "- " lines as bullets;
+    # a screen reader hears the same words as one line.
+    spoken = html.escape(_tip_plain(text), quote=True)
+    escaped = escaped.replace("\n", "&#10;")
+    return f'<span class="info-tip" tabindex="0" role="img" aria-label="{spoken}" data-tip="{escaped}">i</span>'
+
+
+def _tip_plain(text: str) -> str:
+    """A tip's words on one line: bullets become sentences."""
+    lines = [line.strip().removeprefix("- ") for line in str(text).split("\n") if line.strip()]
+    return " ".join(line if line[-1:] in ".!?:)" else line + "." for line in lines)
 
 
 def _signed(n: int) -> str:
@@ -195,9 +205,10 @@ def _writing_rhythm_html(goals: Goals | None) -> str:
         streak_runs = rhythm.get("streaks")
         run_count = len(streak_runs) if isinstance(streak_runs, list) else 0
         daily_tip = (
-            "Words added appear above zero; words removed appear below. "
-            "The daily goal measures net growth: added minus removed. "
-            "Revision days still keep your streak."
+            "Words written and cut each day.\n"
+            "- Added words rise above zero; cut words fall below.\n"
+            "- The daily goal counts net growth: added minus cut.\n"
+            "- Revision days still keep your streak."
         )
         streaks_tip = (
             "Every consecutive streak of writing or revision days across the book, "
@@ -374,23 +385,32 @@ def _render_progress_card(
         since = _short_date(goals.baseline_date) if goals.baseline_date else ""
         # Say what the number is measured against: Proseview's own record of
         # yesterday, an older day it saw, or (before it has a record) a commit.
-        if kind == "commit" and since:
+        if goals.baseline_date == date.today().isoformat():
+            # A book first opened or first committed today: what was there
+            # is where today starts.
+            today_tip = ("Net words today: written minus cut.\n"
+                         "- Proseview first saw this book today, so what was there is the starting point.")
+            if kind == "commit":
+                opener = "git"
+        elif kind == "commit" and since:
             today_label = f"Since {since} (last commit)"
             opener = "git"
             today_tip = (
-                f"Net words since your last commit, on {since}: written minus cut. Proseview "
-                "has no copy of your book from before today yet; from tomorrow this counts today alone."
+                f"Net words since your last commit, on {since}: written minus cut.\n"
+                "- Proseview has no copy of your book from before today yet.\n"
+                "- From tomorrow this counts today alone."
             )
         elif goals.baseline_date and goals.baseline_date < yesterday:
             today_label = f"Since {since}"
             today_tip = (
-                f"Net words since {since}, the last day Proseview saw your book: written minus cut. "
-                "It wasn't running in between, so those days are counted together."
+                f"Net words since {since}, the last day Proseview saw your book: written minus cut.\n"
+                "- It wasn't running in between, so those days count together."
             )
         else:
-            today_tip = "Net words today: written minus cut, against Proseview's copy from the end of yesterday."
+            today_tip = ("Net words today: written minus cut.\n"
+                         "- Against Proseview's copy from the end of yesterday.")
         today_value = _signed(goals.words_added_today)
-        today_tip += " Click the number to see what was written and cut, scene by scene."
+        today_tip += "\n- Click the number to see what was written and cut, scene by scene."
         today_value = (
             f'<button type="button" class="banner-ledger-btn" onclick="openLedger(\'{opener}\')" '
             f'title="What was written and cut">{today_value}</button>'
@@ -1365,6 +1385,7 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
 
     # tone: "ok" reads as all clear, "review" as worth a look, "note" as
     # neutral information. It only picks the marker beside the sentence.
+    # short: the same finding in a few words, for the Overview's Analysis card.
 
     measured = [s for s in scenes if s.words > 0]
     findings: list[dict[str, object]] = []
@@ -1379,6 +1400,7 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
         listed = ", ".join(folders[:-1]) + " and " + folders[-1]
         findings.append({
             "text": f"{count} folders, {listed}, {'both' if len(folders) == 2 else 'all'} say chapter {name}.",
+            "short": f"{count} folders say chapter {name}",
             "tip": "Each folder is shown as its own chapter. Give one of them its own chapter: number "
                    "in its scenes' frontmatter if they are different chapters.",
             "filter": "",
@@ -1391,6 +1413,7 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
         key_name = cfg.story.label_field
         findings.append({
             "text": f"{plural(len(list_labeled), 'scene writes', 'scenes write')} {key_name}: as a list.",
+            "short": f"{plural(len(list_labeled), 'scene has', 'scenes have')} {key_name} as a list",
             "tip": "Each scene carries one label. Proseview uses the first item in the list and leaves your frontmatter untouched.",
             "filter": "",
             "scenes": names(list_labeled),
@@ -1403,6 +1426,7 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
             f"{plural(len(repeating), 'scene repeats', 'scenes repeat')} words more than the usual range in Settings → Word variety."
             if repeating else "No scene repeats words more than the usual range in Settings → Word variety."
         ),
+        "short": f"{plural(len(repeating), 'scene repeats', 'scenes repeat')} words" if repeating else "Word variety looks normal",
         "tip": "Measured by word variety. Hover a scene's \u201cRepeats words\u201d tag to see which words.",
         "filter": "review" if repeating else "",
         "scenes": names(repeating),
@@ -1413,6 +1437,7 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
     if talky:
         findings.append({
             "text": f"{plural(len(talky), 'scene is', 'scenes are')} mostly dialogue (over 45% in quotes).",
+            "short": f"{plural(len(talky), 'scene is', 'scenes are')} mostly dialogue",
             "tip": "Not a problem in itself; worth a look if you meant these scenes to slow down.",
             "filter": "talky",
             "scenes": names(talky),
@@ -1423,6 +1448,7 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
     if clipped:
         findings.append({
             "text": f"{plural(len(clipped), 'scene has', 'scenes have')} very short sentences (under 8 words on average).",
+            "short": f"{plural(len(clipped), 'scene has', 'scenes have')} very short sentences",
             "tip": "Short sentences speed a scene up; a run of them can read as clipped.",
             "filter": "clipped",
             "scenes": names(clipped),
@@ -1433,6 +1459,7 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
     if empty:
         findings.append({
             "text": f"{plural(len(empty), 'scene has', 'scenes have')} no prose yet.",
+            "short": f"{plural(len(empty), 'scene has', 'scenes have')} no prose yet",
             "tip": "TODO and NOTE comments don't count as prose.",
             "filter": "",
             "scenes": names(empty),
@@ -1762,7 +1789,7 @@ def render_html_report(
         ),
         "cooccur_chart_json": _js_json(
             {
-                "labels": [f"{pair[0]}+{pair[1]}" for pair, _ in top_pairs],
+                "labels": [f"{pair[0]} + {pair[1]}" for pair, _ in top_pairs],
                 "datasets": [{"label": "Shared Scenes", "data": [count for _, count in top_pairs]}],
             }
         ),
@@ -1773,6 +1800,8 @@ def render_html_report(
         "session_token_json": json.dumps(session_token),
         "static_snapshot": static_snapshot,
         "snapshot_meta": snapshot_meta,
+        # The tab names the book: the title last exported under, else its folder.
+        "page_book_title": (cfg.export.title or "").strip() or root.name.replace("-", " ").replace("_", " ").title(),
         "config_json": _js_json(dataclasses.asdict(cfg)),
         # Each callout type's background per theme, and the types the
         # editor offers: GitHub's and the ones the config colours.

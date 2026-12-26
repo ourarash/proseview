@@ -2039,6 +2039,9 @@ def test_phase4_tools_off_reading_room_discuss_isolation_and_routes(tmp_path: Pa
     from proseview.server import _make_handler
 
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
+    # Reading today's issue would start a real background build (no issue is
+    # stored for today) that outlives this test; this test checks routes only.
+    monkeypatch.setattr(rr, "start_background_build", lambda **kwargs: False)
     book = tmp_path / "book"
     scene = book / "manuscript" / "ch01" / "01-secret.md"
     scene.parent.mkdir(parents=True, exist_ok=True)
@@ -2566,3 +2569,57 @@ def test_issue_state_keeps_previous_issue_until_today_articles_arrive(tmp_path, 
     assert state["showing_previous"] is True
     assert state["issue"]["lead"]["title"] == "Yesterday Lead"
     assert state["partial"] is False
+
+
+def _issue_file(folder: Path, day: date, *, mode: str, title: str) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{day.isoformat()}.json").write_text(json.dumps({
+        "date": day.isoformat(), "built_at": NOW.isoformat(), "mode": mode,
+        "agent": "claude" if mode == "curator" else "", "companions_attempted": True,
+        "lead": {"id": title, "title": title, "url": f"https://example.com/{title}", "source": "LH",
+                 "reason": "Claude wrote this." if mode == "curator" else ""},
+        "picks": [], "extra_picks": [], "writer": {"title": "Somebody"}, "on_this_day": [],
+    }), encoding="utf-8")
+
+
+def test_with_ai_off_only_rules_built_issues_show(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """With AI off, an issue an agent curated is hidden, not deleted: its day
+    shows the rules-built version, past curated days leave the strip, and
+    switching AI back on brings every curated issue back."""
+    import proseview.ai_mode as ai_mode
+    store = tmp_path / "rr"
+    today, yesterday, before = NOW.date(), NOW.date() - timedelta(days=1), NOW.date() - timedelta(days=2)
+    _issue_file(store / "issues", today, mode="curator", title="curated-today")
+    _issue_file(store / rr.NO_AI_ISSUES_DIR, today, mode="rules", title="rules-today")
+    _issue_file(store / "issues", yesterday, mode="curator", title="curated-yesterday")
+    _issue_file(store / "issues", before, mode="rules", title="rules-before")
+
+    monkeypatch.setattr(ai_mode, "ai_enabled", lambda: False)
+    off = rr.get_issue_state(state_dir=store, now_dt=NOW, locked=True)
+    assert off["issue"]["lead"]["title"] == "rules-today"
+    assert off["issue"]["mode"] == "rules"
+    assert off["past_dates"] == [today.isoformat(), before.isoformat()]
+    assert rr.get_issue_state(yesterday.isoformat(), state_dir=store, now_dt=NOW)["issue"] is None
+    assert rr.find_stored_item(store, "curated-yesterday") is None
+    # A new build that day would land beside the curated issue, never over it.
+    assert rr._issue_write_path(store, today).parent.name == rr.NO_AI_ISSUES_DIR
+    assert rr._issue_write_path(store, today + timedelta(days=1)).parent.name == "issues"
+
+    monkeypatch.setattr(ai_mode, "ai_enabled", lambda: True)
+    on = rr.get_issue_state(state_dir=store, now_dt=NOW, locked=True)
+    assert on["issue"]["lead"]["title"] == "curated-today"
+    assert on["past_dates"] == [today.isoformat(), yesterday.isoformat(), before.isoformat()]
+    assert (store / "issues" / f"{yesterday.isoformat()}.json").is_file()
+
+
+def test_with_ai_off_a_hidden_curated_issue_gets_its_rules_build_at_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import proseview.ai_mode as ai_mode
+    store = tmp_path / "rr"
+    _issue_file(store / "issues", NOW.date(), mode="curator", title="curated-today")
+    started: list[dict] = []
+    monkeypatch.setattr(ai_mode, "ai_enabled", lambda: False)
+    monkeypatch.setattr(rr, "_auto_build_on_cooldown", lambda *a, **k: True)
+    monkeypatch.setattr(rr, "start_background_build", lambda **kw: started.append(kw) or True)
+    state = rr.get_issue_state(state_dir=store, now_dt=NOW)
+    assert started, "the rules build waits for no cooldown"
+    assert state["issue"] is None or state["issue"].get("mode") != "curator"

@@ -306,3 +306,24 @@ def test_scene_image_preview_switcher_insert_and_inline_editor(browser: Browser,
             proc.wait(timeout=3)
         except Exception:
             proc.kill()
+
+
+def test_the_image_button_opens_its_options_before_any_agent_runs(page: Page, server: ProseviewServer) -> None:
+    """One click shows the style, agent and direction; only Create
+    illustration starts a job, and Esc backs out to the button."""
+    from .test_browser_e2e import open_scene
+
+    started: list[str] = []
+    page.on("request", lambda r: "/api/scene/image/generate" in r.url and started.append(r.url))
+    open_scene(page, server)
+    button = page.locator("#sceneImageBtn")
+    button.click()
+    menu = page.locator("#sceneImageMenu")
+    expect(menu).to_be_visible()
+    expect(menu.get_by_role("button", name="Create illustration")).to_be_visible()
+    page.wait_for_timeout(300)
+    assert started == []
+    page.keyboard.press("Escape")
+    expect(menu).to_be_hidden()
+    assert page.evaluate("document.activeElement.id") == "sceneImageBtn"
+    assert started == []

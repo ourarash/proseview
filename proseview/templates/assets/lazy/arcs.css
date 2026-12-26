@@ -1,4 +1,4 @@
-/* Arcs: the line over shared scenes, turns and their lead-ups. Builds on the
+/* Arcs: the line over shared scenes. Builds on the
    Links styles (setup-links.css), which load with it. */
 .arcs-body { --arcs-line: oklch(var(--links-tone) 250); --arcs-line-b: oklch(var(--links-tone) 330); --arcs-whatif: var(--warning, #fbbf24); }
 .arcs-chart-wrap { position: relative; width: 100%; aspect-ratio: 1080 / 300; }
@@ -12,16 +12,12 @@
 .arcs-line.is-whatif { stroke: var(--arcs-whatif); stroke-dasharray: 6 5; }
 .arcs-ghost { fill: none; stroke: var(--arcs-whatif); stroke-width: 2; stroke-dasharray: 3 3; }
 .arcs-ghost-label { fill: var(--arcs-whatif); font-size: 11px; }
-.arcs-turn { stroke: var(--text-muted); stroke-dasharray: 2 4; }
-.arcs-turn.is-on { stroke: var(--text-main); stroke-dasharray: none; }
-.arcs-turn-label { fill: var(--text-main); font-size: 12px; font-weight: 600; }
 .arcs-dots { position: absolute; inset: 0; pointer-events: none; }
 .arcs-dot { --arcs-dot: var(--arcs-line); position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border-radius: 50%; border: 2px solid var(--arcs-dot);
     background: var(--arcs-dot); cursor: pointer; pointer-events: auto; }
 .arcs-dot.is-apart { background: var(--bg-app); }
 .arcs-dot.is-unread { border-style: dashed; background: transparent; opacity: .55; }
 .arcs-dot.is-stale { box-shadow: 0 0 0 3px color-mix(in oklch, var(--warning, #fbbf24) 35%, transparent); }
-.arcs-dot.is-turn { box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--text-main); }
 .arcs-dot.is-yours { border-radius: 3px; }
 .arcs-dot:is(:hover, .is-on) { transform: scale(1.3); }
 .arcs-dot:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -29,10 +25,6 @@
 .arcs-selected .links-reason { color: var(--text-soft); }
 .arcs-quote { margin: 0; padding-left: 10px; border-left: 2px solid var(--border-strong, var(--border)); font-family: var(--reading-font, "Iowan Old Style", Georgia, serif); font-style: italic; }
 .arcs-hint { margin: 8px 0; }
-.arcs-turns { margin: 10px 0; flex-wrap: wrap; }
-.arcs-reading { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
-.arcs-reading p { margin: 0; }
-.arcs-leadups { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .arcs-whatif-banner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0 8px;
     padding: 6px 10px; border: 1px dashed var(--arcs-whatif); border-radius: 6px; }
 .arcs-whatif-banner b { color: var(--text-warning, var(--arcs-whatif)); font-weight: 600; }
@@ -45,7 +37,6 @@
 .arcs-shape-preview { display: flex; flex-direction: column; gap: 4px; }
 .arcs-side.is-hi { fill: var(--arcs-line); opacity: .18; }
 .arcs-side.is-lo { fill: var(--arcs-line-b); opacity: .28; }
-.arcs-naming input { min-width: 220px; }
 .setup-links-btn.is-danger { color: var(--text-danger, var(--danger)); border-color: var(--danger); }
 .arcs-draft { padding-left: 10px; border-left: 2px dashed var(--warning, #fbbf24); font-family: var(--reading-font, "Iowan Old Style", Georgia, serif); font-style: italic; }
 .arcs-draft .setup-links-muted { font-style: normal; font-family: inherit; font-size: 11px; }
@@ -72,11 +63,94 @@
 .arcs-toolbar-name select { max-width: 320px; }
 .arcs-todo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
 .arcs-todo .links-workers { margin-top: 0; }
-.arcs-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 14px; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.4; color: var(--text-muted); }
-.arcs-steps li { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-card); }
-.arcs-steps b { color: var(--text-main); font-weight: 600; }
-.arcs-step-num { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface-muted); color: var(--text-main); font-size: 11px; font-weight: 600; }
-.arcs-steps li.is-done { opacity: .65; }
-.arcs-steps li.is-done .arcs-step-num { background: color-mix(in srgb, var(--success) 25%, transparent); color: var(--success); }
 .arcs-legend-note { margin-left: auto; font-style: italic; }
-@media (max-width: 760px) { .arcs-steps { grid-template-columns: minmax(0, 1fr); gap: 2px; } .arcs-steps li { padding: 2px 0; border: 0; background: none; } .arcs-legend-note { margin-left: 0; } }
+@media (max-width: 760px) { .arcs-legend-note { margin-left: 0; } }
+
+/* The accent marks where you are: the next step and the selected scene. */
+.arcs-dot.is-on { box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--primary); }
+.arcs-selected { border-left: 3px solid var(--primary); }
+.arcs-pick-hint { margin: 0; padding: 18px 12px; border: 1px dashed var(--border); border-radius: 8px; color: var(--text-muted); font-size: 13px; text-align: center; }
+/* A dot is drawn at 14px but takes a 28px touch. */
+.arcs-dot::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+.arcs-scene-text.links-prose { height: min(280px, 40vh); }
+.arcs-dot.is-key::before { display: none; }
+.arcs-moment { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 15px; color: var(--text-main); }
+.arcs-moved { padding: 1px 6px; border-radius: 4px; background: var(--surface-muted); color: var(--text-muted); font-size: 12px; font-weight: 600; }
+.arcs-moved.is-up { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+.arcs-moved.is-down { color: var(--text-warning, var(--warning)); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+.arcs-callout { position: absolute; z-index: 3; display: grid; gap: 2px; max-width: 260px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface-tooltip, var(--surface-card)); box-shadow: var(--shadow-card); color: var(--text-muted); font-size: 13px; line-height: 1.35; pointer-events: auto; user-select: text; cursor: text; }
+.arcs-callout b { color: var(--text-main); font-weight: 600; }
+.arcs-callout-moment { color: var(--text-main); }
+.arcs-leader { position: absolute; z-index: 2; width: 0; border-left: 1px dashed var(--text-muted); pointer-events: none; }
+.arcs-chat-hint { margin: 4px 0 12px; font-size: 13px; }
+.arcs-copy { flex-wrap: wrap; }
+.arcs-copy select { margin-left: 6px; }
+.arcs-copy-link { color: var(--primary); font-weight: 600; text-decoration: none; }
+.arcs-copy-link:hover, .arcs-copy-link:focus-visible { text-decoration: underline; }
+/* An arc copied into a plan: the Arcs chart and its scene card, in the plan's column. */
+.arcs-plan-host { margin: 12px 0 16px; }
+.arcs-plan { border: 1px solid var(--border); border-radius: 10px; padding: 12px 12px 10px; background: var(--surface-card, transparent); }
+.arcs-plan .arcs-selected { margin-top: 10px; }
+.arcs-plan-raw { white-space: pre-wrap; word-break: break-all; }
+.arcs-chart-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.arcs-chart-scroll:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.arcs-callout.is-fixed { position: fixed; z-index: 40; max-width: min(320px, calc(100vw - 16px)); }
+/* Fear and desire: a timeline in words. Desire takes the arc's rose, fear its blue. */
+.arcs-tl-wrap { display: flex; flex-direction: column; gap: 10px; --arcs-desire: oklch(var(--links-tone) 355); --arcs-fear: oklch(var(--links-tone) 255); }
+.arcs-tl-pick { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--text-muted); }
+.arcs-tl-pick label { display: inline-flex; align-items: center; gap: 6px; }
+.arcs-tl-scroll { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--border); border-radius: 10px; padding: 8px 0; }
+.arcs-tl { position: relative; }
+.arcs-tl-svg { position: absolute; inset: 0; overflow: visible; }
+.arcs-tl-axis { stroke: var(--text-muted); stroke-width: 2; }
+.arcs-tl-tick { stroke: var(--text-muted); stroke-width: 1; opacity: .7; }
+.arcs-tl-tick.is-unread { opacity: .3; }
+.arcs-tl-stem { stroke-width: 2; }
+.arcs-tl-stem.is-desire, .arcs-tl-chip.is-desire { stroke: var(--arcs-desire, oklch(62% .14 355)); fill: var(--arcs-desire, oklch(62% .14 355)); }
+.arcs-tl-stem.is-fear, .arcs-tl-chip.is-fear { stroke: var(--arcs-fear, oklch(62% .12 255)); fill: var(--arcs-fear, oklch(62% .12 255)); }
+.arcs-tl-gap { stroke: var(--warning, #b7791f); stroke-width: 2; stroke-dasharray: 4 4; opacity: .8; }
+.arcs-tl-name { position: absolute; left: 12px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; max-width: 100px; }
+.arcs-tl-name.is-desire { color: var(--arcs-desire); }
+.arcs-tl-name.is-fear { color: var(--arcs-fear); }
+.arcs-tl-mark { position: absolute; width: 128px; display: grid; gap: 2px; text-align: left; padding: 5px 7px; border: 0; border-left: 3px solid var(--arcs-tone); border-radius: 6px;
+    background: color-mix(in srgb, var(--arcs-tone) 14%, var(--surface-card, transparent)); color: var(--text-main); font: inherit; font-size: 12.5px; line-height: 1.3; cursor: pointer; }
+.arcs-tl-mark.is-desire { --arcs-tone: var(--arcs-desire); }
+.arcs-tl-mark.is-fear { --arcs-tone: var(--arcs-fear); }
+.arcs-tl-mark:hover { background: color-mix(in srgb, var(--arcs-tone) 24%, var(--surface-card, transparent)); }
+.arcs-tl-mark.is-on { box-shadow: inset 0 0 0 1px var(--arcs-tone); }
+.arcs-tl-mark:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.arcs-tl-span { color: var(--text-muted); font-size: 11px; }
+.arcs-tl-card { border-left-color: var(--arcs-tone, var(--primary)); }
+.arcs-tl-card.is-desire { --arcs-tone: oklch(var(--links-tone) 355); }
+.arcs-tl-card.is-fear { --arcs-tone: oklch(var(--links-tone) 255); }
+.arcs-tl-scenes { display: flex; flex-wrap: wrap; gap: 6px; }
+.arcs-tl-scenes .setup-links-btn.is-on { border-color: var(--primary); }
+@media (prefers-reduced-motion: no-preference) { .arcs-tl-mark { transition: background .12s; } }
+.arcs-tl-frame { display: grid; grid-template-columns: 96px minmax(0, 1fr); border: 1px solid var(--border); border-radius: 10px; }
+.arcs-tl-frame .arcs-tl-scroll { border: 0; border-radius: 0 10px 10px 0; }
+.arcs-tl-names { position: relative; margin-top: 8px; border-right: 1px solid var(--border); }
+.arcs-tl-names .arcs-tl-name { left: 10px; right: 6px; }
+/* Going between arcs: one tab per arc, with a small picture of it. */
+.arcs-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+.arcs-tab { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 260px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; line-height: 1.25; text-align: left; cursor: pointer; }
+.arcs-tab:hover { background: var(--surface-hover, var(--surface-card)); color: var(--text-main); }
+.arcs-tab.is-on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--text-main); }
+.arcs-tab:focus-visible, .arcs-more-item:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.arcs-tab-text { display: grid; min-width: 0; }
+.arcs-tab-text b, .arcs-tab-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arcs-tab-text b { font-weight: 600; }
+.arcs-tab-text span { font-size: 12px; color: var(--text-muted); }
+.arcs-tab-pic { flex-shrink: 0; }
+.arcs-tab-line { fill: none; stroke: oklch(var(--links-tone, 60% .1) 320); stroke-width: 1.6; stroke-linejoin: round; }
+.arcs-tab-line.is-empty, .arcs-tab-bar.is-empty { stroke: var(--border); fill: var(--border); }
+.arcs-tab-bar.is-desire { fill: oklch(var(--links-tone, 60% .12) 355); }
+.arcs-tab-bar.is-fear { fill: oklch(var(--links-tone, 60% .12) 255); }
+.arcs-more { position: relative; display: inline-flex; align-items: center; }
+.arcs-more-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; display: grid; min-width: 260px; max-height: 320px; overflow-y: auto; padding: 4px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface-tooltip, var(--surface-card)); box-shadow: var(--shadow-card); }
+.arcs-more-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-main); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.arcs-more-item:hover { background: var(--surface-hover, var(--surface-card)); }
+.arcs-tabs { --links-tone: 52% .11; }
+:is([data-theme="dark"], [data-theme="graphite-dark"], [data-theme="docsify"], [data-theme="hopscotch"]) .arcs-tabs { --links-tone: 76% .095; }

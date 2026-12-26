@@ -306,7 +306,7 @@ def test_heading_info_shows_quick_run_defaults_without_starting_a_review(page: P
     assert popup.locator('.discuss-review-info-row', has_text='Check planned events').locator('dd').inner_text().startswith('Off')
     assert 'Every lane for the chosen review.' in popup.inner_text()
     assert 'Included when available.' in popup.inner_text()
-    assert 'Settings → Discuss' in popup.inner_text()
+    assert 'Settings → Chat' in popup.inner_text()
     assert trigger.get_attribute('aria-expanded') == 'true'
     page.evaluate('renderDiscussSnapshot()')
     expect(popup).to_be_visible()

@@ -295,3 +295,36 @@ def test_cards_keep_a_chapter_on_one_row_until_wrap_is_on(page: Page, cards_serv
     expect(page.locator("#sceneCardsWrapBtn")).to_have_attribute("aria-pressed", "true")
     page.click("#sceneViewTableBtn")
     expect(page.locator("#sceneCardsWrapBtn")).to_be_hidden()
+
+
+def test_overview_scenes_list_folds_chapters_and_opens_a_scene(page: Page, cards_server: ProseviewServer):
+    page.goto(cards_server.url("/#/tab/overview"), wait_until="load")
+    box = page.locator("#overviewScenes")
+    chapters = box.locator(".ov-scenes-chapter")
+    expect(chapters).to_have_count(12)
+    # One chapter open (the one last edited), with "you stopped here" in it.
+    expect(box.locator('.ov-scenes-chapter[aria-expanded="true"]')).to_have_count(1)
+    expect(box.locator(".ov-scene.is-here")).to_have_count(1)
+    expect(box.locator(".ov-scene:visible")).to_have_count(3)
+    # Opening another chapter adds its rows; the page has no inner scroll box.
+    chapters.nth(1).click()
+    expect(chapters.nth(1)).to_have_attribute("aria-expanded", "true")
+    assert box.evaluate("el => getComputedStyle(el).overflowY") == "visible"
+    # / jumps to Find; matches show from every chapter; ↓ and Enter open one.
+    page.locator("body").click(position={"x": 5, "y": 5})
+    page.keyboard.press("/")
+    expect(page.locator("#overviewScenesFind")).to_be_focused()
+    page.keyboard.type("rabbit")
+    expect(box.locator(".ov-scene:visible")).to_have_count(2)
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(page.locator("#sceneModal")).to_be_visible()
+    assert page.evaluate("document.documentElement.dataset.view") == "scene"
+    # The TODOs filter keeps only scenes with an open TODO.
+    page.go_back()
+    box.locator("#overviewScenesFind").fill("")
+    box.get_by_role("button", name="TODOs", exact=True).click()
+    for row in box.locator(".ov-scene:visible").all():
+        expect(row.locator(".ov-scenes-todo")).not_to_have_text("")
+    box.get_by_role("button", name="Edit in Outline →").click()
+    expect(page.locator("#tab-outline")).to_be_visible()

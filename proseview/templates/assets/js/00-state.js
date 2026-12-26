@@ -43,6 +43,48 @@ let currentTab = 'overview';
         }
         window.sidebarShowToast = sidebarShowToast;
 
+        // Two-step confirm on the button itself, in place of window.confirm():
+        // the first press turns it into "Confirm …"; a second press runs the
+        // action. Escape, a click elsewhere or eight seconds put it back.
+        function pvConfirmInline(button, label, onConfirm) {
+            if (!button) return;
+            if (button._pvConfirm) {
+                var armed = button._pvConfirm;
+                armed.reset();
+                onConfirm();
+                return;
+            }
+            var before = {html: button.innerHTML, aria: button.getAttribute('aria-label')};
+            function reset() {
+                if (button._pvConfirm !== state) return;
+                button._pvConfirm = null;
+                button.innerHTML = before.html;
+                if (before.aria === null) button.removeAttribute('aria-label'); else button.setAttribute('aria-label', before.aria);
+                button.classList.remove('is-confirming');
+                document.removeEventListener('keydown', onKey, true);
+                document.removeEventListener('pointerdown', onOutside, true);
+                clearTimeout(state.timer);
+            }
+            function onKey(event) {
+                if (event.key !== 'Escape') return;
+                event.preventDefault();
+                event.stopPropagation();
+                var hadFocus = document.activeElement === button;
+                reset();
+                if (hadFocus) button.focus();
+            }
+            function onOutside(event) { if (!button.contains(event.target)) reset(); }
+            var state = {reset: reset, timer: setTimeout(reset, 8000)};
+            button._pvConfirm = state;
+            button.textContent = label;
+            button.setAttribute('aria-label', label + ' (press again to confirm, Escape to cancel)');
+            button.classList.add('is-confirming');
+            document.addEventListener('keydown', onKey, true);
+            document.addEventListener('pointerdown', onOutside, true);
+            button.focus();
+        }
+        window.pvConfirmInline = pvConfirmInline;
+
         // EventSource cannot send the custom header used by mutations. Carry
         // the same per-run token in its URL so a replacement server can answer
         // stale tabs with 204 and make their automatic reconnects stop.
@@ -104,19 +146,62 @@ let currentTab = 'overview';
         // The one explanation of each check: what it marks, and why it might
         // matter. The check's ⓘ and a mark's click card both show it.
         const PASS_NOTES = {
-            repeats: "Marks the content words this scene uses most (\u201cthe\u201d, \u201cand\u201d and the like are left out), with every form of a word counted together: \u201cblock\u201d and \u201cblocks\u201d are one. Repeating a word on purpose builds rhythm; repeating it by accident is what readers notice. The small 2/6 on each says which use of the word it is and how many the scene has; click one for how many are in its paragraph, or point at it to light its other uses. Swap some for a synonym or a pronoun, or cut them.",
-            first_person: 'Marks I, me, my, mine and myself in the narration of a third-person scene, where they can mean the narrator has slipped into the character’s voice. Dialogue is skipped, and so is a scene told in first person (its pov: says first, or its narration plainly is).',
-            sentence_starts: 'Marks three or more sentences in a row that begin with the same word (She… She… She…), counting across paragraph breaks. Readers hear the pattern even when they can’t name it. Vary the openings: start with an action, a detail, or a clause.',
-            crutch_words: 'Marks, outside dialogue, filler words that rarely add meaning: just, very, really, quite, rather, pretty, somewhat, slightly, somehow, suddenly, actually, basically, essentially, literally, indeed. Read the sentence without the word. If it means the same, delete it; if it goes flat, pick a stronger verb or adjective instead (“very cold” → “freezing”).',
-            lyrical: 'Marks words that signal a comparison or a change: like, as, seemed, became, transformed, shimmered, bloomed, dissolved, echoed. They show how much figurative language the scene carries. “As” and “like” also have plain uses, so not every mark is a simile.',
-            filter_verbs: 'Marks verbs of perceiving and thinking: saw, heard, felt, noticed, thought, knew, wondered, realized, seemed, looked, watched. They report that the character perceived something instead of showing the thing itself. Try cutting the verb: “she saw the door open” → “the door opened”.',
-            hyperbole: 'Marks, outside dialogue, absolute words: never, always, forever, perfect, impossible, utterly, completely, entirely, absolute, totally, worst, best, everything, nothing. Used often, they stop carrying weight and can read as exaggeration. Keep the ones you mean literally; soften or cut the rest.',
-            sensory: 'Marks words tied to one of the five senses: sight, sound, smell, touch and taste. Click a mark to see which sense. Useful for spotting a scene that leans on sight alone.',
-            passive_voice: 'Marks a form of “to be” followed by a past participle, as in “the letter was written”. Passive hides who did the action. That is sometimes what you want, but a scene full of it feels static. Try naming who acted: “she wrote the letter”.',
-            echoes: 'Marks words that come back within 50 words of each other, counting their forms (walk, walked), every one of them. The small 2/3 on each says which word of its echo it is and how many it has; the first is lighter, and pointing at one lights its partners. Names and everyday words like time or enough are skipped. The count is of echoes, not of words.',
-            sticky_sentences: 'Marks sentences of 10+ words where more than 60% are glue words like the, of, in, her. They carry little meaning, so the sentence takes longer to get somewhere.',
-            dialogue_tags: 'Marks the \u201cshe said\u201d next to dialogue when it uses a verb other than said or asked, has an adverb, uses a non-speech verb like smiled, or when 6+ lines go by with no tag. Fancy tags aren\u2019t wrong; this shows where you use them.',
-            dialogue: 'Tints everything inside quotation marks ("\u2026", \u201c\u2026\u201d and \u2018\u2026\u2019), which is what the Dialogue % counts. Apostrophes are not quotes, and speech left open at a paragraph\u2019s end runs to its end. Straight single quotes are not counted, since they can\u2019t be told from apostrophes.'
+            repeats: 'Marks the content words this scene uses most.\n'
+                + '- Every form counts as one word: \u201cblock\u201d and \u201cblocks\u201d.\n'
+                + '- \u201cThe\u201d, \u201cand\u201d and the like are left out.\n'
+                + '- The small 2/6 is which use this is, of how many.\n'
+                + '- Click a mark for its paragraph\u2019s count; point at one to light the others.\n'
+                + 'Repeating on purpose builds rhythm. Swap some for a synonym or pronoun, or cut them.',
+            first_person: 'Marks I, me, my, mine and myself in a third-person scene\u2019s narration.\n'
+                + '- They can mean the narrator slipped into the character\u2019s voice.\n'
+                + '- Dialogue is skipped.\n'
+                + '- So is a scene told in first person (pov: first, or plainly first-person narration).',
+            sentence_starts: 'Marks three or more sentences in a row that start with the same word (She\u2026 She\u2026 She\u2026).\n'
+                + '- Counts across paragraph breaks.\n'
+                + '- Readers hear the pattern even when they can\u2019t name it.\n'
+                + '- Vary the openings: an action, a detail or a clause.',
+            crutch_words: 'Marks filler words outside dialogue that rarely add meaning.\n'
+                + '- just, very, really, quite, rather, pretty, somewhat, slightly, somehow, suddenly, actually, basically, essentially, literally, indeed.\n'
+                + '- Read the sentence without the word: if it means the same, delete it.\n'
+                + '- If it goes flat, use a stronger word (\u201cvery cold\u201d \u2192 \u201cfreezing\u201d).',
+            lyrical: 'Marks words that signal a comparison or a change.\n'
+                + '- like, as, seemed, became, transformed, shimmered, bloomed, dissolved, echoed.\n'
+                + '- Shows how much figurative language the scene carries.\n'
+                + '- \u201cAs\u201d and \u201clike\u201d have plain uses too, so not every mark is a simile.',
+            filter_verbs: 'Marks verbs of perceiving and thinking.\n'
+                + '- saw, heard, felt, noticed, thought, knew, wondered, realized, seemed, looked, watched.\n'
+                + '- They report that the character perceived something instead of showing it.\n'
+                + '- Try cutting the verb: \u201cshe saw the door open\u201d \u2192 \u201cthe door opened\u201d.',
+            hyperbole: 'Marks absolute words outside dialogue.\n'
+                + '- never, always, forever, perfect, impossible, utterly, completely, entirely, absolute, totally, worst, best, everything, nothing.\n'
+                + '- Used often, they stop carrying weight and read as exaggeration.\n'
+                + '- Keep the ones you mean literally; soften or cut the rest.',
+            sensory: 'Marks words tied to sight, sound, smell, touch and taste.\n'
+                + '- Click a mark to see which sense.\n'
+                + '- Shows a scene that leans on sight alone.',
+            passive_voice: 'Marks a form of \u201cto be\u201d followed by a past participle (\u201cthe letter was written\u201d).\n'
+                + '- Passive hides who acted; sometimes that is what you want.\n'
+                + '- A scene full of it feels static.\n'
+                + '- Try naming who acted: \u201cshe wrote the letter\u201d.',
+            echoes: 'Marks words that come back within 50 words of each other.\n'
+                + '- Forms count too, like walk and walked.\n'
+                + '- The small 2/3 means the second of three; the first is lighter.\n'
+                + '- Point at one to light up the others.\n'
+                + '- Names and everyday words like time or enough are skipped.\n'
+                + 'The count is of echoes, not of words.',
+            sticky_sentences: 'Marks sentences of 10+ words where over 60% are glue words (the, of, in, her).\n'
+                + '- Glue words carry little meaning.\n'
+                + '- So the sentence takes longer to get somewhere.',
+            dialogue_tags: 'Marks the \u201cshe said\u201d beside dialogue when it stands out.\n'
+                + '- A verb other than said or asked.\n'
+                + '- An adverb on the tag.\n'
+                + '- A non-speech verb, like smiled.\n'
+                + '- 6+ lines in a row with no tag.\n'
+                + 'Fancy tags aren\u2019t wrong; this shows where you use them.',
+            dialogue: 'Tints everything inside quotation marks, which is what Dialogue % counts.\n'
+                + '- Counts "\u2026", \u201c\u2026\u201d and \u2018\u2026\u2019.\n'
+                + '- Apostrophes and straight single quotes are not counted.\n'
+                + '- Speech left open at a paragraph\u2019s end runs to its end.'
         };
 
         // A pass whose marks come in kinds lists a count of each under its row
@@ -265,9 +350,10 @@ let currentTab = 'overview';
                 || compactDock;
             const hidden = root.dataset.sidebar === 'closed' || responsivelyRetracted;
             sidebar.inert = hidden;
-            // Beside the compact dock the activity bar steps aside with the
-            // file browser, and the header's Files and Settings come back.
-            root.classList.toggle('pv-bar-retracted', compactDock);
+            // Beside the compact dock only the file browser steps aside: the
+            // activity bar stays, so the way between views never moves while
+            // the dock opens and closes. The bar holds navigation above 700px.
+            root.classList.remove('pv-bar-retracted');
             const openNow = !hidden;
             ['activityFilesBtn', 'sidebarOpenBtn', 'modalSidebarBtn', 'fileSidebarBtn', 'bookSidebarBtn'].forEach(function(id) {
                 const btn = document.getElementById(id);
@@ -298,6 +384,10 @@ let currentTab = 'overview';
         function workspaceLogicalViewportWidth() {
             return (document.documentElement.clientWidth || window.innerWidth) / workspaceZoomFactor();
         }
+
+        // The side panel may be dragged as narrow as the writer likes; this
+        // floor only keeps the resize handle and the tab icons on screen.
+        var DOCK_MIN_WIDTH = 120;
 
         function workspaceDockWidthBounds(minWidth) {
             const viewportWidth = workspaceLogicalViewportWidth();

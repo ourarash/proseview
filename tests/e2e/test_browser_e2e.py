@@ -2654,6 +2654,43 @@ def test_dashboard_settings_dialog_renders_and_reads_config(page: Page, server: 
     page.locator("#settingsDialog").wait_for(state="visible")
 
 
+def test_settings_asks_before_closing_with_unsaved_changes(page: Page, server: ProseviewServer):
+    """A typed goal is not dropped by Esc: Settings says it is unsaved, and a
+    second Esc (or Discard) closes without it; Save closes cleanly after."""
+    open_dashboard(page, server)
+    page.locator('#activitySettingsBtn').click()
+    dialog = page.locator("#settingsDialog")
+    expect(dialog).to_be_visible()
+    goal = page.locator("#setting_daily_target")
+    goal.fill("777")
+    goal.dispatch_event("input")
+    note = page.locator("#settingsUnsavedNote")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_visible()
+    expect(note).to_be_visible()
+    expect(note).to_contain_text("Unsaved changes.")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+
+    # Opened again, nothing waits to be saved; Discard closes at once.
+    page.locator('#activitySettingsBtn').click()
+    expect(page.locator("#settingsSaveBtn")).to_be_disabled()
+    goal.fill("778")
+    goal.dispatch_event("input")
+    page.locator(".ledger-close[aria-label='Close settings']").click()
+    note.get_by_role("button", name="Discard").click()
+    expect(dialog).to_be_hidden()
+
+    # Saved changes close without a question.
+    page.locator('#activitySettingsBtn').click()
+    goal.fill("779")
+    goal.dispatch_event("input")
+    page.locator("#settingsSaveBtn").click()
+    expect(page.locator("#settingsSaveBtn")).to_have_text("Saved")
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+
+
 def test_settings_restart_asks_first_and_cancel_sends_nothing(page: Page, server: ProseviewServer):
     """Restart Proseview confirms in a dialog; Cancel, Esc and the overlay back out."""
     open_dashboard(page, server)
@@ -2662,27 +2699,30 @@ def test_settings_restart_asks_first_and_cancel_sends_nothing(page: Page, server
     page.locator("#activitySettingsBtn").click()
     page.evaluate("document.getElementById('restartProseviewBtn').scrollIntoView()")
     restart = page.locator("#restartProseviewBtn")
-    confirm = page.locator("#restartConfirmDialog")
+    confirm = page.locator("#restartConfirm")
     settings = page.locator("#settingsDialog")
 
+    # Asked inline, as Delete → Confirm delete: no dialog over Settings.
     restart.click()
-    confirm.wait_for(state="visible")
-    assert "Restart Proseview?" in confirm.inner_text()
-    assert page.evaluate("document.activeElement.dataset.action") == "restart"
-    confirm.locator('[data-action="cancel"]').click()
+    expect(restart).to_have_text("Confirm restart")
+    expect(confirm).to_be_visible()
+    assert page.locator(".unsaved-dialog-overlay").count() == 0
+    assert page.evaluate("document.activeElement.id") == "restartProseviewBtn"
+    confirm.get_by_role("button", name="Cancel").click()
     assert confirm.count() == 0
+    expect(restart).to_have_text("Restart")
     assert settings.is_visible()
     assert page.evaluate("document.activeElement.id") == "restartProseviewBtn"
 
     restart.click()
-    confirm.wait_for(state="visible")
+    expect(confirm).to_be_visible()
     page.keyboard.press("Escape")
     assert confirm.count() == 0
     assert settings.is_visible()
 
     restart.click()
-    confirm.wait_for(state="visible")
-    page.mouse.click(5, 5)
+    expect(confirm).to_be_visible()
+    page.locator("#settingsTitle").click()
     assert confirm.count() == 0
     assert settings.is_visible()
     assert requests == []
@@ -3005,8 +3045,8 @@ def test_todo_and_note_tabs_list_scene_annotations(page: Page, server: Proseview
 
     page.click("#activityBar [data-tab='tasks']")
     page.wait_for_selector("#tab-tasks.active")
-    assert "Tighten this opening beat" in page.locator("#todosTabContent").inner_text()
-    assert "Patel should not know about the safe yet" in page.locator("#notesTabContent").inner_text()
+    assert "Tighten this opening beat" in page.locator("#tasksList").inner_text()
+    assert "Patel should not know about the safe yet" in page.locator("#tasksList").inner_text()
 
 
 def test_scene_table_sorts_by_column(page: Page, server: ProseviewServer):
@@ -3780,11 +3820,18 @@ def test_file_explorer_folder_menu_renames_and_trashes_nonempty_folders(
 
     places = tree.locator('.dir-toggle').filter(has_text=re.compile(r"^Places$")).first
     places.click(button="right")
-    page.locator("#sidebarContextMenu").get_by_role("menuitem", name="Delete…").click()
-    delete_dialog = page.get_by_role("dialog", name="Delete folder?")
-    assert "everything inside" in delete_dialog.inner_text()
-    assert ".proseview/trash" in delete_dialog.inner_text()
-    delete_dialog.get_by_role("button", name="Delete", exact=True).click()
+    delete_item = page.locator("#sidebarContextMenu").get_by_role("menuitem", name="Delete…")
+    assert ".proseview/trash" in delete_item.get_attribute("title")
+    delete_item.click()
+    # Inline two-step: the item asks again in place, the menu stays open,
+    # and Escape backs out without deleting.
+    armed = page.locator('#sidebarContextMenu [data-action="delete"]')
+    assert armed.inner_text() == "Move folder and contents to trash"
+    page.keyboard.press("Escape")
+    assert armed.inner_text() == "Delete…"
+    assert (server.root / "story-bible/Places").exists()
+    armed.click()
+    armed.click()
     page.wait_for_function(
         "() => ![...document.querySelectorAll('#sidebarTree .dir-toggle')].some(el => el.textContent === 'Places')"
     )
@@ -3803,7 +3850,7 @@ def test_file_explorer_keeps_open_folders_open_after_a_change(page: Page, server
 
     tree.locator(".file-link").filter(has_text=re.compile(r"^lowe\.md$")).first.click(button="right")
     page.locator("#sidebarContextMenu").get_by_role("menuitem", name="Delete…").click()
-    page.locator("dialog[open]").get_by_role("button", name="Delete", exact=True).click()
+    page.locator("#sidebarContextMenu").get_by_role("menuitem", name="Move to trash").click()
     page.wait_for_function(
         "() => ![...document.querySelectorAll('#sidebarTree .file-link')].some(el => el.textContent === 'lowe.md')"
     )
@@ -4280,6 +4327,42 @@ def test_conflicting_save_is_refused_in_the_browser(page: Page, server: Prosevie
     assert "Browser wins?" not in on_disk
 
 
+def test_an_outside_change_while_editing_is_noticed_before_save(page: Page, server: ProseviewServer):
+    """The line appears as the file changes, not at Save, and leaves the draft alone."""
+    path = server.scene_path()
+    open_scene(page, server)
+    enter_edit_mode(page)
+    append_to_paragraph(page, "The loft smelled of cold coffee", " Browser draft.")
+    notice = page.locator("#sceneDiskChangeNotice")
+    expect(notice).to_be_hidden()
+
+    path.write_text(path.read_text(encoding="utf-8") + "\nExternal version.\n", encoding="utf-8")
+    expect(notice).to_be_visible(timeout=10000)
+    expect(notice).to_contain_text("changed on disk")
+    assert "Browser draft." in _editor_text(page)
+
+    notice.get_by_role("button", name="Show changes").click()
+    diff = page.locator("#diffModalOverlay")
+    diff.wait_for(state="visible")
+    page.keyboard.press("Escape")
+    diff.wait_for(state="hidden")
+    assert "Browser draft." in _editor_text(page)
+    notice.get_by_role("button", name="Dismiss notice").click()
+    expect(notice).to_be_hidden()
+
+
+def test_your_own_save_is_not_reported_as_an_outside_change(page: Page, server: ProseviewServer):
+    open_scene(page, server)
+    enter_edit_mode(page)
+    append_to_paragraph(page, "The loft smelled of cold coffee", " First.")
+    save_scene(page)
+    page.wait_for_function("window._pmEditMode === false")
+    enter_edit_mode(page)
+    append_to_paragraph(page, "The loft smelled of cold coffee", " Second.")
+    page.wait_for_timeout(2500)
+    expect(page.locator("#sceneDiskChangeNotice")).to_be_hidden()
+
+
 def test_conflict_recovery_preserves_draft_and_offers_explicit_disk_reload(
     page: Page,
     server: ProseviewServer,
@@ -4449,7 +4532,7 @@ def test_conflict_recovery_copies_the_latest_draft_and_guards_scene_exit(
     page.get_by_role("dialog", name="Unsaved changes").get_by_role(
         "button", name="Cancel", exact=True
     ).click()
-    page.get_by_role("button", name="Close scene and return to dashboard").first.click()
+    page.get_by_role("button", name="Close scene and return to Overview").first.click()
     page.get_by_role("dialog", name="Unsaved changes").wait_for(state="visible")
     assert page.evaluate("location.hash") == original_hash
     assert "Latest browser draft." in _editor_text(page)
@@ -4684,7 +4767,7 @@ def test_scene_analysis_and_character_controls_are_keyboard_operable(
     page.keyboard.press("Enter")
     page.locator("#sceneProseHost").wait_for(state="visible")
 
-    page.get_by_role("button", name="Close scene and return to dashboard").first.click()
+    page.get_by_role("button", name="Close scene and return to Overview").first.click()
     page.get_by_role("button", name="Analysis").click()
     # The full table is folded under the findings; its summary opens it.
     summary = page.locator("#analysisTableDetails > summary")
@@ -4712,7 +4795,7 @@ def test_workspace_resizers_are_keyboard_operable_and_preserve_writing_space(
     assert page.locator("#repoSidebar").bounding_box()["width"] > before_sidebar
 
     open_discuss(page)
-    discuss = page.get_by_role("separator", name="Resize Discuss")
+    discuss = page.get_by_role("separator", name="Resize side panel")
     discuss.focus()
     page.keyboard.press("End")
     assert page.locator("#sceneModal .modal-content").bounding_box()["width"] >= 420
@@ -4740,7 +4823,7 @@ def test_resizer_values_match_rendered_bounds_at_compact_and_zoom(
 
     page.set_viewport_size({"width": 1024, "height": 768})
     open_discuss(page)
-    discuss = page.get_by_role("separator", name="Resize Discuss")
+    discuss = page.get_by_role("separator", name="Resize side panel")
     discuss.focus()
     page.keyboard.press("End")
     discuss_width = page.locator("#discussPanel").bounding_box()["width"]
@@ -4846,11 +4929,12 @@ def test_dashboard_search_opens_the_unified_palette(page: Page, shared_server: P
 
 
 def test_scene_has_an_explicit_return_to_dashboard(page: Page, shared_server: ProseviewServer):
+    """The toolbar carries no logo: Overview in the activity bar is the way home."""
     open_scene(page, shared_server)
 
-    home = page.locator("#sceneModal .brand-home-link")
+    assert page.locator(".brand-home-link, .brand-wordmark").count() == 0
+    home = page.locator('#activityBar [data-tab="overview"]')
     assert home.is_visible()
-    assert "Proseview" in home.inner_text()
     home.click()
 
     page.wait_for_selector("#sceneModal", state="hidden")
@@ -4876,28 +4960,20 @@ def test_top_bar_leading_anchor_does_not_shift_across_views(page: Page, shared_s
                     forward: rect(header.querySelector('[data-pwa-nav="forward"]')),
                     refresh: rect(header.querySelector('[data-pwa-nav="refresh"]')),
                     sidebar: rect(header.querySelector('#sidebarOpenBtn, #modalSidebarBtn, #fileSidebarBtn')),
-                    brand: rect(header.querySelector('.brand-home-link')),
                 };
             }""",
             header_selector,
         )
 
     dash = leading_boxes(".top-banner")
-    assert dash["brand"]["w"] > 40
-
-    # Dashboard brand link navigates to Overview from another tab.
-    page.click('#activityBar [data-tab="tasks"]')
-    page.wait_for_selector("#tab-tasks.active")
-    page.click(".top-banner .brand-home-link")
-    page.wait_for_selector("#tab-overview.active")
 
     # Open a scene and verify every leading item stays at the exact same coordinates.
     open_scene(page, shared_server)
     scene = leading_boxes("#sceneModal .modal-header")
     assert scene == dash, f"scene leading shifted: dash={dash}, scene={scene}"
 
-    # Clicking Proseview wordmark returns home to Overview.
-    page.locator("#sceneModal .brand-wordmark").click()
+    # Overview in the activity bar returns home.
+    page.click('#activityBar [data-tab="overview"]')
     page.wait_for_selector("#sceneModal", state="hidden")
     page.wait_for_selector("#tab-overview.active")
 
@@ -4907,8 +4983,8 @@ def test_top_bar_leading_anchor_does_not_shift_across_views(page: Page, shared_s
     md = leading_boxes("#file-preview-panel .file-preview-toolbar")
     assert md == dash, f"md leading shifted: dash={dash}, md={md}"
 
-    # Clicking Proseview icon returns home to Overview.
-    page.locator("#file-preview-panel .brand-mark").click()
+    # Overview in the activity bar returns home.
+    page.click('#activityBar [data-tab="overview"]')
     page.wait_for_selector("#file-preview-panel", state="hidden")
     page.wait_for_selector("#tab-overview.active")
 
@@ -7232,7 +7308,10 @@ def test_every_pass_is_listed_with_its_count_and_an_example(
     pop = page.locator("#pass-info-filter_verbs")
     assert not pop.is_visible()
     info.hover()
-    assert pop.is_visible() and pop.inner_text() == note
+    # The note's "- " lines show as a bulleted list: same words, no dashes.
+    words = lambda text: " ".join(text.replace("\n- ", " ").split())
+    assert pop.is_visible() and words(pop.inner_text()) == words(note)
+    assert pop.locator("li").count() == note.count("\n- ")
     info.click()
     page.mouse.move(0, 0)
     assert pop.is_visible(), "a click keeps it open"
@@ -8575,7 +8654,7 @@ def test_leaving_a_scene_keeps_the_dock_open(page: Page, shared_server: Prosevie
     panel_box = page.locator("#discussPanel").bounding_box()
     tabs_box = page.locator(".utility-tabs").bounding_box()
 
-    page.click("#sceneModal .brand-home-link")
+    page.click('#activityBar [data-tab="overview"]')
     page.wait_for_selector("#sceneModal", state="hidden")
 
     # Nothing moves: same panel, same size, same tab; disabled scene tabs stay hidden.
@@ -8618,7 +8697,7 @@ def test_dock_over_the_dashboard_names_the_last_scene(
     sees = page.locator("#discussSees .discuss-sees")
     assert "knows you are in " + SCENE_REL in sees.text_content()
 
-    page.click("#sceneModal .brand-home-link")
+    page.click('#activityBar [data-tab="overview"]')
     page.wait_for_selector("#sceneModal", state="hidden")
     page.wait_for_function(
         "(rel) => document.querySelector('#discussSees .discuss-sees-name')"
@@ -8645,7 +8724,7 @@ def test_leaving_a_scene_does_not_forget_the_preferred_dock_tab(
     open_scene_history(page)
     assert page.evaluate("() => localStorage.getItem('proseview-scene-panel-tab')") == "history"
 
-    page.click("#sceneModal .brand-home-link")
+    page.click('#activityBar [data-tab="overview"]')
     page.wait_for_selector("#sceneModal", state="hidden")
     page.click("#discussClose")
     page.wait_for_selector("#discussPanel", state="hidden")
@@ -9771,12 +9850,10 @@ def test_a_snapshot_reads_from_its_own_folder_and_offers_no_editing(page: Page, 
     page.wait_for_selector("#analysisContent:not([hidden])")
     assert "/demo/analysis.json" in requested
 
-    # TODOs and notes can be read, not edited or deleted.
-    page.goto(snapshot_site + "#/tab/todos")
-    actions = page.locator(".note-entry-actions")
-    actions.first.wait_for(state="attached")
-    assert actions.count() > 0
-    assert all(not actions.nth(i).is_visible() for i in range(actions.count()))
+    # TODOs and notes can be read; none can be turned into a plan here.
+    page.goto(snapshot_site + "#/tab/tasks")
+    page.locator("#tasksList .task-row").first.wait_for()
+    assert page.locator(".task-to-plan").count() == 0
 
     outside = [path for path in requested if not path.startswith("/demo/")]
     assert not outside, f"requests left the project path: {outside}"

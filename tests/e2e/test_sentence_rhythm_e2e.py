@@ -51,9 +51,13 @@ def test_the_strip_has_a_bar_per_sentence_split_as_python_splits_them(page: Page
     assert pop.is_hidden()
     info.hover()
     pop.wait_for()
-    text = pop.locator(".rhythm-note").inner_text()
-    assert re.match(r"Average \d+ words; most sentences \d+\u2013\d+ words\. Your typical scene: \d+, mostly \d+\u2013\d+\. "
-                    r"Darker bars are over 40 words\.$", text), text
+    # One line on the scene, then short bullets.
+    note = pop.locator(".rhythm-note")
+    assert re.match(r"Average \d+ words a sentence\.$", note.locator(".tip-p").inner_text()), note.inner_text()
+    bullets = note.locator(".tip-list li").all_inner_texts()
+    assert re.match(r"Most sentences: \d+\u2013\d+ words\.$", bullets[0]), bullets
+    assert re.match(r"Your typical scene: \d+, mostly \d+\u2013\d+\.$", bullets[1]), bullets
+    assert bullets[-1] == "Darker bars are over 40 words."
     assert "Range is average \u00b1 one standard deviation." in pop.inner_text()
     page.mouse.move(5, 5)
     info.focus()

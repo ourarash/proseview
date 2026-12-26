@@ -602,7 +602,7 @@ class _Writer:
         self.para("Heading1", runs)
 
     def _chapter(self, chapter: BookChapter) -> None:
-        number = chapter_label(chapter.number, self.numbering)
+        number = chapter_label(chapter.number, self.numbering, chapter.scenes[0].folder, chapter.title)
         title = chapter.title
         if not number and not title:
             title = f"Chapter {chapter.number}"
@@ -618,7 +618,7 @@ class _Writer:
     def _single_scene(self) -> None:
         chapter = self.book.chapters[0]
         scene = chapter.scenes[0]
-        number = chapter_label(chapter.number, self.numbering)
+        number = chapter_label(chapter.number, self.numbering, chapter.scenes[0].folder, chapter.title)
         where = " · ".join(part for part in (number, chapter.title) if part)
         runs = []
         if self.manuscript:

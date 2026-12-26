@@ -289,7 +289,7 @@ class _Source:
         )
 
     def _chapter(self, chapter: BookChapter) -> str:
-        number = chapter_label(chapter.number, self.style.chapter_numbering)
+        number = chapter_label(chapter.number, self.style.chapter_numbering, chapter.scenes[0].folder, chapter.title)
         title = chapter.title
         joiner = ". " if number.isdigit() else ": "
         outline_label = joiner.join(part for part in (number, title) if part) or f"Chapter {chapter.number}"
@@ -314,7 +314,7 @@ class _Source:
     def _single_scene(self) -> str:
         chapter = self.book.chapters[0]
         scene = chapter.scenes[0]
-        number = chapter_label(chapter.number, self.style.chapter_numbering)
+        number = chapter_label(chapter.number, self.style.chapter_numbering, chapter.scenes[0].folder, chapter.title)
         where = " · ".join(part for part in (number, chapter.title) if part)
         return "\n\n".join([
             f"#single-scene({self._content(where) if where else 'none'}, {self._content(scene.title)})",

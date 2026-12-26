@@ -669,7 +669,7 @@ def test_co_occurrence_finds_pairs_for_multi_word_characters(tmp_path: Path):
 
     html = build_dashboard(tmp_path, Config.load(tmp_path))
 
-    assert "White Rabbit+Mock Turtle" in html or "Mock Turtle+White Rabbit" in html
+    assert "White Rabbit + Mock Turtle" in html or "Mock Turtle + White Rabbit" in html
 
 
 def test_the_today_number_names_its_source_and_opens_what_changed():

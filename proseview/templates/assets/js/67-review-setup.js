@@ -179,8 +179,8 @@
             _addReviewInfoRow(rows, 'Keep list', 'Off', 'To list moments that work apart from the priorities, turn on “Show what to keep” in Customize.');
             _addReviewInfoRow(rows, 'Check planned events', 'Off', 'Notes provide background. To check for missing events, turn on “Check my notes for planned beats” in Customize.');
             body.append(rows, elementWith('discuss-review-info-note', error
-                ? 'Could not load Discuss settings. Close and reopen this information to retry.'
-                : 'Scene details and nearby excerpts follow Settings → Discuss.'));
+                ? 'Could not load chat settings. Close and reopen this information to retry.'
+                : 'Scene details and nearby excerpts follow Settings → Chat.'));
         }
 
         function renderOpenCritiqueInfoContents(body) {

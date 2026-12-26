@@ -855,6 +855,17 @@ class ContextItem:
     size: int
 
 
+VIEW_NOTE_MAX = 600
+
+
+def _view_note(view: dict[str, Any] | None) -> str:
+    """The view's one-line account of where the writer is, cleaned and capped."""
+    if not isinstance(view, dict):
+        return ""
+    note = " ".join(str(view.get("note") or "").split())
+    return note[:VIEW_NOTE_MAX]
+
+
 @dataclass(frozen=True)
 class ContextBundle:
     question: str
@@ -1151,6 +1162,7 @@ class ContextBuilder:
         include_beatmap: bool = False,
         beatmap_text: str | None = None,
         include_full_document: bool = False,
+        view: dict[str, Any] | None = None,
     ) -> ContextBundle:
         """An ordinary question, sent the way an editor extension sends one.
 
@@ -1195,9 +1207,15 @@ class ContextBuilder:
             items.append(self._read_file(open_target))
             inlined_saved_document = True
 
-        parts = ["PROSEVIEW CONTEXT\n", f"Open file: {open_path}"]
-        if unsaved_content is None and not open_target.exists():
-            parts.append(" (no longer there: it was moved or deleted)")
+        # On a view such as Arcs or Links the writer is not in a scene, so the
+        # scene the dock was last on is not named as open unless the view chose it.
+        where = _view_note(view)
+        if where and not (view or {}).get("has_document"):
+            parts = ["PROSEVIEW CONTEXT\n", f"Where the writer is: {where} No file is open."]
+        else:
+            parts = ["PROSEVIEW CONTEXT\n"] + ([f"Where the writer is: {where}\n"] if where else []) + [f"Open file: {open_path}"]
+            if unsaved_content is None and not open_target.exists():
+                parts.append(" (no longer there: it was moved or deleted)")
         if mentioned:
             parts.append("\nMentioned: " + ", ".join(mentioned))
         if selection:
@@ -3051,6 +3069,7 @@ class DiscussManager:
             cwd=self.root,
             on_message=lambda message: self._on_agent_message(agent, message),
             on_failure=lambda error: self._on_agent_failure(agent, error),
+            on_restart=lambda: self._model_catalogs.pop(agent, None),
         )
 
     def open(self, document: dict[str, Any], agent: str = DEFAULT_AGENT) -> dict[str, Any]:
@@ -5002,6 +5021,7 @@ class DiscussManager:
         include_beatmap: bool | None = None,
         prompt_context: dict[str, Any] | None = None,
         prompt_suggestions: bool = False,
+        view: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         conversation = self._get(conversation_id)
         if conversation.forking:
@@ -5288,6 +5308,7 @@ class DiscussManager:
                 include_beatmap=send_beatmap,
                 beatmap_text=beatmap_payload,
                 include_full_document=send_full_scene,
+                view=view if isinstance(view, dict) else None,
             )
         if bundle is None:
             merged_attachments = [*action_attachments, *(attachments or [])]
@@ -7776,7 +7797,7 @@ class DiscussManager:
             },
             "library": library,
             "chat_models": {agent: self._group_chat_model(agent) for agent in DISCUSS_AGENTS},
-            "presets": [{**preset, "label": preset["name"], "copy": preset["description"], "group": "Conversation workflows" if preset.get("kind") == "workflow" else "Task presets", "badge": str(len(preset["invitations"])) + " invitations"} for preset in library["presets"]],
+            "presets": [{**preset, "label": preset["name"], "copy": preset["description"], "group": "Conversation workflows" if preset.get("kind") == "workflow" else "Task presets", "badge": str(len(preset["invitations"])) + (" turn" if len(preset["invitations"]) == 1 else " turns")} for preset in library["presets"]],
             "lengths": dict(suggestions_module.GROUP_LENGTHS),
             "participants": group_module.clean_participants([by_id[key] for key in library["default_profiles"]]),
         }

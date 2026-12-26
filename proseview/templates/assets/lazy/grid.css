@@ -87,7 +87,7 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: color-mix(in srgb, var(--primary) 70%, var(--text-muted));
+    color: var(--text-muted);
     width: max-content;
     background: transparent;
 }
@@ -220,26 +220,8 @@
     bottom: 0;
     height: 2px;
     width: var(--v);
-    background: color-mix(in srgb, var(--primary) 75%, transparent);
-}
-
-.scene-grid-chip.is-turn {
-    border-color: color-mix(in srgb, var(--primary) 60%, var(--border));
-}
-
-.scene-grid-chip-turn {
-    margin-left: auto;
-    flex: none;
-    max-width: 45%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--primary);
-    font-size: 11px;
-}
-
-.scene-grid-chip-turn::before {
-    content: "◆ ";
+    /* A measure, not an action: neutral, so red stays for the primary button. */
+    background: color-mix(in srgb, var(--text-muted) 70%, transparent);
 }
 
 .scene-grid-empty {

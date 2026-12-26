@@ -264,7 +264,9 @@ def test_manuscript_has_contact_details_and_a_word_count(tmp_path: Path, book: P
     ))
     assert 'contact: "lewis@example.com\\n+44 1865 000000"' in source
     assert 'word-count: "about 27,000 words"' in source or 'word-count: "about 26,000 words"' in source
-    assert "#chapter([Chapter 1]," in source
+    # The chapter's own name is numbered ("I. Down the Rabbit-Hole"): no "Chapter 1" above it.
+    first = next(line for line in source.splitlines() if line.startswith("#chapter("))
+    assert first.startswith("#chapter(none, [I") and "Rabbit" in first, first
     checks = readiness(result.path, result.book, layout="share", paper="letter", style="manuscript",
                        contact="lewis@example.com")
     assert checks["headline"] == "Ready to send to an agent or editor"

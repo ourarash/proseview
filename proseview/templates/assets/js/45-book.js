@@ -36,8 +36,9 @@
                 var key = String(m.chapter || '');
                 if (!out.length || key !== last) {
                     var named = m.fm && m.fm.chapter !== undefined && m.fm.chapter !== null ? String(m.fm.chapter).trim() : '';
-                    // `chapter: 3` names the chapter by its number.
-                    if (/^\d+$/.test(named)) named = 'Chapter ' + named;
+                    // `chapter: 3` names the chapter by its number, unless the
+                    // folder is a prologue or epilogue, which the server names.
+                    if (/^\d+$/.test(named)) named = /^(prologue|epilogue)$/i.test(key) ? key : 'Chapter ' + named;
                     out.push({key: key, named: named, scenes: []});
                     last = key;
                 }

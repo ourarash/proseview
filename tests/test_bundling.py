@@ -86,7 +86,7 @@ def test_dashboard_inlines_concatenated_bundle():
     # From 30-router-modal.js
     assert "function openSceneModal(p)" in html
     # From 70-dashboard.js
-    assert "function buildNotesTab()" in html
+    assert "function buildTasksTab()" in html
     # From 80-sidebar-init.js
     assert "function renderSidebarTree()" in html
     assert "body.innerHTML = marked.parse(node.body)" not in html
@@ -356,7 +356,7 @@ def test_template_contains_search_input_and_panel():
     # views. On the dashboard the picker changed nothing visible.
     assert 'id="fontMenu"' not in template
     assert 'aria-label="Close search"' in dashboard_search_html
-    assert 'aria-label="Close scene and return to dashboard"' in template
+    assert 'aria-label="Close scene and return to Overview"' in template
 
 
 def test_search_cmd_k_shortcut_in_bundle():
@@ -371,8 +371,7 @@ def test_search_cmd_k_shortcut_in_bundle():
 
 def test_search_navigates_to_correct_routes():
     """File hits go through previewRepoFile; scene title / frontmatter
-    hits go through openSceneModal; TODO/NOTE hits jump to the Tasks
-    panel row (where Edit / Delete buttons live); PROSE hits scroll
+    hits go through openSceneModal; PROSE, TODO and NOTE hits scroll
     the matching paragraph into the editor surface.
     """
     bundle = _load_app_js()
@@ -385,12 +384,8 @@ def test_search_navigates_to_correct_routes():
     assert "previewRepoFile(" in body
     assert "openSceneModal(" in body
     assert "_scrollToPara(" in body
-    # TODO / NOTE hits route to the Tasks panel row helper.
-    assert "_jumpToTaskRow('todo'" in body
-    assert "_jumpToTaskRow('note'" in body
-    # The helper itself walks the live Tasks panel by data attribute.
-    assert "function _findTaskRowInScene(" in bundle
-    assert "data-todo-text" in bundle or "dataset.todoText" in bundle
+    # TODO / NOTE hits scroll to their paragraph like prose hits.
+    assert "_jumpToTaskRow" not in body
 
 
 def test_search_respects_min_query_length_and_cap():
@@ -532,3 +527,11 @@ def test_empty_character_charts_explain_themselves():
         assert f"noteIfEmpty('{chart}'" in bundle, f"{chart} has no empty state"
     assert "No characters yet" in bundle
     assert "No settings yet" in bundle
+
+
+def test_the_what_changed_buttons_have_their_code():
+    """generator.py renders onclick="openLedger(...)" buttons; the bundle
+    must define it and the functions it calls."""
+    bundle = _load_app_js()
+    for name in ("openLedger", "loadLedger", "renderLedger"):
+        assert f"function {name}(" in bundle

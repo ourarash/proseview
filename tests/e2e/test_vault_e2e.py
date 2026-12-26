@@ -140,6 +140,8 @@ def viewer_server(tmp_path: Path, agent_bin: Path, fake_home: Path) -> Iterator[
     (root / "Book" / "ch01").mkdir()
     (root / "Book" / "ch01" / "01.md").write_text("It rained all week.\n", encoding="utf-8")
     (root / "ideas.md").write_text("An idea.\n", encoding="utf-8")
+    (root / "Characters").mkdir()
+    (root / "Characters" / "Lea.md").write_text("Léa, a baker.\n", encoding="utf-8")
     server = _start_server(root, agent_bin, fake_home)
     try:
         yield server
@@ -173,7 +175,10 @@ def test_without_a_manuscript_folder_the_folder_opens_as_markdown(page: Page, vi
     page.goto(viewer_server.url("/"))
     page.get_by_role("button", name="Choose manuscript folder…").click()
     chooser = page.get_by_role("dialog", name="Where is the book?")
-    chooser.get_by_label("Book/").check()
+    # Each folder says what it holds, and the one with chapters is chosen.
+    expect(chooser.locator("label", has_text="Book/")).to_contain_text("1 chapter folder, 1 scene")
+    expect(chooser.locator("label", has_text="Characters/")).to_contain_text("No chapter folders: 1 note")
+    expect(chooser.get_by_label("Book/")).to_be_checked()
     chooser.get_by_role("button", name="Use this folder").click()
     expect(page.locator("#activityBar .activity-book-views")).to_be_visible()
     expect(page.locator("#bookOpenBtn")).to_be_visible()

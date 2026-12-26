@@ -203,7 +203,7 @@
         } else if (hasEmbedded) {
             btn.title = 'Scene image options (styles, refine, regenerate)';
         } else {
-            btn.title = 'Generate ' + _siStyleName(_siSelectedStyle) + ' scene image (1 click)';
+            btn.title = 'Scene illustration: choose a style, then create it';
         }
     }
 
@@ -211,18 +211,10 @@
         if (window.PROSEVIEW_STATIC) return;
         var scenePath = _siCurrentScene();
         if (!scenePath) return;
-        var active = !!(_siStatus && _siStatus.active);
-        var hasPreview = !!(_siStatus && _siStatus.has_preview);
-        var hasEmbedded = !!(_siStatus && _siStatus.embedded);
-        // True 1-click calm generation when scene has no preview/image yet.
-        if (!active && !hasPreview && !hasEmbedded) {
-            if (typeof closeSceneToolbarMenus === 'function') closeSceneToolbarMenus();
-            _siEnsureMetaLoaded().then(function() {
-                startSceneImageGeneration({refine: false});
-            });
-            return;
-        }
-        openSceneImagePopover();
+        // The first click opens the options, with the style, agent and
+        // direction in view; Create illustration starts the agent. A stray
+        // click no longer spends agent time.
+        toggleSceneImagePopover(document.getElementById('sceneImageBtn'));
     }
 
     function toggleSceneImagePopover(trigger) {
@@ -483,7 +475,7 @@
             +   '<button type="button" class="scene-image-btn-ghost" id="sceneImageOpenSettingsBtn">All styles &amp; prompt…</button>'
             +   '<div class="scene-image-pop-actions">'
             +     (canRefine ? '<button type="button" class="scene-image-btn-quiet" id="sceneImagePopRefineBtn">Refine</button>' : '')
-            +     '<button type="button" class="scene-image-btn-primary" id="sceneImagePopGenBtn">' + (hasPreview ? 'Fresh take' : 'Generate') + '</button>'
+            +     '<button type="button" class="scene-image-btn-primary" id="sceneImagePopGenBtn">' + (hasPreview ? 'Fresh take' : 'Create illustration') + '</button>'
             +   '</div>'
             + '</div>';
 

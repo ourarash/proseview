@@ -600,7 +600,7 @@
               };
               stats.append(
                 makeBox('Nearby words', typeof selected.x === 'number' ? (selected.x * 100).toFixed(1) + '%' : '—', 'median ' + (lex.mattrMedianText || '—')),
-                makeBox('Across scene', typeof selected.y === 'number' ? Math.round(selected.y) + ' w' : '—', 'median ' + (lex.mtldMedianText || '—'))
+                makeBox('Across scene', typeof selected.y === 'number' ? Math.round(selected.y) + '\u00a0words' : '—', 'median ' + (lex.mtldMedianText || '—'))
               );
               card.append(kicker, title, path, stats);
 
@@ -643,7 +643,7 @@
                 rowTitle.textContent = sc.title || sc.label;
                 const rowVals = document.createElement('span');
                 rowVals.className = 'chart-inspector-row-vals';
-                rowVals.textContent = (sc.x * 100).toFixed(0) + '% · ' + Math.round(sc.y) + 'w';
+                rowVals.textContent = (sc.x * 100).toFixed(0) + '% · ' + Math.round(sc.y) + '\u00a0words';
                 row.append(rowTitle, rowVals);
                 row.addEventListener('click', function() {
                   _lexicalScatterState.selectedPath = sc.label;
@@ -1353,95 +1353,129 @@
             return undefined;
         }
 
-        const NOTE_TAGS = ['note', 'continuity', 'character', 'theme', 'question'];
+        // Tasks: every TODO and note in the scenes, laid out like Plans (a
+        // search, filter pills, one list). Editing happens in the scene: a
+        // row opens its scene at that line. A TODO can become a plan.
+        var _tasksFilter = {q: '', kind: 'all', tag: ''};
+        // TODOs turned into plans this visit, shown in place with Undo.
+        var _tasksConverted = [];
+        var PLAN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>';
 
-        function todoEntryHtml(t, absPath) {
-            const tagChip = '<span class="note-tag-chip note-tag-todo">todo</span>';
-            if (t.source === 'frontmatter') {
-                return '<div class="todo-entry">' +
-                    '<div class="todo-entry-display">' +
-                    tagChip +
-                    '<span class="todo-entry-text">' + escHtml(t.text) + '</span>' +
-                    '</div></div>';
-            }
-            const lineLabel = t.line ? '<span class="todo-line">L' + t.line + '</span>' : '';
-            const actionBtns = '<div class="note-entry-actions"><button class="todo-edit-btn" type="button">Edit</button><button class="todo-delete-btn" type="button">Delete</button></div>';
-            return '<div class="todo-entry" data-abs-path="' + attrEscape(absPath) + '" data-todo-text="' + attrEscape(t.text) + '">' +
-                '<div class="todo-entry-display">' +
-                tagChip +
-                lineLabel +
-                '<span class="todo-entry-text">' + escHtml(t.text) + '</span>' +
-                actionBtns +
-                '</div>' +
-                '<div class="todo-entry-edit" hidden>' +
-                '<textarea class="note-edit-textarea">' + escHtml(t.text) + '</textarea>' +
-                '<div class="note-edit-actions">' +
-                '<button class="todo-save-btn" type="button">Save</button>' +
-                '<button class="todo-cancel-edit-btn" type="button">Cancel</button>' +
-                '</div></div></div>';
-        }
-
-        function noteEntryHtml(n, absPath) {
-            const tagOptions = NOTE_TAGS.map(function(t) {
-                return '<option value="' + t + '"' + (t === n.tag ? ' selected' : '') + '>' + t + '</option>';
-            }).join('');
-            const lineLabel = n.line ? '<span class="todo-line">L' + n.line + '</span>' : '';
-            const actionBtns = '<div class="note-entry-actions"><button class="note-edit-btn" type="button">Edit</button><button class="note-delete-btn" type="button">Delete</button></div>';
-            return '<div class="note-entry" data-abs-path="' + attrEscape(absPath) + '" data-note-text="' + attrEscape(n.text) + '" data-note-tag="' + attrEscape(n.tag) + '">' +
-                '<div class="note-entry-display">' +
-                '<span class="note-tag-chip note-tag-' + escHtml(n.tag) + '">' + escHtml(n.tag) + '</span>' +
-                lineLabel +
-                '<span class="note-entry-text">' + escHtml(n.text) + '</span>' +
-                actionBtns +
-                '</div>' +
-                '<div class="note-entry-edit" hidden>' +
-                '<select class="note-edit-tag">' + tagOptions + '</select>' +
-                '<textarea class="note-edit-textarea">' + escHtml(n.text) + '</textarea>' +
-                '<div class="note-edit-actions">' +
-                '<button class="note-save-btn" type="button">Save</button>' +
-                '<button class="note-cancel-edit-btn" type="button">Cancel</button>' +
-                '</div></div></div>';
-        }
-
-        function buildNotesTab() {
-            const content = document.getElementById('notesTabContent');
-            if (!content) return;
-            const tagFilter = (document.getElementById('notesTagFilter') || {}).value || 'all';
-            const grouped = {};
-            Object.keys(meta).forEach(function(path) {
-                const notes = (meta[path].notes || []).filter(function(n) {
-                    return tagFilter === 'all' || n.tag === tagFilter;
-                });
-                if (notes.length) grouped[path] = {notes: notes, abs_path: meta[path].abs_path};
+        function _taskItems() {
+            var items = [];
+            paths.forEach(function(path, order) {
+                var m = meta[path] || {};
+                (m.todos || []).forEach(function(t) { items.push({kind: 'todo', tag: 'todo', path: path, order: order, t: t}); });
+                (m.notes || []).forEach(function(n) { items.push({kind: 'note', tag: n.tag || 'note', path: path, order: order, t: n}); });
             });
-            const keys = Object.keys(grouped).sort();
-            // The tag filter only means something once there are notes to filter.
-            const anyNotes = Object.keys(meta).some(function(path) { return (meta[path].notes || []).length; });
-            const filter = document.getElementById('notesTagFilter');
-            if (filter) filter.hidden = !anyNotes;
-            if (!keys.length) {
-                content.innerHTML = '<div class="notes-empty">' + (anyNotes
-                    ? 'No notes tagged "' + escHtml(tagFilter) + '".'
-                    : 'No notes yet. Add one in a scene with <code>&lt;!-- NOTE: \u2026 --&gt;</code>.') + '</div>';
+            _tasksConverted.forEach(function(c) { items.push({kind: 'converted', tag: 'todo', path: c.path, order: paths.indexOf(c.path), t: c.t, c: c}); });
+            items.sort(function(x, y) { return (x.order - y.order) || ((x.t.line || 0) - (y.t.line || 0)); });
+            return items;
+        }
+
+        function _taskSceneLabel(path) {
+            var m = meta[path] || {};
+            return m.title || path.split('/').pop().replace(/\.md$/i, '');
+        }
+
+        // "Ch 3 · Scene 2" from the chapter folder and the scene's place in
+        // it, in reading order. A ch00-prolog folder reads "Prologue"; a
+        // file outside a chapter folder has no number.
+        // "Chapter 2 · Scene 4": the chapter as Read the book heads it (its
+        // name, or its place in the book's order, whatever its folder is
+        // called), and the scene's place in it. Arcs labels scenes the same way.
+        var _taskPlaces = null;
+        function _taskPlace(path) {
+            if (!_taskPlaces || _taskPlaces.paths !== paths || _taskPlaces.n !== paths.length) {
+                _taskPlaces = {paths: paths, n: paths.length, at: {}};
+                var chapters = typeof _bookChapters === 'function' ? _bookChapters() : [];
+                chapters.forEach(function(chapter) {
+                    var first = chapter.scenes[0] || '';
+                    var folder = first.slice(0, first.lastIndexOf('/') + 1).replace(/\/$/, '');
+                    var heading = /(?:^|\/)[^/]*prolog[^/]*$/i.test(folder) ? 'Prologue'
+                        : /(?:^|\/)[^/]*epilog[^/]*$/i.test(folder) ? 'Epilogue' : chapter.heading;
+                    chapter.scenes.forEach(function(p, i) {
+                        _taskPlaces.at[p] = heading ? heading + ' \u00b7 Scene ' + (i + 1) : (chapter.scenes.length > 1 ? 'Scene ' + (i + 1) : '');
+                    });
+                });
+            }
+            return _taskPlaces.at[path] || '';
+        }
+
+        function _taskMatches(item, f) {
+            if (f.kind === 'todo' && item.tag !== 'todo') return false;
+            if (f.kind === 'note' && item.kind !== 'note') return false;
+            if (f.tag && item.tag !== f.tag) return false;
+            if (!f.q) return true;
+            var hay = [item.t.text, item.tag, item.path, _taskSceneLabel(item.path), (meta[item.path] || {}).chapter, _taskPlace(item.path)].join('\n').toLowerCase();
+            return hay.indexOf(f.q.toLowerCase()) !== -1;
+        }
+
+        function _taskRowHtml(item) {
+            var t = item.t, path = item.path;
+            var place = _taskPlace(path);
+            var meta2 = place ? ['<span class="task-place">' + escHtml(place) + '</span>'] : [];
+            meta2.push('<span>' + escHtml(_taskSceneLabel(path)) + '</span>');
+            meta2.push('<span>' + (t.source === 'frontmatter' ? 'In frontmatter' : t.line ? 'Line ' + t.line : 'In scene') + '</span>');
+            if (item.kind === 'converted') {
+                var c = item.c;
+                return '<article class="dash-list-row task-row is-converted" data-converted="' + attrEscape(c.undo) + '">' +
+                    '<div class="dash-row-heading"><span class="note-tag-chip note-tag-plan">plan</span>' +
+                    '<a class="dash-row-title" href="#/plan/' + encodeURIComponent(c.number) + '">' + escHtml(c.number + ' \u00b7 ' + c.title) + '</a>' +
+                    '<span class="task-row-actions"><button type="button" class="btn-ghost task-undo-btn"' + (c.busy ? ' disabled' : '') + '>Undo</button></span></div>' +
+                    '<div class="dash-row-meta"><span>Turned into a plan</span>' + meta2.join('') + '</div>' +
+                    (c.error ? '<p class="task-row-error" role="alert">' + escHtml(c.error) + '</p>' : '') + '</article>';
+            }
+            var abs = (meta[path] || {}).abs_path || '';
+            var canPlan = item.kind === 'todo' && !window.PROSEVIEW_STATIC && abs;
+            var key = item.kind + '|' + path + '|' + (t.line || '') + '|' + t.text;
+            return '<article class="dash-list-row task-row" data-task-key="' + attrEscape(key) + '">' +
+                '<div class="dash-row-heading"><span class="note-tag-chip note-tag-' + escHtml(item.tag) + '">' + escHtml(item.tag) + '</span>' +
+                '<a class="dash-row-title task-open" href="#/scene/' + encodeURIComponent(path) + '" data-scene-path="' + attrEscape(path) + '" data-para="' + (typeof t.paragraph_index === 'number' ? t.paragraph_index : -1) + '">' + escHtml(t.text) + '</a>' +
+                (canPlan ? '<span class="task-row-actions"><button type="button" class="task-row-icon task-to-plan" title="Make a plan from this TODO; it leaves the scene" data-path="' + attrEscape(path) + '" data-abs-path="' + attrEscape(abs) + '" data-text="' + attrEscape(t.text) + '" data-line="' + (t.line || '') + '" data-source="' + attrEscape(t.source || 'inline') + '">' + PLAN_ICON + '<span>Make a plan</span></button></span>' : '') +
+                '</div><div class="dash-row-meta">' + meta2.join('') + '</div>' +
+                (item.error ? '<p class="task-row-error" role="alert">' + escHtml(item.error) + '</p>' : '') + '</article>';
+        }
+
+        function buildTasksTab() {
+            var list = document.getElementById('tasksList');
+            var pills = document.getElementById('tasksFilters');
+            if (!list || !pills) return;
+            var f = _tasksFilter;
+            var items = _taskItems();
+            var real = items.filter(function(i) { return i.kind !== 'converted'; });
+            var tags = [];
+            real.forEach(function(i) { if (i.kind === 'note' && tags.indexOf(i.tag) === -1) tags.push(i.tag); });
+            if (f.tag && tags.indexOf(f.tag) === -1) f.tag = '';
+            function count(fn) { return real.filter(fn).length; }
+            function pill(label, n, active, attrs) {
+                return '<button type="button" class="dash-filter-pill' + (active ? ' active' : '') + '" aria-pressed="' + active + '" ' + attrs + '>' + escHtml(label) + (n === null ? '' : '<small>' + n + '</small>') + '</button>';
+            }
+            var html = pill('All', real.length, f.kind === 'all' && !f.tag, 'data-kind="all"') +
+                pill('TODOs', count(function(i) { return i.kind === 'todo'; }), f.kind === 'todo', 'data-kind="todo"') +
+                pill('Notes', count(function(i) { return i.kind === 'note'; }), f.kind === 'note' && !f.tag, 'data-kind="note"');
+            if (tags.length > 1 || (tags.length === 1 && tags[0] !== 'note')) {
+                html += '<span class="dash-filter-sep" aria-hidden="true"></span>' + tags.map(function(tag) {
+                    return pill(tag.charAt(0).toUpperCase() + tag.slice(1), count(function(i) { return i.tag === tag; }), f.tag === tag, 'data-tag="' + attrEscape(tag) + '"');
+                }).join('');
+            }
+            pills.innerHTML = html;
+            var search = document.getElementById('tasksSearch');
+            if (search && search.value !== f.q && document.activeElement !== search) search.value = f.q;
+            var shown = items.filter(function(i) { return _taskMatches(i, f); });
+            if (!real.length && !_tasksConverted.length) {
+                list.innerHTML = '<p class="notes-empty">No TODOs or notes yet. Add one in a scene with <code>&lt;!-- TODO: \u2026 --&gt;</code> or <code>&lt;!-- NOTE: \u2026 --&gt;</code>.</p>';
                 return;
             }
-            let html = '';
-            keys.forEach(function(path) {
-                const {notes, abs_path} = grouped[path];
-                const name = (meta[path] && meta[path].title) || path.split('/').pop() || path;
-                html += '<div class="notes-scene-group">' +
-                    '<div class="notes-scene-header">' +
-                    '<button class="notes-scene-link" type="button" data-scene-path="' + attrEscape(path) + '" title="' + attrEscape(path) + '">' + escHtml(name) + '</button>' +
-                    '</div>';
-                notes.forEach(function(n) {
-                    html += '<div class="notes-row">' + noteEntryHtml(n, abs_path) + '</div>';
-                });
-                html += '</div>';
-            });
-            content.innerHTML = html;
+            if (!shown.length) {
+                list.innerHTML = '<p class="notes-empty">Nothing matches. <button type="button" class="view-description-link tasks-clear-filters">Show all</button></p>';
+                return;
+            }
+            list.innerHTML = shown.map(_taskRowHtml).join('');
         }
+        function buildTodosTab() { buildTasksTab(); }
+        function buildNotesTab() { buildTasksTab(); }
 
-        function filterNotes() { buildNotesTab(); }
 
         // "What changed": words written and cut, scene by scene, from
         // Proseview's own daily record or against a chosen commit. Every view
@@ -1454,23 +1488,6 @@
             if (source) _ledger.source = source;
             if (!dialog.open) dialog.showModal();
             loadLedger();
-        }
-
-        function _ledgerSigned(n) {
-            if (!n) return '0';
-            return (n > 0 ? '+' : '−') + Math.abs(n).toLocaleString('en-US');
-        }
-
-        function _ledgerWhen(seconds) {
-            if (!seconds) return '';
-            const then = new Date(seconds * 1000);
-            const now = new Date();
-            const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-            const days = Math.round((day(now) - day(then)) / 86400000);
-            const time = then.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false});
-            if (days === 0) return 'today ' + time;
-            if (days === 1) return 'yesterday ' + time;
-            return then.toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
         }
 
         function _ledgerDay(iso) {
@@ -1486,7 +1503,8 @@
             const commit = document.getElementById('ledgerCommit');
             period.hidden = _ledger.source !== 'record';
             period.value = _ledger.period;
-            commit.hidden = _ledger.source !== 'git' || !commit.options.length;
+            // The diagram draws the commits as a line to click; the list stays for state.
+            commit.hidden = true;
             const body = document.getElementById('ledgerBody');
             body.innerHTML = '<p class="ledger-basis">Measuring…</p>';
             const query = new URLSearchParams({source: _ledger.source, period: _ledger.period, sha: _ledger.sha});
@@ -1507,7 +1525,6 @@
                     return '<option value="' + attrEscape(c.sha) + '"' + (c.sha === data.sha ? ' selected' : '') + '>'
                         + escHtml(_ledgerDay(c.date) + ' · ' + c.subject) + '</option>';
                 }).join('');
-                commit.hidden = !data.commits.length;
                 _ledger.sha = data.sha || '';
             }
             if (data.error) {
@@ -1524,40 +1541,40 @@
                 body.innerHTML = html + '<p class="ledger-empty-note">' + escHtml(data.empty) + '</p>';
                 return;
             }
-            const rows = data.rows || [];
-            const written = rows.reduce(function(n, r) { return n + r.written; }, 0);
-            const cut = rows.reduce(function(n, r) { return n + r.cut; }, 0);
-            html += '<div class="ledger-totals">'
-                + '<div><span class="ledger-total ledger-written">+' + written.toLocaleString('en-US') + '</span><span>written</span></div>'
-                + '<div><span class="ledger-total">' + _ledgerSigned(-cut) + '</span><span>cut</span></div>'
-                + '<div><span class="ledger-total">' + _ledgerSigned(written - cut) + '</span><span>net</span></div></div>';
-            html += '<table class="ledger-table"><thead><tr><th>Scene</th><th>Saved</th><th>Written</th><th>Cut</th><th>Net</th></tr></thead><tbody>';
-            if (!rows.length) html += '<tr><td colspan="5" class="ledger-empty">No scene has changed.</td></tr>';
-            rows.forEach(function(r) {
-                const tag = r.status === 'new' ? '<span class="ledger-tag">new</span>'
-                    : r.status === 'removed' ? '<span class="ledger-tag">removed</span>'
-                    : r.status === 'renamed' ? '<span class="ledger-tag" title="' + attrEscape(r.old_path) + '">renamed</span>' : '';
-                const name = r.live
-                    ? '<button type="button" class="ledger-scene" data-scene-path="' + attrEscape(r.path) + '" title="' + attrEscape(r.path) + '">' + escHtml(r.title) + '</button>'
-                    : '<span class="ledger-scene-name">' + escHtml(r.title) + '</span>';
-                html += '<tr><td>' + name + tag + '</td><td class="ledger-when">' + escHtml(_ledgerWhen(r.saved)) + '</td>'
-                    + '<td class="ledger-num ledger-written">' + (r.written ? '+' + r.written.toLocaleString('en-US') : '–') + '</td>'
-                    + '<td class="ledger-num">' + (r.cut ? _ledgerSigned(-r.cut) : '–') + '</td>'
-                    + '<td class="ledger-num">' + _ledgerSigned(r.written - r.cut) + '</td></tr>';
-            });
-            html += '</tbody></table>';
-            if (data.by_day && data.by_day.length) {
-                html += '<h3 class="ledger-subhead">Day by day</h3><table class="ledger-table ledger-days"><thead><tr><th>Day</th><th>Written</th><th>Cut</th><th>Net</th></tr></thead><tbody>';
-                data.by_day.forEach(function(d) {
-                    html += '<tr><td>' + escHtml(_ledgerDay(d.day)) + '</td>'
-                        + '<td class="ledger-num ledger-written">+' + d.written.toLocaleString('en-US') + '</td>'
-                        + '<td class="ledger-num">' + _ledgerSigned(-d.cut) + '</td>'
-                        + '<td class="ledger-num">' + _ledgerSigned(d.written - d.cut) + '</td></tr>';
-                });
-                html += '</tbody></table>';
-            }
+            html += '<div class="ledger-diagram"></div>';
             html += '<p class="ledger-note">Text moved from one scene to another counts as cut where it left and written where it landed.</p>';
             body.innerHTML = html;
+            const seq = _ledger.seq;
+            _ledgerDiagramModule().then(function(mod) {
+                const box = body.querySelector('.ledger-diagram');
+                if (!box || seq !== _ledger.seq) return;
+                mod.render(box, data, {
+                    onPick: function(path) { document.getElementById('ledgerDialog').close(); openSceneModal(path); },
+                    onCommit: function(sha) { _ledger.sha = sha; loadLedger(); },
+                });
+            }, function() {
+                const box = body.querySelector('.ledger-diagram');
+                if (box) box.innerHTML = '<p class="ledger-basis">Could not load the diagram. Reload the page and try again.</p>';
+            });
+        }
+
+        // The diagram is loaded on first open (assets/lazy/what-changed.*).
+        let _ledgerDiagramLoading = null;
+        function _ledgerDiagramModule() {
+            if (window.proseviewWhatChanged) return Promise.resolve(window.proseviewWhatChanged);
+            if (_ledgerDiagramLoading) return _ledgerDiagramLoading;
+            _ledgerDiagramLoading = new Promise(function(resolve, reject) {
+                const css = document.createElement('link');
+                css.rel = 'stylesheet';
+                css.href = '/assets/lazy/what-changed.css';
+                document.head.appendChild(css);
+                const script = document.createElement('script');
+                script.src = '/assets/lazy/what-changed.js';
+                script.onload = function() { window.proseviewWhatChanged ? resolve(window.proseviewWhatChanged) : reject(); };
+                script.onerror = function() { _ledgerDiagramLoading = null; script.remove(); reject(); };
+                document.head.appendChild(script);
+            });
+            return _ledgerDiagramLoading;
         }
 
         document.addEventListener('click', function(e) {
@@ -1565,12 +1582,7 @@
             if (source) {
                 _ledger.source = source.dataset.ledgerSource;
                 loadLedger();
-                return;
             }
-            const scene = e.target.closest('#ledgerDialog .ledger-scene[data-scene-path]');
-            if (!scene) return;
-            document.getElementById('ledgerDialog').close();
-            openSceneModal(scene.dataset.scenePath);
         });
 
         document.addEventListener('change', function(e) {
@@ -1579,55 +1591,98 @@
         });
 
 
-        function buildTasksTab() {
-            buildTodosTab();
-            buildNotesTab();
+        function _refreshSceneMeta(path) {
+            return fetch('/scene-data?path=' + encodeURIComponent(path), {cache: 'no-store'})
+                .then(function(r) { return r.ok ? r.json() : null; })
+                .then(function(data) {
+                    if (data && data.meta && data.meta[path]) meta[path] = data.meta[path];
+                    if (data && data.contents && data.contents[path] !== undefined) contents[path] = data.contents[path];
+                })
+                .catch(function() {});
         }
 
-        function buildTodosTab() {
-            const content = document.getElementById('todosTabContent');
-            if (!content) return;
-            const grouped = {};
-            Object.keys(meta).forEach(function(path) {
-                const todos = meta[path].todos || [];
-                if (todos.length) grouped[path] = {todos: todos, abs_path: meta[path].abs_path};
-            });
-            const keys = Object.keys(grouped).sort();
-            if (!keys.length) {
-                content.innerHTML = '<div class="notes-empty">No TODOs. Add one in a scene with <code>&lt;!-- TODO: \u2026 --&gt;</code>.</div>';
-                return;
-            }
-            let html = '';
-            keys.forEach(function(path) {
-                const {todos, abs_path} = grouped[path];
-                const name = (meta[path] && meta[path].title) || path.split('/').pop() || path;
-                html += '<div class="notes-scene-group">' +
-                    '<div class="notes-scene-header">' +
-                    '<button class="notes-scene-link" type="button" data-scene-path="' + attrEscape(path) + '" title="' + attrEscape(path) + '">' + escHtml(name) + '</button>' +
-                    '</div>';
-                todos.forEach(function(t) {
-                    html += '<div class="notes-row">' + todoEntryHtml(t, abs_path) + '</div>';
+        function _tasksPost(url, body) {
+            return fetch(url, {method: 'POST', headers: pvHeaders(), body: JSON.stringify(body)})
+                .then(function(r) { return r.json(); }, function() { return {ok: false, error: 'Proseview could not be reached. Try again.'}; });
+        }
+
+        function _taskToPlan(btn) {
+            var row = btn.closest('.task-row');
+            btn.disabled = true;
+            var path = btn.dataset.path;
+            var t = {text: btn.dataset.text, line: parseInt(btn.dataset.line, 10) || null, source: btn.dataset.source};
+            _tasksPost('/todo-to-plan', {abs_path: btn.dataset.absPath, scene: path, todo_text: t.text, line: t.line,
+                source: t.source, open_mtime: _mtimeForAbsPath(btn.dataset.absPath)}).then(function(data) {
+                if (!data.ok) {
+                    btn.disabled = false;
+                    var err = row && row.querySelector('.task-row-error');
+                    if (!err && row) { err = document.createElement('p'); err.className = 'task-row-error'; err.setAttribute('role', 'alert'); row.appendChild(err); }
+                    if (err) err.textContent = 'Could not make a plan: ' + (data.error || 'unknown error') + '. The TODO is still in the scene.';
+                    return;
+                }
+                _tasksConverted.push({path: path, t: t, number: data.plan.number, title: data.plan.title, undo: data.undo});
+                return _refreshSceneMeta(path).then(function() {
+                    buildTasksTab();
+                    var undo = document.querySelector('.task-row[data-converted="' + data.undo + '"] .task-undo-btn');
+                    if (undo) undo.focus();
                 });
-                html += '</div>';
             });
-            content.innerHTML = html;
         }
 
-        document.addEventListener('click', function(e) {
-            const sceneLink = e.target.closest('.notes-scene-link[data-scene-path]');
-            if (sceneLink) {
-                e.preventDefault();
-                openSceneModal(sceneLink.dataset.scenePath);
-                return;
-            }
+        function _taskUndo(btn) {
+            var row = btn.closest('.task-row');
+            var c = _tasksConverted.find(function(x) { return x.undo === row.dataset.converted; });
+            if (!c) return;
+            c.busy = true; c.error = '';
+            buildTasksTab();
+            _tasksPost('/todo-to-plan/undo', {undo: c.undo}).then(function(data) {
+                c.busy = false;
+                if (!data.ok) { c.error = data.error || 'Could not undo.'; buildTasksTab(); return; }
+                _tasksConverted = _tasksConverted.filter(function(x) { return x !== c; });
+                return _refreshSceneMeta(c.path).then(buildTasksTab);
+            });
+        }
 
-            const jb = e.target.closest('.task-jump-btn');
-            if (jb) {
-                e.preventDefault();
-                const paraIdx = parseInt(jb.dataset.paraIdx, 10);
-                _scrollToPara(paraIdx);
+        function _openTask(link) {
+            var path = link.dataset.scenePath;
+            var para = parseInt(link.dataset.para, 10);
+            if (openSceneModal(path) === false) return;
+            if (para >= 0) setTimeout(function() { _scrollToPara(para); }, 120);
+        }
+
+        document.addEventListener('input', function(e) {
+            if (e.target && e.target.id === 'tasksSearch') { _tasksFilter.q = e.target.value.trim(); buildTasksTab(); }
+        });
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest) return;
+            var pill = e.target.closest('#tasksFilters .dash-filter-pill');
+            if (pill) {
+                if (pill.dataset.tag) {
+                    var same = _tasksFilter.tag === pill.dataset.tag;
+                    _tasksFilter.kind = same ? 'all' : 'note';
+                    _tasksFilter.tag = same ? '' : pill.dataset.tag;
+                } else {
+                    _tasksFilter.kind = pill.dataset.kind; _tasksFilter.tag = '';
+                }
+                buildTasksTab();
+                var again = document.querySelector('#tasksFilters .dash-filter-pill.active');
+                if (again) again.focus();
                 return;
             }
+            if (e.target.closest('.tasks-clear-filters')) {
+                _tasksFilter = {q: '', kind: 'all', tag: ''};
+                var box = document.getElementById('tasksSearch'); if (box) box.value = '';
+                buildTasksTab();
+                return;
+            }
+            var toPlan = e.target.closest('.task-to-plan');
+            if (toPlan) { e.preventDefault(); _taskToPlan(toPlan); return; }
+            var undo = e.target.closest('.task-undo-btn');
+            if (undo) { e.preventDefault(); _taskUndo(undo); return; }
+            var open = e.target.closest('a.task-open[data-scene-path]');
+            // A plain click opens the scene in place at the line; a modified
+            // click opens it in a new tab (86-new-tab-links.js).
+            if (open && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); _openTask(open); }
         });
 
         // Try several strategies to locate the paragraph in the live DOM
@@ -1703,7 +1758,7 @@
                         if (typeof sidebarShowToast === 'function') {
                             sidebarShowToast(msg, true);
                         } else {
-                            alert(msg);
+                            sidebarShowToast(msg, true);
                         }
                     }
                 })
@@ -1713,7 +1768,7 @@
                     if (typeof sidebarShowToast === 'function') {
                         sidebarShowToast(msg, true);
                     } else {
-                        alert(msg);
+                        sidebarShowToast(msg, true);
                     }
                 });
         }
@@ -1754,65 +1809,6 @@
                     const wasOpen = popover.classList.contains('is-open');
                     closeAllPopovers();
                     if (!wasOpen) popover.classList.add('is-open');
-                }
-                return;
-            }
-
-            // Actions inside a note entry
-            const noteEntry = e.target.closest('.note-entry');
-            if (noteEntry) {
-                if (e.target.closest('.note-edit-btn')) {
-                    noteEntry.querySelector('.note-entry-display').hidden = true;
-                    const editSec = noteEntry.querySelector('.note-entry-edit');
-                    editSec.hidden = false;
-                    editSec.querySelector('.note-edit-textarea').focus();
-                    return;
-                }
-                if (e.target.closest('.note-cancel-edit-btn')) {
-                    noteEntry.querySelector('.note-entry-display').hidden = false;
-                    noteEntry.querySelector('.note-entry-edit').hidden = true;
-                    return;
-                }
-                if (e.target.closest('.note-save-btn')) {
-                    const btn = e.target.closest('.note-save-btn');
-                    const newText = noteEntry.querySelector('.note-edit-textarea').value.trim();
-                    const newTag = noteEntry.querySelector('.note-edit-tag').value;
-                    if (!newText) return;
-                    postAndReload('/edit-note', {abs_path: noteEntry.dataset.absPath, old_note_text: noteEntry.dataset.noteText, old_tag: noteEntry.dataset.noteTag, new_note_text: newText, new_tag: newTag, open_mtime: _mtimeForAbsPath(noteEntry.dataset.absPath)}, 'Could not save note', btn);
-                    return;
-                }
-                if (e.target.closest('.note-delete-btn')) {
-                    postAndReload('/delete-note', {abs_path: noteEntry.dataset.absPath, note_text: noteEntry.dataset.noteText, tag: noteEntry.dataset.noteTag, open_mtime: _mtimeForAbsPath(noteEntry.dataset.absPath)}, 'Could not delete note', e.target.closest('.note-delete-btn'));
-                    return;
-                }
-                return;
-            }
-
-            // Actions inside a todo entry
-            const todoEntry = e.target.closest('.todo-entry');
-            if (todoEntry && todoEntry.dataset.absPath) {
-                if (e.target.closest('.todo-edit-btn')) {
-                    todoEntry.querySelector('.todo-entry-display').hidden = true;
-                    const editSec = todoEntry.querySelector('.todo-entry-edit');
-                    editSec.hidden = false;
-                    editSec.querySelector('.note-edit-textarea').focus();
-                    return;
-                }
-                if (e.target.closest('.todo-cancel-edit-btn')) {
-                    todoEntry.querySelector('.todo-entry-display').hidden = false;
-                    todoEntry.querySelector('.todo-entry-edit').hidden = true;
-                    return;
-                }
-                if (e.target.closest('.todo-save-btn')) {
-                    const btn = e.target.closest('.todo-save-btn');
-                    const newText = todoEntry.querySelector('.note-edit-textarea').value.trim();
-                    if (!newText) return;
-                    postAndReload('/edit-todo', {abs_path: todoEntry.dataset.absPath, old_todo_text: todoEntry.dataset.todoText, new_todo_text: newText, open_mtime: _mtimeForAbsPath(todoEntry.dataset.absPath)}, 'Could not save TODO', btn);
-                    return;
-                }
-                if (e.target.closest('.todo-delete-btn')) {
-                    postAndReload('/delete-todo', {abs_path: todoEntry.dataset.absPath, todo_text: todoEntry.dataset.todoText, open_mtime: _mtimeForAbsPath(todoEntry.dataset.absPath)}, 'Could not delete TODO', e.target.closest('.todo-delete-btn'));
-                    return;
                 }
                 return;
             }
@@ -1897,8 +1893,11 @@
             if (name === 'tasks') buildTasksTab();
             if (name === 'plans' && typeof loadPlansUI === 'function') loadPlansUI();
             if (name === 'reading-room' && typeof buildReadingRoomTab === 'function') buildReadingRoomTab();
+            if (name === 'reading-room' && typeof syncInspirationAiNote === 'function') syncInspirationAiNote();
             routeToHash('/tab/' + name, true);
             restoreActiveScrollPosition();
+            // The chat names the view it is on, so it follows a change of tab.
+            if (typeof renderDiscussContext === 'function' && document.getElementById('discussContext')) renderDiscussContext();
         }
 
         const ROUTE_HISTORY_INDEX = 'proseviewRouteIndex';
@@ -2203,8 +2202,29 @@
             return node;
         }
 
+        // A plan's file opens as its plan page, which has a Plan | Markdown
+        // switch; a link to the file opens the Markdown there. A broken plan
+        // file (options.markdown) stays in the file view, to be fixed.
+        function planFileMatch(path) { return /^plans\/(PL-\d+)\.md$/i.exec(path || ''); }
+
         function previewRepoFile(path, options) {
             options = options || {};
+            var planFile = planFileMatch(path);
+            if (planFile && !options.markdown && !window.PROSEVIEW_STATIC && typeof showPlanPage === 'function') {
+                if (typeof guardDirtySceneNavigation === 'function' && guardDirtySceneNavigation()) {
+                    showUnsavedDialog({onContinue: function() { previewRepoFile(path, options); }});
+                    return Promise.resolve(null);
+                }
+                if (typeof highlightSidebarItem === 'function') highlightSidebarItem(path);
+                delete document.documentElement.dataset.view;
+                var asSource = options.route === false || options.line;
+                var planRoute = planFile[1].toUpperCase() + (asSource ? '/markdown' : '');
+                showPlanPage(planRoute);
+                // While a #/file/ link is being routed, hash writes are held:
+                // put the plan's own address in its place.
+                if (options.route === false) history.replaceState(history.state, '', '#/plan/' + planRoute);
+                return Promise.resolve(null);
+            }
             if (typeof guardDirtySceneNavigation === 'function' && guardDirtySceneNavigation()) {
                 showUnsavedDialog({onContinue: function() { previewRepoFile(path, options); }});
                 return Promise.resolve(null);
@@ -2314,7 +2334,7 @@
                         if (typeof sidebarShowToast === 'function') {
                             sidebarShowToast(msg, true);
                         } else {
-                            alert(msg);
+                            sidebarShowToast(msg, true);
                         }
                     }
                 })

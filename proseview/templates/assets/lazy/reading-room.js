@@ -194,7 +194,9 @@
             if (meta.also_in_count > 0) {
                 pop.appendChild(_rrEl('p', 'rr-pop-foot', 'Merged ' + (meta.also_in_count + 1) + ' matching outlet reports into one story.'));
             }
-            if (card && card.article_grounded) {
+            if (card && card.article_grounded && meta.picked_by !== 'curator') {
+                pop.appendChild(_rrEl('p', 'rr-pop-foot', 'Summary taken from the opening of the full article.'));
+            } else if (card && card.article_grounded) {
                 pop.appendChild(_rrEl('p', 'rr-pop-foot', 'Summary and “Why read” note were generated from the full fetched article text.'));
             } else if (card && card.reason && AI_ON) {
                 pop.appendChild(_rrEl('p', 'rr-pop-foot', 'Curator’s note was written by ' + ag + ' from RSS metadata (full text not fetched).'));
@@ -2482,6 +2484,11 @@
             _rrStreamMaxH = 0;
         }
 
+        // The page description says how the issue on screen was made.
+        if (typeof window.setInspirationIssueNote === 'function') {
+            window.setInspirationIssueNote(issue && data.built_at ? issue : null);
+        }
+
         var masthead = _rrEl('header', 'rr-masthead');
         var left = _rrEl('div', 'rr-masthead-title-wrap');
         left.appendChild(_rrEl('p', 'rr-masthead-kicker', isHistorical ? 'Past issue' : "Today's issue"));
@@ -2492,7 +2499,7 @@
         var bylineBits = [];
         var bylineTip = '';
         if (isRefreshing) {
-            bylineBits.push((data && data.build_progress) || (_rrPendingRefresh ? 'Starting refresh…' : 'Building today’s issue…'));
+            // The banner below says what is happening; the byline stays quiet.
         } else if (data.built_at) {
             if (issue && issue.mode === 'curator') {
                 var agentName = _rrCapWord(issue.agent || 'Claude');
@@ -2645,7 +2652,8 @@
             banner.appendChild(_rrEl('span', 'rr-refresh-step', bannerMsg));
             var bannerEta = data.showing_previous
                 ? 'Showing your last issue while today’s builds'
-                : 'Fetching feeds, curating stories, and writing briefs (~15–30s)';
+                // True with or without AI: rule-built issues choose stories too.
+                : 'Fetching feeds and choosing stories (~15–30s)';
             banner.appendChild(_rrEl('span', 'rr-refresh-eta', bannerEta));
             mount.appendChild(banner);
         }

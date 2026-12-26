@@ -274,7 +274,7 @@ function queueManagedGroupPreset(session) {
     if (!preset) return;
     if (preset.kind !== 'workflow' || !session.managed) { session.id = _groupNewId(); session.createdAt = Date.now() / 1000; }
     session.topicLabel = preset.name; session.presetId = preset.id;
-    session.topicBadge = preset.invitations.length + ' invitations' + (preset.recap ? ' + recap' : '');
+    session.topicBadge = preset.invitations.length + (preset.invitations.length === 1 ? ' turn' : ' turns') + (preset.recap ? ' + recap' : '');
     var invitations = preset.invitations.map(function(step) { return {seat: step.seat, prompt: step.prompt, attachments: discussMentionsIn(step.prompt)}; });
     if (preset.recap) invitations.push({seat: preset.recap, recap: true, prompt: groupRecapPrompt(preset.id)});
     var body = groupRuntimeEnvelope(session, 'preset', {invitations: invitations, append: preset.kind === 'workflow' && !!session.turns.length, preset_id: preset.id, positions_table: !!preset.positions_table});

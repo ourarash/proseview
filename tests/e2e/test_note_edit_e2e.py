@@ -160,8 +160,10 @@ def test_e_opens_the_editor_on_a_note_and_on_a_scene(page: Page, notes_server: P
     page.keyboard.press("End")
     page.keyboard.type(" e")
     expect(editor).to_contain_text(" e")
-    page.once("dialog", lambda dialog: dialog.accept())
+    # Escape with unsaved changes asks in place; Enter on "Discard changes" discards.
     page.keyboard.press("Escape")
+    expect(page.locator("#fileEditCancel")).to_have_text("Discard changes")
+    page.keyboard.press("Enter")
     expect(page.locator("#fileEditBar")).to_be_hidden()
 
     page.goto(notes_server.url("/#/scene/ch01%2F01-down-the-rabbit-hole.md"))

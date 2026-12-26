@@ -29,7 +29,8 @@
                 whole_word: _replaceEl('replaceWholeWord').checked,
                 preserve_case: _replaceEl('replacePreserveCase').checked,
                 include_frontmatter: _replaceEl('replaceFrontmatter').checked,
-                scope: _replaceEl('replaceScope').value
+                scope: _replaceEl('replaceScope').value,
+                within: _replaceState.within || ''
             };
         }
 
@@ -47,6 +48,32 @@
                 });
         }
 
+        // Opened from a scene, Where also offers that scene and its chapter.
+        // The whole manuscript stays the default, as a rename usually is.
+        function _replaceSyncScopes() {
+            var select = _replaceEl('replaceScope');
+            if (!select) return;
+            var here = document.documentElement.dataset.view === 'scene' && typeof paths !== 'undefined'
+                && typeof curIdx === 'number' ? paths[curIdx] : '';
+            _replaceState.within = here || '';
+            var chapter = here && here.indexOf('/') >= 0 ? here.slice(0, here.lastIndexOf('/')) : '';
+            ['scene', 'chapter'].forEach(function(value) {
+                var option = select.querySelector('option[value="' + value + '"]');
+                var show = value === 'scene' ? !!here : !!chapter;
+                if (show && !option) {
+                    option = document.createElement('option');
+                    option.value = value;
+                    select.appendChild(option);
+                }
+                if (option && !show) {
+                    if (select.value === value) select.value = 'scenes';
+                    option.remove();
+                    return;
+                }
+                if (option) option.textContent = value === 'scene' ? 'This scene' : 'This chapter';
+            });
+        }
+
         function openBookReplace(prefill) {
             if (!bookReplaceAvailable()) return;
             var dialog = _replaceEl('bookReplaceDialog');
@@ -55,6 +82,7 @@
                 var palette = _replaceEl('searchPalette');
                 if (palette && palette.open) _closeSearch({restoreFocus: false});
             }
+            _replaceSyncScopes();
             var find = _replaceEl('replaceFind');
             if (typeof prefill === 'string' && prefill.trim() && prefill.indexOf('\n') === -1) find.value = prefill;
             _replaceState.undoId = '';
@@ -124,9 +152,16 @@
             var applyBtn = _replaceEl('replaceApplyBtn');
             var kept = _replaceKeptCount();
             applyBtn.disabled = _replaceState.busy || !kept.matches;
-            applyBtn.textContent = kept.matches
-                ? 'Replace ' + kept.matches + (kept.matches === 1 ? ' match' : ' matches')
-                : 'Replace';
+            // An empty Replace with deletes what it finds: say so, and ask twice.
+            var deleting = !_replaceEl('replaceWith').value;
+            if (!applyBtn._pvConfirm) {
+                applyBtn.textContent = kept.matches
+                    ? (deleting ? 'Delete ' : 'Replace ') + kept.matches + (kept.matches === 1 ? ' match' : ' matches')
+                    : (deleting ? 'Delete' : 'Replace');
+            }
+            applyBtn.classList.toggle('is-deleting', deleting && !!kept.matches);
+            var warning = _replaceEl('replaceDeleteWarning');
+            if (warning) warning.hidden = !(deleting && kept.matches);
             if (!preview) return;
             var note = _replaceState.note ? _replaceState.note + ' ' : '';
             if (!preview.total) {
@@ -198,9 +233,17 @@
             return '';
         }
 
-        function _replaceApply() {
+        function _replaceApply(confirmed) {
             var preview = _replaceState.preview;
             if (!preview || _replaceState.busy) return;
+            var applyBtn = _replaceEl('replaceApplyBtn');
+            if (!_replaceEl('replaceWith').value && confirmed !== true) {
+                var count = _replaceKeptCount().matches;
+                if (!count) return;
+                pvConfirmInline(applyBtn, 'Confirm delete ' + count + (count === 1 ? ' match' : ' matches'),
+                    function() { _replaceApply(true); });
+                return;
+            }
             var selections = preview.files.map(function(file) {
                 return {
                     path: file.path,
@@ -300,7 +343,7 @@
                     _replaceSchedulePreview(0);
                 });
             });
-            _replaceEl('replaceApplyBtn').addEventListener('click', _replaceApply);
+            _replaceEl('replaceApplyBtn').addEventListener('click', function() { _replaceApply(); });
             _replaceEl('replaceUndoBtn').addEventListener('click', _replaceUndo);
             _replaceEl('replaceResults').addEventListener('change', function(e) {
                 var preview = _replaceState.preview;

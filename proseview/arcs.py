@@ -3,17 +3,17 @@
 The writer picks who an arc follows and what its line measures (closeness by
 default, or trust, power, or a measure in their own words with two named
 ends). An agent reads each shared scene and rates it on that line, with one
-reason and a quote checked against the text. The writer marks the turns; the
-agent never picks them. For each turn, a second step reads the earlier scenes
-of the arc and finds what leads up to it, and the Links that end in the turn's
-scene are shown with them.
+reason and a quote checked against the text.
 
 Everything lives in ``.proseview/arcs.json``. A scene is read again only when
 its text or the arc's line changes. A value the writer sets by hand is kept.
+Turns, lead-ups and verdicts saved by earlier versions stay in the file
+untouched, but nothing reads or shows them.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -33,19 +33,9 @@ SUGGEST_MAX = 6
 NAME_MAX = 80
 LABEL_MAX = 160
 END_MAX = 60
-TURN_MAX = 80
 REASON_MAX = 400
+MOMENT_MAX = 80
 QUOTE_MAX = 400
-#: Earlier scenes sent with one turn, nearest first, and words kept from each.
-#: Whole scenes on purpose: a lead-up can be one line anywhere in them. The
-#: most this sends, about 36,000 words, fits in one request.
-LEADUP_SCENES = 14
-LEADUP_WORDS = 2600
-#: Earlier scenes, nearest first, counted as "just before" a turn when the
-#: verdict step is asked whether its preparation reaches back further.
-NEAR = 3
-VERDICTS = ("set up", "thin", "not set up")
-
 #: "two" is kept so arcs saved with it still open; new arcs use "one" or "each".
 SHAPES = ("one", "two", "each")
 
@@ -63,9 +53,60 @@ MEASURES: dict[str, dict[str, str]] = {
              "guide": "How near the character is to what they most want, and what stands in the way."},
     "lie": {"name": "Hold on their lie", "lo": "lets it go", "hi": "holds on to it", "shape": "one", "pair": "",
             "guide": "How firmly the character believes the false idea about themselves that the story tests."},
+    # Not a line: what they fear and want, in words, drawn as a timeline.
+    "motive": {"name": "Fear and desire", "lo": "fear", "hi": "desire", "shape": "one", "pair": "", "kind": "words",
+               "guide": "What each one fears and wants in each scene, in a few words, with the line that shows it. "
+                        "Drawn as a timeline that marks where it changes, and leaves a gap where nothing on the page shows it."},
     "custom": {"name": "Your own", "lo": "", "hi": "", "shape": "one", "pair": "",
                "guide": ""},
 }
+
+#: The rows of a Fear and desire arc: what is read for each character.
+LANES = ("desire", "fear")
+LANE_MAX = 90
+RUN_LABEL_MAX = 60
+
+MOTIVE_PROMPT = """You are reading one scene of a novel for its author, who is tracking what drives {who} across the book.
+For {each}, say what they fear and what they want in this scene, as it shows on the page.
+Write each as a short phrase under 10 words, in plain words, without names of scenes, like "Being made a fool of again" or "To look like he belongs in her world".
+Name the underlying fear or want, the same words you would use in another scene where it has not changed, not the event.
+Leave a phrase empty ("") when nothing on the page in this scene shows it. Do not guess from other scenes.
+Each quote: the words that show it, copied exactly from the scene, one unbroken passage under 25 words; "" when the phrase is empty.
+Return only JSON: {shape}
+
+SCENE ({note}):
+"""
+
+RUNS_PROMPT = """A novelist is tracking what {who} {verb} across the book. Here it is, scene by scene, in story order:
+{rows}
+Group neighbouring scenes where it is essentially the same {noun} into runs, and start a new run where it changes.
+A scene marked (nothing) is never part of a run. Give each run a label under 8 words in plain words.
+Return only JSON: {{"runs":[{{"from":1,"to":3,"label":"..."}}]}}
+"""
+RUNS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["runs"],
+               "properties": {"runs": {"type": "array", "items": {
+                   "type": "object", "additionalProperties": False, "required": ["from", "to", "label"],
+                   "properties": {"from": {"type": "integer"}, "to": {"type": "integer"}, "label": {"type": "string"}}}}}}
+
+
+def _words(arc: dict[str, Any]) -> bool:
+    return MEASURES.get(arc.get("measure", ""), {}).get("kind") == "words"
+
+
+def _lane_keys(arc: dict[str, Any]) -> list[tuple[str, str, str]]:
+    """(key, who, lane) for each row a Fear and desire arc reads: desire and fear for a, then for b."""
+    keys = [(lane, arc["a"], lane) for lane in LANES]
+    if arc.get("b"):
+        keys += [(lane + "_b", arc["b"], lane) for lane in LANES]
+    return keys
+
+
+def _motive_schema(arc: dict[str, Any]) -> dict[str, Any]:
+    props = {}
+    for key, _, _ in _lane_keys(arc):
+        props[key] = {"type": "string"}
+        props[key + "_quote"] = {"type": "string"}
+    return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
 
 RATE_PROMPT = """You are reading one scene of a novel for its author. Rate the scene on one line that follows {who} across the book.
 The line measures: {measure}
@@ -73,30 +114,11 @@ Bottom of the line (0): {lo}. Top of the line (100): {hi}.{extra}
 Rate only what this scene shows on the page, not what you expect later. Use the whole range: most scenes are not at either end.
 confidence, 0 to 100: how plainly the scene shows it. Low when one of them is offstage or the scene barely touches the line.
 reason: one plain sentence for the writer, under 30 words, naming the people and what happens. Do not mention scores or the line.
+moment: what happens between them in this scene and where, under 12 words, like "At the festival, they trade 'I love you'". No scene title.
 quote: the words the rating rests on, copied exactly from the scene, one unbroken passage under 25 words.
-Return only JSON: {{"value":0,{value_b}"confidence":0,"reason":"...","quote":"..."}}
+Return only JSON: {{"value":0,{value_b}"confidence":0,"moment":"...","reason":"...","quote":"..."}}
 
 SCENE ({note}):
-"""
-
-LEADUP_PROMPT = """Below is a turn in a novel: a scene where the line that follows {who} changes sharply ({turn}). The line measures {measure}.
-Before it are earlier scenes from the same book, numbered. Find what in the earlier scenes prepares this turn, so that a reader feels it was coming: a doubt planted, a wound left open, a promise, a lie, a habit, a person or object introduced, a pressure building.
-Only specific things that the turn's scene picks up, not a shared theme. Up to 8, strongest first. Leave the list empty when nothing earlier prepares it.
-kind: "lead-up" for something that builds toward the turn, "echo" for a line, image or gesture the turn's scene repeats with a new meaning.
-confidence, 0 to 100: how sure you are that a careful reader would feel this preparing the turn.
-what: under 8 words. reason: one plain sentence under 30 words for the writer, naming people and things.
-from_quote: exact words from that earlier scene, under 20 words. to_quote: exact words from the turn's scene that it leads to, under 20 words.
-Return only JSON: {{"leadups":[{{"scene":1,"kind":"lead-up","confidence":0,"what":"...","reason":"...","from_quote":"...","to_quote":"..."}}]}}
-"""
-
-VERDICT_PROMPT = """You are a careful editor judging one turn in a novel for its author: {turn} (in the scene "{scene}"). The line that follows {who} measures {measure}.
-Decide whether the book has earned this turn before the reader reaches its scene. Be strict. Most published novels earn their big turns; most drafts leave at least one thin.
-1. who: whose choice or change makes the turn.
-2. Does the reader, before this scene, have a reason inside the story for that person to do it: a want, a wound, a fear, a resentment or a pattern of behaviour that this turn follows from? Pushes that arrive on the day (a drug, a rejection, a friend's dare, an opportunity, an accident) explain how it happens, not why this person does it, and do not count as motive on their own. Lead-ups that only bring the people, place or objects together do not count as motive either.
-3. Does that preparation reach back before the last {near} shared scenes ahead of the turn, or does it all arrive just before?
-verdict: "set up" when a reader would feel the turn follows from who this person is and what has happened, prepared well before the last few scenes. "thin" when there is some preparation, but the motive is weak, comes only from outside pushes, or arrives only just before. "not set up" when nothing earlier gives a reason.
-reason: one plain sentence for the writer, under 35 words, naming people and scenes. missing: when not set up, what the reader lacks, under 25 words; else "".
-Return only JSON: {{"who":"...","verdict":"thin","reason":"...","missing":"..."}}
 """
 
 ENDS_PROMPT = """A novelist wants a line across their book that measures: "{label}". It follows {who}, scene by scene.
@@ -107,13 +129,9 @@ Return only JSON: {{"lo":"...","hi":"...","shape":"one"}}
 """
 
 RATE_SCHEMA = {"type": "object", "additionalProperties": False,
-               "required": ["value", "value_b", "confidence", "reason", "quote"],
+               "required": ["value", "value_b", "confidence", "moment", "reason", "quote"],
                "properties": {"value": {"type": "integer"}, "value_b": {"type": "integer"}, "confidence": {"type": "integer"},
-                              "reason": {"type": "string"}, "quote": {"type": "string"}}}
-LEADUP_SCHEMA = links._schema(leadups={"scene": "integer", "kind": "string", "confidence": "integer", "what": "string",
-                                       "reason": "string", "from_quote": "string", "to_quote": "string"})
-VERDICT_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["who", "verdict", "reason", "missing"],
-                  "properties": {"who": {"type": "string"}, "verdict": {"type": "string"}, "reason": {"type": "string"}, "missing": {"type": "string"}}}
+                              "moment": {"type": "string"}, "reason": {"type": "string"}, "quote": {"type": "string"}}}
 ENDS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["lo", "hi", "shape"],
                "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "shape": {"type": "string"}}}
 
@@ -139,7 +157,7 @@ def _load(root: Path) -> dict[str, Any]:
     try:
         data = json.loads(read_repo_text(path))
     except (OSError, ValueError) as exc:
-        # Turns and hand-set values live here, so never write over an unreadable file.
+        # Hand-set values live here, so never write over an unreadable file.
         raise ArcsError("Could not read .proseview/arcs.json. Fix or move that file, then try again.") from exc
     if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
         raise ArcsError("The saved arcs were made by a different version of Proseview.")
@@ -289,7 +307,7 @@ def _arc_from(body: dict[str, Any], places: list[_Place], arcs: list[dict[str, A
     if shape not in ("one", "each") or (shape == "each" and not b):
         shape = "one"
     arc = {"id": uuid.uuid4().hex[:10], "a": a, "b": b, "measure": measure, "label": label, "lo": lo, "hi": hi,
-           "shape": shape, "created": _now(), "scenes": {}, "turns": [], "leadups": {}, "dismissed": []}
+           "shape": shape, "created": _now(), "scenes": {}}
     if not _shared(arc, places):
         raise ArcsError(f"{a} and {b} share no scenes" if b else f"{a} is in no scene's characters")
     if any(_signature(x) == _signature(arc) for x in arcs):
@@ -312,40 +330,17 @@ def _scene_view(place: _Place, presence: str, entry: dict[str, Any] | None, scen
     entry = entry or {}
     view = {"path": place.path, "title": place.title, "chapter": place.chapter, "number": place.number,
             "presence": presence, "sketch": place.status == "sketch" or (scene is not None and scene.word_count < links.MIN_WORDS)}
+    if "words" in entry:
+        view["words"] = {}
+        for key, item in entry["words"].items():
+            line = scene.find(item.get("quote", "")) if scene is not None and item.get("quote") else None
+            view["words"][key] = {**item, "line": line}
+        view["stale"] = scene is not None and entry.get("hash") != scene.hash
     if "value" in entry:
-        view.update({k: entry[k] for k in ("value", "value_b", "confidence", "reason", "quote", "source") if k in entry})
+        view.update({k: entry[k] for k in ("value", "value_b", "confidence", "moment", "reason", "quote", "source") if k in entry})
         view["stale"] = scene is not None and entry.get("hash") != scene.hash
         view["line"] = scene.find(entry.get("quote", "")) if scene is not None and entry.get("quote") else None
     return view
-
-
-def _links_into(root: Path, path: str) -> list[dict[str, Any]]:
-    """Saved Links whose payoff is in *path*, as lead-ups."""
-    try:
-        saved = links._load(root)["links"]
-    except links.SetupLinksError:
-        return []
-    out = []
-    for link in saved:
-        if link.get("payoff", {}).get("path") != path:
-            continue
-        out.append({"id": "link-" + link["id"], "from": dict(link["setup"]), "to": dict(link["payoff"]),
-                    "kind": link.get("kind") or "setup", "confidence": link.get("confidence"), "what": link.get("what", ""),
-                    "reason": link.get("reason", ""), "source": "links"})
-    return out
-
-
-def _flag(arc: dict[str, Any], path: str) -> dict[str, Any]:
-    """The agent's verdict on whether the turn is earned, once lead-ups were
-    checked. No verdict, no flag: the lead-ups are shown on their own."""
-    v = (arc.get("verdicts") or {}).get(path)
-    if not isinstance(v, dict) or v.get("verdict") not in VERDICTS:
-        return {}
-    level = "ok" if v["verdict"] == "set up" else "thin"
-    # An opinion, worded as one: it can differ from one run to the next.
-    title = {"set up": "Reads as set up", "thin": "Reads as thinly set up", "not set up": "Reads as not set up yet"}[v["verdict"]]
-    text = " ".join(x for x in (v.get("reason", ""), ("What may be missing: " + v["missing"]) if v.get("missing") and level == "thin" else "") if x)
-    return {"level": level, "title": title, "text": text, "who": v.get("who", "")}
 
 
 def get_arcs(root: Path) -> dict[str, Any]:
@@ -356,7 +351,6 @@ def get_arcs(root: Path) -> dict[str, Any]:
         job = job_status(root)
         data = _load(root)
     places = _places(root, cfg)
-    order = {p.path: p.index for p in places}
     texts = links._read_scenes(root, cfg)
     arcs = []
     for arc in data["arcs"]:
@@ -364,26 +358,13 @@ def get_arcs(root: Path) -> dict[str, Any]:
         sig = _signature(arc)
         scenes = [_scene_view(p, presence, arc["scenes"].get(p.path), texts.get(p.path)) for p, presence in shared]
         pending = [s["path"] for s in scenes if not s["sketch"] and not _is_rated(arc, s["path"], texts, sig)]
-        turns = []
-        for t in arc["turns"]:
-            if t.get("path") not in order:
-                continue
-            found = [dict(x) for x in arc["leadups"].get(t["path"], []) if x.get("id") not in arc["dismissed"]]
-            found += [x for x in _links_into(root, t["path"]) if x["from"]["path"] in order and x["id"] not in arc["dismissed"]]
-            for x in found:
-                for end in ("from", "to"):
-                    scene = texts.get(x[end]["path"])
-                    x[end]["line"] = scene.find(x[end]["quote"]) if scene else None
-                    x[end]["title"] = scene.title if scene else x[end]["path"]
-            found.sort(key=lambda x: (order.get(x["from"]["path"], 0), -(x.get("confidence") or 0)))
-            turns.append({"path": t["path"], "name": t["name"], "leadups": found,
-                          "checked": t["path"] in arc["leadups"],
-                          "flag": _flag(arc, t["path"])})
-        arcs.append({**{k: arc[k] for k in ("id", "a", "b", "measure", "label", "lo", "hi", "shape", "created")},
-                     "name": _name(arc), "scenes": scenes, "turns": turns, "pending": pending,
-                     "unchecked": [t["path"] for t in arc["turns"] if t.get("path") in order and not _leadups_fresh(arc, t["path"], texts)]})
+        item = {**{k: arc[k] for k in ("id", "a", "b", "measure", "label", "lo", "hi", "shape", "created")},
+                "name": _name(arc), "scenes": scenes, "pending": pending, "kind": "words" if _words(arc) else "line"}
+        if _words(arc):
+            item["lanes"] = [{"key": key, "who": who, "lane": lane, "runs": _runs_view(arc, key, scenes)} for key, who, lane in _lane_keys(arc)]
+        arcs.append(item)
     return {"ok": True, "arcs": arcs, "suggestions": suggestions(places, data["arcs"]), "cast": cast(places),
-            "measures": [{"id": k, **{x: v[x] for x in ("name", "lo", "hi", "shape", "guide")}, "pair": bool(v["pair"])}
+            "measures": [{"id": k, **{x: v[x] for x in ("name", "lo", "hi", "shape", "guide")}, "pair": bool(v["pair"]), "kind": v.get("kind", "line")}
                          for k, v in MEASURES.items()],
             "using": _using(cfg, data), "job": job}
 
@@ -393,40 +374,47 @@ def _is_rated(arc: dict[str, Any], path: str, texts: dict[str, links._Scene], si
     if entry.get("source") == "writer":
         return True
     scene = texts.get(path)
-    return bool(scene) and entry.get("hash") == scene.hash and entry.get("sig") == sig
+    # A rating from before key moments were asked for is read again on the next Update.
+    done = "words" in entry if _words(arc) else "moment" in entry
+    return bool(scene) and entry.get("hash") == scene.hash and entry.get("sig") == sig and done
 
 
-def _leadups_fresh(arc: dict[str, Any], path: str, texts: dict[str, links._Scene]) -> bool:
-    mark = arc.get("leadup_marks", {}).get(path)
-    scene = texts.get(path)
-    # Turns checked before verdicts existed are checked again for one.
-    return bool(mark and scene and mark == scene.hash and path in arc.get("verdicts", {}))
+def _lane_rows(arc: dict[str, Any], key: str, paths: list[str]) -> list[str]:
+    """What each scene says for one row, in story order; "" where nothing shows it."""
+    return [((arc["scenes"].get(p) or {}).get("words") or {}).get(key, {}).get("text", "") for p in paths]
+
+
+def _runs_sig(rows: list[str]) -> str:
+    return hashlib.sha1("\n".join(rows).encode("utf-8")).hexdigest()[:16]
+
+
+def _runs_view(arc: dict[str, Any], key: str, scenes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Runs of neighbouring scenes that say the same thing, by path. A saved
+    grouping is used while its rows are unchanged; otherwise each scene with
+    words is its own run, until the next Update groups them."""
+    read = [s["path"] for s in scenes if "words" in s]
+    rows = _lane_rows(arc, key, read)
+    saved = (arc.get("runs") or {}).get(key) or {}
+    if saved.get("sig") == _runs_sig(rows) and saved.get("runs"):
+        return [r for r in saved["runs"] if r.get("from") in read and r.get("to") in read]
+    return [{"from": p, "to": p, "label": t} for p, t in zip(read, rows) if t]
 
 
 def _using(cfg: Config, data: dict[str, Any]) -> dict[str, str]:
     return data["using"] or {"agent": cfg.beatmap.agent or "claude", "model": cfg.beatmap.model, "effort": ""}
 
 
-def read_scene(root: Path, arc_id: str, path: str) -> dict[str, Any]:
-    """One scene of an arc, paragraph by paragraph, with the words its value rests on marked."""
-    data = _load(root)
-    arc = _find(data, arc_id)
+def read_scene(root: Path, arc_id: str, path: str, quote: str | None = None) -> dict[str, Any]:
+    """One scene of an arc, paragraph by paragraph, with the words its value rests on marked.
+
+    An arc copied into a plan passes its own quote, since the arc may since have changed or gone."""
+    if quote is None:
+        arc = _find(_load(root), arc_id)
+        quote = (arc["scenes"].get(path) or {}).get("quote") or ""
     texts = links._read_scenes(root, Config.load(root))
     if path not in texts:
         raise ArcsError("That scene is gone. Reload to see the current ones.")
-    quote = (arc["scenes"].get(path) or {}).get("quote") or ""
     return {"ok": True, "path": path, "paragraphs": links._marked(texts[path].text, quote)}
-
-
-def read_passages(root: Path, arc_id: str, turn: str, leadup_id: str) -> dict[str, Any]:
-    arc = next((x for x in get_arcs(root)["arcs"] if x["id"] == arc_id), None)
-    t = next((x for x in (arc or {}).get("turns", []) if x["path"] == turn), None)
-    item = next((x for x in (t or {}).get("leadups", []) if x["id"] == leadup_id), None)
-    texts = links._read_scenes(root, Config.load(root))
-    if item is None or item["from"]["path"] not in texts or item["to"]["path"] not in texts:
-        raise ArcsError("That lead-up is gone. Reload to see the current ones.")
-    return {"ok": True, "from": links._marked(texts[item["from"]["path"]].text, item["from"]["quote"]),
-            "to": links._marked(texts[item["to"]["path"]].text, item["to"]["quote"])}
 
 
 # ── editing ─────────────────────────────────────────────────────────────────
@@ -435,22 +423,21 @@ def read_passages(root: Path, arc_id: str, turn: str, leadup_id: str) -> dict[st
 CHAT_NOTE = (
     "Arcs: the writer's arcs are in .proseview/arcs.json, when it exists (git-ignored; read it directly). Each arc in "
     "\"arcs\" has \"id\", \"a\" and \"b\" (who it follows; b is empty for one character), \"label\" (what the line "
-    "measures), \"lo\" and \"hi\" (the names of its two ends, 0 and 100), \"shape\" (\"one\"; \"two\": 50 means even; "
-    "\"each\": value is a's and value_b is b's), \"scenes\" (scene path to the agent's \"value\", \"confidence\", "
-    "\"reason\" and \"quote\") and \"turns\" (scene path and name, marked by the writer) with \"leadups\" per turn path. "
-    "When the writer asks to mark or unmark a turn or change a scene's value, never edit that file: output one "
-    "```proseview:arcs-patch block: {\"arc\": \"id\", \"turns\": [{\"path\": \"...\", \"name\": \"...\"}], \"unturn\": [\"path\"], "
-    "\"values\": [{\"path\": \"...\", \"value\": 40, \"reason\": \"...\"}]} with only the keys you need. It shows as a card, "
-    "and nothing changes until the writer clicks Apply. "
+    "measures), \"lo\" and \"hi\" (the names of its two ends, 0 and 100), \"shape\" (\"one\", or \"each\": value is a's "
+    "and value_b is b's) and \"scenes\" (scene path to the agent's \"value\", \"confidence\", \"reason\" and \"quote\"). "
+    "Ignore any \"turns\", \"leadups\" or \"verdicts\" in it: they are no longer used. "
+    "When the writer asks to change where a scene sits on an arc, never edit that file: output one "
+    "```proseview:arcs-patch block: {\"arc\": \"id\", \"values\": [{\"path\": \"...\", \"value\": 40, \"reason\": \"...\"}]}. "
+    "It shows as a card, and nothing changes until the writer clicks Apply. "
     "When the writer asks \"what if\" about a change to the story, read the scenes involved, answer in a sentence or two, "
-    "then output one ```proseview:arc-whatif block: {\"arc\": \"id\", \"turn\": \"turn scene path\", \"title\": \"What if ...\", "
-    "\"verdict\": \"set up\" or \"still thin\" or another two-word verdict, \"before\": \"thin\", \"facts\": [{\"k\": \"Touches\", "
-    "\"v\": \"...\"}], \"points\": [{\"path\": \"existing scene path\", \"value\": 60} or {\"after\": \"scene path\", \"title\": "
-    "\"new beat\", \"value\": 68}], \"leadups\": [{\"from\": {\"path\": \"...\", \"quote\": \"exact words\"} or {\"draft\": \"a "
-    "new line you propose\", \"after\": \"scene path\"}, \"to\": {\"path\": \"...\", \"quote\": \"exact words\"} or {\"draft\": "
-    "\"...\", \"replaces\": \"exact words it replaces\"}, \"what\": \"...\", \"reason\": \"...\"}], \"plan\": \"markdown for a plan: "
-    "the result and - [ ] checklist items\"}. Draft lines are yours and must be marked as drafts; every quote must be "
-    "exact words from the scene. The card can show the change on the arc and add it to a plan. Never edit scenes for a what if."
+    "then output one ```proseview:arc-whatif block: {\"arc\": \"id\", \"title\": \"What if ...\", \"verdict\": an optional "
+    "two-word result, \"facts\": [{\"k\": \"Touches\", \"v\": \"...\"}], \"points\": [{\"path\": \"existing scene path\", "
+    "\"value\": 60} or {\"after\": \"scene path\", \"title\": \"new beat\", \"value\": 68}], \"leadups\": [{\"from\": "
+    "{\"path\": \"...\", \"quote\": \"exact words\"} or {\"draft\": \"a new line you propose\", \"after\": \"scene path\"}, "
+    "\"to\": {\"path\": \"...\", \"quote\": \"exact words\"} or {\"draft\": \"...\", \"replaces\": \"exact words it replaces\"}, "
+    "\"what\": \"...\", \"reason\": \"...\"}] for the moments the change connects, and \"plan\": \"markdown for a plan: the "
+    "result and - [ ] checklist items\"}. Draft lines are yours and must be marked as drafts; every quote must be exact "
+    "words from the scene. The card can show the change on the arc and add it to a plan. Never edit scenes for a what if."
 )
 PATCH_MAX = 60
 
@@ -459,31 +446,10 @@ def _apply_patch(data: dict[str, Any], patch: Any, places: dict[str, _Place]) ->
     patch = patch if isinstance(patch, dict) else {}
     arc = _find(data, patch.get("arc"))
     # One change for each scene, the last one given, so an undo has one to take back.
-    turns = list({str(x.get("path")): x for x in patch.get("turns") or [] if isinstance(x, dict)}.values())
-    unturn = list(dict.fromkeys(str(x) for x in patch.get("unturn") or []))
     values = list({str(x.get("path")): x for x in patch.get("values") or [] if isinstance(x, dict)}.values())
-    if not 0 < len(turns) + len(unturn) + len(values) <= PATCH_MAX:
+    if not 0 < len(values) <= PATCH_MAX:
         raise ArcsError(f"Send between 1 and {PATCH_MAX} changes")
-    back: dict[str, Any] = {"arc": arc["id"], "turns": [], "unturn": [], "values": []}
-    for path in unturn:
-        old = next((t for t in arc["turns"] if t["path"] == path), None)
-        if old is None:
-            raise ArcsError("One of those turns is not marked")
-        arc["turns"].remove(old)
-        back["turns"].append(dict(old))
-    for t in turns:
-        path, name = str(t.get("path") or ""), _clean(t.get("name"), TURN_MAX)
-        if path not in places:
-            raise ArcsError("One of those turns is not a scene in this book")
-        if not name:
-            raise ArcsError("Give each turn a name")
-        old = next((x for x in arc["turns"] if x["path"] == path), None)
-        if old:
-            back["turns"].append(dict(old))
-            old["name"] = name
-        else:
-            arc["turns"].append({"path": path, "name": name})
-            back["unturn"].append(path)
+    back: dict[str, Any] = {"arc": arc["id"], "values": []}
     for v in values:
         path, value = str(v.get("path") or ""), v.get("value")
         if path not in places or not links.is_whole(value) or not 0 <= value <= 100:
@@ -497,22 +463,16 @@ def _apply_patch(data: dict[str, Any], patch: Any, places: dict[str, _Place]) ->
         if v.get("reason"):
             entry["reason"] = _clean(v["reason"], REASON_MAX)
         arc["scenes"][path] = entry
-    arc["turns"].sort(key=lambda t: places[t["path"]].index if t["path"] in places else 0)
     return {k: v for k, v in back.items() if v}
 
 
-def _undo_patch(data: dict[str, Any], back: dict[str, Any], places: dict[str, _Place]) -> None:
+def _undo_patch(data: dict[str, Any], back: dict[str, Any]) -> None:
     arc = _find(data, back.get("arc"))
-    for path in back.get("unturn") or []:
-        arc["turns"] = [t for t in arc["turns"] if t["path"] != path]
-    for t in back.get("turns") or []:
-        arc["turns"] = [x for x in arc["turns"] if x["path"] != t.get("path")] + [t]
     for v in back.get("values") or []:
         if v.get("restore"):
             arc["scenes"][v["path"]] = v["restore"]
         else:
             arc["scenes"].pop(v["path"], None)
-    arc["turns"].sort(key=lambda t: places[t["path"]].index if t["path"] in places else 0)
 
 
 def edit_arcs(root: Path, body: dict[str, Any]) -> dict[str, Any]:
@@ -529,27 +489,10 @@ def edit_arcs(root: Path, body: dict[str, Any]) -> dict[str, Any]:
             extra["id"] = arc["id"]
         elif action == "delete":
             data["arcs"].remove(_find(data, body.get("id")))
-        elif action == "turn":
-            arc = _find(data, body.get("id"))
-            path, name = str(body.get("path") or ""), _clean(body.get("name"), TURN_MAX)
-            if path not in by_path:
-                raise ArcsError("Choose a scene")
-            arc["turns"] = [t for t in arc["turns"] if t["path"] != path]
-            if name:
-                arc["turns"].append({"path": path, "name": name})
-                arc["turns"].sort(key=lambda t: by_path[t["path"]].index if t["path"] in by_path else 0)
-        elif action == "dismiss":
-            arc = _find(data, body.get("id"))
-            lid = str(body.get("leadup") or "")
-            if lid and lid not in arc["dismissed"]:
-                arc["dismissed"].append(lid)
-        elif action == "restore":
-            arc = _find(data, body.get("id"))
-            arc["dismissed"] = [x for x in arc["dismissed"] if x != body.get("leadup")]
         elif action == "patch":
             extra["undo"] = _apply_patch(data, body.get("patch"), by_path)
         elif action == "undo":
-            _undo_patch(data, body.get("undo") if isinstance(body.get("undo"), dict) else {}, by_path)
+            _undo_patch(data, body.get("undo") if isinstance(body.get("undo"), dict) else {})
         else:
             raise ArcsError("Unknown action")
         _save(root, data)
@@ -670,38 +613,10 @@ def _measure_text(arc: dict[str, Any]) -> str:
     return arc["label"] + (f". {guide}" if guide else "")
 
 
-def _judge(arc: dict[str, Any], turn: dict[str, Any], earlier: list[_Place], found: list[dict[str, Any]],
-           texts: dict[str, links._Scene], order: dict[str, int], ask: Any, root: Path) -> dict[str, str]:
-    """Whether the turn is earned, judged by the agent from its scene, every
-    lead-up (with the words around it) and how far back each one sits."""
-    scene = texts[turn["path"]]
-    near = {p.path for p in earlier[-NEAR:]}
-    # A link the writer dismissed from this turn is not evidence for it.
-    items = [dict(x) for x in found] + [x for x in _links_into(root, turn["path"])
-                                        if x["from"]["path"] in texts and x["id"] not in arc["dismissed"]]
-    rows = []
-    for n, x in enumerate(items, 1):
-        src = texts[x["from"]["path"]]
-        when = "just before the turn" if x["from"]["path"] in near else "well before the turn"
-        rows.append(f"{n}. {x.get('what') or 'lead-up'} ({src.title}, {when}): {links._around(src.text, x['from']['quote'], 300)}")
-    outline = "\n".join(f"- {p.title}" + (" (just before)" if p.path in near else "") for p in earlier)
-    prompt = (VERDICT_PROMPT.format(turn=turn["name"], scene=scene.title, who=_who(arc), measure=arc["label"], near=NEAR)
-              + f"\nTHE SHARED SCENES BEFORE IT, IN ORDER:\n{outline or '(none)'}"
-              + f"\n\nWHAT AN EARLIER READ FOUND LEADING UP TO IT (judge these yourself; they may be weak):\n" + ("\n".join(rows) or "(nothing)")
-              + f"\n\nTHE TURN'S SCENE ({scene.note}):\n{scene.text}")
-    answer = ask(prompt, VERDICT_SCHEMA)
-    verdict = str(answer.get("verdict") or "").strip().lower()
-    if verdict not in VERDICTS:
-        return {}
-    return {"verdict": verdict, "who": _clean(answer.get("who"), NAME_MAX), "reason": _clean(answer.get("reason"), REASON_MAX),
-            "missing": _clean(answer.get("missing"), REASON_MAX), "hash": scene.hash}
-
-
 def _read_arc(root: Path, cfg: Config, arc_id: str, ask: Any, job: dict[str, Any]) -> None:
     with _guard:
         arc = _find(_load(root), arc_id)
     places = _places(root, cfg)
-    order = {p.path: p.index for p in places}
     texts = links._read_scenes(root, cfg)
     sig = _signature(arc)
     shared = [(p, presence) for p, presence in _shared(arc, places)
@@ -725,7 +640,7 @@ def _read_arc(root: Path, cfg: Config, arc_id: str, ask: Any, job: dict[str, Any
             # A rating without its words cannot be checked; keep it, less sure.
             quote, confidence = "", min(confidence, 40)
         entry = {"hash": scene.hash, "sig": sig, "value": max(0, min(100, value)), "confidence": max(0, min(100, confidence)),
-                 "reason": _clean(answer.get("reason"), REASON_MAX), "quote": quote, "source": "agent"}
+                 "moment": _clean(answer.get("moment"), MOMENT_MAX), "reason": _clean(answer.get("reason"), REASON_MAX), "quote": quote, "source": "agent"}
         if arc["shape"] == "each" and links.is_whole(answer.get("value_b")):
             entry["value_b"] = max(0, min(100, answer["value_b"]))
         with _guard:
@@ -738,56 +653,198 @@ def _read_arc(root: Path, cfg: Config, arc_id: str, ask: Any, job: dict[str, Any
             _save(root, fresh)
             job["recent"] = [*job["recent"], f"{place.title}, {entry['value']}"][-3:]
 
+    if _words(arc):
+        _read_words(root, arc, arc_id, sig, todo, texts, shared, ask, job)
+        return
     links._each(job, "read", todo, rate, lambda p: f"Reading {p.title}")
 
-    with _guard:
-        arc = _find(_load(root), arc_id)
-    turns = [t for t in arc["turns"] if t.get("path") in texts and not _leadups_fresh(arc, t["path"], texts)]
-
-    def leadups(turn: dict[str, Any]) -> None:
-        at = order[turn["path"]]
-        earlier = [p for p, _ in shared if order[p.path] < at][-LEADUP_SCENES:]
-        if not earlier:
-            found: list[dict[str, Any]] = []
-        else:
-            scene = texts[turn["path"]]
-            parts = [LEADUP_PROMPT.format(who=_who(arc), turn=turn["name"], measure=arc["label"])]
-            for n, p in enumerate(earlier, 1):
-                words = texts[p.path].text.split()
-                parts.append(f"\nEARLIER SCENE {n} ({texts[p.path].note}):\n" + " ".join(words[:LEADUP_WORDS]))
-            parts.append(f"\nTHE TURN'S SCENE ({scene.note}):\n{scene.text}")
-            answer = ask("\n".join(parts), LEADUP_SCHEMA)
-            found = []
-            for row in links._dicts(answer.get("leadups")):
-                n = row.get("scene")
-                if not links.is_whole(n) or not 0 < n <= len(earlier):
-                    continue
-                source = texts[earlier[n - 1].path]
-                fq, tq = _clean(row.get("from_quote"), QUOTE_MAX), _clean(row.get("to_quote"), QUOTE_MAX)
-                if source.find(fq) is None or scene.find(tq) is None:
-                    continue
-                conf = row.get("confidence") if links.is_whole(row.get("confidence")) else 50
-                found.append({"id": uuid.uuid4().hex[:10], "from": {"path": source.path, "quote": fq},
-                              "to": {"path": scene.path, "quote": tq},
-                              "kind": "echo" if str(row.get("kind")).strip().lower() == "echo" else "lead-up",
-                              "confidence": max(0, min(100, conf)), "what": _clean(row.get("what"), LABEL_MAX),
-                              "reason": _clean(row.get("reason"), REASON_MAX), "source": "agent"})
-        verdict = _judge(arc, turn, earlier, found, texts, order, ask, root)
-        with _guard:
-            fresh = _load(root)
-            target = next((x for x in fresh["arcs"] if x["id"] == arc_id), None)
-            if target is None:
-                raise links._Stopped()
-            target["leadups"][turn["path"]] = found
-            target.setdefault("verdicts", {})[turn["path"]] = verdict
-            target.setdefault("leadup_marks", {})[turn["path"]] = texts[turn["path"]].hash
-            _save(root, fresh)
-            job["found"] += len(found)
-
-    links._each(job, "leadups", turns, leadups, lambda t: f"Checking what leads up to “{t['name']}”")
     with _guard:
         fresh = _load(root)
         target = next((x for x in fresh["arcs"] if x["id"] == arc_id), None)
         if target is not None:
             target["updated_at"] = _now()
             _save(root, fresh)
+
+
+def _read_words(root: Path, arc: dict[str, Any], arc_id: str, sig: str, todo: list[_Place],
+                texts: dict[str, links._Scene], shared: list[tuple[_Place, str]], ask: Any, job: dict[str, Any]) -> None:
+    """Read a Fear and desire arc: words and a quote per row for each scene, then group neighbouring scenes into runs."""
+    keys = _lane_keys(arc)
+    each = " and ".join(sorted({who for _, who, _ in keys}, key=[k[1] for k in keys].index))
+    shape = "{" + ",".join(f'"{k}":"...","{k}_quote":"..."' for k, _, _ in keys) + "}"
+    legend = "; ".join(f'{k} is what {who} {"fears" if lane == "fear" else "wants"}' for k, who, lane in keys)
+    schema = _motive_schema(arc)
+
+    def read(place: _Place) -> None:
+        scene = texts[place.path]
+        prompt = MOTIVE_PROMPT.format(who=_who(arc), each=each, shape=shape, note=scene.note).replace(
+            "Return only JSON:", legend + ".\nReturn only JSON:") + scene.text
+        answer = ask(prompt, schema)
+        words = {}
+        for key, _, _ in keys:
+            text = _clean(answer.get(key), LANE_MAX)
+            quote = _clean(answer.get(key + "_quote"), QUOTE_MAX)
+            if text:
+                words[key] = {"text": text, "quote": quote if quote and scene.find(quote) is not None else ""}
+        entry = {"hash": scene.hash, "sig": sig, "words": words, "source": "agent"}
+        with _guard:
+            fresh = _load(root)
+            target = next((x for x in fresh["arcs"] if x["id"] == arc_id), None)
+            if target is None or _signature(target) != sig:
+                raise links._Stopped()
+            target["scenes"][place.path] = entry
+            _save(root, fresh)
+            shown = words.get(keys[0][0], {}).get("text") or "nothing on the page"
+            job["recent"] = [*job["recent"], f"{place.title}: {shown}"][-3:]
+
+    links._each(job, "read", todo, read, lambda p: f"Reading {p.title}")
+
+    # Then one short ask per row turns the scene-by-scene words into runs.
+    with _guard:
+        fresh = _load(root)
+        target = next((x for x in fresh["arcs"] if x["id"] == arc_id), None)
+    if target is None:
+        return
+    paths = [p.path for p, _ in shared if "words" in (target["scenes"].get(p.path) or {})]
+    runs: dict[str, Any] = {}
+    for key, who, lane in keys:
+        rows = _lane_rows(target, key, paths)
+        saved = (target.get("runs") or {}).get(key) or {}
+        if saved.get("sig") == _runs_sig(rows) or not any(rows):
+            runs[key] = saved if saved.get("sig") == _runs_sig(rows) else {"sig": _runs_sig(rows), "runs": []}
+            continue
+        if job.get("stopped"):
+            raise links._Stopped()
+        listing = "\n".join(f"{n}. {t or '(nothing)'}" for n, t in enumerate(rows, 1))
+        try:
+            answer = ask(RUNS_PROMPT.format(who=who, verb="fears" if lane == "fear" else "wants", noun=lane, rows=listing), RUNS_SCHEMA)
+            grouped = _clean_runs(answer.get("runs"), rows, paths)
+        except Exception:  # noqa: BLE001 - one scene per run still shows everything
+            grouped = None
+        runs[key] = {"sig": _runs_sig(rows), "runs": grouped or [{"from": p, "to": p, "label": t} for p, t in zip(paths, rows) if t]}
+    with _guard:
+        fresh = _load(root)
+        target = next((x for x in fresh["arcs"] if x["id"] == arc_id), None)
+        if target is not None and _signature(target) == sig:
+            target["runs"] = runs
+            target["updated_at"] = _now()
+            _save(root, fresh)
+
+
+def _clean_runs(found: Any, rows: list[str], paths: list[str]) -> list[dict[str, Any]] | None:
+    """Runs as paths, in order and apart, each over scenes that all have words; None if the answer will not do."""
+    if not isinstance(found, list):
+        return None
+    out, last = [], 0
+    for run in found:
+        if not isinstance(run, dict) or not links.is_whole(run.get("from")) or not links.is_whole(run.get("to")):
+            return None
+        a, b = run["from"], run["to"]
+        if a < 1 or b < a or b > len(rows) or a <= last or not all(rows[i] for i in range(a - 1, b)):
+            return None
+        label = _clean(run.get("label"), RUN_LABEL_MAX) or rows[a - 1]
+        out.append({"from": paths[a - 1], "to": paths[b - 1], "label": label})
+        last = b
+    covered = {i for r in found for i in range(r["from"], r["to"] + 1)}
+    if any(t and (n + 1) not in covered for n, t in enumerate(rows)):
+        return None
+    return out
+
+
+# --- Copy to plan -----------------------------------------------------------
+# A plan gets the arc as it is now, written into its description: a Mermaid
+# line chart and a table whose numbers match the chart's axis. It is plain
+# Markdown saved in git with the plan, so changing or deleting the arc later
+# cannot break it.
+
+def _cell(text: Any) -> str:
+    return " ".join(str(text or "").split()).replace("|", "\\|")
+
+
+#: The fenced block a plan holds an arc's chart in.
+ARC_BLOCK = "proseview:arc"
+
+
+def arc_section(root: Path, arc_id: str, today: str | None = None) -> str:
+    """The arc as a section for a plan. Raises if the arc is gone or unread."""
+    view = next((a for a in get_arcs(root)["arcs"] if a["id"] == arc_id), None)
+    if view is None:
+        raise ArcsError("That arc no longer exists.")
+    words = view.get("kind") == "words"
+    rated = [sc for sc in view["scenes"] if ("words" in sc if words else "value" in sc)]
+    if not rated:
+        raise ArcsError("No scene on this arc has been read yet. Update it first.")
+    cfg = Config.load(root)
+    prefix = resolve_manuscript_dir(Path(root), cfg.manuscript_subdir).relative_to(Path(root).resolve()).as_posix()
+    title = f"{view['name']} · {view['label']}"
+    day = today or datetime.now().astimezone().date().isoformat()
+    each = view["shape"] == "each" and any("value_b" in sc for sc in rated)
+    # Proseview draws this block as the Arcs chart itself: the same line, dots,
+    # tooltips and scene cards. It is a copy, so the plan keeps it when the arc
+    # changes or is deleted; other apps show it as code and still have the table.
+    keep = ("path", "title", "value", "value_b", "moment", "reason", "quote", "line", "source", "presence", "confidence")
+    snapshot = {"v": 1, "id": view["id"], "name": view["name"], "label": view["label"], "lo": view["lo"], "hi": view["hi"],
+                "shape": view["shape"] if each else "one", "measure": view.get("measure", ""), "copied": day,
+                "scenes": [{k: sc[k] for k in keep if sc.get(k) not in (None, "")} for sc in rated]}
+    if words:
+        snapshot["kind"] = "words"
+        snapshot["lanes"] = view["lanes"]
+        for out, sc in zip(snapshot["scenes"], rated):
+            out["words"] = sc["words"]
+    chart = ["```" + ARC_BLOCK, json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), "```"]
+    if words:
+        return _words_section(view, rated, chart, title, day, prefix)
+    lines = [f"## Arc: {title}", "",
+             f"Copied from Arcs on {day}. 0 is \u201c{view['lo']}\u201d and 100 is \u201c{view['hi']}\u201d. "
+             "Values are the agent\u2019s reading of each scene, unless marked as set by you."
+             + (f" The second line is {view['b']}." if each else ""), "",
+             *chart, "",
+             "| # | Scene | Value | Key moment |", "|---|---|---|---|"]
+    for n, sc in enumerate(rated, 1):
+        chapter = str(sc.get("chapter") or "")
+        place = (chapter if not chapter or chapter.lower().startswith("ch") else f"Ch {chapter}") + (f" · {sc['number']}" if sc.get("number") else "")
+        path = sc["path"] if prefix == "." else f"{prefix}/{sc['path']}"
+        value = str(sc["value"]) + (f" / {sc['value_b']}" if each and "value_b" in sc else "")
+        if sc.get("source") == "writer":
+            value += " (set by you)"
+        name = f"[{_cell(sc['title'])}](<{path}>)" + (f" ({_cell(place)})" if place else "")
+        lines.append(f"| {n} | {name} | {value} | {_cell(sc.get('moment') or sc.get('reason'))} |")
+    return "\n".join(lines) + "\n"
+
+
+def _scene_cell(sc: dict[str, Any], prefix: str) -> str:
+    chapter = str(sc.get("chapter") or "")
+    place = (chapter if not chapter or chapter.lower().startswith("ch") else f"Ch {chapter}") + (f" · {sc['number']}" if sc.get("number") else "")
+    path = sc["path"] if prefix == "." else f"{prefix}/{sc['path']}"
+    return f"[{_cell(sc['title'])}](<{path}>)" + (f" ({_cell(place)})" if place else "")
+
+
+def _words_section(view: dict[str, Any], rated: list[dict[str, Any]], chart: list[str], title: str, day: str, prefix: str) -> str:
+    """A Fear and desire arc for a plan: its timeline, then a table of what each scene shows."""
+    lanes = view["lanes"]
+    heads = [f"{_cell(l['who'])}: {'fears' if l['lane'] == 'fear' else 'wants'}" for l in lanes]
+    lines = [f"## Arc: {title}", "",
+             f"Copied from Arcs on {day}. The agent’s reading of what each one fears and wants, scene by scene. "
+             "An empty cell means nothing on the page shows it.", "",
+             *chart, "",
+             "| # | Scene | " + " | ".join(heads) + " |", "|---|---|" + "---|" * len(lanes)]
+    for n, sc in enumerate(rated, 1):
+        cells = [_cell((sc["words"].get(l["key"]) or {}).get("text", "")) for l in lanes]
+        lines.append(f"| {n} | {_scene_cell(sc, prefix)} | " + " | ".join(cells) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def copy_to_plan(root: Path, body: dict[str, Any]) -> dict[str, Any]:
+    """Add the arc to a plan as a comment, or start a plan with it as its first comment.
+
+    The plan's description is the writer's and is never changed."""
+    from . import plans
+    section = arc_section(root, str(body.get("arc") or ""))
+    if body.get("number"):
+        number = body["number"]
+    else:
+        number = plans.create_plan(root, {"title": str(body.get("title") or "").strip(),
+                                          "scenes": [s for s in (body.get("scenes") or []) if isinstance(s, str)][:40]})["number"]
+    plan = plans.add_comment(root, {"number": number, "text": section})
+    comment = plan["comments"][-1]["n"] if plan.get("comments") else None
+    return {"ok": True, "plan": {**{k: plan[k] for k in ("number", "title", "path")}, "comment": comment}}

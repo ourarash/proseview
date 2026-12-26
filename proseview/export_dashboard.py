@@ -111,7 +111,8 @@ def outline(root: Path, cfg: Config) -> dict[str, Any]:
         if not chapters or chapters[-1]["number"] != doc.chapter_number:
             chapters.append({
                 "number": doc.chapter_number,
-                "label": chapter_label(doc.chapter_number, "words") or f"Chapter {doc.chapter_number}",
+                "label": (chapter_label(doc.chapter_number, "words", doc.folder, chapter_title(doc))
+                          or ("" if chapter_title(doc) else f"Chapter {doc.chapter_number}")),
                 "title": chapter_title(doc),
                 "folder": doc.folder,
                 "words": 0,

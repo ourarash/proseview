@@ -26,10 +26,11 @@
         function hlRefreshRing() {}
 
         // A check turned on or off, or the Analysis pane drawn: the card in
-        // the pane's slot follows. Nothing loads until some check with
-        // marks is on.
+        // the pane's slot follows. Nothing loads until the pane shows a
+        // scene with marks.
         function hlChecksChanged(turnedOn) {
-            if (!window._hlCardLoaded && !PASS_ORDER.some(function(k) { return hls[k] && k !== 'dialogue'; })) return;
+            if (!window._hlCardLoaded && !Array.prototype.some.call(document.querySelectorAll('#scenePassList .scene-pass-count'),
+                function(n) { return parseInt(n.textContent, 10) > 0; })) return;
             withHighlightCard(function() { hlSyncDock(turnedOn); });
         }
         window.openTodoUnstickCard = function(anchorDom, todoText, nodePos) {

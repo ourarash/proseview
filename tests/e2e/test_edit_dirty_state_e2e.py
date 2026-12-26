@@ -39,7 +39,7 @@ def test_undoing_all_edits_leaves_without_a_warning_or_write(page, server, leave
     page.wait_for_function("() => !_pmView.state.doc.textContent.includes('A temporary edit.')")
     _expect_clean(page)
     if leave == "navigate":
-        page.get_by_role("button", name="Close scene and return to dashboard").first.click()
+        page.get_by_role("button", name="Close scene and return to Overview").first.click()
         page.wait_for_function("() => document.documentElement.dataset.view !== 'scene'")
     else:
         page.keyboard.press("Escape" if leave == "escape" else "ControlOrMeta+s")

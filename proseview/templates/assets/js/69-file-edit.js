@@ -427,7 +427,14 @@
 
         function cancelFileEdit(force) {
             if (!fileEditActive()) return;
-            if (fileEdit.dirty && !force && !window.confirm('Discard your changes to ' + fileEdit.path + '?')) return;
+            if (fileEdit.dirty && !force) {
+                var cancelButton = document.getElementById('fileEditCancel');
+                if (cancelButton) {
+                    pvConfirmInline(cancelButton, 'Discard changes', function() { cancelFileEdit(true); });
+                    return;
+                }
+                if (!cancelButton) return;
+            }
             var path = fileEdit.path;
             unmountFileEditor();
             var node = typeof repoFileByPath !== 'undefined' ? repoFileByPath[path] : null;

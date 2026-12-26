@@ -468,7 +468,51 @@
             if (_discussReadingRoomItem && panel && panel.dataset.readingRoomScope === 'true') {
                 return { kind: 'reading-room', path: String(_discussReadingRoomItem.id || 'rr:item') };
             }
-            return _discussDraftDocument || discussDocument() || discussFallbackDocument();
+            var view = discussViewContext();
+            return _discussDraftDocument || discussDocument() || discussPlanPageDocument()
+                || (view && view.scene ? {kind: 'scene', path: view.scene} : null) || discussFallbackDocument();
+        }
+
+        // On a view such as Arcs or Links the chat is about that view, not the
+        // scene the dock was last on. A view can say more, and name the scene
+        // it is showing, by registering in window.proseviewChatViews.
+        window.proseviewChatViews = window.proseviewChatViews || {};
+        var DISCUSS_BOOK_VIEWS = ['tab-outline', 'tab-analysis', 'tab-timeline', 'tab-links', 'tab-arcs'];
+        function discussViewContext() {
+            var root = document.documentElement;
+            if (root.dataset.view || discussPlanPageDocument()) return null;
+            var panel = document.querySelector('.tab-panel.active');
+            // The story views are about the whole book. Overview and the lists keep
+            // the chat on the scene it was last about, and say so.
+            if (!panel || DISCUSS_BOOK_VIEWS.indexOf(panel.id) < 0) return null;
+            var title = panel.querySelector('.view-title');
+            var name = title ? title.textContent.trim() : '';
+            if (!name) return null;
+            var own = null;
+            try { own = typeof window.proseviewChatViews[panel.id] === 'function' ? window.proseviewChatViews[panel.id]() : null; } catch (e) { own = null; }
+            own = own || {};
+            return {
+                name: name,
+                label: own.label || name,
+                scene: own.scene || '',
+                note: own.note || ('On the ' + name + ' view, not in a scene.'),
+                about: own.about || ('Sends that you are on ' + name + '. No scene goes along: open one, or @ a file, to add it.'),
+            };
+        }
+
+        function discussViewPayload(turnDocument) {
+            var view = discussViewContext();
+            if (!view || _discussDraftDocument) return null;
+            return {note: view.note, has_document: !!(view.scene && turnDocument && turnDocument.path === view.scene)};
+        }
+
+        // On a plan's own page the chat is about that plan: its file is the
+        // document at hand, not the scene the dock was last on.
+        function discussPlanPageDocument() {
+            var root = document.documentElement;
+            if (!root.hasAttribute('data-plan-page') || root.dataset.view) return null;
+            var match = /^#\/plan\/(PL-\d+)/i.exec(location.hash || '');
+            return match ? {kind: 'file', path: 'plans/' + match[1].toUpperCase() + '.md'} : null;
         }
 
         function discussTaskDocument(target) {
@@ -632,10 +676,39 @@
             });
         }
 
+        var _discussSignInNeeded = {};
         function setDiscussConnection(state, reason) {
             var node = document.getElementById('discussConnection');
-            node.textContent = state + (reason ? ' — ' + reason : '');
+            // Only a short state word may sit in the header row: a long reason
+            // (a sign-in message, a path) pushed the tabs and the Close button
+            // off the panel. A reason gets its own line under the header, and
+            // the lit tab carries an amber dot, as Live carries a green one.
+            var shown = state;
+            if (state === 'Unavailable' && /not (?:be )?(?:authenticated|logged in|signed in)|\blogin\b|sign in/i.test(reason || '')) shown = 'Not signed in';
+            // Settings > General shows the same, not "Installed", for this agent.
+            if (state === 'Live' || state === 'Unavailable') {
+                _discussSignInNeeded[_discussAgent] = shown === 'Not signed in' ? reason : '';
+                if (typeof syncAiLocalAgents === 'function') syncAiLocalAgents();
+            }
+            node.textContent = reason ? shown + '. ' + reason : shown;
             node.dataset.state = state;
+            if (reason) node.dataset.hasReason = 'true';
+            else delete node.dataset.hasReason;
+            var header = node.closest('.discuss-header');
+            var note = document.getElementById('discussConnectionNote');
+            if (reason && header) {
+                if (!note) {
+                    note = document.createElement('p');
+                    note.id = 'discussConnectionNote';
+                    note.className = 'discuss-connection-note';
+                    note.setAttribute('aria-hidden', 'true');
+                    header.insertAdjacentElement('afterend', note);
+                }
+                note.textContent = shown + ': ' + reason;
+                note.hidden = node.hidden;
+            } else if (note) {
+                note.hidden = true;
+            }
         }
 
         // Where focus lands when the dock closes. A trigger inside the dock --
@@ -653,7 +726,7 @@
                 return el && el.getClientRects && el.getClientRects().length ? el : null;
             };
             return visible(modal) || visible(preview)
-                || document.querySelector('#sceneModal .brand-home-link, #sceneModal .scene-back-btn');
+                || document.querySelector('#sceneModal .modal-close, #sceneModal .scene-back-btn');
         }
 
         function openDiscuss(trigger, options) {
@@ -840,7 +913,7 @@
                 button.textContent = 'Try again';
                 button.disabled = false;
                 syncDiscussSendEmpty();
-                document.getElementById('discussAnnouncement').textContent = 'Discuss could not open. ' + error.message;
+                document.getElementById('discussAnnouncement').textContent = 'The chat could not open. ' + error.message;
             });
         }
 
@@ -851,7 +924,7 @@
             var doc = discussDocument();
             if (panel && !panel.hidden && doc && _discussConversationId && _discussDocumentKey === discussDocumentKey(doc)) {
                 _discussReturnFocus = (trigger && trigger.getClientRects && trigger.getClientRects().length)
-                    ? trigger : document.querySelector('#sceneModal .brand-home-link, #sceneModal .scene-back-btn');
+                    ? trigger : document.querySelector('#sceneModal .modal-close, #sceneModal .scene-back-btn');
                 _discussSelection = options.selection;
                 _discussDraftDocument = Object.assign({}, doc);
                 _discussIncludeCurrentDocument = !!options.selection;
@@ -902,6 +975,9 @@
             var panel = document.getElementById('discussPanel');
             panel.hidden = true;
             keepPageScroll(function() { document.body.classList.remove('discuss-open'); });
+            // A plan pinned beside the chat goes with it, so its Pin button
+            // and the side column agree.
+            if (typeof pinnedPlanNumber === 'function' && pinnedPlanNumber()) setPlanPinned('');
             renderBtwSplit();
             try { sessionStorage.setItem('proseview-panel-open', 'false'); } catch(e) {}
             if (_discussEventSource) { _discussEventSource.close(); _discussEventSource = null; }
@@ -972,6 +1048,8 @@
                 title.textContent = title.dataset.discussLabel;
             }
             if (conn) conn.hidden = !showConnection;
+            const connNote = document.getElementById('discussConnectionNote');
+            if (connNote) connNote.hidden = !showConnection || !(conn && conn.dataset.hasReason);
             // The scene tabs are already named by the tab that is lit. Repeating
             // the name underneath is the duplication that made the old header
             // read as two competing sets of controls. Codex keeps its heading
@@ -995,7 +1073,7 @@
 
         const SCENE_PANEL_PANES = {
             analysis: {id: 'sceneAnalysisPane', heading: 'Analysis', render: renderSceneAnalysisPane},
-            history: {id: 'sceneHistoryPane', heading: 'History', render: function() { if(paths[curIdx]) loadSceneHistory(paths[curIdx]); }},
+            history: {id: 'sceneHistoryPane', heading: 'History', render: function() { if (typeof renderSceneHistoryPane === 'function') renderSceneHistoryPane(); }},
             beats: {id: 'sceneBeatMapPane', heading: 'Beat Map', render: function() { if (typeof renderSceneBeatMapPane === 'function') renderSceneBeatMapPane(); }},
             group: {id: 'sceneGroupPane', heading: 'Group', render: renderSceneGroupPane}
         };
@@ -1135,7 +1213,7 @@
         function syncScenePanelScope() {
             const scoped = _sceneScopedViewIsOpen();
             var openPanel = document.getElementById('discussPanel');
-            if (openPanel && !openPanel.hidden) renderDiscussContext();
+            if (openPanel && !openPanel.hidden) { renderDiscussContext(); syncGroupPaneScene(); }
             _syncSceneTabsEnabled(scoped);
             if (!scoped) {
                 if (document.documentElement.dataset.view === 'book') closeScenePanel();
@@ -1164,8 +1242,18 @@
                         showScenePanelTab(tab);
                     }
                 } else if (awayTab && panel && !panel.hidden) showScenePanelTab(awayTab);
+                else if (panel && !panel.hidden) _refreshSceneHistoryPane();
             }
         }
+
+        // History follows the file in front: a scene, a note, or none.
+        // Moving from a scene to a note keeps data-view "file", and from one
+        // note to the next changes nothing but the URL, so both are watched.
+        function _refreshSceneHistoryPane() {
+            var pane = document.getElementById('sceneHistoryPane');
+            if (pane && !pane.hidden && typeof renderSceneHistoryPane === 'function') renderSceneHistoryPane();
+        }
+        window.addEventListener('hashchange', function() { setTimeout(_refreshSceneHistoryPane, 0); });
 
         // Observed rather than called from each transition: `data-view` is set
         // and cleared in seven places across three files, and the dock being
@@ -3583,8 +3671,8 @@
                 return;
             }
             // Words and variety have no check to switch, so they are one
-            // quiet line at the top; every other measure sits in its check's row.
-            pane.appendChild(_sceneSummaryLine(path));
+            // quiet line, in the "This scene" tab at the top (below); every
+            // other measure sits in its check's row.
             // The sentence-length strip needs the scene's editor, which may
             // mount after this pane; refreshSceneRhythm fills it in then.
             pane.appendChild(_scenePanelHeading('Sentence length'));
@@ -3610,17 +3698,127 @@
                 note.appendChild(strong);
                 pane.appendChild(note);
             }
-            // The highlight card's slot, first and always there at one
-            // height, so a card opening or a check turning on moves nothing.
+            // The slot at the top of the pane: the "This scene" tab (the
+            // summary line and what stands out), and the card of a check
+            // that is on, in its own tab. One height whenever the scene has
+            // marks, so nothing below it moves.
+            pane.insertBefore(_sceneHomeSlot(path), pane.firstChild);
+            if (typeof hlChecksChanged === 'function') hlChecksChanged(null);
+        }
+
+        function _sceneHomeSlot(path) {
             const slot = document.createElement('div');
             slot.id = 'hlCardSlot';
             slot.className = 'hl-card-slot';
-            const empty = document.createElement('p');
-            empty.className = 'hl-card-slot-empty';
-            empty.textContent = 'Turn on a check or click a mark';
-            slot.appendChild(empty);
-            pane.insertBefore(slot, pane.firstChild);
-            if (typeof hlChecksChanged === 'function') hlChecksChanged(null);
+            const home = document.createElement('div');
+            home.className = 'hl-card is-docked hl-scene-home';
+            const lines = _sceneStandsOut(path);
+            if (lines) {
+                slot.classList.add('has-marks');
+                // Stands in for the card's tab strip until its code loads.
+                const tabs = document.createElement('div');
+                tabs.className = 'hl-card-tabs';
+                const tab = document.createElement('span');
+                tab.className = 'hl-card-tab is-selected';
+                tab.textContent = 'This scene';
+                tabs.appendChild(tab);
+                home.appendChild(tabs);
+            }
+            home.appendChild(_sceneSummaryLine(path));
+            if (lines) home.appendChild(lines);
+            slot.appendChild(home);
+            return slot;
+        }
+
+        // Up to three checks that stand out in this scene: first those whose
+        // rate is well above typical, then the most marks for the scene's
+        // length. Each turns its check on. Null when the scene has no marks.
+        function _sceneStandsOut(path) {
+            const counts = (typeof highlightCounts !== 'undefined' && highlightCounts[path]) || {};
+            const words = ((typeof meta !== 'undefined' && meta[path]) || {}).words || 0;
+            const md = ((typeof medians !== 'undefined' && medians) || {}).pass_rates || {};
+            const found = [];
+            document.querySelectorAll('#scenePassList .scene-pass-row').forEach(function(row) {
+                const name = row.dataset.pass;
+                const count = parseInt((row.querySelector('.scene-pass-count') || {}).textContent, 10) || 0;
+                if (!name || name === 'dialogue' || !count) return;
+                const measure = _scenePassMeasure(name, count, path, counts);
+                const rate = words ? count * 1000 / words : count;
+                const typical = md[name];
+                const high = !!(measure && measure.warn && typical && rate > typical);
+                found.push({name: name, count: count, rate: rate, typical: typical, high: high,
+                            score: high ? rate / typical : rate});
+            });
+            if (!found.length) return null;
+            // The words Repeats finds most, which stand in for its line.
+            const leans = _sceneLeansOn(path);
+            // A rated check within its typical range does not stand out;
+            // a check with no typical rate (echoes, repeats) is ranked by how
+            // many marks it has for the scene's length.
+            const top = found.filter(function(f) { return (f.high || f.typical === undefined) && !(leans && f.name === 'repeats'); })
+                .sort(function(a, b) { return (b.high - a.high) || (b.score - a.score); })
+                .slice(0, leans ? 2 : 3);
+            const list = document.createElement('div');
+            list.className = 'hl-scene-standout';
+            if (leans) list.appendChild(leans);
+            if (!top.length && !leans) {
+                const none = document.createElement('p');
+                none.className = 'hl-scene-quiet';
+                none.textContent = 'Nothing stands out in this scene.';
+                list.appendChild(none);
+            }
+            top.forEach(function(f) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn btn-ghost hl-scene-line';
+                b.dataset.pass = f.name;
+                const label = document.createElement('strong');
+                label.textContent = PASS_LABELS[f.name] || f.name;
+                b.append(label, ' \u00b7 ' + (f.high
+                    ? f.rate.toFixed(1) + ' per 1,000 words, typical ' + f.typical.toFixed(1)
+                    : f.count + ' in this scene'));
+                b.title = 'Show ' + (PASS_LABELS[f.name] || f.name).toLowerCase() + ' in the text';
+                b.onclick = function() {
+                    if (!hls[f.name]) toggleHighlight(f.name);
+                    else if (typeof hlChecksChanged === 'function') hlChecksChanged(f.name);
+                };
+                list.appendChild(b);
+            });
+            return list;
+        }
+
+        // "Leans on: boiled ×6 · dial ×5": the three words Repeats marks most.
+        // A word turns Repeats on, keeping the arrows to that word.
+        function _sceneLeansOn(path) {
+            const hits = (((typeof highlightsByPath !== 'undefined' && highlightsByPath[path]) || {}).highlights || {}).repeats;
+            if (!Array.isArray(hits) || !hits.length) return null;
+            const tally = {};
+            hits.forEach(function(h) {
+                const g = h.group || String(h.text || '').toLowerCase();
+                if (g) tally[g] = (tally[g] || 0) + 1;
+            });
+            const words = Object.keys(tally).filter(function(g) { return tally[g] > 1; })
+                .sort(function(a, b) { return tally[b] - tally[a] || (a < b ? -1 : 1); }).slice(0, 3);
+            if (!words.length) return null;
+            const line = document.createElement('p');
+            line.className = 'hl-scene-leans';
+            const label = document.createElement('strong');
+            label.textContent = 'Leans on';
+            line.append(label, ' ');
+            words.forEach(function(g, i) {
+                if (i) line.append(' \u00b7 ');
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn btn-ghost hl-scene-word';
+                b.dataset.word = g;
+                b.textContent = g + ' \u00d7' + tally[g];
+                b.title = 'Show only \u201c' + g + '\u201d in the text';
+                b.onclick = function() {
+                    if (typeof withHighlightCard === 'function') withHighlightCard(function() { hlOpenRepeatWord(g); });
+                };
+                line.appendChild(b);
+            });
+            return line;
         }
 
         function _scenePanelHeading(text) {
@@ -4013,21 +4211,40 @@
         function wordVarietyAbout(mattr, pointToSettings) {
             const bands = lexicalBands;  // named as Settings → Word variety names them
             const about = document.createElement('span');
-            const para = function(name, text) {
+            // A named opening line, then short bullets.
+            const para = function(name, text, bullets) {
                 const p = document.createElement('span');
                 p.className = 'scene-summary-about';
+                const lead = document.createElement('span');
+                lead.className = 'tip-p';
                 const b = document.createElement('b');
                 b.textContent = name;
-                p.append(b, ' ' + text);
+                lead.append(b, ' ' + text);
+                p.appendChild(lead);
+                if (bullets && bullets.length) {
+                    const ul = document.createElement('ul');
+                    ul.className = 'tip-list';
+                    bullets.forEach(function(t) {
+                        const li = document.createElement('li');
+                        li.textContent = t;
+                        ul.appendChild(li);
+                    });
+                    p.appendChild(ul);
+                }
                 return p;
             };
-            const per100 = mattr ? ' ' + mattr.toFixed(2) + ' means about ' + Math.round(mattr * 100) + ' different words in each 100.' : '';
             about.append(
-                para('Variety (MATTR)', 'How many different words a run of 100 words in a row uses, averaged over every such run in the scene.'
-                    + per100 + ' Higher means fewer words come back close together. Typical: ' + bands.mattr[0] + '\u2013' + bands.mattr[1]
-                    + ' (' + bands.label + ').'),
-                para('MTLD', 'How many words, on average, the scene runs before its words start repeating: the count restarts each time the share of new words falls to 72%, read forwards and backwards. Unlike a plain ratio, a long scene isn\u2019t marked down for its length. Higher means more varied words across the whole scene. Typical: '
-                    + bands.mtld[0] + '\u2013' + bands.mtld[1] + ' (' + bands.label + ').'),
+                para('Variety (MATTR):', 'how many different words a run of 100 words in a row uses, averaged over the scene.', [
+                    mattr ? mattr.toFixed(2) + ' means about ' + Math.round(mattr * 100) + ' different words in each 100.' : '',
+                    'Higher means fewer words come back close together.',
+                    'Typical: ' + bands.mattr[0] + '\u2013' + bands.mattr[1] + ' (' + bands.label + ').'
+                ].filter(Boolean)),
+                para('MTLD:', 'how many words the scene runs, on average, before its words start repeating.', [
+                    'The count restarts each time new words fall to 72%, read forwards and backwards.',
+                    'A long scene isn\u2019t marked down for its length, as with a plain ratio.',
+                    'Higher means more varied words across the scene.',
+                    'Typical: ' + bands.mtld[0] + '\u2013' + bands.mtld[1] + ' (' + bands.label + ').'
+                ]),
                 para('Amber', 'means outside the typical range.' + (pointToSettings ? ' Change it in Settings \u2192 Word variety.' : '')));
             return about;
         }
@@ -4102,7 +4319,8 @@
             pop.className = 'scene-pass-info-pop';
             pop.id = id;
             pop.setAttribute('role', 'tooltip');
-            pop.append(content);
+            // Tip text gets its paragraphs and bullets (02-info-tooltips.js).
+            pop.append(typeof content === 'string' && typeof tipNodes === 'function' ? tipNodes(content) : content);
             info.setAttribute('aria-describedby', pop.id);
             info.onclick = function() {
                 const open = info.getAttribute('aria-expanded') !== 'true';
@@ -4173,6 +4391,21 @@
             if (more) scenePassMoreOpen = more.open;
             list.replaceWith(_scenePassList(path));
             if (typeof syncAllBtn === 'function') syncAllBtn();
+            // "This scene" follows the new counts. The slot is redrawn only
+            // when it held no card yet, so nothing on screen jumps.
+            const slot = document.getElementById('hlCardSlot');
+            const home = slot && slot.querySelector('.hl-scene-home');
+            if (home && !home.contains(document.activeElement)) {
+                const fresh = _sceneHomeSlot(path);
+                const freshHome = fresh.querySelector('.hl-scene-home');
+                const oldTabs = home.querySelector('.hl-card-tabs');
+                const newTabs = freshHome.querySelector('.hl-card-tabs');
+                // Keep the tab strip the card drew.
+                if (oldTabs && newTabs) newTabs.replaceWith(oldTabs);
+                home.replaceWith(freshHome);
+                if (fresh.classList.contains('has-marks')) slot.classList.add('has-marks');
+            }
+            if (typeof hlChecksChanged === 'function') hlChecksChanged(null);
         }
 
         // Called whenever a pass is toggled from anywhere, so the list agrees
@@ -4188,9 +4421,22 @@
             });
         }
 
+        // The Group works on the scene that is open; when the writer moves to
+        // another scene, or leaves for the dashboard, its footer has to say so
+        // before the next message goes out.
+        function syncGroupPaneScene() {
+            var pane = document.getElementById('sceneGroupPane');
+            if (!pane || pane.hidden) return;
+            var sees = pane.querySelector('.discuss-sees');
+            var path = _groupCurrentScenePath();
+            if (!sees || !path) return;
+            if (sees.dataset.scene !== path || sees.dataset.away !== String(!_sceneScopedViewIsOpen())) renderSceneGroupPane();
+        }
+
         function discussFollowActiveDocument() {
             var panel = document.getElementById('discussPanel');
             if (!panel || panel.hidden) return;
+            syncGroupPaneScene();
             var doc = discussDocument();
             var key = discussDocumentKey(doc);
             if (!doc || key === _discussDocumentKey) return;
@@ -6446,6 +6692,7 @@
                         return;
                     }
                     if (token.lang === 'proseview:links-patch') { mountLinksCard(token.text, parent); return; }
+                    if (token.lang === 'proseview:arc' && ctx && ctx.mermaid && typeof mountArcChart === 'function') { mountArcChart(token.text, parent); return; }
                     if (token.lang === 'proseview:arcs-patch' || token.lang === 'proseview:arc-whatif') { mountArcsCard(token.text, parent, token.lang === 'proseview:arcs-patch' ? 'patch' : 'whatif'); return; }
                     if (token.lang === 'proseview:scene-image' && typeof renderDiscussSceneImageCard === 'function') {
                         renderDiscussSceneImageCard(token.text, parent, ctx);
@@ -8345,7 +8592,7 @@
             var blob = new Blob([JSON.stringify(data, null, 2) + '\n'], {type: 'application/json'});
             var url = URL.createObjectURL(blob); var link = document.createElement('a'); link.href = url;
             var slug = String(title || 'conversation').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
-            link.download = 'prosview-' + (slug || 'conversation') + '.json'; link.click();
+            link.download = 'proseview-' + (slug || 'conversation') + '.json'; link.click();
             setTimeout(function() { URL.revokeObjectURL(url); }, 0);
             document.getElementById('discussAnnouncement').textContent = 'Conversation exported locally';
         }
@@ -8359,9 +8606,13 @@
         // The history drop-down, archive, fork and edit-and-resend live in
         // 69-discuss-history.js.
 
-        function clearDiscussHistory() {
+        function clearDiscussHistory(confirmed) {
             if (!_discussConversationId) return;
-            if (!window.confirm('Clear assistance results for this conversation? This cannot be undone.')) return;
+            var clearButton = document.getElementById('discussHistoryClear');
+            if (clearButton && confirmed !== true) {
+                pvConfirmInline(clearButton, 'Confirm clear', function() { clearDiscussHistory(true); });
+                return;
+            }
             discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/tasks/clear', {})
                 .then(function() { scheduleDiscussSnapshot(); document.getElementById('discussAnnouncement').textContent = 'Assistance results cleared'; })
                 .catch(function(error) { renderDiscussError(error.message); });
@@ -9483,7 +9734,8 @@ function loadDiscussDiffMode(mode) {
 
         function loadDiscussPromptContextPreview() {
             var doc = discussTurnDocument();
-            if (!_discussConversationId || !doc || doc.kind === 'reading-room') {
+            var onView = _discussDraftDocument ? null : discussViewContext();
+            if (!_discussConversationId || !doc || doc.kind === 'reading-room' || (onView && !onView.scene)) {
                 _discussPromptContextPreview = null;
                 _discussPromptContextPreviewLoading = false;
                 if (_discussPromptContextOpen) renderDiscussPromptContextPicker();
@@ -9522,6 +9774,10 @@ function loadDiscussDiffMode(mode) {
             var preview = _discussPromptContextPreview;
             var previewItems = (preview && preview.items) || {};
             var isScene = doc && doc.kind === 'scene';
+            // On a story view with no scene of its own, the menu says what the
+            // view sends, and offers no scene's extras.
+            var onView = _discussDraftDocument ? null : discussViewContext();
+            var viewOnly = !!(onView && !onView.scene);
 
             var threadInfo = _threadUsageInfo(_discussSnapshot);
             if (scopeEl) {
@@ -9555,27 +9811,34 @@ function loadDiscussDiffMode(mode) {
             autoEl.replaceChildren();
             var autoRow = elementWith('discuss-prompt-context-auto-row');
             var autoTitle = document.createElement('strong');
-            autoTitle.textContent = doc
-                ? (hasUnsaved ? 'Unsaved draft · ' : 'File path only · ') + doc.path
+            autoTitle.textContent = viewOnly ? onView.label
+                : onView ? onView.label + ' \u00b7 ' + doc.path
+                : doc ? (hasUnsaved ? 'Unsaved draft · ' : 'File path only · ') + doc.path
                 : 'File path only';
-            autoTitle.title = doc ? doc.path : '';
+            autoTitle.title = viewOnly ? onView.label : doc ? doc.path : '';
             var openTok = preview && typeof preview.open_file_tokens === 'number' && preview.open_file_tokens > 0
                 ? '~' + _formatTokensCompact(preview.open_file_tokens) + ' tok'
                 : 'Always on';
-            var autoTag = elementWith('discuss-prompt-context-meta', hasUnsaved ? 'Auto-attached' : openTok);
+            var autoTag = elementWith('discuss-prompt-context-meta', viewOnly ? 'Always on' : hasUnsaved ? 'Auto-attached' : openTok);
             autoRow.append(autoTitle, autoTag);
             var autoNote = elementWith('discuss-prompt-context-auto-note',
-                hasUnsaved
+                viewOnly ? onView.about
+                : hasUnsaved
                     ? 'Your unsaved edits are sent automatically since they are not on disk yet.'
                     : 'Sends only the filename, not its contents. ' + discussAgentLabel() + ' reads the file on demand; unsaved edits attach automatically.'
             );
             autoEl.append(autoRow, autoNote);
 
             listEl.replaceChildren();
+            listEl.hidden = viewOnly;
+            if (resetBtn) resetBtn.hidden = viewOnly;
             DISCUSS_PROMPT_CONTEXT_ITEMS.forEach(function(item) {
+                if (viewOnly) return;
                 var info = previewItems[item.key] || null;
                 var checked = !!state[item.key];
                 var sceneOnlyBlocked = !isScene && item.key !== 'full_scene';
+                // A plan or note has no beat map, frontmatter or neighbours to offer.
+                if (sceneOnlyBlocked) return;
                 var unavailable = sceneOnlyBlocked || (info && !info.available);
                 var row = document.createElement('button');
                 row.type = 'button';
@@ -9587,7 +9850,7 @@ function loadDiscussDiffMode(mode) {
 
                 var copy = elementWith('discuss-prompt-context-copy');
                 var titleRow = elementWith('discuss-prompt-context-title');
-                titleRow.appendChild(document.createTextNode(item.label));
+                titleRow.appendChild(document.createTextNode(item.key === 'full_scene' && !isScene ? 'Full file text' : item.label));
 
                 var metaText = '';
                 var metaClass = 'discuss-prompt-context-meta';
@@ -9735,8 +9998,10 @@ function loadDiscussDiffMode(mode) {
                 // Quiet clickable filename trigger in the composer footer:
                 // shows the open file path at rest, and opens the upward
                 // Prompt Context popover to customize what goes to the prompt.
-                var away = !_discussDraftDocument && !discussDocument();
-                var activeCount = discussPromptContextActiveCount();
+                var away = !_discussDraftDocument && !discussDocument() && !discussPlanPageDocument();
+                var onView = away ? discussViewContext() : null;
+                if (onView && onView.scene) away = false;
+                var activeCount = onView && !onView.scene ? 0 : discussPromptContextActiveCount();
                 var state = discussPromptContextState();
                 var enabledLabels = DISCUSS_PROMPT_CONTEXT_ITEMS
                     .filter(function(item) { return !!state[item.key]; })
@@ -9756,7 +10021,8 @@ function loadDiscussDiffMode(mode) {
                 trigger.appendChild(sr);
 
                 var nameEl = elementWith('discuss-sees-name',
-                    away ? ((doc.kind === 'file' ? 'Last file: ' : 'Last scene: ') + doc.path) : doc.path
+                    onView ? onView.label + (onView.scene ? ' \u00b7 ' + doc.path : '')
+                        : away ? ((doc.kind === 'file' ? 'Last file: ' : 'Last scene: ') + doc.path) : doc.path
                 );
                 trigger.appendChild(nameEl);
 
@@ -11203,6 +11469,7 @@ function loadDiscussDiffMode(mode) {
             var fullQuestion = _discussWithSelection(selectedRequest.text);
             editSelectionQueue(selectedScope, requestId, selectedRequest.edits);
             var isReadingRoomDoc = turnDocument.kind === 'reading-room';
+            var sentView = discussViewPayload(turnDocument);
             dismissDiscussFollowUp();
             return discussApi('/api/discuss/conversations/' + encodeURIComponent(_discussConversationId) + '/questions', {
                 client_request_id: requestId,
@@ -11217,7 +11484,10 @@ function loadDiscussDiffMode(mode) {
                     return authored.indexOf('@' + item.path) < 0;
                 })),
                 include_current_document: isReadingRoomDoc ? false : _discussIncludeCurrentDocument,
-                prompt_context: isReadingRoomDoc ? { reading_room_item: _discussReadingRoomItem } : _normalizePromptContext(discussPromptContextState()),
+                // On a view with no scene of its own, no scene's extras go along.
+                prompt_context: isReadingRoomDoc ? { reading_room_item: _discussReadingRoomItem }
+                    : (sentView && !sentView.has_document ? _normalizePromptContext({}) : _normalizePromptContext(discussPromptContextState())),
+                view: isReadingRoomDoc ? null : sentView,
                 immediate: immediate,
                 // A $skill typed in the question is the skill the turn runs.
                 skill: isReadingRoomDoc ? null : discussTurnSkill(authored)
@@ -12280,23 +12550,31 @@ function loadDiscussDiffMode(mode) {
                 var panel = document.getElementById('discussPanel');
                 return !!(panel && panel.classList.contains('has-btw-split') && !panel.classList.contains('is-stacked'));
             }
+            // Below about 300px the tab row wraps onto more lines and the
+            // header grows to hold it, rather than hiding tabs off the edge.
+            function markNarrow(width) {
+                var panel = document.getElementById('discussPanel');
+                if (panel) panel.classList.toggle('is-narrow', width < 300);
+            }
             function setWidth(width) {
                 var zoom = workspaceZoomFactor();
                 if (splitSideBySide() && typeof _btwTotalBudget === 'function') {
                     var budget = _btwTotalBudget();
                     if (budget.stacked) return;
                     var curSplit = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--btw-split-w')) || 280;
-                    var maxMain = Math.max(240, Math.floor(budget.maxCombined - curSplit - 8));
-                    var clamped = Math.max(240, Math.min(maxMain, width));
+                    var maxMain = Math.max(DOCK_MIN_WIDTH, Math.floor(budget.maxCombined - curSplit - 8));
+                    var clamped = Math.max(DOCK_MIN_WIDTH, Math.min(maxMain, width));
                     document.documentElement.style.setProperty('--btw-main-w', Math.round(clamped) + 'px');
-                    updateSeparatorValue(handle, clamped * zoom, 240 * zoom, maxMain * zoom);
+                    markNarrow(clamped);
+                    updateSeparatorValue(handle, clamped * zoom, DOCK_MIN_WIDTH * zoom, maxMain * zoom);
                     return;
                 }
-                var bounds = workspaceDockWidthBounds(340);
+                var bounds = workspaceDockWidthBounds(DOCK_MIN_WIDTH);
                 width = Math.max(bounds.min, Math.min(bounds.max, width));
                 var zoomed = document.documentElement.dataset.cssZoom === 'true';
                 document.documentElement.style.setProperty(zoomed ? '--css-zoom-dock-width' : '--utility-dock-w', width + 'px');
                 updateSeparatorValue(handle, width * zoom, bounds.min * zoom, bounds.max * zoom);
+                markNarrow(width);
             }
             function currentWidth() {
                 // A split measures its main shell; the ordinary dock includes
@@ -12321,10 +12599,10 @@ function loadDiscussDiffMode(mode) {
             });
             handle.addEventListener('keydown', function(event) {
                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-                var minW = splitSideBySide() ? 240 : workspaceDockWidthBounds(340).min;
+                var minW = splitSideBySide() ? DOCK_MIN_WIDTH : workspaceDockWidthBounds(DOCK_MIN_WIDTH).min;
                 var maxW = (splitSideBySide() && typeof _btwTotalBudget === 'function')
-                    ? Math.max(240, _btwTotalBudget().maxCombined - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--btw-split-w')) || 280) - 8)
-                    : workspaceDockWidthBounds(340).max;
+                    ? Math.max(DOCK_MIN_WIDTH, _btwTotalBudget().maxCombined - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--btw-split-w')) || 280) - 8)
+                    : workspaceDockWidthBounds(DOCK_MIN_WIDTH).max;
                 var current = currentWidth();
                 var next = current;
                 if (event.key === 'Home') next = minW;
@@ -12335,7 +12613,7 @@ function loadDiscussDiffMode(mode) {
                 else saveWidth();
                 event.preventDefault();
             });
-            var initialBounds = workspaceDockWidthBounds(340);
+            var initialBounds = workspaceDockWidthBounds(DOCK_MIN_WIDTH);
             var initialWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--utility-dock-w')) || 420;
             if (preferredWidth) initialWidth = preferredWidth;
             setWidth(Math.min(initialBounds.max, Math.max(initialBounds.min, initialWidth)));

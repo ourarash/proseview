@@ -400,7 +400,7 @@
                         if (typeof sidebarShowToast === 'function') {
                             sidebarShowToast('Select the intended text in the scene first.', true);
                         } else {
-                            alert('Select the intended text in the scene first.');
+                            sidebarShowToast('Select the intended text in the scene first.', true);
                         }
                         return;
                     }

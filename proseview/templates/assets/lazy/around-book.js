@@ -38,6 +38,8 @@
                 bands.forEach(function(b) {
                     const seg = document.createElement('span');
                     seg.style.flex = String(Math.max(1, b.words || 0));
+                    // The chapter's colour on the Outline's Cards and Board.
+                    if (typeof _cardChapterColor === 'function') seg.style.background = _cardChapterColor(b.chapter);
                     strip.appendChild(seg);
                 });
                 const words = (storyModel.total_words || 0).toLocaleString();
@@ -91,7 +93,7 @@
                         const found = data && Array.isArray(data.findings) ? data.findings : null;
                         if (!found) { fill('analysis', 'Patterns in your prose', 'Open to see what stands out.', null, true); return; }
                         if (!found.length) { fill('analysis', 'Nothing stands out right now.', null, null, true); return; }
-                        fill('analysis', found[0].text, found.length > 1 ? 'and ' + plural(found.length - 1, 'more finding') : '');
+                        fill('analysis', found[0].short || found[0].text, found.length > 1 ? 'and ' + plural(found.length - 1, 'more finding') : '');
                     });
                 }
                 if (card('plans')) {

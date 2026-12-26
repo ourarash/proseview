@@ -716,7 +716,9 @@
             details.id = 'scenePrevTail';
             details.className = 'scene-prev-tail';
             if (isStub) details.open = true;
-            var tipText = 'Shows the closing 1–2 paragraphs of the scene right before this one so you can pick up the thread and tone without switching files. Opens automatically when this scene is under 50 words.';
+            var tipText = 'Shows the last 1\u20132 paragraphs of the scene before this one.\n'
+                + '- Pick up the thread and tone without switching files.\n'
+                + '- Opens by itself when this scene is under 50 words.';
             var summary = document.createElement('summary');
             summary.className = 'scene-prev-tail-summary';
             var label = document.createElement('span');
@@ -726,7 +728,7 @@
             info.className = 'info-tip';
             info.tabIndex = 0;
             info.setAttribute('role', 'img');
-            info.setAttribute('aria-label', tipText);
+            info.setAttribute('aria-label', typeof tipPlain === 'function' ? tipPlain(tipText) : tipText);
             info.dataset.tip = tipText;
             info.textContent = 'i';
             info.onclick = function(e) { e.stopPropagation(); };
@@ -1101,7 +1103,7 @@ window.completeFmTodo = function(checkbox, absPath, text, openMtime) {
         if (typeof sidebarShowToast === 'function') {
             sidebarShowToast('Could not complete TODO: ' + err.message, true);
         } else {
-            alert('Could not complete TODO: ' + err.message);
+            sidebarShowToast('Could not complete TODO: ' + err.message, true);
         }
     });
 };

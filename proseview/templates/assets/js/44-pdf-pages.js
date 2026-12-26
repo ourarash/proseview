@@ -95,6 +95,64 @@
             function pageColors() {
                 return options.pageColors ? options.pageColors() : null;
             }
+
+            // Where a page paints its pictures, in canvas pixels: pdf.js draws
+            // each in a unit square under the current transform.
+            function imageRects(lib, page, viewport, ratio) {
+                var OPS = lib.OPS;
+                var paints = [OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageXObjectRepeat];
+                return page.getOperatorList().then(function(list) {
+                    var ctm = [1, 0, 0, 1, 0, 0], stack = [], rects = [];
+                    function times(m, n) {
+                        return [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3],
+                            m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+                    }
+                    list.fnArray.forEach(function(fn, i) {
+                        var args = list.argsArray[i];
+                        if (fn === OPS.save) stack.push(ctm);
+                        else if (fn === OPS.restore) ctm = stack.pop() || ctm;
+                        else if (fn === OPS.transform) ctm = times(ctm, args);
+                        else if (fn === OPS.paintFormXObjectBegin) { stack.push(ctm); if (args && args[0]) ctm = times(ctm, args[0]); }
+                        else if (fn === OPS.paintFormXObjectEnd) ctm = stack.pop() || ctm;
+                        else if (paints.indexOf(fn) >= 0) {
+                            var xs = [], ys = [];
+                            [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function(pt) {
+                                var at = viewport.convertToViewportPoint(ctm[0] * pt[0] + ctm[2] * pt[1] + ctm[4], ctm[1] * pt[0] + ctm[3] * pt[1] + ctm[5]);
+                                xs.push(at[0] * ratio); ys.push(at[1] * ratio);
+                            });
+                            var x = Math.max(0, Math.floor(Math.min.apply(null, xs))), y = Math.max(0, Math.floor(Math.min.apply(null, ys)));
+                            rects.push([x, y, Math.ceil(Math.max.apply(null, xs)) - x, Math.ceil(Math.max.apply(null, ys)) - y]);
+                        }
+                    });
+                    return rects.filter(function(r) { return r[2] > 1 && r[3] > 1; });
+                }, function() { return []; });
+            }
+
+            // Draws the page in the theme's colors. pdf.js recolours the whole
+            // canvas, pictures included, which turned illustrations into a
+            // grey smear; they are drawn again in their own colors on top.
+            function renderPage(lib, page, canvas, viewport, ratio, colors) {
+                var params = {canvasContext: canvas.getContext('2d'), viewport: viewport,
+                    transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null};
+                var task = page.render(Object.assign({pageColors: colors}, params));
+                if (!colors) return task;
+                var inner = null, cancelled = false;
+                var promise = task.promise.then(function() {
+                    return imageRects(lib, page, viewport, ratio);
+                }).then(function(rects) {
+                    if (!rects.length || cancelled) return;
+                    var plain = document.createElement('canvas');
+                    plain.width = canvas.width; plain.height = canvas.height;
+                    inner = page.render(Object.assign({}, params, {canvasContext: plain.getContext('2d')}));
+                    return inner.promise.then(function() {
+                        if (cancelled) return;
+                        var ctx = canvas.getContext('2d');
+                        rects.forEach(function(r) { ctx.drawImage(plain, r[0], r[1], r[2], r[3], r[0], r[1], r[2], r[3]); });
+                        plain.width = plain.height = 0;
+                    });
+                });
+                return {promise: promise, cancel: function() { cancelled = true; task.cancel(); if (inner) inner.cancel(); }};
+            }
             stage.classList.add('pdf-pages');
             stage.classList.toggle('is-continuous', continuous);
             stage.tabIndex = 0;
@@ -268,11 +326,7 @@
                 var text = document.createElement('div');
                 text.className = 'textLayer';
                 box.append(canvas, text);
-                var render = page.render({
-                    canvasContext: canvas.getContext('2d'), viewport: viewport,
-                    transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null,
-                    pageColors: colors,
-                });
+                var render = renderPage(lib, page, canvas, viewport, ratio, colors);
                 var layer = new lib.TextLayer({textContentSource: page.streamTextContent(), container: text, viewport: viewport});
                 tasks.push(render, layer);
                 return Promise.all([render.promise, layer.render()]).then(function() {
@@ -327,11 +381,7 @@
                     canvas.width = Math.floor(viewport.width * ratio);
                     canvas.height = Math.floor(viewport.height * ratio);
                     canvas.setAttribute('aria-hidden', 'true');
-                    sheet.task = page.render({
-                        canvasContext: canvas.getContext('2d'), viewport: viewport,
-                        transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null,
-                        pageColors: colors,
-                    });
+                    sheet.task = renderPage(lib, page, canvas, viewport, ratio, colors);
                     return sheet.task.promise.then(function() {
                         if (sheet.pending !== key) return;
                         // The old drawing stays (stretched) until the new one is ready.

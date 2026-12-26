@@ -1,7 +1,7 @@
 // Overview › Outline › Grid: chapters across, storylines, characters and arcs
 // down, each cell holding the scenes where that row moves in that chapter.
 // Built from the scenes' frontmatter; arcs from the Arcs tab add their
-// ratings and turns. Loaded the first time the Grid is shown.
+// ratings. Loaded the first time the Grid is shown.
 window.proseviewGrid = (function() {
     // For each book, since the names are the book's own.
     var CHARS_KEY = 'proseview.gridCharacters:' + (typeof repoRoot === 'string' ? repoRoot : '');
@@ -117,10 +117,6 @@ window.proseviewGrid = (function() {
             bar.style.setProperty('--v', Math.max(0, Math.min(100, extra.value)) + '%');
             b.append(bar);
         }
-        if (extra && extra.turn) {
-            b.classList.add('is-turn');
-            b.append(el('span', {className: 'scene-grid-chip-turn', text: extra.turn, title: 'Turn: ' + extra.turn}));
-        }
         b.addEventListener('click', function() { openSceneModal(p); });
         return b;
     }
@@ -222,18 +218,17 @@ window.proseviewGrid = (function() {
         }
 
         if (arcs && arcs.length) {
-            section(grid, m, 'Arcs', el('span', {className: 'scene-grid-section-note', text: 'The bar shows where each scene sits between the arc’s two ends; ◆ marks a turn'}));
+            section(grid, m, 'Arcs', el('span', {className: 'scene-grid-section-note', text: 'The bar shows where each scene sits between the arc’s two ends'}));
             arcs.forEach(function(a) {
-                var byPath = {}, turns = {};
+                var byPath = {};
                 (a.scenes || []).forEach(function(s) { byPath[s.path] = s; });
-                (a.turns || []).forEach(function(t) { turns[t.path] = t.name || 'turn'; });
                 var open = el('button', {type: 'button', className: 'scene-grid-rowbtn', text: 'Open',
                     title: 'Open this arc in the Arcs tab', onclick: function() { openArcs({open: a.id}); }});
                 addRow(grid, m, rowHead(a.name, (a.scenes || []).length, [open]), function(p) {
                     var s = byPath[p];
                     if (!s) return null;
                     var line = (a.lo && a.hi) ? a.lo + ' → ' + a.hi : '';
-                    return {remote: s.presence === 'one', value: typeof s.value === 'number' ? s.value : null, turn: turns[p] || '',
+                    return {remote: s.presence === 'one', value: typeof s.value === 'number' ? s.value : null,
                             tip: (typeof s.value === 'number' ? (a.label || 'Value') + ': ' + s.value + (line ? ' (' + line + ')' : '') : 'Not rated yet')};
                 });
             });

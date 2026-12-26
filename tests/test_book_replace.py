@@ -149,6 +149,23 @@ def test_a_file_changed_since_the_preview_is_left_alone(book: Path):
     assert "Will's coat" in read(book, SCENE_B)
 
 
+def test_a_replace_can_stay_within_the_open_scene_or_its_chapter(book: Path):
+    cfg = Config.load(book)
+    (book / "manuscript/ch01/02-road.md").write_text("---\ntitle: Road\n---\n\nWill walked.\n", encoding="utf-8")
+    scenes = {rel: sp for rel, sp in book_replace.candidate_files(book, cfg, "scenes")}
+    here = scenes[SCENE_A]
+    only_scene = book_replace.preview(book, cfg, opts(scope="scene", within=here))
+    assert [f["path"] for f in only_scene["files"]] == [SCENE_A]
+    chapter = book_replace.preview(book, cfg, opts(scope="chapter", within=here))
+    assert [f["path"] for f in chapter["files"]] == [SCENE_A, "manuscript/ch01/02-road.md"]
+    # Apply keeps to the same files.
+    storm = next(s for s in keep_all(book_replace.preview(book, cfg, opts())) if s["path"] == SCENE_B)
+    with pytest.raises(ReplaceError, match="outside"):
+        book_replace.apply(book, cfg, opts(scope="chapter", within=here), [storm])
+    with pytest.raises(ReplaceError, match="Open a scene"):
+        ReplaceOptions.from_body({"find": "Will", "scope": "chapter"})
+
+
 def test_apply_refuses_files_outside_its_scope(book: Path):
     cfg = Config.load(book)
     preview = book_replace.preview(book, cfg, opts(scope="all"))

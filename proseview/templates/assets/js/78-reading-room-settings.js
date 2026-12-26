@@ -212,7 +212,60 @@
             .catch(function() {});
     };
 
+    // The Inspiration description says plainly whether an agent made the
+    // issue. Once an issue is on screen it describes that issue; before then,
+    // what the curator the settings resolve to now will do.
+    var _rrIssueOnScreen = null;
+    var _rrCuratorSettings = null;
+    var _rrCap = function(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); };
+    var _rrAiOn = function() { return typeof AI_ON === 'undefined' || AI_ON; };
+
+    function _rrRenderInspirationAiNote() {
+        var note = document.getElementById('inspirationAiNote');
+        if (!note) return;
+        var text = '';
+        var issue = _rrIssueOnScreen;
+        if (issue) {
+            if (issue.mode === 'curator') {
+                // With AI off the agent goes unnamed, as elsewhere on the page.
+                var who = _rrAiOn() ? _rrCap(issue.agent || 'Claude') : 'An agent';
+                text = who + ' picked these and wrote the notes, seeing only the articles. ';
+            } else {
+                text = 'Proseview picked and ordered these itself, with no AI. ';
+            }
+        } else if (_rrCuratorSettings) {
+            var data = _rrCuratorSettings;
+            var name = _rrAiOn() && data.curator !== 'off' ? _rrCap(data.resolved_curator) : '';
+            text = name
+                ? name + ' will pick them and write the notes, seeing only the articles. '
+                : 'Proseview picks and orders these itself, with no AI. ';
+        } else {
+            return;
+        }
+        note.textContent = text;
+    }
+
+    function _rrSyncInspirationAiNote(data) {
+        if (!data) return;
+        _rrCuratorSettings = data;
+        _rrRenderInspirationAiNote();
+    }
+
+    window.setInspirationIssueNote = function(issue) {
+        _rrIssueOnScreen = issue || null;
+        _rrRenderInspirationAiNote();
+    };
+
+    window.syncInspirationAiNote = function() {
+        if (window.PROSEVIEW_STATIC || !document.getElementById('inspirationAiNote')) return;
+        fetch('/api/reading-room/settings', { headers: pvHeaders(), cache: 'no-store' })
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(data) { if (data && data.ok) _rrSyncInspirationAiNote(data); })
+            .catch(function() {});
+    };
+
     function _rrSyncCuratorControl(data, off) {
+        _rrSyncInspirationAiNote(data);
         var curEl = document.getElementById('settingsReadingRoomCurator');
         var modEl = document.getElementById('settingsReadingRoomCuratorModel');
         var modBtn = document.getElementById('settingsReadingRoomCuratorModelSave');

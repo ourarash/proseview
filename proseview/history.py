@@ -602,6 +602,16 @@ def working_copy_delta(root: Path, cfg: Config,
     if earlier_logged:
         baseline_date = max(earlier_logged)
         baseline = log[baseline_date]["total"]
+    # Nothing from an earlier day to measure from: a book first opened, or
+    # first committed, today. What is there already is where today starts,
+    # not today's writing -- measured from the first commit when there is
+    # one, else from the files as they are.
+    starting = not baseline_sha and not earlier_logged and previous_day is None
+    if starting and history:
+        first = history[0]
+        baseline, baseline_date, baseline_sha = first.total_words, first.committed_at[:10], first.sha
+    elif starting:
+        baseline, baseline_date = current_total, today
 
     ledger_kwargs = {
         "titles": {s.path.as_posix(): s.title for s in scenes},
@@ -621,6 +631,10 @@ def working_copy_delta(root: Path, cfg: Config,
         baseline = sum(count_words(text) for text in committed.values())
     else:
         ledger = None
+    if starting:
+        # Only what changed since that start counts as worked on today.
+        touched = {row.path for row in (ledger.rows if ledger is not None else ())
+                   if row.saved_at and date.fromtimestamp(row.saved_at).isoformat() == today}
 
     day_changes: dict[str, tuple[int, int]] = {}
     for day_key, entry in read_day_ledgers(root).items():
@@ -639,7 +653,8 @@ def working_copy_delta(root: Path, cfg: Config,
         scenes_touched_today=len(touched),
         baseline_date=baseline_date,
         day_totals={d: entry["total"] for d, entry in log.items()},
-        worked_days=frozenset(saved_days | {d for d, entry in log.items() if entry["worked"]}),
+        worked_days=frozenset((saved_days | {d for d, entry in log.items() if entry["worked"]})
+                              - ({today} if starting and not touched else set())),
         ledger=ledger,
         day_changes=day_changes,
     )

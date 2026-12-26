@@ -76,7 +76,8 @@ def test_outline_lists_chapters_and_scenes_with_words(book: Path):
 
     assert len(data["chapters"]) == 12
     first = data["chapters"][0]
-    assert first["label"] == "Chapter One"
+    # The demo's chapter names carry their own numerals, so no "Chapter One".
+    assert first["label"] == ""
     assert first["title"] == "I. Down the Rabbit-Hole"
     assert [s["key"] for s in first["scenes"]] == [
         "ch01/01-down-the-rabbit-hole", "ch01/02-down-down-down", "ch01/03-drink-me",
@@ -346,7 +347,7 @@ def test_route_preview_serves_the_styled_pages(client):
     })
     assert status == 200 and data["kind"] == "chapter"
     assert data["pages"][0]["href"] == "OEBPS/text/chapter-001.xhtml"
-    assert data["pages"][0]["label"].startswith("Chapter One")
+    assert data["pages"][0]["label"] == "I. Down the Rabbit-Hole"
 
     status, headers, page = client.request("GET", f"/api/export/preview/{data['token']}/OEBPS/text/chapter-001.xhtml")
     assert status == 200
@@ -585,7 +586,7 @@ def test_route_previews_a_word_document_as_pages(client):
     })
     assert data["format"] == "docx" and data["note"]
     chapters = [page for page in data["pages"] if page["href"].startswith("word/chapter-")]
-    assert [page["label"] for page in chapters] == ["Chapter 1 · I. Down the Rabbit-Hole", "Chapter 2 · II. The Pool of Tears"]
+    assert [page["label"] for page in chapters] == ["I. Down the Rabbit-Hole", "II. The Pool of Tears"]
     status, headers, page = client.request("GET", f"/api/export/preview/{data['token']}/{chapters[0]['href']}")
     assert status == 200 and headers["Content-Type"].startswith("application/xhtml+xml")
     assert b"Times New Roman" in page and b"Alice was beginning" in page

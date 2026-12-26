@@ -4,7 +4,55 @@ function markSettingsDirty() {
     const btn = document.getElementById("settingsSaveBtn");
     if (btn) {
         btn.disabled = false;
+        btn.innerText = "Save changes";
     }
+}
+
+// Rows such as the goals wait for Save changes. Closing Settings with them
+// unsaved asks once, beside Save, instead of dropping what was typed: a
+// second Esc, click outside or × discards them.
+function settingsHaveUnsaved() {
+    const btn = document.getElementById("settingsSaveBtn");
+    return !!btn && !btn.disabled;
+}
+
+function _settingsUnsavedNote() {
+    let note = document.getElementById("settingsUnsavedNote");
+    const btn = document.getElementById("settingsSaveBtn");
+    if (!note && btn) {
+        note = document.createElement("span");
+        note.id = "settingsUnsavedNote";
+        note.className = "settings-unsaved-note";
+        note.setAttribute("role", "status");
+        note.hidden = true;
+        const text = document.createElement("span");
+        text.textContent = "Unsaved changes.";
+        const discard = document.createElement("button");
+        discard.type = "button";
+        discard.className = "unsaved-dialog-btn";
+        discard.textContent = "Discard";
+        discard.title = "Close Settings without saving these changes";
+        discard.addEventListener("click", function() { closeSettings({discard: true}); });
+        note.append(text, discard);
+        btn.before(note);
+    }
+    return note;
+}
+
+function hideSettingsUnsavedNote() {
+    const note = document.getElementById("settingsUnsavedNote");
+    if (note) note.hidden = true;
+}
+
+// True when the close should wait: the note is now showing.
+function _settingsHoldClose() {
+    if (!settingsHaveUnsaved()) return false;
+    const note = _settingsUnsavedNote();
+    if (!note || !note.hidden) return false;
+    note.hidden = false;
+    const btn = document.getElementById("settingsSaveBtn");
+    if (btn) btn.focus({preventScroll: true});
+    return true;
 }
 
 // Word variety: the typical Variety and MTLD ranges. Sent only once the
@@ -108,6 +156,7 @@ async function saveSettings() {
         if (typeof saveDiscussSettings === "function") await saveDiscussSettings();
 
         btn.innerText = "Saved";
+        hideSettingsUnsavedNote();
         const banner = document.getElementById("settingsEmptyBanner");
         if (banner) {
             banner.style.display = "none";
@@ -142,8 +191,11 @@ function updateBackupStats() {
         .catch(err => console.warn("Stats fetch error", err));
 }
 
-function clearAllBackups() {
-    if (!confirm("Are you sure you want to clear ALL backups for this project? This cannot be undone.")) return;
+function clearAllBackups(button) {
+    if (button) {
+        pvConfirmInline(button, 'Confirm: delete every backup', function() { clearAllBackups(); });
+        return;
+    }
     fetch('/api/backups', { method: 'DELETE', headers: pvHeaders() })
         .then(res => res.json())
         .then(data => {
@@ -151,7 +203,7 @@ function clearAllBackups() {
                 if (typeof sidebarShowToast === 'function') {
                     sidebarShowToast("Failed to clear backups: " + data.error, true);
                 } else {
-                    alert("Failed to clear backups: " + data.error);
+                    sidebarShowToast("Failed to clear backups: " + data.error, true);
                 }
                 return;
             }
@@ -174,12 +226,44 @@ function openSettings() {
     if (typeof syncReadingRoomSettings === 'function') syncReadingRoomSettings();
     if (typeof syncLabelColorMode === 'function') syncLabelColorMode();
     if (typeof renderSettingsLabelColors === 'function') renderSettingsLabelColors();
+    syncAiLocalAgents();
     dialog.showModal();
     // Start on the open section, not on the resize edge that comes first.
     const tab = dialog.querySelector('.settings-tab[aria-selected="true"]');
     if (tab) tab.focus({preventScroll: true});
     updateBackupStats();
     showRemoteAddress();
+}
+
+// Settings > General, under the AI features switch: whether each agent is
+// installed, from the same list the dock loads (a PATH check), and "Not
+// signed in" once a chat with it was refused for that. Asked once; with AI
+// off, never.
+let _aiLocalAsked = false;
+function syncAiLocalAgents() {
+    const list = document.querySelector('#aiLocalNote .settings-ai-local-agents');
+    if (!list || !AI_ON || typeof _discussAgentAvailability !== 'object') return;
+    const paint = function() {
+        list.querySelectorAll('li[data-agent]').forEach(function(li) {
+            const row = _discussAgentAvailability[li.dataset.agent];
+            const status = li.querySelector('[data-agent-status]');
+            if (!row || !status) return;
+            // A CLI missing from PATH is "Not found"; anything else that stops
+            // it (Claude's SDK extra, an old version) is "Not set up", with
+            // the reason on hover.
+            const missing = /not installed or is not on PATH/i.test(row.reason || '');
+            // Installed but refused when a chat opened: say so, as the dock does.
+            const signIn = row.available && typeof _discussSignInNeeded === 'object' ? _discussSignInNeeded[li.dataset.agent] : '';
+            li.dataset.state = row.available && !signIn ? 'installed' : 'missing';
+            status.textContent = signIn ? 'Not signed in' : row.available ? 'Installed' : (missing ? 'Not found' : 'Not set up');
+            li.title = signIn || (row.available ? '' : (row.reason || ''));
+        });
+    };
+    paint();
+    if (!_aiLocalAsked && !Object.keys(_discussAgentAvailability).length && typeof loadDiscussAgentAvailability === 'function') {
+        _aiLocalAsked = true;
+        loadDiscussAgentAvailability().then(paint);
+    }
 }
 
 // `proseview --remote`: the phone's address as a QR code the camera opens.
@@ -195,12 +279,20 @@ function showRemoteAddress() {
     }).catch(() => {});
 }
 
-function closeSettings() {
+function closeSettings(options) {
     const dialog = document.getElementById('settingsDialog');
     if (dialog && dialog.open) {
+        if (!(options && options.discard) && _settingsHoldClose()) return;
+        _discardSettingsChanges();
         if (typeof stopReadAloudSample === 'function') stopReadAloudSample();
         dialog.close();
     }
+}
+
+function _discardSettingsChanges() {
+    const btn = document.getElementById("settingsSaveBtn");
+    if (btn && !btn.disabled) { btn.disabled = true; btn.innerText = "Save changes"; }
+    hideSettingsUnsavedNote();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -222,6 +314,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }, true);
         dialog.addEventListener('cancel', function(event) {
             if (themeListWasOpen) event.preventDefault();
+            else if (_settingsHoldClose()) event.preventDefault();
+            else _discardSettingsChanges();
             themeListWasOpen = false;
         });
         dialog.addEventListener('mousedown', function(event) {
@@ -368,60 +462,60 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-// Asks before restarting, in the same dialog as the unsaved-edits prompt.
-// Settings is a modal <dialog> in the top layer, so the overlay goes inside
-// it (and only its other children go inert) or it would sit underneath.
+// Asks before restarting inline, as Delete → Confirm delete does: the
+// button turns into Confirm restart beside a Cancel. Esc, Cancel or a click
+// anywhere else backs out and leaves Settings open.
 function confirmRestartProseview() {
     return new Promise((resolve) => {
-        const settings = document.getElementById('settingsDialog');
-        const host = settings && settings.open ? settings : document.body;
-        const returnFocus = document.activeElement;
-        const overlay = document.createElement('div');
-        overlay.className = 'unsaved-dialog-overlay';
-        overlay.id = 'restartConfirmDialog';
-        overlay.innerHTML =
-            '<div class="unsaved-dialog" role="dialog" aria-modal="true" aria-labelledby="restartConfirmTitle" aria-describedby="restartConfirmBody">' +
-                '<div class="unsaved-dialog-title" id="restartConfirmTitle">Restart Proseview?</div>' +
-                '<div class="unsaved-dialog-body" id="restartConfirmBody">The server starts again with the same book and options. This page reloads when it\u2019s back.</div>' +
-                '<div class="unsaved-dialog-actions">' +
-                    '<button type="button" class="unsaved-dialog-btn unsaved-dialog-cancel" data-action="cancel">Cancel</button>' +
-                    '<button type="button" class="unsaved-dialog-btn unsaved-dialog-save" data-action="restart">Restart</button>' +
-                '</div>' +
-            '</div>';
-        const inerted = Array.from(host.children).filter((el) => !el.inert);
-        host.appendChild(overlay);
-        inerted.forEach((el) => { el.inert = true; });
-        const close = (ok) => {
+        const btn = document.getElementById('restartProseviewBtn');
+        const msg = document.getElementById('restartProseviewMsg');
+        if (!btn) { resolve(true); return; }
+        const label = btn.textContent;
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'settings-plain-btn';
+        cancel.id = 'restartCancelBtn';
+        cancel.textContent = 'Cancel';
+        const confirm = document.createElement('span');
+        confirm.id = 'restartConfirm';
+        confirm.className = 'settings-inline-confirm';
+        confirm.append(cancel);
+        btn.before(confirm);
+        btn.textContent = 'Confirm restart';
+        btn.classList.add('is-confirming');
+        if (msg) msg.textContent = 'The page reloads when the server is back.';
+        const onclick = btn.onclick;
+        btn.onclick = null;
+        const close = (ok, refocus) => {
             document.removeEventListener('keydown', onKey, true);
-            overlay.remove();
-            inerted.forEach((el) => { el.inert = false; });
-            if (returnFocus && returnFocus.isConnected && typeof returnFocus.focus === 'function') {
-                returnFocus.focus({preventScroll: true});
-            }
+            document.removeEventListener('pointerdown', onOutside, true);
+            btn.removeEventListener('click', onConfirm);
+            cancel.removeEventListener('click', onCancel);
+            confirm.remove();
+            btn.textContent = label;
+            btn.classList.remove('is-confirming');
+            btn.onclick = onclick;
+            if (msg && !ok) msg.textContent = '';
+            if (refocus) btn.focus({preventScroll: true});
             resolve(ok);
         };
+        const onConfirm = (e) => { e.stopPropagation(); close(true, false); };
+        const onCancel = () => close(false, true);
         const onKey = (e) => {
-            if (e.key === 'Escape') {
-                // Capture phase, so Settings itself stays open.
-                e.preventDefault(); e.stopPropagation();
-                close(false);
-            } else if (e.key === 'Tab') {
-                const controls = Array.from(overlay.querySelectorAll('button'));
-                const first = controls[0], last = controls[controls.length - 1];
-                if (e.shiftKey && document.activeElement === first) {
-                    last.focus(); e.preventDefault(); e.stopPropagation();
-                } else if (!e.shiftKey && document.activeElement === last) {
-                    first.focus(); e.preventDefault(); e.stopPropagation();
-                }
-            }
+            if (e.key !== 'Escape') return;
+            // Capture phase, so Settings itself stays open.
+            e.preventDefault(); e.stopPropagation();
+            close(false, true);
         };
-        overlay.addEventListener('click', (e) => {
-            const button = e.target.closest('button[data-action]');
-            if (button) close(button.dataset.action === 'restart');
-            else if (e.target === overlay) close(false);
-        });
+        const onOutside = (e) => {
+            if (e.target === btn || confirm.contains(e.target)) return;
+            close(false, false);
+        };
+        btn.addEventListener('click', onConfirm);
+        cancel.addEventListener('click', onCancel);
         document.addEventListener('keydown', onKey, true);
-        overlay.querySelector('[data-action="restart"]').focus();
+        document.addEventListener('pointerdown', onOutside, true);
+        btn.focus({preventScroll: true});
     });
 }
 

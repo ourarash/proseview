@@ -1243,7 +1243,8 @@
             var syncing = typeof isDiscussFrontmatterSyncRunning === 'function' && isDiscussFrontmatterSyncRunning(p);
 
             var age = document.createElement('span');
-            age.className = 'fm-age';
+            // The sync date only matters beside the AI update, so it goes with it.
+            age.className = 'fm-age ai-only';
             age.tabIndex = 0;
             var dot = document.createElement('span');
             dot.className = 'fm-dot';
@@ -1251,23 +1252,23 @@
             var ageTip = '';
 
             if (syncing) {
-                var agentName = typeof discussAgentLabel === 'function' ? discussAgentLabel() : 'Discuss';
+                var agentName = typeof discussAgentLabel === 'function' ? discussAgentLabel() : 'the agent';
                 ageText.textContent = 'Updating in ' + agentName + '…';
-                ageTip = 'Frontmatter sync is running in ' + agentName + '.';
+                ageTip = agentName + ' is updating the story fields from the prose.';
             } else if (updatedIso && updatedIso === todayIso) {
                 dot.classList.add('is-fresh');
                 ageText.textContent = 'Synced today';
-                ageTip = 'frontmatter_updated (' + updatedIso + ') matches today\u2019s date.';
+                ageTip = 'The story fields above were last updated from the prose today.';
             } else if (updatedIso && mtimeIso && mtimeIso > updatedIso) {
                 dot.classList.add('is-stale');
                 ageText.textContent = 'Updated ' + _shortMonthDay(updatedIso) + ' · older than file';
-                ageTip = 'frontmatter_updated is ' + updatedIso + ', while the scene file was modified more recently (' + mtimeIso + '). YAML fields may be out of date.';
+                ageTip = 'The story fields were last updated from the prose on ' + _shortMonthDay(updatedIso) + ', and the scene has changed since (' + _shortMonthDay(mtimeIso) + '). They may be out of date.';
             } else if (updatedIso) {
                 ageText.textContent = 'Updated ' + _shortMonthDay(updatedIso);
-                ageTip = 'frontmatter_updated is ' + updatedIso + ' (at least as recent as the last file edit).';
+                ageTip = 'The story fields were last updated from the prose on ' + _shortMonthDay(updatedIso) + ', after the last change to the scene.';
             } else {
-                ageText.textContent = 'No sync date';
-                ageTip = 'This scene has no frontmatter_updated date yet, so Proseview cannot tell whether its YAML fields match the drafted prose.' + (AI_ON ? ' Use "Update from scene" to sync them.' : '');
+                ageText.textContent = 'Not updated yet';
+                ageTip = 'The story fields have never been updated from the prose, so they may not match it. Use Draft an update to have the agent check them.';
             }
             if (ageTip) {
                 age.dataset.tip = ageTip;
@@ -1278,11 +1279,11 @@
             var syncBtn = document.createElement('button');
             syncBtn.type = 'button';
             syncBtn.className = 'fm-sync-btn ai-only';
-            syncBtn.textContent = syncing ? 'Updating…' : 'Update from scene';
+            syncBtn.textContent = syncing ? 'Updating…' : 'Draft an update';
             syncBtn.disabled = !!syncing;
-            var syncTip = 'Draft a prompt in Discuss to rewrite story YAML fields from the current scene prose without sending it yet.';
+            var syncTip = 'Writes a request in the chat to update these story fields from the prose. Nothing is sent until you press Send.';
             syncBtn.dataset.tip = syncTip;
-            syncBtn.setAttribute('aria-label', 'Update from scene. ' + syncTip);
+            syncBtn.setAttribute('aria-label', 'Draft an update of the story fields. ' + syncTip);
             syncBtn.addEventListener('click', function() {
                 if (typeof syncSceneFrontmatterFromDiscuss === 'function') {
                     syncSceneFrontmatterFromDiscuss(syncBtn, p);
@@ -1463,7 +1464,7 @@
                         if (typeof sidebarShowToast === 'function') {
                             sidebarShowToast('Save failed: ' + message, true);
                         } else {
-                            alert('Save failed: ' + message);
+                            sidebarShowToast('Save failed: ' + message, true);
                         }
                     }
                     return;
@@ -1523,7 +1524,7 @@
                 if (typeof sidebarShowToast === 'function') {
                     sidebarShowToast('Save failed: ' + errMsg, true);
                 } else {
-                    alert('Save failed: ' + errMsg);
+                    sidebarShowToast('Save failed: ' + errMsg, true);
                 }
             });
         }

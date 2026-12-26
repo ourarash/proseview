@@ -151,3 +151,30 @@ def test_editing_the_last_message_resends_it(page, server, agent):
     page.locator('#discussHistory').click()
     page.locator('#discussHistoryArchivedToggle').click()
     expect(page.locator('.discuss-history-row')).to_have_count(1)
+
+
+@pytest.mark.parametrize('agent', ['codex', 'claude', 'agy'])
+def test_history_search_finds_a_conversation_and_escape_closes_it(page, server, agent):
+    _start(page, server, agent)
+    _ask(page, agent, 'Lighthouse keeper question', 1)
+    page.locator('#discussNewConversation').click()
+    start = page.locator('#discussNewConversationDialog button', has_text='Start')
+    if start.count():
+        start.first.click()
+    page.wait_for_function("() => !_discussSnapshot || !_discussSnapshot.messages.length")
+    _ask(page, agent, 'Orchard ending question', 1)
+
+    page.locator('#discussHistory').click()
+    search = page.locator('#discussHistorySearch')
+    expect(search).to_be_focused()
+    rows = page.locator('.discuss-history-row')
+    expect(rows.filter(has_text='Lighthouse keeper')).to_have_count(1)
+    search.fill('lighthouse')
+    expect(rows.filter(has_text='Lighthouse keeper')).to_have_count(1)
+    expect(rows.filter(has_text='Orchard ending')).to_have_count(0)
+    search.fill('no such words here')
+    expect(rows).to_have_count(0)
+    expect(page.locator('#discussHistoryMenu')).to_contain_text('No')
+    page.keyboard.press('Escape')
+    expect(page.locator('#discussHistoryMenu')).to_be_hidden()
+    expect(page.locator('#discussHistory')).to_be_focused()

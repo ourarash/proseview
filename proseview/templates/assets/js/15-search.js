@@ -136,6 +136,16 @@
             return set;
         }
 
+        function _searchSceneOrder() {
+            const list = (typeof paths !== 'undefined' && Array.isArray(paths)) ? paths : [];
+            const here = document.documentElement.dataset.view === 'scene' && typeof curIdx === 'number' ? list[curIdx] : null;
+            if (!here) return list;
+            const folder = here.indexOf('/') >= 0 ? here.slice(0, here.lastIndexOf('/') + 1) : null;
+            const near = folder ? list.filter(function(p) { return p !== here && p.indexOf(folder) === 0; }) : [];
+            const nearSet = new Set(near);
+            return [here].concat(near, list.filter(function(p) { return p !== here && !nearSet.has(p); }));
+        }
+
         function _runSearch(query, scope) {
             // Returns a flat array of result objects, capped at
             // SEARCH_RESULT_CAP. Each result has at least:
@@ -229,10 +239,14 @@
                 }
             }
 
+            // From inside a scene, its own hits come first, then the rest of
+            // its chapter, then the book in order: the cap keeps what's near.
+            const order = _searchSceneOrder();
+
             // 2. SCENES — frontmatter / metadata / characters / arc.
-            for (let i = 0; i < paths.length; i++) {
+            for (let i = 0; i < order.length; i++) {
                 if (!categories.includes('SCENES')) break;
-                const p = paths[i];
+                const p = order[i];
                 if (seenScenes.has(p)) continue;
                 const m = meta[p];
                 if (!m) continue;
@@ -276,9 +290,9 @@
             }
 
             // 3. TODOS
-            for (let i = 0; i < paths.length; i++) {
+            for (let i = 0; i < order.length; i++) {
                 if (!categories.includes('TODOS')) break;
-                const p = paths[i];
+                const p = order[i];
                 const m = meta[p];
                 if (!m || !Array.isArray(m.todos)) continue;
                 for (let j = 0; j < m.todos.length; j++) {
@@ -302,9 +316,9 @@
             }
 
             // 4. NOTES
-            for (let i = 0; i < paths.length; i++) {
+            for (let i = 0; i < order.length; i++) {
                 if (!categories.includes('NOTES')) break;
-                const p = paths[i];
+                const p = order[i];
                 const m = meta[p];
                 if (!m || !Array.isArray(m.notes)) continue;
                 for (let j = 0; j < m.notes.length; j++) {
@@ -332,9 +346,9 @@
             }
 
             // 5. PROSE
-            for (let i = 0; i < paths.length; i++) {
+            for (let i = 0; i < order.length; i++) {
                 if (!categories.includes('PROSE')) break;
-                const p = paths[i];
+                const p = order[i];
                 // Search the actual editor document while writing. Its node
                 // positions let a result jump without remounting the editor
                 // or relying on paragraph numbers from the saved version.
@@ -513,54 +527,6 @@
             _ensureSearchCursorVisible();
         }
 
-        // Walks the live Tasks panel and finds the row whose entry's
-        // data attributes match the search hit's task. Returns the
-        // matched .task-row (or .todo-entry / .note-entry as a fallback)
-        // or null if nothing matches. Used to scroll to and flash the
-        // matching task row after navigating to a scene from search.
-        function _findTaskRowInScene(kind, text, tag) {
-            const selector = kind === 'todo' ? '.todo-entry[data-todo-text]'
-                                             : '.note-entry[data-note-text]';
-            const entries = document.querySelectorAll(selector);
-            for (let i = 0; i < entries.length; i++) {
-                const e = entries[i];
-                let matches;
-                if (kind === 'todo') {
-                    matches = e.dataset.todoText === text;
-                } else {
-                    matches = e.dataset.noteText === text
-                        && (!tag || e.dataset.noteTag === tag);
-                }
-                if (matches) return e.closest('.task-row') || e;
-            }
-            return null;
-        }
-
-        function _flashAndScrollTo(el) {
-            if (!el || typeof el.scrollIntoView !== 'function') return false;
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            if (el._paraFlashTimer) clearTimeout(el._paraFlashTimer);
-            el.classList.remove('para-flash');
-            void el.offsetWidth;
-            el.classList.add('para-flash');
-            el._paraFlashTimer = setTimeout(function() {
-                el.classList.remove('para-flash');
-                el._paraFlashTimer = null;
-            }, 1600);
-            return true;
-        }
-
-        function _jumpToTaskRow(kind, text, tag, attempt) {
-            attempt = attempt || 0;
-            const row = _findTaskRowInScene(kind, text, tag);
-            if (row) { _flashAndScrollTo(row); return; }
-            if (attempt < 4) {
-                setTimeout(function() {
-                    _jumpToTaskRow(kind, text, tag, attempt + 1);
-                }, 80);
-            }
-        }
-
         function _searchDocumentKey() {
             const view = document.documentElement.dataset.view;
             if (view === 'scene') return 'scene:' + paths[curIdx];
@@ -705,26 +671,9 @@
                 return;
             }
 
-            // TODO / Note hits: jump to the matching row in the Tasks
-            // panel at the top of the scene viewer. That row has the
-            // Edit / Delete buttons inline, and its ↓ arrow already
-            // jumps to the prose paragraph if the user wants that next.
-            if (r.category === 'TODOS' && r.todoText) {
-                setTimeout(function() {
-                    _jumpToTaskRow('todo', r.todoText, null);
-                }, 80);
-                return;
-            }
-            if (r.category === 'NOTES' && r.noteText) {
-                setTimeout(function() {
-                    _jumpToTaskRow('note', r.noteText, r.noteTag);
-                }, 80);
-                return;
-            }
-
-            // Prose hits: scroll to the matching paragraph in the
-            // editor surface, the same path the Tasks-panel ↓ arrow
-            // uses (retries while ProseMirror finishes mounting).
+            // Prose, TODO and note hits: scroll to the matching paragraph
+            // in the editor surface, the same path a Tasks row uses
+            // (retries while ProseMirror finishes mounting).
             if (typeof r.para === 'number' && r.para >= 0
                 && typeof _scrollToPara === 'function') {
                 setTimeout(function() { _scrollToPara(r.para); }, 120);

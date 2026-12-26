@@ -1,14 +1,25 @@
 // ── Arcs: one relationship or one character, followed across its scenes ──
 // Loaded when the Arcs tab opens or a chat shows an arc card. The writer picks
 // who an arc follows and what its line measures; an agent rates each shared
-// scene. The writer marks the turns, and each turn lists what leads up to it,
-// in the Links layout. "What if" happens in chat: its card can draw the change
+// scene, and a click on a dot opens that scene at the words its place rests on.
+// "What if" happens in chat: its card can draw the change
 // on the arc as a dashed line and add the result to a plan.
 window.proseviewArcs = (function() {
     var data = null, problem = '', tab = null, timer = null, sizes = null;
-    var view = {arc: '', sel: '', turn: '', form: null, leadup: '', naming: null, confirm: '', undo: null};
-    var passages = null;
+    var view = {arc: '', sel: '', form: null, confirm: ''};
     var whatif = null;        // {arc, spec} drawn on the arc from a chat card
+    // An arc copied into a plan draws with this same code. Each copy has its own
+    // state, swapped in while it draws or handles a click; null is the Arcs tab.
+    var current = null;
+    function within(ctx, fn) {
+        if (!ctx || current === ctx) return fn();
+        var old = {view: view, data: data, tab: tab, sceneText: sceneText, whatif: whatif, W: W, current: current};
+        view = ctx.view; data = ctx.data; tab = ctx.tab; sceneText = ctx.sceneText; whatif = null; W = ctx.W || W; current = ctx;
+        try { return fn(); } finally {
+            ctx.sceneText = sceneText; ctx.W = W;
+            view = old.view; data = old.data; tab = old.tab; sceneText = old.sceneText; whatif = old.whatif; W = old.W; current = old.current;
+        }
+    }
     var chosen = null, catalogs = {};
     var AGENTS = {claude: 'Claude', codex: 'Codex', agy: 'Agy'};
     var SHAPES = [['one', 'One line'], ['each', 'One line each']];
@@ -16,6 +27,7 @@ window.proseviewArcs = (function() {
     function el(tag, props, children) {
         var node = document.createElement(tag);
         Object.keys(props || {}).forEach(function(key) {
+            if (props[key] === null || props[key] === undefined) return;
             if (key === 'text') node.textContent = props[key];
             else if (key.indexOf('on') === 0 || key === 'className' || key === 'value' || key === 'disabled' || key === 'hidden' || key === 'checked') node[key] = props[key];
             else node.setAttribute(key, props[key]);
@@ -49,8 +61,19 @@ window.proseviewArcs = (function() {
         return chapterOf(path) + (n ? ' · Scene ' + n : '');
     }
     function arc() { return data && data.arcs.find(function(a) { return a.id === view.arc; }); }
+    // What a chat opened here starts with: the arc on screen, and the scene of the dot picked.
+    window.proseviewChatViews = window.proseviewChatViews || {};
+    window.proseviewChatViews['tab-arcs'] = function() {
+        var a = arc();
+        if (!a) return {note: 'On the Arcs view. No arc is open yet.'};
+        var sc = view.sel ? sceneOf(a, view.sel) : null;
+        return {label: 'Arc: ' + a.name + ' \u00b7 ' + a.label, scene: sc ? sc.path : '',
+            about: 'Sends which arc you are on. ' + 'The agent reads its values and reasons from your arcs file when it needs them. Click a dot to add that scene.',
+            note: 'On the Arcs view, looking at the arc "' + a.name + ' \u00b7 ' + a.label + '" (id ' + a.id + ' in .proseview/arcs.json; 0 is "' + a.lo + '", 100 is "' + a.hi + '").'
+                + (sc ? ' The writer picked the dot for ' + sc.title + ' (' + sc.path + (sc.value !== undefined ? ', at ' + sc.value : '') + ').' : ' No dot is picked.')};
+    };
+    function chatSees() { if (current) return; if (typeof renderDiscussContext === 'function' && document.getElementById('discussContext')) renderDiscussContext(); }
     function sceneOf(a, path) { return a.scenes.find(function(s) { return s.path === path; }); }
-    function turnOf(a, path) { return a.turns.find(function(t) { return t.path === path; }); }
     function goTo(path, line) { openProsviewFileReference({kind: 'scene', path: path, line: line || 1}); }
 
     // ── server ──
@@ -114,7 +137,7 @@ window.proseviewArcs = (function() {
     }
     function select(label, value, options, change) {
         if (!options.some(function(o) { return o[0] === value; })) options.push([value, value]);
-        var node = el('select', {'aria-label': label, title: label, onchange: function() { change(node.value); }},
+        var node = el('select', {'aria-label': label, onchange: function() { change(node.value); }},
             options.map(function(o) { return el('option', {value: o[0], text: o[1]}); }));
         node.value = value;
         return node;
@@ -132,34 +155,44 @@ window.proseviewArcs = (function() {
     function run(a) { act('run', {id: a.id, using: using()}).then(function(ok) { if (ok) chosen = null; }); }
 
     // ── the head: which arc, and reading it ──
-    var STAGES = {read: 'Reading scenes', leadups: 'Finding lead-ups'};
+    var STAGES = {read: 'Reading scenes'};
     function progress(job) {
         tab.root.style.setProperty('--links-sweep-at', -(Date.now() % 2400) + 'ms');
         return el('div', {className: 'links-run'}, [
             el('div', {className: 'setup-links-bar'}, [
-                el('b', {className: 'links-sweep', role: 'status', text: (STAGES[job.stage] || 'Working') + (job.total ? ' · ' + job.done + ' of ' + job.total : '') + (job.found ? ' · ' + job.found + ' lead-ups' : '')}),
+                el('b', {className: 'links-sweep', role: 'status', text: (STAGES[job.stage] || 'Working') + (job.total ? ' · ' + job.done + ' of ' + job.total : '')}),
                 button('Stop', function() { act('stop'); })]),
             el('div', {className: 'links-doing', 'aria-hidden': 'true'}, (job.doing || []).map(function(t) { return el('div', {}, [el('span', {className: 'links-sweep', text: t + '…'})]); })),
             job.recent && job.recent.length ? el('div', {className: 'setup-links-muted', text: 'Just read: ' + job.recent.slice().reverse().join(' · ')}) : null
         ]);
     }
+    // + New arc sits in the view's own header, where + New plan sits on Plans.
+    function headerPill() {
+        var header = tab.root.closest('.tab-panel') && tab.root.closest('.tab-panel').querySelector('.view-header');
+        if (!header || header.querySelector('.arcs-new-btn')) return;
+        header.append(el('button', {type: 'button', className: 'view-header-pill arcs-new-btn', 'aria-label': 'New arc', 'data-key': 'new',
+            onclick: function() { if (data) openForm({}); }}, [el('span', {'aria-hidden': 'true', text: '+'}), ' New arc']));
+    }
     function drawHead() {
         if (!tab || !tab.root.isConnected) return;
+        headerPill();
+        if (data) chatSees();
         var kids = [problem ? el('p', {className: 'setup-links-error', role: 'alert', text: problem}) : null];
         if (!data) kids.push(problem ? button('Try again', refresh) : el('div', {className: 'analysis-skeleton', 'aria-hidden': 'true'}));
         else {
             var a = arc(), job = data.job;
-            var picker = data.arcs.length > 1 ? select('Arc', view.arc, data.arcs.map(function(x) { return [x.id, x.name + ' · ' + x.label]; }),
-                function(v) { view.arc = v; view.sel = view.turn = view.leadup = ''; view.confirm = ''; drawBody(); drawHead(); }) : null;
-            var todo = a && !(job && job.active) ? a.pending.length + a.unchecked.length : 0;
+            var tabs = data.arcs.length > 1 ? arcTabs(a) : null;
+            if (tabs) kids.push(tabs);
+            var todo = a && !(job && job.active) ? a.pending.length : 0;
             kids.push(el('div', {className: 'setup-links-bar arcs-toolbar'}, [
-                a ? el('span', {className: 'arcs-toolbar-name'}, [picker || el('b', {text: a.name + ' · ' + a.label}),
+                a ? el('span', {className: 'arcs-toolbar-name'}, [tabs ? null : el('b', {text: a.name + ' · ' + a.label}),
                     el('span', {className: 'setup-links-muted', text: plural(a.scenes.length, 'scene') + ' from frontmatter'})])
                     : el('span', {text: 'Follow a relationship or a character across the scenes they share.'}),
                 el('span', {className: 'setup-links-actions'}, [
-                    todo ? button(a.scenes.some(function(s) { return s.value !== undefined; }) ? 'Update' : 'Read the scenes', function() { run(a); }, {className: 'setup-links-btn is-primary', 'data-key': 'update'}) : null,
-                    data.arcs.length ? button('New arc', function() { openForm({}); }, {'data-key': 'new'}) : null,
+                    todo ? button(a.scenes.some(function(s) { return s.value !== undefined || s.words; }) ? 'Update' : 'Read the scenes', function() { run(a); }, {className: 'setup-links-btn is-primary', 'data-key': 'update'}) : null,
+                    a && a.scenes.some(function(s) { return s.value !== undefined || s.words; }) ? button('Copy to plan', function() { openCopy(a); }, {'data-key': 'copy', 'aria-expanded': String(!!view.copy)}) : null,
                     a ? deleteControl(a) : null])]));
+            if (a && view.copy) kids.push(copyRow(a));
             if (job && job.active) kids.push(progress(job));
             else if (a) {
                 var note = job && job.arc === a.id && job.error ? 'Reading stopped: ' + job.error
@@ -167,17 +200,94 @@ window.proseviewArcs = (function() {
                     : job && job.arc === a.id && job.failed ? plural(job.failed, 'request') + ' failed. Update to try again.' : '';
                 if (todo) {
                     kids.push(el('div', {className: 'arcs-todo'}, [
-                        el('span', {className: 'setup-links-muted', text: [a.pending.length ? plural(a.pending.length, 'scene') + ' to read' : '', a.unchecked.length ? plural(a.unchecked.length, 'turn') + ' to check for lead-ups' : ''].filter(Boolean).join(' · ') + '. Read with:'}),
+                        el('span', {className: 'setup-links-muted', text: plural(a.pending.length, 'scene') + ' to read.'}),
                         workers()]));
                 }
                 if (note) kids.push(el('p', {className: 'setup-links-error', text: note}));
             }
         }
-        var active = document.activeElement, label = active && tab.head.contains(active) && active.getAttribute('aria-label');
+        // A redraw keeps focus where it was, found again by its key or its label.
+        var active = document.activeElement, inHead = active && tab.head.contains(active);
+        var key = inHead && active.dataset.key, label = inHead && active.getAttribute('aria-label');
         tab.head.replaceChildren.apply(tab.head, kids.filter(Boolean));
-        if (label) { var again = tab.head.querySelector('[aria-label="' + label + '"]'); if (again) again.focus({preventScroll: true}); }
+        var again = key ? Array.from(tab.head.querySelectorAll('[data-key]')).find(function(n) { return n.dataset.key === key; })
+            : label ? tab.head.querySelector('[aria-label="' + label + '"]') : null;
+        if (again) again.focus({preventScroll: true});
     }
 
+    // ── going between arcs ──
+    // A row of tabs, one per arc, each with a small picture of it. ← and →
+    // move between them; past six, the rest wait in a More menu.
+    var TABS_SHOWN = 6, moreAway = null;
+    function switchArc(id, key) {
+        view.arc = id; view.sel = ''; view.confirm = ''; view.copy = null; view.more = false;
+        drawHead(); drawBody(); chatSees(); refocus(key || 'arc:' + id);
+    }
+    function miniPicture(x) {
+        var s = svg('svg', {class: 'arcs-tab-pic', viewBox: '0 0 44 16', width: 44, height: 16, 'aria-hidden': 'true'});
+        if (x.kind === 'words') {
+            (x.lanes || []).slice(0, 2).forEach(function(l, i) {
+                var n = Math.min(5, (l.runs || []).length);
+                for (var k = 0; k < n; k++) s.append(svg('rect', {x: 2 + k * 8.4, y: i ? 10 : 2, width: 6.4, height: 4, rx: 1.5, class: 'arcs-tab-bar is-' + l.lane}));
+                if (!n) s.append(svg('rect', {x: 2, y: i ? 10 : 2, width: 40, height: 4, rx: 1.5, class: 'arcs-tab-bar is-empty'}));
+            });
+            return s;
+        }
+        var vals = x.scenes.filter(function(sc) { return sc.value !== undefined; }).map(function(sc) { return sc.value; });
+        if (vals.length < 2) { s.append(svg('line', {x1: 2, x2: 42, y1: 8, y2: 8, class: 'arcs-tab-line is-empty'})); return s; }
+        s.append(svg('path', {class: 'arcs-tab-line', d: vals.map(function(v, i) { return (i ? 'L' : 'M') + (2 + i * 40 / (vals.length - 1)).toFixed(1) + ' ' + (14 - v * 12 / 100).toFixed(1); }).join(' ')}));
+        return s;
+    }
+    function arcTabs(a) {
+        var list = data.arcs.slice(), shown = list.slice(0, TABS_SHOWN);
+        if (a && shown.indexOf(a) < 0) shown[shown.length - 1] = a;
+        var rest = list.filter(function(x) { return shown.indexOf(x) < 0; });
+        function tabFor(x) {
+            var on = a && x.id === a.id;
+            return el('button', {type: 'button', role: 'tab', className: 'arcs-tab' + (on ? ' is-on' : ''), 'aria-selected': String(!!on), tabindex: on ? '0' : '-1',
+                'data-key': 'arc:' + x.id, onclick: function() { if (!on) switchArc(x.id); }}, [miniPicture(x),
+                el('span', {className: 'arcs-tab-text'}, [el('b', {text: x.name}), el('span', {text: x.label})])]);
+        }
+        var row = el('div', {className: 'arcs-tabs', role: 'tablist', 'aria-label': 'Arcs'}, shown.map(tabFor));
+        row.addEventListener('keydown', function(e) {
+            var keys = {ArrowRight: 1, ArrowLeft: -1, Home: 'first', End: 'last'};
+            if (!(e.key in keys) || !e.target.matches('.arcs-tab')) return;
+            e.preventDefault();
+            var at = shown.findIndex(function(x) { return 'arc:' + x.id === e.target.dataset.key; });
+            var next = keys[e.key] === 'first' ? 0 : keys[e.key] === 'last' ? shown.length - 1 : (at + keys[e.key] + shown.length) % shown.length;
+            switchArc(shown[next].id);
+        });
+        if (rest.length) {
+            var more = el('span', {className: 'arcs-more'}, [button('More (' + rest.length + ')', function() { view.more = !view.more; drawHead(); refocus(view.more ? 'more:' + rest[0].id : 'more'); },
+                {'data-key': 'more', 'aria-expanded': String(!!view.more), 'aria-haspopup': 'true'})]);
+            if (view.more) {
+                var menu = el('div', {className: 'arcs-more-menu', role: 'menu'}, rest.map(function(x) {
+                    return el('button', {type: 'button', role: 'menuitem', className: 'arcs-more-item', 'data-key': 'more:' + x.id, onclick: function() { switchArc(x.id); }},
+                        [miniPicture(x), el('span', {text: x.name + ' \u00b7 ' + x.label})]);
+                }));
+                menu.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); view.more = false; drawHead(); refocus('more'); }
+                    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        var items = Array.from(menu.querySelectorAll('.arcs-more-item')), i = items.indexOf(document.activeElement);
+                        items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+                    }
+                });
+                more.append(menu);
+                // One listener at a time: a redraw while open replaces the last one.
+                if (moreAway) document.removeEventListener('pointerdown', moreAway, true);
+                moreAway = function(e) {
+                    var open = tab.head.querySelector('.arcs-more');
+                    if (open && open.contains(e.target)) return;
+                    document.removeEventListener('pointerdown', moreAway, true); moreAway = null;
+                    if (view.more) { view.more = false; drawHead(); }
+                };
+                document.addEventListener('pointerdown', moreAway, true);
+            }
+            row.append(more);
+        }
+        return row;
+    }
     // ── a new arc ──
     function measure(id) { return data.measures.find(function(m) { return m.id === id; }) || data.measures[0]; }
     // As _short() in arcs.py, which names the ends when the form leaves them out.
@@ -189,7 +299,7 @@ window.proseviewArcs = (function() {
         var f = Object.assign({a: '', b: '', measure: '', label: '', lo: '', hi: '', shape: '', error: '', busy: ''}, start);
         if (!f.a && data.cast.length) f.a = data.cast[0].name;
         setMeasure(f, f.measure || (f.b ? 'close' : 'want'));
-        view.form = f; view.leadup = '';
+        view.form = f;
         drawBody();
         var first = tab.body.querySelector('.arcs-form select');
         if (first) first.focus();
@@ -204,14 +314,14 @@ window.proseviewArcs = (function() {
     }
     function closeForm() {
         view.form = null; drawBody();
-        var back = tab.root.querySelector('[data-key="new"]') || tab.body.querySelector('button');
+        var back = (tab.root.closest('.tab-panel') || tab.root).querySelector('[data-key="new"]') || tab.body.querySelector('button');
         if (back) back.focus();
     }
     function submitForm() {
         var f = view.form;
         f.busy = 'Creating…'; f.error = ''; drawBody();
         request('edit', Object.assign({action: 'create'}, f)).then(function(answer) {
-            view.form = null; view.arc = answer.id; view.sel = view.turn = '';
+            view.form = null; view.arc = answer.id; view.sel = '';
             draw();
             var made = arc();
             if (made) run(made);
@@ -232,8 +342,10 @@ window.proseviewArcs = (function() {
             return node;
         }
         var names = data.cast.map(function(c) { return [c.name, c.name + ' (' + plural(c.scenes, 'scene') + ')']; });
-        var measures = data.measures.filter(function(x) { return x.pair === !!f.b || x.id === 'custom'; });
-        var preview = el('div', {className: 'arcs-shape-preview'}, [shapePreview(f), el('span', {className: 'setup-links-muted', text: SHAPE_NOTES[f.shape] || ''})]);
+        var measures = data.measures.filter(function(x) { return x.pair === !!f.b || x.id === 'custom' || x.kind === 'words'; });
+        var words = m.kind === 'words';
+        var preview = words ? el('div', {className: 'arcs-shape-preview'}, [motivePreview(f), el('span', {className: 'setup-links-muted', text: 'A timeline in words, with what ' + (f.b ? 'they want' : 'they want') + ' above the line and what they fear below. Each mark sits where it changes; a gap means nothing on the page shows it.'})])
+            : el('div', {className: 'arcs-shape-preview'}, [shapePreview(f), el('span', {className: 'setup-links-muted', text: SHAPE_NOTES[f.shape] || ''})]);
         var node = el('form', {className: 'setup-links-form arcs-form', onsubmit: function(e) { e.preventDefault(); submitForm(); }}, [
             el('div', {className: 'arcs-form-row'}, [
                 field('Follow', select('Follow', f.a, names.slice(), function(v) { f.a = v; if (f.b === v) f.b = ''; setMeasure(f, f.measure); drawBody(); })),
@@ -243,13 +355,13 @@ window.proseviewArcs = (function() {
             m.id === 'custom' ? el('div', {className: 'arcs-form-row'}, [
                 field('In your words, what goes up and down', input('label', 'In your words', {maxlength: '160', placeholder: 'how much she trusts him'})),
                 button('Suggest ends', suggestEnds, {disabled: !!f.busy})]) : null,
-            el('div', {className: 'arcs-form-row'}, [
+            words ? null : el('div', {className: 'arcs-form-row'}, [
                 field('Top end', input('hi', 'Top end', {maxlength: '60'})),
                 field('Bottom end', input('lo', 'Bottom end', {maxlength: '60'})),
                 f.b ? field('Lines', select('Lines', f.shape, SHAPES, function(v) { f.shape = v; drawBody(); })) : null]),
             f.suggested ? el('p', {className: 'setup-links-muted', text: 'Ends suggested from your line. Change them if they are not how you see it.'}) : null,
             preview,
-            el('p', {className: 'setup-links-muted', text: 'Names and scene counts come from each scene\u2019s frontmatter characters: list. ' + AGENTS[using().agent] + ' reads each scene they share and places it on the line, with the words it rests on. You mark the turns.'}),
+            el('p', {className: 'setup-links-muted', text: 'Names and scene counts come from each scene\u2019s frontmatter characters: list. ' + AGENTS[using().agent] + (words ? ' reads each scene they share and says in a few words what each one fears and wants there, with the line that shows it.' : ' reads each scene they share and places it on the line, with the words it rests on.')}),
             workers(),
             f.error ? el('p', {className: 'setup-links-error', role: 'alert', text: f.error}) : null,
             el('div', {className: 'setup-links-actions'}, [
@@ -267,6 +379,18 @@ window.proseviewArcs = (function() {
         each: 'A line for each of them, so a gap between them shows.'
     };
     // A small sample of the chosen shape, labelled with the ends as written.
+    function motivePreview(f) {
+        var s = svg('svg', {viewBox: '-50 0 470 76', class: 'arcs-shape', 'aria-hidden': 'true'});
+        s.append(svg('line', {x1: 20, x2: 420, y1: 38, y2: 38, class: 'arcs-tl-axis'}));
+        s.append(svg('text', {x: -50, y: 30, class: 'arcs-axis'}, 'wants'));
+        s.append(svg('text', {x: -50, y: 56, class: 'arcs-axis'}, 'fears'));
+        [[60, -1, 18], [170, -1, 10], [300, -1, 20], [110, 1, 16], [250, 1, 24], [370, 1, 12]].forEach(function(m) {
+            s.append(svg('line', {x1: m[0], x2: m[0], y1: 38, y2: 38 + m[1] * m[2], class: 'arcs-tl-stem ' + (m[1] < 0 ? 'is-desire' : 'is-fear')}));
+            s.append(svg('rect', {x: m[0] - 2, y: m[1] < 0 ? 38 - m[2] - 10 : 38 + m[2], width: 54, height: 10, rx: 3, class: 'arcs-tl-chip ' + (m[1] < 0 ? 'is-desire' : 'is-fear')}));
+        });
+        s.append(svg('line', {x1: 190, x2: 236, y1: 44, y2: 44, class: 'arcs-tl-gap'}));
+        return s;
+    }
     function shapePreview(f) {
         var s = svg('svg', {viewBox: '-50 0 470 76', class: 'arcs-shape', 'aria-hidden': 'true'});
         var d = 'M110 58 C150 56 175 12 215 14 S285 66 330 52 S390 30 410 26';
@@ -305,7 +429,7 @@ window.proseviewArcs = (function() {
                 el('span', {}, [el('b', {text: s.a + ' and ' + s.b}), el('span', {className: 'setup-links-muted', text: ' ' + plural(s.scenes, 'scene') + (s.remote ? ', ' + s.remote + ' apart (by text, email or phone)' : '')})]),
                 button('Follow', function() { openForm({a: s.a, b: s.b}); })]));
         });
-        kids.push(button('+ Add your own arc', function() { openForm({}); }, {className: 'setup-links-btn is-primary'}));
+        kids.push(el('p', {className: 'setup-links-muted', text: 'Or use + New arc above to follow anyone, with your own measure.'}));
         if (!data.cast.length) kids.push(el('p', {className: 'setup-links-muted', text: 'No scene lists its characters yet. Add a characters: list to each scene\u2019s frontmatter, then come back to follow them here.'}));
         return el('div', {className: 'arcs-empty'}, kids);
     }
@@ -322,7 +446,7 @@ window.proseviewArcs = (function() {
             if (last !== null && folder(s.path) !== last) x += step * 0.7;
             xs[s.path] = x; last = folder(s.path); x += step;
         });
-        var scale = x > W - 50 ? (W - 120) / (x - 70) : 1;
+        var scale = x > 70 + step ? (W - 120) / (x - step - 70) : 1;
         Object.keys(xs).forEach(function(p) { xs[p] = 70 + (xs[p] - 70) * scale; });
         return xs;
     }
@@ -361,17 +485,6 @@ window.proseviewArcs = (function() {
             s.append(svg('path', {d: path(both.map(function(sc) { return [xs[sc.path], sc.value_b]; })), class: 'arcs-line is-b'}));
         }
         if (showWi) drawWhatif(s, a, xs, rated);
-        // A label too close to the one before it goes up a row.
-        var lastEnd = -1e9, row = 0;
-        a.turns.forEach(function(t) {
-            var x = xs[t.path];
-            if (x === undefined) return;
-            var half = t.name.length * 3.6;
-            row = x - half < lastEnd + 8 ? (row + 1) % 2 : 0;
-            lastEnd = x + half;
-            s.append(svg('line', {x1: x, x2: x, y1: TOP - 14 - row * 16, y2: BOTTOM, class: 'arcs-turn' + (t.path === view.turn ? ' is-on' : '')}));
-            s.append(svg('text', {x: x, y: TOP - 18 - row * 16, class: 'arcs-turn-label', 'text-anchor': 'middle'}, t.name));
-        });
         return s;
     }
     function drawWhatif(s, a, xs, rated) {
@@ -395,56 +508,100 @@ window.proseviewArcs = (function() {
     }
     // Dots are buttons over the chart, so they take focus and a click.
     function dots(a) {
-        var xs = layout(a), host = el('div', {className: 'arcs-dots'});
+        var xs = layout(a), host = el('div', {className: 'arcs-dots'}), ctx = current;
         a.scenes.forEach(function(sc) {
-            var rated = sc.value !== undefined, t = turnOf(a, sc.path);
-            var label = sc.title + ', ' + where(sc.path) + (rated ? ': ' + sc.value + (a.shape === 'each' && sc.value_b !== undefined ? ' and ' + sc.value_b : '') : sc.sketch ? ': a sketch, not read' : ': not read yet') + (t ? '. Turn: ' + t.name : '');
-            host.append(el('button', {type: 'button', className: 'arcs-dot' + (sc.presence === 'one' ? ' is-apart' : '') + (rated ? '' : ' is-unread') + (sc.stale ? ' is-stale' : '') + (t ? ' is-turn' : '') + (view.sel === sc.path ? ' is-on' : '') + (sc.source === 'writer' ? ' is-yours' : ''),
-                style: 'left:' + (xs[sc.path] / W * 100) + '%;top:' + (y(rated ? sc.value : 50) / H * 100) + '%' + (rated ? ';--arcs-dot: oklch(var(--links-tone) ' + hueAt(sc.value) + ')' : ''), 'aria-label': label, title: label, 'aria-pressed': String(view.sel === sc.path), 'data-key': 'dot:' + sc.path,
-                onclick: function() { view.sel = view.sel === sc.path ? '' : sc.path; view.naming = null; if (t) { view.turn = sc.path; view.leadup = ''; } drawBody(); refocus('dot:' + sc.path); }}));
+            var rated = sc.value !== undefined;
+            var label = sc.title + ', ' + where(sc.path) + (rated ? ': ' + sc.value + (a.shape === 'each' && sc.value_b !== undefined ? ' and ' + sc.value_b : '') : sc.sketch ? ': a sketch, not read' : ': not read yet');
+            host.append(el('button', {type: 'button', className: 'arcs-dot' + (sc.presence === 'one' ? ' is-apart' : '') + (rated ? '' : ' is-unread') + (sc.stale ? ' is-stale' : '') + (view.sel === sc.path ? ' is-on' : '') + (sc.source === 'writer' ? ' is-yours' : ''),
+                style: 'left:' + (xs[sc.path] / W * 100) + '%;top:' + (y(rated ? sc.value : 50) / H * 100) + '%' + (rated ? ';--arcs-dot: oklch(var(--links-tone) ' + hueAt(sc.value) + ')' : ''), 'aria-label': label, 'aria-pressed': String(view.sel === sc.path), 'data-key': 'dot:' + sc.path,
+                onmouseenter: function(e) { var d = e.currentTarget; within(ctx, function() { hoverDot(host, d, sc, a); }); }, onmouseleave: function() { leaveTip(host); },
+                onfocus: function(e) { var d = e.currentTarget; if (d.matches(':focus-visible')) within(ctx, function() { callout(host, d, sc, a); }); }, onblur: function() { callout(host); },
+                onclick: function() { within(ctx, function() { view.sel = view.sel === sc.path ? '' : sc.path; view.reveal = view.sel; drawBody(); refocus('dot:' + sc.path); showSelected(); chatSees(); }); }}));
         });
         return host;
     }
+    // A dot's name floats above the top of the plot, joined to its dot by a dashed leader, so it never covers another dot.
+    // The tip stays while the mouse travels up to it, so its text can be selected and copied.
+    // Crossing another dot on the way does not swap it unless the mouse rests there.
+    var tipTimer = 0;
+    function hoverDot(host, dot, sc, a) {
+        clearTimeout(tipTimer);
+        if (!host.querySelector('.arcs-callout')) return callout(host, dot, sc, a);
+        var ctx = current;
+        tipTimer = setTimeout(function() { within(ctx, function() { callout(host, dot, sc, a); }); }, 250);
+    }
+    function leaveTip(host) {
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(function() { callout(host); }, 450);
+    }
+    function callout(host, dot, sc, a) {
+        host.querySelectorAll('.arcs-callout, .arcs-leader').forEach(function(n) { n.remove(); });
+        if (!dot) return;
+        var rated = sc.value !== undefined;
+        var box = el('div', {className: 'arcs-callout', 'aria-hidden': 'true', onmouseenter: function() { clearTimeout(tipTimer); }, onmouseleave: function() { leaveTip(host); }}, [el('b', {text: sc.title}),
+            el('span', {text: where(sc.path) + (rated ? ' \u00b7 ' + a.label + ' ' + sc.value + (a.shape === 'each' && sc.value_b !== undefined ? ' / ' + sc.value_b : '') : sc.sketch ? ' \u00b7 a sketch, not read' : ' \u00b7 not read yet')}),
+            sc.moment || sc.reason ? el('span', {className: 'arcs-callout-moment', text: sc.moment || sc.reason}) : null]);
+        var W0 = host.clientWidth, x = dot.offsetLeft + dot.offsetWidth / 2, y0 = dot.offsetTop + dot.offsetHeight / 2;
+        var bottom = TOP / H * host.clientHeight - 10;
+        var line = el('div', {className: 'arcs-leader', style: 'left:' + x + 'px;top:' + bottom + 'px;height:' + Math.max(0, y0 - dot.offsetHeight / 2 - bottom) + 'px'});
+        host.append(line, box);
+        var w = box.offsetWidth, left = Math.max(0, Math.min(W0 - w, x - w / 2));
+        box.style.left = left + 'px';
+        box.style.top = (bottom - box.offsetHeight) + 'px';
+        // Inside a sideways scroller the tip would be clipped, so it floats over the page instead.
+        if (host.closest('.arcs-chart-scroll')) {
+            var r = host.getBoundingClientRect();
+            box.classList.add('is-fixed');
+            box.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + x - w / 2)) + 'px';
+            box.style.top = Math.max(8, r.top + bottom - box.offsetHeight) + 'px';
+        }
+    }
     // What each kind of dot means; only kinds this arc has are listed.
-    function legend(a) {
+    function legend(a, sketches) {
         var has = function(test) { return a.scenes.some(test); };
         var items = [['', 'Both there in person', true],
             ['is-apart', 'One of them only by text, email or phone', has(function(s) { return s.presence === 'one'; })],
-            ['is-unread', 'Not placed yet: a sketch, or not read', has(function(s) { return s.value === undefined; })],
-            ['is-turn', 'A turn you marked', a.turns.length > 0],
+            ['is-unread', 'Not read yet', has(function(s) { return s.value === undefined; })],
             ['is-yours', 'A value you set', has(function(s) { return s.source === 'writer'; })]];
         return el('div', {className: 'arcs-legend', 'aria-label': 'What the dots mean'}, items.filter(function(i) { return i[2]; }).map(function(i) {
             return el('span', {}, [el('span', {className: 'arcs-dot is-key ' + i[0], 'aria-hidden': 'true'}), i[1]]);
-        }).concat([el('span', {className: 'arcs-legend-note', text: 'Heights are the agent\u2019s reading, not a measurement'})]));
+        }).concat([sketches ? el('span', {text: (sketches === 1 ? '1 sketch' : sketches + ' sketches') + ' left off: no prose yet'}) : null,
+            el('span', {className: 'arcs-legend-note', text: 'Heights are the agent\u2019s reading, not a measurement'})].filter(Boolean)));
     }
-    // What to do with an arc, in order; each step shows as done once it is.
-    function steps(a) {
-        var checked = a.turns.length && a.turns.every(function(t) { return t.checked; });
-        var items = [
-            [!!view.sel, 'Click a dot', 'to see why the scene sits there, and read it'],
-            [a.turns.length > 0, 'Mark a turn', 'on a scene where things change between them'],
-            [!!checked, 'Update', 'to find what earlier scenes lead up to each turn'],
-            [false, 'Ask \u201cwhat if\u2026\u201d in chat', 'to try a change on the line before you write it']];
-        return el('ol', {className: 'arcs-steps', 'aria-label': 'What you can do'}, items.map(function(i, n) {
-            return el('li', {className: i[0] ? 'is-done' : ''}, [el('span', {className: 'arcs-step-num', 'aria-hidden': 'true', text: i[0] ? '\u2713' : String(n + 1)}),
-                el('span', {}, [el('b', {text: i[1]}), ' ' + i[2]]), i[0] ? el('span', {className: 'sr-only', text: ' (done)'}) : null]);
-        }));
+    // With AI on, the one thing to know beyond clicking a dot: the line can be argued with in chat.
+    function chatHint() {
+        return document.documentElement.dataset.ai === 'off' || current ? null
+            : el('p', {className: 'arcs-chat-hint setup-links-muted', text: 'Disagree with a dot, or want to try a change? Ask in chat.'});
+    }
+    // The card for the dot just clicked comes into view, without moving the chart off screen when it fits.
+    function showSelected() {
+        var card = tab.body.querySelector('.arcs-selected');
+        if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    }
+    // "10 points closer than in Opening at the Bar": the change in the arc's own words.
+    function movedText(a, n, title) {
+        if (!n) return 'Same as in ' + title;
+        var pts = plural(Math.abs(n), 'point') + ' ';
+        if (a.measure === 'close') return pts + (n > 0 ? 'closer' : 'further apart') + ' than in ' + title;
+        return pts + 'nearer \u201c' + (n > 0 ? a.hi : a.lo) + '\u201d than in ' + title;
     }
     function selected(a) {
         var sc = sceneOf(a, view.sel);
-        if (!sc) return null;
-        var t = turnOf(a, sc.path);
-        var markRow = view.naming === sc.path ? namingForm(a, sc) : el('span', {className: 'setup-links-actions'}, [
-            sc.line ? button('Go to', function() { goTo(sc.path, sc.line); }, {'aria-label': 'Go to this quote in ' + sc.title}) : button('Open scene', function() { goTo(sc.path); }),
-            t ? button('Unmark turn', function() { act('edit', {action: 'turn', id: a.id, path: sc.path, name: ''}); view.turn = ''; }, {'data-key': 'mark'})
-                : button('Mark as turn', function() { view.naming = sc.path; drawBody(); var i = tab.body.querySelector('.arcs-naming input'); if (i) i.focus(); }, {'data-key': 'mark'})]);
+        if (!sc) return el('p', {className: 'arcs-pick-hint', text: 'Click a dot on the chart to read that scene here, with the reason it sits where it does.'});
+        // How far the line moved from the last scene placed before this one.
+        var rated = a.scenes.filter(function(x) { return x.value !== undefined; }), at = rated.indexOf(sc), prev = at > 0 ? rated[at - 1] : null;
+        var moved = prev && sc.value !== undefined ? sc.value - prev.value : null;
+        var markRow = el('span', {className: 'setup-links-actions'}, [
+            sc.line ? button('Go to', function() { goTo(sc.path, sc.line); }, {'aria-label': 'Go to this quote in ' + sc.title}) : button('Open scene', function() { goTo(sc.path); })]);
         return el('div', {className: 'arcs-selected'}, [
             el('div', {className: 'setup-links-bar'}, [
                 el('span', {}, [el('b', {text: sc.title}), el('span', {className: 'setup-links-muted', text: ' ' + where(sc.path)
-                    + (sc.value !== undefined ? ' · ' + sc.value + (a.shape === 'each' && sc.value_b !== undefined ? ' / ' + sc.value_b : '') : '')
+                    + (sc.value !== undefined ? ' · ' + a.label + ' ' + sc.value + (a.shape === 'each' && sc.value_b !== undefined ? ' / ' + sc.value_b : '') : '')
                     + (sc.source === 'writer' ? ' · yours' : sc.confidence !== undefined ? ' · ' + sc.confidence + '% confidence' : '')
                     + (sc.presence === 'one' ? ' · one of them is not there in person' : '') + (sc.stale ? ' · changed since it was read' : '')})]),
                 markRow]),
+            sc.moment || moved !== null ? el('div', {className: 'arcs-moment'}, [sc.moment ? el('b', {text: sc.moment}) : null,
+                moved !== null ? el('span', {className: 'arcs-moved ' + (moved > 0 ? 'is-up' : moved < 0 ? 'is-down' : ''), text: movedText(a, moved, prev.title)}) : null]) : null,
             sc.reason ? el('span', {className: 'links-reason', text: sc.reason}) : el('span', {className: 'setup-links-muted', text: sc.sketch ? 'A sketch: there is no prose to read yet.' : 'Not read yet. Update to place it on the line.'}),
             sc.quote ? el('blockquote', {className: 'arcs-quote', text: sc.quote}) : null,
             scenePane(a, sc)
@@ -454,23 +611,32 @@ window.proseviewArcs = (function() {
     var sceneText = null;
     function scenePane(a, sc) {
         var key = a.id + ' ' + sc.path + ' ' + (sc.quote || '');
+        var ctx = current;
         if (!sceneText || sceneText.key !== key) {
-            sceneText = {key: key, paragraphs: null, error: ''};
-            fetch('/api/arcs/scene?arc=' + encodeURIComponent(a.id) + '&path=' + encodeURIComponent(sc.path)).then(function(r) { return r.json(); }, function() { throw new Error('Could not reach Proseview.'); }).then(function(answer) {
+            var asked = sceneText = {key: key, paragraphs: null, error: ''};
+            // A copy in a plan brings its own quote: the arc may have changed or gone since.
+            var url = '/api/arcs/scene?arc=' + encodeURIComponent(a.id) + '&path=' + encodeURIComponent(sc.path) + (view.embed || a.kind === 'words' ? '&quote=' + encodeURIComponent(sc.quote || '') : '');
+            fetch(url).then(function(r) { return r.json(); }, function() { throw new Error('Could not reach Proseview.'); }).then(function(answer) {
                 if (!answer.ok) throw new Error(answer.error || 'The scene could not be read.');
-                if (sceneText && sceneText.key === key) sceneText.paragraphs = answer.paragraphs;
+                asked.paragraphs = answer.paragraphs;
             }).catch(function(e) {
-                if (sceneText && sceneText.key === key) sceneText.error = e.message;
+                asked.error = e.message;
             }).then(function() {
-                var host = sceneText && sceneText.key === key && tab.body.querySelector('.arcs-scene-text');
-                if (host) host.replaceWith(scenePane(a, sc));
+                within(ctx, function() {
+                    var host = sceneText === asked && tab.body.querySelector('.arcs-scene-text');
+                    if (host) host.replaceWith(scenePane(a, sc));
+                    // The text makes the card taller, so bring the whole card on screen again, once per click.
+                    if (host && view.reveal === sc.path) { view.reveal = ''; showSelected(); }
+                });
             });
         }
         if (sceneText.error) return el('div', {className: 'setup-links-bar arcs-scene-text'}, [
             el('span', {className: 'setup-links-error', role: 'alert', text: sceneText.error}),
             button('Try again', function() {
-                sceneText = null;
-                tab.body.querySelector('.arcs-scene-text').replaceWith(scenePane(a, sc));
+                within(ctx, function() {
+                    sceneText = null;
+                    tab.body.querySelector('.arcs-scene-text').replaceWith(scenePane(a, sc));
+                });
             })]);
         if (!sceneText.paragraphs) return el('div', {className: 'analysis-skeleton arcs-scene-text', 'aria-hidden': 'true'});
         if (!sceneText.paragraphs.length) return el('span', {className: 'arcs-scene-text', hidden: true});
@@ -483,131 +649,6 @@ window.proseviewArcs = (function() {
         });
         return prose;
     }
-    function namingForm(a, sc) {
-        var input = el('input', {type: 'text', maxlength: '80', 'aria-label': 'Name this turn', placeholder: 'Name this turn, like “He cheats”'});
-        function done() { view.naming = null; drawBody(); refocus('mark'); }
-        function save() {
-            if (!input.value.trim()) return;
-            act('edit', {action: 'turn', id: a.id, path: sc.path, name: input.value}).then(function(ok) { if (ok) { view.naming = null; view.turn = sc.path; drawBody(); } });
-        }
-        var f = el('form', {className: 'arcs-naming setup-links-actions', onsubmit: function(e) { e.preventDefault(); save(); }}, [input, button('Mark', null, {type: 'submit', className: 'setup-links-btn is-primary'}), button('Cancel', done)]);
-        f.addEventListener('keydown', function(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } });
-        return f;
-    }
-    function turnChips(a) {
-        if (!a.turns.length) return null;
-        return el('div', {className: 'scene-view-switch arcs-turns', role: 'group', 'aria-label': 'Turns'}, a.turns.map(function(t) {
-            return el('button', {type: 'button', className: 'scene-view-btn', 'aria-pressed': String(view.turn === t.path), 'data-key': 'turn:' + t.path,
-                onclick: function() { view.turn = view.turn === t.path ? '' : t.path; view.sel = t.path; view.leadup = ''; drawBody(); refocus('turn:' + t.path); }},
-                [t.name + ' ', el('span', {className: 'links-kind-count', text: String(t.leadups.length)})]);
-        }));
-    }
-
-    // ── what leads up to a turn ──
-    var READING = 'An opinion, not a test. The agent asks whose choice the turn is, whether that person has a reason inside the story or only pushes on the day, and whether it is prepared before the last few scenes. It can differ between runs, so read its reason and the lead-ups.';
-    function leadupMap(a) {
-        var t = turnOf(a, view.turn);
-        if (!t) return null;
-        var head = el('div', {className: 'setup-links-bar'}, [
-            el('span', {}, [el('b', {text: 'What leads up to “' + t.name + '”'}), el('span', {className: 'setup-links-muted', text: ' ' + info(t.path).title + ' · ' + where(t.path)})]),
-            view.undo ? el('span', {className: 'setup-links-undo', role: 'status'}, [el('span', {text: 'Removed “' + view.undo.what + '”.'}),
-                button('Undo', function() { var id = view.undo.id; view.undo = null; act('edit', {action: 'restore', id: a.id, leadup: id}); })]) : null]);
-        var flag = t.flag && t.flag.title ? el('div', {className: 'arcs-reading'}, [
-            t.flag.text ? el('p', {className: 'links-reason', text: t.flag.text}) : null,
-            el('span', {className: 'setup-links-muted'}, ['The agent\u2019s reading: ', t.flag.title.charAt(0).toLowerCase() + t.flag.title.slice(1) + ' ',
-                el('span', {className: 'info-tip', tabindex: '0', role: 'img', 'aria-label': READING, 'data-tip': READING, text: 'i'})])]) : null;
-        if (!t.checked && !t.leadups.length) return el('div', {className: 'arcs-leadups'}, [head, el('p', {className: 'setup-links-muted', text: 'Not checked yet. Update to find what leads up to this turn.'})]);
-        if (!t.leadups.length) return el('div', {className: 'arcs-leadups'}, [head, flag]);
-        var left = {}, color = {};
-        t.leadups.forEach(function(l, i) { (left[l.from.path] = left[l.from.path] || []).push(l); });
-        Object.keys(left).forEach(function(p, i) { color[p] = '--scene-hue: ' + ((250 + i * 150) % 360) + '; --link-hue: ' + ((250 + i * 150) % 360); });
-        var col1 = el('div', {className: 'links-col'}, [el('div', {className: 'bm-arcs-colhead', text: 'Earlier'})].concat(Object.keys(left).map(function(p) {
-            return el('div', {className: 'links-scene', style: color[p], 'data-path': p}, [
-                el('div', {className: 'links-scene-head'}, [el('span', {className: 'links-scene-title', text: info(p).title}), el('span', {className: 'setup-links-muted', text: where(p)})])]
-                .concat(left[p].map(function(l) { return quoteButton(a, t, l, 'from', color[p]); })));
-        })));
-        var col2 = el('div', {className: 'links-col'}, [el('div', {className: 'bm-arcs-colhead', text: 'The turn'}),
-            el('div', {className: 'links-scene', style: '--scene-hue: 25'}, [
-                el('div', {className: 'links-scene-head'}, [el('span', {className: 'links-scene-title', text: info(t.path).title}), el('span', {className: 'setup-links-muted', text: where(t.path)})])]
-                .concat(t.leadups.map(function(l) { return quoteButton(a, t, l, 'to', color[l.from.path]); })))]);
-        var map = el('div', {className: 'links-map'}, [col1, el('div', {className: 'links-arrows'}), col2]);
-        ['mouseover', 'focusin'].forEach(function(n) { map.addEventListener(n, function(e) { var q = e.target.closest('[data-id]'); lightUp(q && q.dataset.id); }); });
-        ['mouseleave', 'focusout'].forEach(function(n) { map.addEventListener(n, function() { lightUp(''); }); });
-        return el('div', {className: 'arcs-leadups'}, [head, flag, el('div', {className: 'links-why'}, [el('span', {className: 'setup-links-muted', text: 'Select a quote to read both scenes side by side. Lead-ups from Links are marked.'})]), map]);
-    }
-    function quoteButton(a, t, l, side, color) {
-        return el('button', {type: 'button', className: 'links-quote', style: color, 'data-id': l.id, 'data-side': side, 'data-key': side + ':' + l.id,
-            onclick: function() { view.leadup = l.id; passages = null; drawBody(); }}, [el('span', {text: l[side].quote}),
-            side === 'to' ? el('span', {className: 'links-mark'}, [l.kind === 'echo' ? el('span', {className: 'links-tag', text: 'Echo'}) : null,
-                l.source === 'links' ? el('span', {className: 'links-tag', text: 'Links'}) : null, l.confidence !== undefined && l.confidence !== null ? l.confidence + '%' : '']) : null]);
-    }
-    function lightUp(id) {
-        var map = tab.body.querySelector('.arcs-leadups .links-map'), box = tab.body.querySelector('.arcs-leadups .links-why'), a = arc(), t = a && turnOf(a, view.turn);
-        if (!map || !t) return;
-        map.classList.toggle('is-lit', !!id);
-        map.querySelectorAll('[data-id]').forEach(function(n) { n.classList.toggle('is-on', n.dataset.id === id); });
-        var l = t.leadups.find(function(x) { return x.id === id; });
-        if (box) box.replaceChildren.apply(box, l ? [el('span', {className: 'links-why-head'}, [l.kind === 'echo' ? el('span', {className: 'links-tag', text: 'Echo'}) : null, el('b', {text: l.what}),
-            l.confidence !== undefined && l.confidence !== null ? el('span', {className: 'setup-links-muted', text: l.confidence + '% confidence'}) : null]), l.reason ? el('span', {className: 'links-reason', text: l.reason}) : null].filter(Boolean)
-            : [el('span', {className: 'setup-links-muted', text: 'Select a quote to read both scenes side by side. Lead-ups from Links are marked.'})]);
-    }
-    function arrows() {
-        var host = tab && tab.body.querySelector('.links-arrows');
-        if (!host || !tab.body.offsetParent) return;
-        var box = host.getBoundingClientRect(), w = box.width, out = '';
-        var pairs = [];
-        if (view.leadup) {
-            var a = tab.body.querySelector('[data-end="from"] mark'), b = tab.body.querySelector('[data-end="to"] mark');
-            if (a && b) pairs.push([a, b, view.leadup]);
-        } else {
-            tab.body.querySelectorAll('.links-quote[data-side="from"]').forEach(function(q) {
-                var to = tab.body.querySelector('.links-quote[data-side="to"][data-id="' + q.dataset.id + '"]');
-                if (to) pairs.push([q, to, q.dataset.id, q.getAttribute('style')]);
-            });
-        }
-        pairs.forEach(function(p) {
-            var r1 = p[0].getBoundingClientRect(), r2 = p[1].getBoundingClientRect();
-            var y1 = r1.top + r1.height / 2 - box.top, y2 = r2.top + r2.height / 2 - box.top;
-            var d = 'M0 ' + y1 + ' C' + w / 2 + ' ' + y1 + ' ' + w / 2 + ' ' + y2 + ' ' + (w - 8) + ' ' + y2 + ' L' + (w - 1) + ' ' + y2 + ' M' + (w - 7) + ' ' + (y2 - 4) + ' L' + (w - 1) + ' ' + y2 + ' L' + (w - 7) + ' ' + (y2 + 4);
-            out += '<g class="links-arrow" style="' + escHtml(p[3] || '') + '" data-ids="' + escHtml(p[2]) + '"><path d="' + d + '"/></g>';
-        });
-        host.innerHTML = '<svg aria-hidden="true">' + out + '</svg>';
-    }
-    function sideBySide(a) {
-        var t = turnOf(a, view.turn), l = t && t.leadups.find(function(x) { return x.id === view.leadup; });
-        if (!l) { view.leadup = ''; return null; }
-        function back() { view.leadup = ''; passages = null; drawBody(); refocus('from:' + l.id); }
-        function pane(end, name) {
-            var side = l[end], all = passages && passages[end];
-            return el('section', {className: 'links-passage', 'data-end': end, 'aria-label': name + ' in ' + side.title}, [
-                el('div', {className: 'setup-links-bar'}, [el('span', {}, [el('div', {className: 'bm-arcs-colhead', text: name}), el('b', {text: side.title}), el('span', {className: 'setup-links-muted', text: ' ' + where(side.path)})]),
-                    button('Go to', function() { goTo(side.path, side.line); }, {'aria-label': 'Go to this quote in ' + side.title})]),
-                el('div', {className: 'links-prose', tabindex: '0', role: 'group', 'aria-label': 'Text of ' + side.title, onscroll: arrows}, (all || []).map(function(p) {
-                    return p.mark ? el('p', {}, [p.text.slice(0, p.mark[0]), el('mark', {text: p.text.slice(p.mark[0], p.mark[1])}), p.text.slice(p.mark[1])]) : el('p', {text: p.text});
-                }))]);
-        }
-        if (!passages || passages.id !== l.id) {
-            fetch('/api/arcs/passages?arc=' + encodeURIComponent(a.id) + '&turn=' + encodeURIComponent(t.path) + '&id=' + encodeURIComponent(l.id))
-                .then(function(r) { return r.json(); }).then(function(answer) {
-                    if (!answer.ok) throw new Error(answer.error);
-                    if (view.leadup === l.id) { passages = Object.assign({id: l.id}, answer); drawBody(); }
-                }).catch(function(e) { problem = e.message || 'Could not open the scenes.'; view.leadup = ''; draw(); });
-        }
-        var node = el('div', {className: 'arcs-side'}, [
-            el('div', {className: 'setup-links-bar'}, [button('← ' + t.name, back, {'data-key': 'back'}),
-                l.source === 'links' ? el('span', {className: 'setup-links-muted', text: 'From Links. Remove it there.'})
-                    : button('Not a lead-up', function() { view.undo = {id: l.id, what: l.what}; view.leadup = ''; act('edit', {action: 'dismiss', id: a.id, leadup: l.id}); })]),
-            el('div', {}, [el('h2', {className: 'links-what', text: l.what}), l.reason ? el('p', {className: 'links-why-open', text: l.reason}) : null]),
-            passages && passages.id === l.id ? el('div', {className: 'links-map is-passages', style: '--link-hue: 250'}, [pane('from', 'Earlier'), el('div', {className: 'links-arrows'}), pane('to', 'The turn')])
-                : el('div', {className: 'analysis-skeleton', 'aria-hidden': 'true'})]);
-        node.addEventListener('keydown', function(e) { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); back(); } });
-        setTimeout(function() {
-            tab.body.querySelectorAll('.links-prose').forEach(function(p) { var m = p.querySelector('mark'); if (m) p.scrollTop += m.getBoundingClientRect().top - p.getBoundingClientRect().top - p.clientHeight / 3; });
-            arrows();
-        });
-        return node;
-    }
-
     function deleteControl(a) {
         if (view.confirm === a.id) {
             return el('span', {className: 'setup-links-actions'}, [
@@ -616,31 +657,259 @@ window.proseviewArcs = (function() {
         }
         return button('Delete arc', function() { view.confirm = a.id; drawHead(); refocus('confirm'); }, {'data-key': 'delete'});
     }
+    // Copy to plan: the arc's chart and table go into a comment on a plan you pick,
+    // or the first comment of a new one. The plan's description is never touched.
+    function openCopy(a) {
+        if (view.copy) { view.copy = null; drawHead(); refocus('copy'); return; }
+        view.copy = {plans: null, target: 'new', busy: false, done: null, error: ''};
+        drawHead();
+        fetch('/api/plans').then(function(r) { return r.json(); }).then(function(answer) {
+            if (!view.copy) return;
+            var open = (answer.plans || []).filter(function(p) { return p.status !== 'closed'; });
+            var paths = a.scenes.map(function(s) { return s.path; });
+            var best = open.find(function(p) { return (p.scenes || []).some(function(x) { return paths.some(function(q) { return x === q || x.endsWith('/' + q) || q.indexOf(x) === 0; }); }); });
+            view.copy.plans = open; view.copy.target = best ? best.number : 'new';
+            drawHead(); refocus('copy-target');
+        }, function() { if (view.copy) { view.copy.error = 'Could not read your plans.'; drawHead(); } });
+    }
+    function copyRow(a) {
+        var c = view.copy;
+        if (c.done) return el('div', {className: 'setup-links-bar arcs-copy', role: 'status'}, [
+            el('span', {}, ['Added as a comment on ', planLink(c.done, a)]),
+            el('span', {className: 'setup-links-actions'}, [button('Open plan', function() { openPlanAt(c.done, a); }, {className: 'setup-links-btn is-primary', 'data-key': 'copy-open'}),
+                button('Done', function() { view.copy = null; drawHead(); refocus('copy'); }, {'data-key': 'copy-done'})])]);
+        var choices = [['new', 'A new plan']].concat((c.plans || []).map(function(p) { return [p.number, p.number + ' \u00b7 ' + p.title]; }));
+        var target = c.plans ? select('Plan', c.target, choices, function(v) { c.target = v; drawHead(); refocus('copy-target'); }) : el('span', {className: 'setup-links-muted', text: 'Reading your plans\u2026'});
+        if (c.plans) target.dataset.key = 'copy-target';
+        var row = el('div', {className: 'setup-links-bar arcs-copy'}, [
+            el('span', {}, ['Add the chart and a table of its scenes as a comment on ', target]),
+            el('span', {className: 'setup-links-actions'}, [
+                button(c.busy ? 'Copying\u2026' : c.target === 'new' ? 'Name the plan\u2026' : 'Copy', function() { runCopy(a); }, {className: 'setup-links-btn is-primary', disabled: !c.plans || c.busy, 'data-key': 'copy-go'}),
+                button('Cancel', function() { view.copy = null; drawHead(); refocus('copy'); }, {'data-key': 'copy-cancel'})]),
+            c.error ? el('p', {className: 'setup-links-error', role: 'alert', text: c.error}) : null]);
+        row.addEventListener('keydown', function(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); view.copy = null; drawHead(); refocus('copy'); } });
+        return row;
+    }
+    function planLink(plan, a) {
+        var link = el('a', {className: 'arcs-copy-link', href: planHref(plan), text: plan.number + ' \u00b7 ' + plan.title});
+        link.addEventListener('click', function(e) {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+            e.preventDefault(); openPlanAt(plan, a);
+        });
+        return link;
+    }
+    // Open the plan at the comment the arc was added as.
+    function planHref(plan) { return '#/plan/' + encodeURIComponent(plan.number) + (plan.comment ? '/comment-' + plan.comment : ''); }
+    function openPlanAt(plan) {
+        location.hash = planHref(plan);
+        if (!plan.comment) return;
+        // The comment is tall (chart and table), so once its chart has drawn, its top comes into view.
+        var started = Date.now();
+        (function look() {
+            var where = '#plan-comment-' + plan.comment + ' .arcs-plan';
+            if (document.querySelector(where + ' .arcs-chart')) {
+                // The plan may redraw meanwhile, so it is found again before scrolling.
+                setTimeout(function() { var host = document.querySelector(where); if (host) host.scrollIntoView({block: 'start'}); }, 450);
+                return;
+            }
+            if (Date.now() - started < 8000) setTimeout(look, 120);
+        })();
+    }
+    // A new plan is named in the Plans tab's own New plan form, with a title
+    // suggested from the arc and its chapters linked; the arc goes in as the
+    // first comment once the plan is created. Cancel there makes nothing.
+    function newPlanFor(a) {
+        var read = a.scenes.filter(function(s) { return s.value !== undefined || s.words; }).map(function(s) { return s.path; });
+        var chapters = read.map(folder).filter(function(f, i, all) { return f && all.indexOf(f) === i; });
+        var scope = read.length <= 6 || !chapters.length ? read : chapters.map(function(f) { return f + '/'; });
+        var label = a.label.charAt(0).toLowerCase() + a.label.slice(1);
+        if (typeof ensurePlansScript !== 'function') { view.copy.error = 'Plans could not load. Reload the page to try again.'; drawHead(); return; }
+        ensurePlansScript().then(function() {
+            window.proseviewPlans.prepareNew({title: a.name + ': ' + label, scenes: scope, from: {
+                back: '#/tab/arcs',
+                note: 'The arc \u201c' + a.name + ' \u00b7 ' + a.label + '\u201d goes in as the plan\u2019s first comment: its chart and a table of its scenes.',
+                created: function(plan) {
+                    return request('copy-to-plan', {arc: a.id, number: plan.number}).then(function(answer) {
+                        return '#/plan/' + encodeURIComponent(answer.plan.number) + (answer.plan.comment ? '/comment-' + answer.plan.comment : '');
+                    });
+                }}});
+            view.copy = null;
+            if (location.hash === '#/tab/plans' && typeof showTab === 'function') showTab('plans');
+            else location.hash = '#/tab/plans';
+        }, function() { if (view.copy) { view.copy.error = 'Plans could not load. Reload the page to try again.'; drawHead(); } });
+    }
+    function runCopy(a) {
+        var c = view.copy;
+        if (!c || c.busy) return;
+        if (c.target === 'new') return newPlanFor(a);
+        c.busy = true; c.error = ''; drawHead();
+        var body = c.target === 'new' ? {arc: a.id, title: a.name + ' \u00b7 ' + a.label, scenes: a.scenes.filter(function(s) { return s.value !== undefined || s.words; }).map(function(s) { return s.path; })}
+            : {arc: a.id, number: c.target};
+        request('copy-to-plan', body).then(function(answer) {
+            if (view.copy !== c) return;
+            c.busy = false; c.done = answer.plan; drawHead(); refocus('copy-open');
+        }, function(error) { if (view.copy !== c) return; c.busy = false; c.error = error.message; drawHead(); refocus('copy-go'); });
+    }
     function refocus(key) {
         var again = key && Array.from(tab.root.querySelectorAll('[data-key]')).find(function(n) { return n.dataset.key === key; });
         if (again) again.focus({preventScroll: true});
+    }
+    // ── Fear and desire: a timeline in words ──
+    // One row above the line and, if picked, one below. A mark stands where
+    // what they fear or want changes, its label reaching the scenes it holds
+    // for; a dashed stretch is where nothing on the page shows it.
+    var TL = {left: 24, right: 140, level: 88, label: 132, step: 48};
+    function laneName(a, lane) { return (a.b ? lane.who + ' \u00b7 ' : '') + (lane.lane === 'fear' ? 'Fear' : 'Desire'); }
+    function lanesPicked(a) {
+        view.lanes = view.lanes || {};
+        var p = view.lanes[a.id];
+        if (!p) p = view.lanes[a.id] = {up: a.lanes[0].key, down: a.lanes[1] ? a.lanes[1].key : ''};
+        return p;
+    }
+    function laneOf(a, key) { return a.lanes.find(function(l) { return l.key === key; }) || null; }
+    function timeline(a) {
+        var pick = lanesPicked(a), up = laneOf(a, pick.up), down = pick.down ? laneOf(a, pick.down) : null;
+        var scenes = a.scenes.filter(function(sc) { return !sc.sketch || sc.words; });
+        // Every scene keeps room for a mark; a long book scrolls sideways instead of stacking labels.
+        var width = Math.max(560, tab.body.clientWidth || 900, TL.left + TL.right + Math.max(0, scenes.length - 1) * TL.step);
+        var step = scenes.length > 1 ? (width - TL.left - TL.right) / (scenes.length - 1) : 0;
+        var at = {}; scenes.forEach(function(sc, i) { at[sc.path] = i; });
+        var x = function(i) { return TL.left + i * step; };
+        // Each mark takes the nearest level whose last label it clears, so labels never overlap.
+        function place(lane) {
+            var ends = [], marks = [];
+            (lane ? lane.runs : []).forEach(function(r) {
+                if (at[r.from] === undefined) return;
+                var cx = x(at[r.from]), lv = 0;
+                while (ends[lv] !== undefined && ends[lv] > cx - 6) lv++;
+                ends[lv] = cx + TL.label;
+                marks.push({run: r, x: cx, level: lv});
+            });
+            return {marks: marks, levels: Math.max(1, ends.length)};
+        }
+        var top = place(up), bottom = place(down);
+        var upH = top.levels * TL.level + 24, downH = down ? bottom.levels * TL.level + 24 : 34;
+        var axisY = upH, height = upH + downH;
+        var host = el('div', {className: 'arcs-tl', style: 'height:' + height + 'px;min-width:' + width + 'px', role: 'group', 'aria-label': 'Timeline: ' + laneName(a, up) + (down ? ' above the line, ' + laneName(a, down) + ' below' : '')});
+        var s = svg('svg', {class: 'arcs-tl-svg', width: width, height: height, viewBox: '0 0 ' + width + ' ' + height, 'aria-hidden': 'true'});
+        s.append(svg('line', {x1: TL.left - 24, x2: width - TL.right + 40, y1: axisY, y2: axisY, class: 'arcs-tl-axis'}));
+        scenes.forEach(function(sc, i) {
+            var first = i === 0 || folder(scenes[i - 1].path) !== folder(sc.path);
+            s.append(svg('line', {x1: x(i), x2: x(i), y1: axisY - 4, y2: axisY + 4, class: 'arcs-tl-tick' + (sc.words ? '' : ' is-unread')}));
+            if (first) {
+                if (i) s.append(svg('line', {x1: x(i) - step / 2, x2: x(i) - step / 2, y1: axisY - 12, y2: axisY + 12, class: 'arcs-tl-tick'}));
+                s.append(svg('text', {x: x(i) - (i ? step / 2 : 0) + 4, y: axisY + 22, class: 'arcs-axis'}, chapterOf(sc.path).replace(/^Chapter /, 'Ch ')));
+            }
+        });
+        function gaps(lane, isUp) {
+            if (!lane) return;
+            var i = 0;
+            while (i < scenes.length) {
+                var w = scenes[i].words;
+                if (!w || w[lane.key]) { i++; continue; }
+                var j = i; while (j + 1 < scenes.length && scenes[j + 1].words && !scenes[j + 1].words[lane.key]) j++;
+                var gy = isUp ? axisY - 8 : axisY + 8;
+                s.append(svg('line', {x1: x(i) - Math.min(14, step * .4), x2: x(j) + Math.min(14, step * .4), y1: gy, y2: gy, class: 'arcs-tl-gap'}));
+                i = j + 1;
+            }
+        }
+        gaps(up, true); gaps(down, false);
+        host.append(s);
+        // Lane names stay at the left while the scenes scroll under them.
+        var names = el('div', {className: 'arcs-tl-names', style: 'height:' + height + 'px', 'aria-hidden': 'true'}, [
+            el('span', {className: 'arcs-tl-name is-' + up.lane, style: 'top:' + (axisY - 26) + 'px', text: laneName(a, up)}),
+            down ? el('span', {className: 'arcs-tl-name is-' + down.lane, style: 'top:' + (axisY + 30) + 'px', text: laneName(a, down)}) : null]);
+        function marks(lane, laid, isUp) {
+            laid.marks.forEach(function(m) {
+                var len = 20 + m.level * TL.level, id = lane.key + '|' + m.run.from;
+                s.append(svg('line', {x1: m.x, x2: m.x, y1: axisY, y2: isUp ? axisY - len : axisY + len, class: 'arcs-tl-stem is-' + lane.lane}));
+                var span = m.run.from === m.run.to ? where(m.run.from) : where(m.run.from) + ' to ' + where(m.run.to).replace(chapterOf(m.run.from) + ' \u00b7 ', '');
+                var b = el('button', {type: 'button', className: 'arcs-tl-mark is-' + lane.lane + (view.sel === id ? ' is-on' : '') + (isUp ? ' is-up' : ''),
+                    style: 'left:' + (m.x - 2) + 'px;' + (isUp ? 'bottom:' + (height - axisY + len) + 'px' : 'top:' + (axisY + len) + 'px'),
+                    'data-key': 'mark:' + id, 'aria-pressed': String(view.sel === id), 'aria-label': laneName(a, lane) + ': ' + m.run.label + ', ' + span,
+                    onclick: (function(ctx) { return function() { within(ctx, function() {
+                        view.sel = view.sel === id ? '' : id; view.selScene = m.run.from; view.reveal = view.sel ? m.run.from : '';
+                        drawBody(); refocus('mark:' + id); showSelected(); chatSees();
+                    }); }; })(current)}, [el('span', {className: 'arcs-tl-label', text: m.run.label}), el('span', {className: 'arcs-tl-span', text: span})]);
+                host.append(b);
+            });
+        }
+        marks(up, top, true);
+        if (down) marks(down, bottom, false);
+        var choices = a.lanes.map(function(l) { return [l.key, laneName(a, l)]; });
+        var bar = el('div', {className: 'arcs-tl-pick'}, [
+            el('label', {}, ['Above the line ', select('Above the line', pick.up, choices, function(v) { pick.up = v; if (pick.down === v) pick.down = ''; view.sel = ''; drawBody(); refocus('tl-up'); })]),
+            el('label', {}, ['Below the line ', select('Below the line', pick.down, [['', 'Nothing: a single timeline']].concat(choices.filter(function(c) { return c[0] !== pick.up; })), function(v) { pick.down = v; view.sel = ''; drawBody(); refocus('tl-down'); })])]);
+        bar.querySelectorAll('select')[0].dataset.key = 'tl-up';
+        bar.querySelectorAll('select')[1].dataset.key = 'tl-down';
+        var unread = !a.scenes.some(function(sc) { return sc.words; });
+        return el('div', {className: 'arcs-tl-wrap'}, [bar,
+            unread ? el('p', {className: 'arcs-pick-hint', text: 'Nothing read yet. Update reads each scene for what they fear and want.'}) : null,
+            el('div', {className: 'arcs-tl-frame'}, [names, el('div', {className: 'arcs-tl-scroll'}, [host])])]);
+    }
+    function motiveCard(a) {
+        var parts = (view.sel || '').split('|'), lane = parts[0] && laneOf(a, parts[0]);
+        var run = lane && lane.runs.find(function(r) { return r.from === parts[1]; });
+        if (!run) return el('p', {className: 'arcs-pick-hint', text: 'Click a mark to read the lines that show it, in each scene it holds for.'});
+        var order = a.scenes.map(function(sc) { return sc.path; });
+        var inRun = a.scenes.slice(order.indexOf(run.from), order.indexOf(run.to) + 1).filter(function(sc) { return sc.words && sc.words[lane.key]; });
+        var shown = inRun.find(function(sc) { return sc.path === view.selScene; }) || inRun[0];
+        var item = shown.words[lane.key];
+        var tabs = inRun.length > 1 ? el('div', {className: 'arcs-tl-scenes', role: 'group', 'aria-label': 'Scenes in this stretch'}, inRun.map(function(sc) {
+            return el('button', {type: 'button', className: 'setup-links-btn' + (sc === shown ? ' is-on' : ''), 'aria-pressed': String(sc === shown), 'data-key': 'tl-scene:' + sc.path, text: sc.title,
+                onclick: (function(ctx) { return function() { within(ctx, function() { view.selScene = sc.path; drawBody(); refocus('tl-scene:' + sc.path); }); }; })(current)});
+        })) : null;
+        var pseudo = Object.assign({}, shown, {quote: item.quote || ''});
+        return el('div', {className: 'arcs-selected arcs-tl-card is-' + lane.lane}, [
+            el('div', {className: 'setup-links-bar'}, [
+                el('span', {}, [el('b', {text: laneName(a, lane) + ': ' + run.label}),
+                    el('span', {className: 'setup-links-muted', text: ' ' + plural(inRun.length, 'scene')})]),
+                el('span', {className: 'setup-links-actions'}, [item.line ? button('Go to', function() { goTo(shown.path, item.line); }, {'aria-label': 'Go to this line in ' + shown.title}) : button('Open scene', function() { goTo(shown.path); })])]),
+            tabs,
+            el('div', {className: 'arcs-moment'}, [item.text !== run.label ? el('b', {text: item.text}) : null, el('span', {className: 'setup-links-muted', text: shown.title + ', ' + where(shown.path)})]),
+            item.quote ? null : el('span', {className: 'setup-links-muted', text: 'No exact line was found for this one.'}),
+            scenePane(a, pseudo)]);
     }
     function drawBody() {
         if (!tab || !tab.root.isConnected || !data) return;
         var a = arc(), kids = [];
         if (view.form) kids.push(form());
         else if (!a) kids.push(empty());
-        else if (view.leadup) kids.push(sideBySide(a));
         else {
             var wi = whatif && whatif.arc === a.id;
-            kids.push(steps(a));
             if (wi) kids.push(el('div', {className: 'arcs-whatif-banner', role: 'status'}, [
                 el('span', {}, [el('b', {text: 'What if, from chat '}), whatif.spec.title || '', '. The dashed line is the change. Your scenes are unchanged.']),
                 button('Hide', function() { whatif = null; drawBody(); paintCards(); })]));
+            if (a.kind === 'words') {
+                // Width is what the resize check compares, so it is kept here too.
+                W = fitWidth();
+                kids.push(timeline(a));
+                kids.push(motiveCard(a));
+                var had = tab.body.querySelector('.arcs-tl-scroll'), x0 = had ? had.scrollLeft : -1;
+                tab.body.replaceChildren.apply(tab.body, kids.filter(Boolean));
+                var sc = tab.body.querySelector('.arcs-tl-scroll');
+                // Keep the place on a redraw; the first time, start where the first mark is.
+                if (sc && x0 >= 0) sc.scrollLeft = x0;
+                else if (sc) { var first = sc.querySelector('.arcs-tl-mark'); if (first) sc.scrollLeft = Math.max(0, first.offsetLeft - 40); }
+                return;
+            }
             W = fitWidth();
-            kids.push(el('div', {className: 'arcs-chart-wrap', style: 'aspect-ratio: ' + W + ' / ' + H}, [chart(a), dots(a)]));
-            kids.push(legend(a));
+            // Sketches have no prose to place, so they stay off the line instead of floating in the middle of it.
+            var drawn = Object.assign({}, a, {scenes: a.scenes.filter(function(sc) { return !sc.sketch || sc.value !== undefined; })});
+            // In a plan's narrow side column the chart keeps room for every dot and scrolls sideways.
+            var roomy = view.embed ? Math.min(1120, 140 + drawn.scenes.length * 30) : 0;
+            var scroll = view.embed && roomy > tab.body.clientWidth;
+            if (scroll) W = Math.max(W, roomy);
+            var wrap = el('div', {className: 'arcs-chart-wrap', style: 'aspect-ratio: ' + W + ' / ' + H + (scroll ? ';width:' + W + 'px' : '')}, [chart(drawn), dots(drawn)]);
+            kids.push(scroll ? el('div', {className: 'arcs-chart-scroll', tabindex: '0', role: 'group', 'aria-label': 'Chart, scrolls sideways'}, [wrap]) : wrap);
+            kids.push(legend(drawn, a.scenes.length - drawn.scenes.length));
+            var hint = chatHint(); if (hint) kids.push(hint);
             kids.push(selected(a));
-            kids.push(turnChips(a));
-            kids.push(leadupMap(a));
         }
+        var was = tab.body.querySelector('.arcs-chart-scroll'), left = was ? was.scrollLeft : 0;
         tab.body.replaceChildren.apply(tab.body, kids.filter(Boolean));
-        setTimeout(arrows);
+        var now = tab.body.querySelector('.arcs-chart-scroll');
+        if (now) now.scrollLeft = left;
     }
     function draw() { drawHead(); drawBody(); paintCards(); }
 
@@ -652,15 +921,11 @@ window.proseviewArcs = (function() {
     function patchApplied(spec) {
         var a = data && data.arcs.find(function(x) { return x.id === spec.arc; });
         if (!a) return false;
-        return (spec.turns || []).every(function(t) { var m = turnOf(a, t.path); return m && m.name === t.name; })
-            && (spec.unturn || []).every(function(p) { return !turnOf(a, p); })
-            && (spec.values || []).every(function(v) { var s = sceneOf(a, v.path); return s && s.value === v.value && s.source === 'writer'; });
+        return (spec.values || []).every(function(v) { var s = sceneOf(a, v.path); return s && s.value === v.value && s.source === 'writer'; });
     }
     function paintPatch(card, error, busy) {
         var spec = card.spec, a = data && data.arcs.find(function(x) { return x.id === spec.arc; });
         var rows = [];
-        (spec.turns || []).forEach(function(t) { rows.push(['Mark turn', '“' + t.name + '” at ' + info(t.path).title]); });
-        (spec.unturn || []).forEach(function(p) { rows.push(['Unmark', info(p).title]); });
         (spec.values || []).forEach(function(v) {
             var s = a && sceneOf(a, v.path);
             rows.push(['Value', info(v.path).title + ': ' + (s && s.value !== undefined ? s.value + ' → ' : '') + v.value + (v.reason ? '. ' + v.reason : '')]);
@@ -695,17 +960,17 @@ window.proseviewArcs = (function() {
         var picker = plans ? select('Plan', card.target || 'new', [['new', 'New plan']].concat(plans.map(function(c) { return [c.number, c.number + ' · ' + c.title]; })), function(v) { card.target = v; }) : null;
         card.host.className = 'discuss-beatmap-card links-card arcs-whatif-card';
         card.host.replaceChildren.apply(card.host, [
-            header(spec.title || 'What if', spec.verdict ? (spec.before ? (turnName(a, spec.turn) || 'Turn') + ': ' + spec.before + ' → ' : '') + spec.verdict : ''),
+            header(spec.title || 'What if', spec.verdict || ''),
             el('div', {className: 'discuss-beatmap-body'}, (spec.facts || []).map(function(f) {
                 return el('div', {className: 'discuss-beatmap-patch-row'}, [el('span', {className: 'patch-beat-label', text: f.k || ''}), el('span', {text: f.v || ''})]);
             }).concat((spec.leadups || []).map(function(l) {
-                return el('div', {className: 'arcs-card-leadup'}, [el('b', {text: l.what || 'Lead-up'}), l.reason ? el('p', {className: 'links-why-open', text: l.reason}) : null, draftOrQuote(l.from), draftOrQuote(l.to)]);
+                return el('div', {className: 'arcs-card-leadup'}, [el('b', {text: l.what || 'Link'}), l.reason ? el('p', {className: 'links-why-open', text: l.reason}) : null, draftOrQuote(l.from), draftOrQuote(l.to)]);
             }))),
             el('div', {className: 'discuss-beatmap-footer'}, [
                 note ? el('span', {className: 'discuss-beatmap-status success', role: 'status', text: note}) : null,
                 a ? button(on ? 'Hide on the arc' : 'Show on the arc', function() {
                     whatif = on ? null : {arc: a.id, spec: spec, text: card.text};
-                    if (!on) { view.arc = a.id; view.turn = spec.turn || view.turn; view.leadup = ''; if (!document.documentElement.classList.contains('pv-phone')) location.hash = '#/tab/arcs'; }
+                    if (!on) { view.arc = a.id; if (!document.documentElement.classList.contains('pv-phone')) location.hash = '#/tab/arcs'; }
                     draw();
                 }) : data ? el('span', {className: 'setup-links-muted', text: 'That arc is gone.'}) : null,
                 picker,
@@ -713,7 +978,6 @@ window.proseviewArcs = (function() {
             ].filter(Boolean)),
             card.error ? el('p', {className: 'setup-links-error', role: 'alert', text: card.error}) : null].filter(Boolean));
     }
-    function turnName(a, path) { var t = a && turnOf(a, path); return t && t.name; }
     function loadPlans(card) {
         fetch('/api/plans').then(function(r) { return r.json(); }).then(function(answer) {
             card.plans = (answer.plans || []).filter(function(c) { return c.status !== 'closed'; });
@@ -726,13 +990,13 @@ window.proseviewArcs = (function() {
     }
     function scenesOf(spec) {
         var out = [];
-        [spec.turn].concat((spec.points || []).map(function(p) { return p.path || p.after; })).concat((spec.leadups || []).map(function(l) { return (l.from && (l.from.path || l.from.after)) || ''; }))
+        [].concat((spec.points || []).map(function(p) { return p.path || p.after; })).concat((spec.leadups || []).map(function(l) { return (l.from && (l.from.path || l.from.after)) || ''; }))
             .forEach(function(p) { if (p && out.indexOf(p) < 0) out.push(p); });
         return out;
     }
     function planText(spec) {
         var lines = ['## ' + (spec.title || 'What if') + ' (tried in Arcs)', ''];
-        if (spec.verdict) lines.push('Result: ' + (spec.before ? spec.before + ' → ' : '') + spec.verdict + '.', '');
+        if (spec.verdict) lines.push('Result: ' + spec.verdict + '.', '');
         (spec.facts || []).forEach(function(f) { lines.push('- ' + f.k + ': ' + f.v); });
         (spec.leadups || []).forEach(function(l) {
             ['from', 'to'].forEach(function(e) { var x = l[e]; if (x && x.draft) lines.push('- Draft line: “' + x.draft + '”' + (x.replaces ? ' (replaces “' + x.replaces + '”)' : '')); });
@@ -766,7 +1030,7 @@ window.proseviewArcs = (function() {
                 root.replaceChildren(head, body);
                 tab = {root: root, head: head, body: body};
                 if (sizes) sizes.disconnect();
-                if (typeof ResizeObserver === 'function') { sizes = new ResizeObserver(function() { if (data && arc() && !view.form && !view.leadup && Math.abs(fitWidth() - W) > 24) drawBody(); else arrows(); }); sizes.observe(body); }
+                if (typeof ResizeObserver === 'function') { sizes = new ResizeObserver(function() { if (data && arc() && !view.form && Math.abs(fitWidth() - W) > 24) drawBody(); }); sizes.observe(body); }
             }
             draw();
             refresh().then(startFromGrid);
@@ -790,6 +1054,54 @@ window.proseviewArcs = (function() {
                 cards.forEach(function(c) { c.unread = true; c.error = e.message; });
                 paintCards();
             });
+        }
+        ,
+        // A ```proseview:arc block in a plan: the arc as it was copied, drawn
+        // as in the Arcs tab. Its dots open the scene card with its text.
+        embed: function(host, text) {
+            var snap = null;
+            try { snap = JSON.parse(text); } catch (e) { snap = null; }
+            var ok = snap && typeof snap === 'object' && Array.isArray(snap.scenes) && snap.scenes.every(function(sc) { return sc && typeof sc.path === 'string'; });
+            if (!ok) { host.replaceChildren(el('pre', {className: 'arcs-plan-raw', text: text})); return; }
+            var a = {id: 'plan-' + String(snap.id || 'arc').replace(/[^\w-]/g, ''), name: String(snap.name || ''), label: String(snap.label || ''),
+                lo: String(snap.lo || ''), hi: String(snap.hi || ''), shape: snap.shape === 'each' ? 'each' : 'one', measure: String(snap.measure || ''),
+                scenes: snap.scenes.map(function(sc) {
+                    var out = {path: sc.path, title: String(sc.title || sc.path)};
+                    ['value', 'value_b', 'confidence', 'line'].forEach(function(k) { if (typeof sc[k] === 'number') out[k] = sc[k]; });
+                    ['moment', 'reason', 'quote', 'source', 'presence'].forEach(function(k) { if (typeof sc[k] === 'string') out[k] = sc[k]; });
+                    if (sc.words && typeof sc.words === 'object') {
+                        out.words = {};
+                        Object.keys(sc.words).forEach(function(k) {
+                            var w = sc.words[k];
+                            if (w && typeof w.text === 'string') out.words[k] = {text: w.text, quote: typeof w.quote === 'string' ? w.quote : '', line: typeof w.line === 'number' ? w.line : null};
+                        });
+                    }
+                    return out;
+                })};
+            // A Fear and desire copy brings its rows and the runs they were grouped into.
+            if (snap.kind === 'words' && Array.isArray(snap.lanes)) {
+                a.kind = 'words';
+                a.b = snap.lanes.some(function(l) { return l && /_b$/.test(l.key); }) ? 'b' : '';
+                a.lanes = snap.lanes.filter(function(l) { return l && typeof l.key === 'string'; }).map(function(l) {
+                    return {key: l.key, who: String(l.who || ''), lane: l.lane === 'fear' ? 'fear' : 'desire',
+                        runs: (Array.isArray(l.runs) ? l.runs : []).filter(function(r) { return r && typeof r.from === 'string' && typeof r.to === 'string'; })
+                            .map(function(r) { return {from: r.from, to: r.to, label: String(r.label || '')}; })};
+                });
+                if (!a.lanes.length) { host.replaceChildren(el('pre', {className: 'arcs-plan-raw', text: text})); return; }
+            }
+            var body = el('div', {className: 'links-body arcs-body arcs-plan-body'});
+            var root = el('div', {className: 'arcs-plan', role: 'group', 'aria-label': 'Arc: ' + a.name + ' \u00b7 ' + a.label}, [body]);
+            host.replaceChildren(root);
+            var ctx = {view: {arc: a.id, sel: '', form: null, confirm: '', embed: true}, data: {arcs: [a]}, tab: {root: root, body: body}, sceneText: null};
+            // The Markdown is often built off screen first; draw once it is in the page.
+            var tries = 0;
+            (function paint() {
+                if (!root.isConnected) { if (tries++ < 120) requestAnimationFrame(paint); return; }
+                within(ctx, drawBody);
+            })();
+            if (typeof ResizeObserver === 'function') new ResizeObserver(function() {
+                within(ctx, function() { if (root.isConnected && Math.abs(fitWidth() - W) > 24) drawBody(); });
+            }).observe(body);
         }
     };
 })();

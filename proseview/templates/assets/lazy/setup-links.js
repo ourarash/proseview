@@ -215,7 +215,7 @@ window.proseviewSetupLinks = (function() {
     function why(link, plain) {
         var note = sure(link);
         return [el('span', {className: 'links-why-head'}, [
-            link.kind === 'echo' ? el('span', {className: 'links-tag', title: ECHO, text: 'Echo'}) : null,
+            link.kind === 'echo' ? el('span', {className: 'links-tag has-tip', tabindex: '0', 'aria-label': 'Echo. ' + ECHO, 'data-tip': ECHO, text: 'Echo'}) : null,
             plain ? null : el('b', {text: link.what}),
             note ? el('span', {className: 'setup-links-muted', title: link.source === 'writer' ? 'You added or changed this link.' : SURE, text: note === 'Yours' ? note : note + ' confidence'}) : null
         ]), link.reason ? el('span', {className: 'links-reason', text: link.reason}) : null];

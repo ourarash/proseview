@@ -29,6 +29,18 @@
             });
         }
 
+        // An arc copied into a plan (a ```proseview:arc block), drawn as the
+        // Arcs chart. Plans without one never load the Arcs code.
+        function mountArcChart(text, parent) {
+            const host = document.createElement('div');
+            host.className = 'arcs-plan-host';
+            host.innerHTML = '<div class="analysis-skeleton" aria-hidden="true"></div><span class="sr-only">Loading the arc</span>';
+            parent.appendChild(host);
+            ensureArcs().then(function(arcs) { arcs.embed(host, text); }, function() {
+                host.textContent = 'This arc could not load. Reload the page to try again.';
+            });
+        }
+
         // A what if, or changes to an arc, that a chat proposes, as a card.
         function mountArcsCard(text, parent, kind) {
             const host = document.createElement('div');

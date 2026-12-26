@@ -592,6 +592,30 @@ def _dir_node_meta(path: Path, root: Path, excluded: set[str]) -> dict[str, Any]
     }
 
 
+def _listed_folders(root: Path, cfg: Config) -> list[str]:
+    """The folders Files lists beside the manuscript.
+
+    An Obsidian vault keeps its notes in folders of its own naming
+    (``Characters/``, ``Daily/``), not the default ``plans`` and
+    ``story-bible``. Unless the writer chose the list, a vault's top-level
+    folders that hold Markdown are listed too, so picking the book folder
+    does not hide the notes.
+    """
+    from .config import DEFAULT_REPO_TAB_FOLDERS
+
+    folders = list(cfg.repo_tab.folders)
+    if tuple(folders) != DEFAULT_REPO_TAB_FOLDERS or not (root / ".obsidian").is_dir():
+        return folders
+    manuscript_top = cfg.manuscript_subdir.strip("/").split("/")[0]
+    for child in sorted(root.iterdir(), key=lambda p: p.name.lower()):
+        if (not child.is_dir() or child.name.startswith(".") or child.name in folders
+                or child.name == manuscript_top or child.is_symlink()):
+            continue
+        if next(child.rglob("*.md"), None) is not None:
+            folders.append(child.name)
+    return folders
+
+
 def build_sidebar_tree(root: Path, cfg: Config) -> list[dict[str, Any]]:
     """Return tree nodes for the persistent sidebar.
 
@@ -621,7 +645,7 @@ def build_sidebar_tree(root: Path, cfg: Config) -> list[dict[str, Any]]:
             nodes.append(ms_node)
 
     excluded = {cfg.manuscript_subdir}
-    for name in [] if whole_folder else cfg.repo_tab.folders:
+    for name in [] if whole_folder else _listed_folders(root, cfg):
         trimmed = name.strip("/").strip()
         if not trimmed or trimmed in excluded:
             continue

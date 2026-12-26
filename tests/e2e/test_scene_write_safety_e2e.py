@@ -33,7 +33,7 @@ def test_first_words_in_an_empty_scene_keep_its_frontmatter(page, server):
 @pytest.mark.parametrize('zoom', [1, 1.5, 0.8])
 def test_plan_picker_opens_under_its_button_at_any_zoom(page, server, zoom):
     page.goto(f'{server.base_url}#/tab/plans', wait_until='load')
-    page.wait_for_selector('#plansRoot .plan-toolbar')
+    page.wait_for_selector('#plansRoot .plan-toolbar', state='attached')
     page.evaluate("""zoom => {
         document.body.style.zoom = zoom;
         const b = document.createElement('button');

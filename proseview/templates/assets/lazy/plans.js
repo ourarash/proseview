@@ -19,6 +19,9 @@
     var filters = {q: '', status: '', priority: '', sort: 'updated'};
     var commentSort = 'desc';
     var ui = {editing: null, linking: false};
+    // The plan page shows the plan or its Markdown, in the same frame. It
+    // survives a reload of the plan (a file change), unlike ui.
+    var pageSource = {number: '', view: 'plan', text: null, hash: '', draft: null, status: '', error: '', busy: false};
     var newDraft = {title: '', description: '', priority: 'P1', scenes: [], force: false};
 
     try {
@@ -113,6 +116,8 @@
         var first = chapterScenes(folder)[0];
         var named = first && typeof meta !== 'undefined' && meta[first] && meta[first].chapter;
         var name = folder.replace(/\/$/, '').split('/').pop();
+        // A chapter numbered in frontmatter (`chapter: 1`) reads "Chapter 1".
+        if (named && /^\d+$/.test(String(named).trim())) return 'Chapter ' + String(named).trim();
         return named ? String(named) : name;
     }
     function scopeLabel(entry) {
@@ -311,12 +316,24 @@
         showPlansDashboard();
     }
 
+    function setPageView(next) {
+        if (!current) return;
+        if (pageSource.number !== current.number) pageSource = {number: current.number, view: 'plan', text: null, hash: '', draft: null, status: '', error: '', busy: false};
+        pageSource.view = next;
+        if (next === 'markdown') { pageSource.text = null; pageSource.status = ''; pageSource.error = ''; }
+        if (typeof routeToHash === 'function') routeToHash('/plan/' + encodeURIComponent(current.number) + (next === 'markdown' ? '/markdown' : ''), true);
+        draw();
+        var target = root && root.querySelector(next === 'markdown' ? '.plan-source-input' : '.plan-view-switch [aria-pressed="true"]');
+        if (target && next !== 'markdown') target.focus();
+    }
+
 
     // ── List ─────────────────────────────────────────────────────────
     function planSummary(c) {
         if (c.resolution) return c.resolution;
         var text = String(c.description || '').replace(/[#*_`>]/g, '').replace(/\s+/g, ' ').trim();
-        return text ? text.slice(0, 180) : (c.status === 'open' ? 'Open plan · Ready for notes' : 'Closed plan');
+        if (text.length > 180) text = text.slice(0, 180).replace(/\s+\S*$/, '') + '\u2026';
+        return text || (c.status === 'open' ? 'Open plan · Ready for notes' : 'Closed plan');
     }
 
     function matches(item) {
@@ -346,7 +363,7 @@
     }
 
     function drawList() {
-        var search = el('input', {type: 'search', name: 'q', value: filters.q, placeholder: 'Search plan ID, title, or notes…', 'aria-label': 'Search plans'});
+        var search = el('input', {type: 'search', name: 'q', value: filters.q, placeholder: 'Search by number, title or notes…', 'aria-label': 'Search plans'});
         var timer;
         search.addEventListener('input', function() {
             clearTimeout(timer);
@@ -369,15 +386,16 @@
             el('header', {className: 'view-header plans-page-header'}, [
                 el('div', {className: 'view-header-text'}, [
                     el('h2', {className: 'view-title', text: 'Plans'}),
-                    el('p', {className: 'view-description', text: "Changes you mean to make to the book, like a beat to add or a thread to fix. Each plan is a Markdown file in the book's plans/ folder."}),
+                    el('p', {className: 'view-description'}, ["Changes you mean to make to the book, like a beat to add or a thread to fix. Each plan is a Markdown file in the book's ",
+                        el('code', {text: 'plans/'}), ' folder.']),
                 ]),
-                el('button', {type: 'button', className: 'plan-primary-pill plan-new-btn', 'aria-label': 'New plan', onclick: function() { resetDraft(); go('new'); }},
+                el('button', {type: 'button', className: 'view-header-pill plan-new-btn', 'aria-label': 'New plan', onclick: function() { resetDraft(); go('new'); }},
                    [el('span', {'aria-hidden': 'true', text: '+'}), ' New plan']),
             ]),
             toolbar,
             el('section', {className: 'plan-card plan-list-card', 'aria-label': 'Plan list'}),
             errors.length ? el('div', {className: 'plan-file-errors'}, errors.map(function(item) {
-                return el('div', {}, [textButton(item.path, function() { previewRepoFile(item.path); }), ' ' + item.error]);
+                return el('div', {}, [textButton(item.path, function() { previewRepoFile(item.path, {markdown: true}); }), ' ' + item.error]);
             })) : null,
         ]);
         drawRows();
@@ -386,6 +404,10 @@
     function drawStatusPills() {
         var group = root.querySelector('.plan-filter-pills');
         if (!group) return;
+        // With no plans yet, a row of zeros and a search over nothing say nothing.
+        group.hidden = !plans.length;
+        var toolbar = root.querySelector('.plan-toolbar');
+        if (toolbar) toolbar.hidden = !plans.length;
         put(group, [['', 'All statuses'], ['open', 'Open'], ['closed', 'Closed']].map(function(pair) {
             var count = plans.filter(function(c) { return !pair[0] || c.status === pair[0]; }).length;
             return el('button', {type: 'button', className: 'plan-filter-pill' + (filters.status === pair[0] ? ' active' : ''),
@@ -418,11 +440,11 @@
                     // A real link, so ⌘-click or middle-click opens the plan in a new tab.
                     el('a', {className: 'plan-number plan-number-link', href: '#/plan/' + encodeURIComponent(c.number),
                              'aria-label': 'Open ' + c.number, onclick: openRowPlan, text: c.number}),
-                    el('span', {className: 'plan-badge ' + (c.priority === 'P0' ? 'plan-badge-warn' : 'plan-badge-neutral'),
+                    el('span', {className: 'plan-badge plan-badge-priority is-' + String(c.priority || '').toLowerCase(),
                                 title: 'Priority ' + c.priority + ' · ' + PRIORITY[c.priority], text: c.priority}),
                     el('a', {className: 'plan-text-button plan-row-title', href: '#/plan/' + encodeURIComponent(c.number), onclick: openRowPlan},
                        [el('strong', {text: c.title})]),
-                    el('span', {className: 'plan-badge ' + (c.status === 'open' ? 'plan-badge-info' : 'plan-badge-ok'),
+                    el('span', {className: 'plan-badge ' + (c.status === 'open' ? 'plan-badge-open' : 'plan-badge-neutral'),
                                 text: c.status === 'open' ? 'Open' : 'Closed'}),
                 ]),
                 el('p', {className: 'plan-row-summary', text: planSummary(c)}),
@@ -470,7 +492,9 @@
                 ]);
             })),
         ]) : null;
-        function cancel() { resetDraft(); go('list'); }
+        // Started from somewhere else (Copy to plan in Arcs): Cancel goes back there.
+        var from = draft.from;
+        function cancel() { resetDraft(); if (from && from.back) location.hash = from.back; else go('list'); }
         var form = el('form', {id: 'planCreate', className: 'plan-ticket plan-new'}, [
             el('section', {className: 'plan-metadata', 'aria-label': 'New plan details'}, [
                 el('div', {className: 'plan-topbar'}, [
@@ -499,6 +523,7 @@
                 el('span', {className: 'plan-hint', text: '⌘↵ to create'}),
                 status,
             ]),
+            from && from.note ? el('p', {className: 'plan-help plan-new-from', text: from.note}) : null,
         ]);
         formKeys(form, cancel);
         title.addEventListener('input', function() { title.setCustomValidity(''); });
@@ -518,6 +543,16 @@
                 current = data.plan;
                 plans.push(data.plan);
                 view = 'list';
+                // What started the form adds its part (an arc, as the first comment) and says where to open.
+                if (from && typeof from.created === 'function') {
+                    Promise.resolve(from.created(data.plan)).then(function(hash) {
+                        if (hash) location.hash = hash; else openPlan(data.plan.number);
+                    }, function(error) {
+                        openPlan(data.plan.number);
+                        if (typeof sidebarShowToast === 'function') sidebarShowToast('The plan was made, but ' + (error && error.message ? error.message : 'the rest could not be added.'), true);
+                    });
+                    return;
+                }
                 openPlan(data.plan.number);
             }, function(error) {
                 submitting(form, false);
@@ -526,6 +561,7 @@
         });
         put(root, [form]);
         title.focus();
+        if (draft.selectTitle) { title.select(); draft.selectTitle = false; }
     }
 
     function resetDraft() {
@@ -536,7 +572,13 @@
     // written keeps its text and gains the scene.
     function prepareNew(options) {
         var form = view === 'new' && listRoot && listRoot.querySelector('#planCreate');
-        if (form) {
+        if (options.from) {
+            // A fresh form for its caller, with a suggested title selected so typing replaces it.
+            resetDraft();
+            newDraft.title = options.title || '';
+            newDraft.selectTitle = !!options.title;
+            newDraft.from = options.from;
+        } else if (form) {
             newDraft.title = form.elements.title.value;
             newDraft.description = form.elements.description.value;
             newDraft.priority = form.elements.priority.value;
@@ -605,6 +647,7 @@
         function drawPlan() {
             var c = cv.current;
             var editingTitle = cv.ui.editing === 'title';
+            var showSource = !cv.compact && pageSource.view === 'markdown' && pageSource.number === c.number;
             var article = el('article', {className: 'plan-ticket', dataset: {planNumber: c.number}}, [
                 el('section', {className: 'plan-metadata', 'aria-label': 'Plan details'}, [
                     el('div', {className: 'plan-topbar'}, [
@@ -625,13 +668,19 @@
                             pill('Plan chat', function() { setChatScope('plan'); }, false,
                                  {className: 'plan-pill-btn plan-file-btn plan-chat-btn ai-only', title: 'Chat with an agent inside this plan'}),
                             cv.compact ? null : pinButton(c),
-                            pill('Open file', function() { previewRepoFile(c.path); }, false, {className: 'plan-pill-btn plan-file-btn', title: c.path}),
+                            cv.compact ? pill('Open file', function() { previewRepoFile(c.path, {markdown: true}); }, false, {className: 'plan-pill-btn plan-file-btn', title: c.path})
+                                : el('div', {className: 'scene-view-switch plan-view-switch', role: 'group', 'aria-label': 'Show this plan as'}, [
+                                    el('button', {type: 'button', className: 'scene-view-btn', 'aria-pressed': String(!showSource), text: 'Plan',
+                                                  onclick: function() { setPageView('plan'); }}),
+                                    el('button', {type: 'button', className: 'scene-view-btn', 'aria-pressed': String(showSource), text: 'Markdown', title: c.path,
+                                                  onclick: function() { setPageView('markdown'); }}),
+                                ]),
                             deletePlanButton(),
-                            cv.compact ? el('button', {type: 'button', className: 'plan-text-button plan-pin-close', 'aria-label': 'Unpin ' + c.number,
-                                                       'data-tip': 'Unpin', title: 'Unpin', html: '&times;', onclick: function() { setPlanPinned(''); }}) : null,
+                            cv.compact ? unpinButton(c.number) : null,
                         ]),
                     ]),
                 ]),
+            ].concat(showSource ? [sourceSection(c)] : [
                 el('header', {className: 'plan-ticket-header'}, [
                     el('div', {className: 'plan-title-line'}, [
                         editingTitle ? titleForm() : el('div', {className: 'plan-title-heading'}, [
@@ -659,10 +708,78 @@
                         el('div', {className: 'plan-description-heading'}, [el('h2', {text: 'Conclusion'})]), markdown(c.resolution)]) : null,
                 ]),
                 commentsSection(),
-            ]);
+            ]));
             put(cv.root, [article]);
             var focus = cv.root.querySelector('[data-autofocus]');
             if (focus) { focus.focus(); if (focus.select && focus.tagName === 'INPUT') focus.select(); }
+        }
+
+        // The plan file's Markdown, edited whole in the plan's own frame.
+        function sourceSection(c) {
+            var src = pageSource;
+            if (src.text === null || (src.draft === null && src.hash !== c.hash && !src.busy)) loadSource(c.number);
+            var field = el('textarea', {className: 'plan-source-input', 'aria-label': 'Markdown of ' + c.number, spellcheck: 'false'});
+            field.defaultValue = src.text || '';
+            field.value = src.draft !== null ? src.draft : (src.text || '');
+            field.disabled = src.text === null;
+            var dirty = src.draft !== null && src.draft !== src.text;
+            var saveBtn = pill(src.busy ? 'Saving…' : 'Save', function() { saveSource(field.value); }, true, {disabled: !dirty || src.busy});
+            var revertBtn = textButton('Revert', function() { src.draft = null; src.status = ''; src.error = ''; cv.draw(); }, {hidden: !dirty});
+            field.addEventListener('input', function() {
+                src.draft = field.value;
+                var changed = src.draft !== src.text;
+                saveBtn.disabled = !changed || src.busy; revertBtn.hidden = !changed;
+                status.textContent = changed ? 'Unsaved changes' : '';
+            });
+            field.addEventListener('keydown', function(event) {
+                if ((event.metaKey || event.ctrlKey) && (event.key === 's' || event.key === 'Enter')) {
+                    event.preventDefault(); event.stopPropagation();
+                    saveSource(field.value);
+                }
+            });
+            var status = el('span', {className: 'plan-help plan-source-status', role: 'status', 'aria-live': 'polite',
+                                     text: src.error || src.status || (dirty ? 'Unsaved changes' : '')});
+            if (src.error) status.classList.add('is-error');
+            mdField(field);
+            return el('section', {className: 'plan-card plan-source'}, [
+                el('div', {className: 'plan-description-heading'}, [
+                    el('h2', {text: c.path}),
+                    el('div', {className: 'plan-button-row'}, [status, revertBtn, saveBtn]),
+                ]),
+                field,
+                el('p', {className: 'plan-help', text: '\u2318S saves. The frontmatter keeps the plan\u2019s status, priority and links; comments follow their markers.'}),
+            ]);
+        }
+
+        function loadSource(number) {
+            var src = pageSource;
+            if (src.loading === number) return;
+            src.loading = number;
+            api('/api/plans?source=1&number=' + encodeURIComponent(number)).then(function(data) {
+                src.loading = '';
+                if (src.number !== number) return;
+                src.text = data.source; src.hash = data.hash;
+                if (src.draft === src.text) src.draft = null;
+                cv.draw();
+            }, function(error) { src.loading = ''; src.error = error.message; cv.draw(); });
+        }
+
+        function saveSource(text) {
+            var src = pageSource;
+            if (src.busy || text === src.text) return;
+            src.busy = true; src.error = ''; src.status = 'Saving…'; src.draft = text;
+            cv.draw();
+            api('/api/plans/source/save', {number: cv.current.number, hash: src.hash, source: text}).then(function(data) {
+                src.busy = false;
+                src.text = text.replace(/\n*$/, '\n'); src.hash = data.plan.hash; src.draft = null; src.status = 'Saved';
+                cv.set(data.plan);
+                cv.draw();
+            }, function(error) {
+                src.busy = false; src.status = '';
+                src.error = error.conflict ? 'The file changed on disk since you opened it. Revert to load it again; your text is still here until then.' : error.message;
+                if (error.conflict) src.hash = '';
+                cv.draw();
+            });
         }
 
         // Two steps, inline: Delete, then Confirm delete. The file moves to
@@ -754,38 +871,80 @@
             return form;
         }
 
-        // Scenes and chats linked to the plan, as chips under the title.
+        // Linked resources are grouped by kind, with one-click unlink controls.
+        // Update only this section so adding or removing a link keeps drafts intact.
+        function drawLinks() {
+            var row = cv.root.querySelector('.plan-linked-resources');
+            if (!row) return;
+            row.replaceWith(linkedRow());
+            var input = cv.root.querySelector('.plan-scope-picker input');
+            if (input) input.focus();
+            var updated = cv.root.querySelector('.plan-prop-meta > span:first-child');
+            if (updated) updated.textContent = 'Updated ' + displayDate(cv.current.updated);
+        }
+
         function linkedRow() {
             var c = cv.current;
-            var scenes = c.scenes.map(function(path) {
-                var kind = scopeKind(path);
-                return el('span', {className: 'plan-chip plan-scope-' + kind.toLowerCase()}, [
-                    el('button', {type: 'button', className: 'plan-chip-link', title: kind + ' · ' + scopeDetail(path),
-                                  onclick: function() { openScope(path); }},
-                       [kind === 'Scene' ? null : el('span', {className: 'plan-chip-kind', text: kind}), (kind === 'Scene' ? '' : ' ') + scopeLabel(path)]),
-                    el('button', {type: 'button', className: 'plan-chip-remove', 'aria-label': 'Unlink ' + scopeLabel(path), text: '×',
-                                  onclick: function() { save({scenes: c.scenes.filter(function(p) { return p !== path; })}).then(cv.draw, fail); }}),
+            function removeLink(label, fields) {
+                return el('button', {type: 'button', className: 'plan-icon-btn plan-resource-remove',
+                    'aria-label': 'Unlink ' + label, title: 'Unlink ' + label, text: '×',
+                    onclick: function(event) {
+                        var button = event.currentTarget;
+                        var row = button.closest('.plan-linked-resources');
+                        var controls = Array.prototype.slice.call(row.querySelectorAll('button:not(:disabled)'));
+                        var at = Array.prototype.indexOf.call(row.querySelectorAll('.plan-resource-remove'), button);
+                        controls.forEach(function(control) { control.disabled = true; });
+                        save(fields).then(function() {
+                            drawLinks();
+                            var remaining = cv.root.querySelectorAll('.plan-resource-remove');
+                            var next = remaining[Math.min(at, remaining.length - 1)] || cv.root.querySelector('.plan-resource-add');
+                            if (next) next.focus({preventScroll: true});
+                        }, function(error) {
+                            controls.forEach(function(control) { control.disabled = false; });
+                            fail(error);
+                        });
+                    },
+                });
+            }
+            function group(label, items, extra) {
+                return el('div', {className: 'plan-link-group' + (extra ? ' ' + extra : ''), role: 'group', 'aria-label': label}, [
+                    el('span', {className: 'plan-link-label', text: label}),
+                    el('div', {className: 'plan-link-items'}, items),
                 ]);
+            }
+            var covers = ['Book', 'Chapter', 'Scene'].map(function(kind) {
+                var items = c.scenes.filter(function(path) { return scopeKind(path) === kind; }).map(function(path) {
+                    return el('span', {className: 'plan-resource plan-scope-' + kind.toLowerCase()}, [
+                        textButton(scopeLabel(path), function() { openScope(path); },
+                            {className: 'plan-text-button plan-resource-link', title: kind + ' · ' + scopeDetail(path)}),
+                        removeLink(scopeLabel(path), {scenes: c.scenes.filter(function(p) { return p !== path; })}),
+                    ]);
+                });
+                return items.length ? group(kind === 'Book' ? 'Book' : kind + 's', items) : null;
             });
             // Linked chats open an agent conversation, so they go with AI.
             var chats = (AI_ON ? c.threads : []).map(function(thread) {
                 var agent = capitalize(thread.agent);
-                return el('span', {className: 'plan-chip'}, [
-                    el('button', {type: 'button', className: 'plan-chip-link', title: 'Open in the ' + agent + ' chat',
-                                  onclick: function() {
-                                      if (typeof openPlanThread === 'function') openPlanThread(thread.agent, thread.thread_id).catch(fail);
-                                  }},
-                       [el('span', {className: 'plan-chip-agent', text: agent}), ' ' + (thread.title || 'Conversation')]),
-                    el('button', {type: 'button', className: 'plan-chip-remove', 'aria-label': 'Unlink ' + (thread.title || 'conversation'), text: '×',
-                                  onclick: function() { save({threads: c.threads.filter(function(t) { return t !== thread; })}).then(cv.draw, fail); }}),
+                var title = thread.title || 'Conversation';
+                return el('div', {className: 'plan-resource plan-resource-chat'}, [
+                    textButton(title, function() {
+                        if (typeof openPlanThread === 'function') openPlanThread(thread.agent, thread.thread_id).catch(fail);
+                    }, {className: 'plan-text-button plan-resource-link', 'aria-label': agent + ' ' + title, title: 'Open in the ' + agent + ' chat'}),
+                    el('span', {className: 'plan-resource-agent', text: agent}),
+                    removeLink(title, {threads: c.threads.filter(function(t) { return t !== thread; })}),
                 ]);
             });
-            var add = el('button', {type: 'button', className: 'plan-chip plan-chip-add', 'aria-expanded': String(cv.ui.linking), 'aria-haspopup': 'dialog',
-                                    text: c.scenes.length ? '+ Link' : '+ Link scenes, chapters or book', onclick: function() { cv.ui.linking = !cv.ui.linking; cv.draw(); }});
-            return el('div', {className: 'plan-linked-scope'}, [
-                scenes.length ? el('div', {className: 'plan-prop-group', role: 'group', 'aria-label': 'Covers'}, scenes) : null,
-                chats.length ? el('div', {className: 'plan-prop-group', role: 'group', 'aria-label': 'Chats'}, chats) : null,
-                el('span', {className: 'plan-picker-anchor'}, [add, cv.ui.linking ? scenePicker(add) : null]),
+            var add = textButton('+ Add link', function() {
+                cv.ui.linking = !cv.ui.linking;
+                drawLinks();
+                if (!cv.ui.linking) cv.root.querySelector('.plan-resource-add').focus();
+            },
+                {className: 'plan-text-button plan-resource-add', 'aria-expanded': String(cv.ui.linking),
+                 'aria-haspopup': 'dialog', title: 'Link scenes, chapters or the book'});
+            return el('div', {className: 'plan-linked-resources' + (!c.scenes.length && !chats.length ? ' is-empty' : '')}, [
+                c.scenes.length ? el('div', {className: 'plan-cover-groups', role: 'group', 'aria-label': 'Covers'}, covers) : null,
+                el('span', {className: 'plan-picker-anchor plan-links-add-anchor'}, [add, cv.ui.linking ? scenePicker(add) : null]),
+                chats.length ? group('Conversations', chats, 'plan-conversation-group') : null,
             ]);
         }
 
@@ -816,7 +975,7 @@
                 save({scenes: keep.concat([entry])}).then(function() {
                     busy = false;
                     var q = input.value;
-                    cv.draw();
+                    drawLinks();
                     var again = cv.root.querySelector('.plan-scope-picker input');
                     if (again) { again.value = q; again.dispatchEvent(new Event('input')); again.focus(); }
                 }, function(error) { busy = false; fail(error); });
@@ -824,8 +983,8 @@
             function close(restoreFocus) {
                 stop();
                 cv.ui.linking = false;
-                cv.draw();
-                if (restoreFocus) { var again = cv.root.querySelector('.plan-chip-add'); if (again) again.focus(); }
+                drawLinks();
+                if (restoreFocus) { var again = cv.root.querySelector('.plan-resource-add'); if (again) again.focus(); }
             }
             function outside(event) { if (!box.isConnected) { stop(); return; } if (!box.contains(event.target) && event.target !== opener) close(false); }
             function option(entry) {
@@ -1149,8 +1308,8 @@
     function firstQuestion() {
         var messages = (typeof _discussSnapshot !== 'undefined' && _discussSnapshot && _discussSnapshot.messages) || [];
         var first = messages.filter(function(m) { return m.role === 'user'; })[0];
-        // The plan's own @-mention says nothing about the conversation.
-        return first ? String(first.text || first.content || '').replace(/@plans\/PL-\d+\.md\s*/g, '')
+        // The @-mentions of the plan and its scenes say nothing about the conversation.
+        return first ? String(first.text || first.content || '').replace(/@\S+\.md\s*/g, '')
             .replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     }
 
@@ -1220,8 +1379,19 @@
             chatSync();
             // The plan file goes along as an @-mention, so the agent knows the
             // plan and can update it ("tighten the description").
+            // Its linked scenes go too (up to six; chapters and the whole
+            // book are named in the plan file itself).
             var input = document.getElementById('discussInput');
-            if (input && input.value.indexOf('@' + c.path) < 0 && typeof mentionInDiscuss === 'function') mentionInDiscuss(c.path);
+            if (typeof mentionInDiscuss !== 'function' || !input) return;
+            // A mention names a file from the book folder, and a scene's path
+            // is from the manuscript, which can sit in a folder of its own.
+            [c.path].concat((c.scenes || []).filter(function(entry) {
+                return entry !== BOOK && !isChapter(entry) && bookScenes().indexOf(entry) !== -1;
+            }).slice(0, 6).map(function(entry) {
+                return (typeof _bookBasePath === 'function' && _bookBasePath(entry)) || entry;
+            })).forEach(function(path) {
+                if (input.value.indexOf('@' + path) < 0) mentionInDiscuss(path);
+            });
         });
     }
 
@@ -1394,11 +1564,31 @@
         compact: true,
     });
 
+    // The pinned copy's way out: the same pill as the page's Pin button.
+    function unpinButton(number) {
+        return pill('Unpin', function() { setPlanPinned(''); }, false, {
+            className: 'plan-pill-btn plan-file-btn plan-pin-btn plan-pin-close', 'aria-pressed': 'true',
+            'aria-label': 'Unpin ' + number, title: 'Take this plan out of the side column',
+        });
+    }
+
     function pinButton(c) {
         var on = pinnedPlanNumber() === c.number;
         return pill(on ? 'Unpin' : 'Pin', function() { setPlanPinned(on ? '' : c.number); draw(); }, false, {
             className: 'plan-pill-btn plan-file-btn plan-pin-btn', 'aria-pressed': String(on),
             title: on ? 'Take this plan out of the side column' : 'Keep this plan beside the chat while you work on a scene',
+        });
+    }
+
+    // The plan page's Pin button follows the pin however it changes (the
+    // pinned copy's ×, closing the side panel), without redrawing the page.
+    function syncPinButtons() {
+        if (!current || !pageRoot) return;
+        Array.prototype.forEach.call(pageRoot.querySelectorAll('.plan-pin-btn:not(.plan-pin-close)'), function(button) {
+            var focused = document.activeElement === button;
+            var next = pinButton(current);
+            button.replaceWith(next);
+            if (focused) next.focus();
         });
     }
 
@@ -1431,8 +1621,7 @@
         if (!c) {
             put(host, [el('section', {className: 'plan-pin', 'aria-label': 'Pinned plan'}, [
                 el('header', {className: 'plan-pin-head'}, [el('span', {className: 'plan-number', text: pinned.number}), el('span', {className: 'plan-pin-spacer'}),
-                    el('button', {type: 'button', className: 'plan-text-button plan-pin-close', 'aria-label': 'Unpin ' + pinned.number,
-                                  title: 'Unpin', html: '&times;', onclick: function() { setPlanPinned(''); }})]),
+                    unpinButton(pinned.number)]),
                 el('p', {className: 'plan-help', text: pinned.error || 'Plan not found'}),
             ])]);
             return;
@@ -1659,13 +1848,16 @@
             });
         },
         // #/plan/PL-1001
-        page: function(target, number) {
+        page: function(target, number, mode) {
             pageRoot = target;
+            if (pageSource.number !== number) pageSource = {number: number, view: 'plan', text: null, hash: '', draft: null, status: '', error: '', busy: false};
+            if (mode) pageSource.view = mode;
             if (view === 'plan' && current && current.number === number && pageRoot.firstChild && busyEditing(pageRoot)) return;
             if (!(current && current.number === number)) put(pageRoot, [el('div', {className: 'analysis-skeleton', 'aria-hidden': 'true'})]);
             return loadPlan(number);
         },
         count: function() { return loadList().catch(function() {}); },
         open: openPlan,
+        syncPinButtons: syncPinButtons,
     };
 })();

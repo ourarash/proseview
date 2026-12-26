@@ -73,7 +73,9 @@ def test_export_one_chapter_from_the_dashboard(page: Page, demo_book_server: Pro
     page.get_by_label("Title", exact=True).fill("Alice's Adventures in Wonderland")
     page.get_by_label("Author", exact=True).fill("Lewis Carroll")
     frame = page.frame_locator("#exportPreviewFrame")
-    expect(frame.locator(".chapter-number")).to_have_text("Chapter Three")
+    # "III. A Caucus-Race…" carries its own number, so no "Chapter Three" above it.
+    expect(frame.locator(".chapter-title")).to_contain_text("III. A Caucus-Race")
+    expect(frame.locator(".chapter-number")).to_have_count(0)
     expect(frame.locator("p.opener")).to_be_visible()
     expect(page.locator("#exportPreviewStatus")).to_contain_text("page 1 of")
     page.get_by_role("button", name="Next page").click()
@@ -94,7 +96,7 @@ def test_export_one_chapter_from_the_dashboard(page: Page, demo_book_server: Pro
     assert structural_problems(exported[0]) == []
     with zipfile.ZipFile(exported[0]) as archive:
         chapter = archive.read("OEBPS/text/chapter-001.xhtml").decode()
-    assert "Chapter Three" in chapter
+    assert "Chapter Three" not in chapter and "III. A Caucus-Race" in chapter
     config = (root / ".proseview.yaml").read_text(encoding="utf-8")
     assert "author: Lewis Carroll" in config and "identifier: urn:uuid:" in config
     assert "exports/" in (root / ".gitignore").read_text(encoding="utf-8")
@@ -225,7 +227,7 @@ def test_export_a_word_manuscript(page: Page, demo_book_server: ProseviewServer)
 
     # The preview is the document read back, a page per chapter, opening on the first.
     frame = page.frame_locator("#exportPreviewFrame")
-    expect(frame.locator("p.Heading1")).to_contain_text("Chapter 1", timeout=20_000)
+    expect(frame.locator("p.Heading1")).to_contain_text("I. Down the Rabbit-Hole", timeout=20_000)
     expect(page.locator("#exportPaperView")).to_be_hidden()
 
     page.get_by_role("button", name="Export Word document").click()
@@ -306,7 +308,7 @@ def test_pick_by_character_in_the_modern_style_with_a_dedication(page: Page, dem
     page.get_by_role("button", name="Next: Book details").click()
     page.locator("#exportMatter summary").click()
     page.get_by_label("Dedication").fill("For Alice Liddell")
-    expect(page.frame_locator("#exportPreviewFrame").locator(".chapter-number")).to_have_text("6", timeout=20_000)
+    expect(page.frame_locator("#exportPreviewFrame").locator(".chapter-title")).to_contain_text("VI. Pig and Pepper", timeout=20_000)
 
     page.get_by_role("button", name="Export EPUB").click()
     expect(page.locator("#exportDoneBox")).to_contain_text("Your e-book is ready", timeout=30_000)

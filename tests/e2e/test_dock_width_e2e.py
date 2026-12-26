@@ -21,7 +21,7 @@ def test_right_dock_width_survives_refresh_and_switching_tabs(page, server, inte
     page.set_viewport_size({"width": 1600, "height": 1000})
     open_scene(page, server)
     _open_discuss_agent(page, "claude")
-    handle = page.get_by_role("separator", name="Resize Discuss")
+    handle = page.get_by_role("separator", name="Resize side panel")
     before = _width(page)
     if interaction == "drag":
         box = handle.bounding_box()
@@ -52,7 +52,7 @@ def test_a_temporary_narrow_window_does_not_replace_the_preferred_dock_width(pag
     page.set_viewport_size({"width": 1600, "height": 1000})
     open_scene(page, server)
     _open_discuss_agent(page, "claude")
-    page.get_by_role("separator", name="Resize Discuss").press("End")
+    page.get_by_role("separator", name="Resize side panel").press("End")
     preferred = _width(page)
     assert preferred > 500
     page.set_viewport_size({"width": 1000, "height": 1000})

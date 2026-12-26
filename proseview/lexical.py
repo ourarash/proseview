@@ -508,7 +508,7 @@ def top_repeated_content_words(text: str, sw: set[str],
     for total, word_counts in rep[:limit]:
         all_forms = [w for w, _ in word_counts.most_common()]
         label = "/".join(all_forms)
-        examples.append(f"{label}x{total}")
+        examples.append(f"{label}\u00a0\u00d7{total}")
 
     return score, tuple(examples)
 

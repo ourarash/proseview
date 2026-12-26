@@ -1674,7 +1674,9 @@
            between the two cards (19-card-split.js sets the vars). */
         .stats-layout {
             display: grid;
-            grid-template-columns: minmax(0, var(--split-left, 1fr)) 30px minmax(0, var(--split-right, 400px));
+            /* Neither card goes below 280px (or 40% of a narrow row), even
+               with a split saved on a wider screen. */
+            grid-template-columns: minmax(min(280px, 40%), var(--split-left, 1fr)) 30px minmax(min(280px, 40%), var(--split-right, 400px));
             column-gap: 0;
             row-gap: 30px;
         }
@@ -14190,6 +14192,46 @@
             }
         }
 
+        /* A phone: the chapter column is as wide as a chapter number, the
+           facts keep to one line, and a storyline's name sits above its
+           strip so the name is not cut off. */
+        @media (max-width: 560px) {
+            .story-rows,
+            .story-progress,
+            .story-rhythm {
+                --story-name-w: 2.75rem;
+                --story-facts-w: 7.75rem;
+                padding: 6px 10px;
+            }
+
+            .story-progress {
+                --story-facts-w: 8.75rem;
+            }
+
+            .story-progress-row > :last-child {
+                white-space: nowrap;
+                font-size: 11.5px;
+            }
+
+            .story-row,
+            .story-progress-row {
+                gap: 8px;
+            }
+
+            .story-row-facts {
+                white-space: nowrap;
+                font-size: 11.5px;
+            }
+
+            .story-rhythm-row {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .story-rhythm-facts {
+                grid-column: 1;
+            }
+        }
+
         .story-h-gap {
             margin-top: 22px;
         }
@@ -18347,7 +18389,9 @@
         /* Overview Desk Row: Progress (left, wider for charts + recent files) + Re-entry hero (right) */
         .overview-desk-row {
             display: grid;
-            grid-template-columns: minmax(0, var(--split-left, 1.2fr)) 18px minmax(0, var(--split-right, 1fr));
+            /* Neither card goes below 320px (or 40% of a narrow row), even
+               with a split saved on a wider screen. */
+            grid-template-columns: minmax(min(320px, 40%), var(--split-left, 1.2fr)) 18px minmax(min(320px, 40%), var(--split-right, 1fr));
             column-gap: 0;
             row-gap: 18px;
             align-items: stretch;
@@ -19800,6 +19844,14 @@
 
         @media (max-width: 860px) {
             #sceneTable .col-status { display: none; }
+        }
+
+        /* A phone: the running total steps aside so scene names have room,
+           and a chapter's scene count sits under its name. */
+        @media (max-width: 560px) {
+            #sceneTable .running-col { display: none; }
+            #sceneTable .chapter-collapse-btn { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; text-align: left; }
+            #sceneTable .chapter-summary-meta { grid-column: 2; }
         }
 
         .issue-filter {
@@ -26665,18 +26717,36 @@
         .remote-badge-dot { display: none; position: absolute; top: 4px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 2px var(--surface-card); }
         html[data-remote-phones]:not([data-remote-phones="0"]) .remote-badge { color: var(--text-muted); }
         html[data-remote-phones]:not([data-remote-phones="0"]) .remote-badge-dot { display: block; }
+        /* The phone pop-up: status, the QR code and the address in one calm
+           card, so the phone is one scan away. */
         .remote-popover {
-            position: absolute; top: calc(100% + 8px); left: 0; z-index: 950; width: 280px; padding: 12px 14px;
+            position: absolute; top: calc(100% + 8px); left: 0; z-index: 950; width: 296px; padding: 16px;
+            display: flex; flex-direction: column; gap: 12px;
             border: 1px solid var(--border); border-radius: 12px; background: var(--surface-card); box-shadow: var(--shadow-card);
             font-size: 13px; line-height: 1.5; color: var(--text-main);
         }
         .remote-popover[hidden] { display: none; }
         .remote-popover p { margin: 0; }
         .remote-popover-title { font-weight: 600; }
-        .remote-popover-status { color: var(--text-muted); }
+        .remote-popover-status { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
+        .remote-popover-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-soft); opacity: .6; flex-shrink: 0; }
         .remote-popover-status.is-live { color: var(--text-success); }
-        .remote-popover-url { margin: 4px 0 8px !important; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text-soft); word-break: break-all; }
-        .remote-popover-qr { padding: 0; border: 0; background: none; color: var(--primary); font: inherit; cursor: pointer; }
+        .remote-popover-status.is-live::before { background: var(--success); opacity: 1; }
+        .remote-popover-code { align-self: center; width: 192px; height: 192px; padding: 2px; border-radius: 10px; background: #fff; border: 1px solid var(--border); }
+        .remote-popover-code[hidden] { display: none; }
+        .remote-popover-code svg { display: block; width: 100%; height: 100%; }
+        .remote-popover-hint { font-size: 12px; color: var(--text-muted); }
+        .remote-popover-address {
+            display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px;
+            border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted);
+        }
+        .remote-popover-url { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text-main); }
+        .remote-popover-copy {
+            flex-shrink: 0; height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px;
+            background: var(--surface-card); color: var(--text-main); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+        }
+        .remote-popover-copy:hover { background: var(--button-hover); }
+        .remote-popover-copy:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
         /* Things that act on the Mac itself are not offered on the phone. */
         html[data-remote="phone"] #exportOpenBtn,
         html[data-remote="phone"] #modalEditorBtn,
@@ -26687,10 +26757,12 @@
         html[data-remote="phone"] .remote-badge-wrap { display: none !important; }
 
         html.pv-phone body { overflow-x: hidden; }
-        html.pv-phone .tab-nav,
         html.pv-phone #exportOpenBtn,
         html.pv-phone .export-open-btn,
         html.pv-phone #tab-overview .scene-list-card,
+        html.pv-phone #tab-overview > .view-header,
+        html.pv-phone #tab-overview #reentryCard,
+        html.pv-phone #tab-overview #overviewScenes,
         html.pv-phone #tab-overview .progress-card .progress-stats,
         html.pv-phone #sceneBeatMapBtn,
         html.pv-phone #sceneImageMenuWrap,
@@ -26703,7 +26775,6 @@
         html.pv-phone #modalExportChapterBtn,
         html.pv-phone #modalFullscreenBtn,
         html.pv-phone #modalFocusBtn,
-        html.pv-phone #modalLineNumbersBtn,
         html.pv-phone #modalTypewriterBtn,
         html.pv-phone #modalFindReplaceBtn,
         html.pv-phone .scene-toolbar-mode-field,
@@ -26713,14 +26784,6 @@
         html.pv-phone #utilityTabBeats,
         html.pv-phone #utilityTabGroup,
         html.pv-phone .discuss-resize-handle { display: none !important; }
-        html.pv-phone #tab-analysis,
-        html.pv-phone #tab-timeline,
-        html.pv-phone #tab-tasks,
-        html.pv-phone #tab-plans,
-        html.pv-phone #tab-links,
-        html.pv-phone .tab-nav [data-tab="links"],
-        html.pv-phone #tab-plan,
-        html.pv-phone .tab-nav [data-tab="plans"] { display: none !important; }
 
         html.pv-phone #phoneHome { display: flex; flex-direction: column; gap: 12px; margin: 0 0 16px; }
         .pv-continue {
@@ -26892,6 +26955,44 @@
         html.pv-phone #settingsDialog .settings-row { flex-wrap: wrap; row-gap: 8px; }
         .pv-unlock { display: none; }
         html.pv-phone #privacyPassword:not([hidden]) + .pv-unlock { display: inline-flex; margin-left: 8px; }
+        /* The file browser on a phone or a narrow window: a full-width list
+           over the page, not a column beside it. A column pushed the page
+           off the right edge, and the phone then zoomed out to fit, leaving
+           an empty strip on the left and a gap under the scene. Picking a
+           file, the Files button again, or Escape closes it. */
+        @media (max-width: 700px) {
+            html { --sidebar-w: 0px !important; }
+            .repo-sidebar { left: 0; width: 100%; height: 100dvh; z-index: 1150; border-right: 0; box-shadow: none; }
+            html:not([data-sidebar="closed"]) .repo-sidebar { transform: none; pointer-events: auto; visibility: visible; }
+            html[data-sidebar="closed"] .repo-sidebar { transform: translateX(-100%); visibility: hidden; }
+            .sidebar-resize-handle { display: none; }
+            .sidebar-header { min-height: 56px; padding-inline: 12px 8px; }
+            .sidebar-header .sidebar-chrome-btn, .sidebar-header .sidebar-close-btn { width: 40px; height: 40px; }
+            .repo-tree :is(.file-link, .dir-toggle) { min-height: 40px; }
+        }
+        html.pv-phone { --sidebar-w: 0px !important; }
+        html.pv-phone .repo-sidebar { left: 0; width: 100%; height: 100dvh; z-index: 1150; border-right: 0; box-shadow: none; }
+        html.pv-phone:not([data-sidebar="closed"]) .repo-sidebar { transform: none; pointer-events: auto; visibility: visible; }
+        html.pv-phone[data-sidebar="closed"] .repo-sidebar { transform: translateX(-100%); visibility: hidden; }
+        html.pv-phone .sidebar-resize-handle { display: none; }
+        html.pv-phone .sidebar-header { min-height: 56px; padding-inline: 12px 8px; }
+        html.pv-phone .sidebar-header :is(.sidebar-chrome-btn, .sidebar-close-btn) { width: 40px; height: 40px; }
+        html.pv-phone .repo-tree :is(.file-link, .dir-toggle) { min-height: 44px; }
+
+        /* Every view on a phone, from the tab strip on its own row under the
+           header. It scrolls sideways; the open view is scrolled into sight. */
+        html.pv-phone .top-banner { flex-wrap: wrap; row-gap: 6px; }
+        html.pv-phone .top-banner .app-toolbar { display: contents; }
+        html.pv-phone .top-banner .scene-toolbar-leading { order: 1; }
+        html.pv-phone .top-banner .toolbar-actions { order: 2; margin-left: auto; }
+        html.pv-phone .top-banner .tab-nav {
+            display: flex !important; order: 3; flex: 1 1 100%; margin: 0 -10px; padding: 4px 10px 0;
+            border-top: 1px solid var(--border); overflow-x: auto; scrollbar-width: none;
+        }
+        html.pv-phone .top-banner .tab-nav button { height: 40px; padding: 0 12px; font-size: 14px; }
+        /* A plan is a page of its own (← Plans goes back): no empty tab row. */
+        html.pv-phone[data-plan-page]:not([data-view]) .top-banner .tab-nav { display: none !important; }
+
         /* Mac-only controls on the phone. */
         html[data-remote="phone"] #filePreviewEditorBtn,
         html[data-remote="phone"] #privacySettingsRow,

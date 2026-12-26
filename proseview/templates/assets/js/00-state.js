@@ -344,10 +344,11 @@ let currentTab = 'overview';
             const sidebar = document.getElementById('repoSidebar');
             if (!sidebar) return;
             const utilityDockOpen = document.body.classList.contains('discuss-open');
-            const compactDock = utilityDockOpen && window.matchMedia('(max-width: 1120px)').matches;
-            const responsivelyRetracted = window.matchMedia('(max-width: 700px)').matches
-                || root.dataset.cssZoom === 'true'
-                || compactDock;
+            // On a phone or below 700px the file browser covers the page
+            // when open (app.css) rather than stepping aside.
+            const covers = root.classList.contains('pv-phone') || window.matchMedia('(max-width: 700px)').matches;
+            const compactDock = !covers && utilityDockOpen && window.matchMedia('(max-width: 1120px)').matches;
+            const responsivelyRetracted = root.dataset.cssZoom === 'true' || compactDock;
             const hidden = root.dataset.sidebar === 'closed' || responsivelyRetracted;
             sidebar.inert = hidden;
             // Beside the compact dock only the file browser steps aside: the

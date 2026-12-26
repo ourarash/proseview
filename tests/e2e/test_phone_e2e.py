@@ -111,7 +111,10 @@ def test_home_shows_continue_reading_and_chapters_not_the_table(phone: Page, boo
     expect(phone.locator(".pv-continue")).to_contain_text("Down the Rabbit-Hole")
     expect(phone.locator(".pv-chapter").first).to_contain_text("Down the Rabbit-Hole")
     expect(phone.locator("#sceneTable")).to_be_hidden()
-    expect(phone.locator(".tab-nav")).to_be_hidden()
+    # Every view is a tap away in the tab row under the header.
+    expect(phone.locator(".tab-nav")).to_be_visible()
+    for tab in ("analysis", "timeline", "tasks", "plans"):
+        expect(phone.locator(f'.tab-nav [data-tab="{tab}"]')).to_be_visible()
     phone.locator(".pv-chapter").nth(1).locator("summary").tap()
     phone.locator(".pv-chapter").nth(1).locator(".pv-row").first.tap()
     expect(phone.locator("html")).to_have_attribute("data-view", "scene")
@@ -484,3 +487,60 @@ def test_the_mac_shows_a_quiet_phone_icon_with_the_last_visit(browser: Browser, 
         expect(page.locator("#remotePopover")).to_be_hidden()
     finally:
         context.close()
+
+
+def test_the_files_button_opens_a_full_width_list_that_closes_on_a_pick(phone: Page, book_server: ProseviewServer):
+    """The file list used to stay off-screen on a phone, and an open one
+    pushed scenes off the right edge, so the phone zoomed the page out."""
+    open_home(phone, book_server)
+    phone.locator("#phoneHome button.pv-btn", has_text="Files").tap()
+    sidebar = phone.locator("#repoSidebar")
+    expect(sidebar).to_be_visible()
+    box = sidebar.bounding_box()
+    assert box["x"] == 0 and box["width"] == phone.viewport_size["width"]
+    folder = SCENE.split("/")[0]
+    toggle = sidebar.locator(f'.dir-toggle[data-path="manuscript/{folder}"]')
+    if toggle.get_attribute("aria-expanded") != "true":
+        toggle.tap()
+    row = sidebar.locator(f'.file-link[data-path="manuscript/{SCENE}"]')
+    assert row.bounding_box()["height"] >= 44
+    row.tap()
+    expect(phone.locator("html")).to_have_attribute("data-view", "scene")
+    expect(phone.locator("html")).to_have_attribute("data-sidebar", "closed")
+    scene = phone.locator("#sceneModal .modal-content").bounding_box()
+    assert scene["x"] == 0
+    assert phone.evaluate("document.documentElement.scrollWidth") == phone.viewport_size["width"]
+
+
+def test_leaving_a_scene_mid_edit_keeps_the_draft_and_closes_the_sheet(phone: Page, book_server: ProseviewServer):
+    open_home(phone, book_server)
+    open_scene(phone)
+    phone.locator("#pvEditBtn").tap()
+    phone.wait_for_function("document.getElementById('pvEditText').value.length > 100")
+    phone.locator("#pvEditText").press("End")
+    phone.locator("#pvEditText").type(" Kept words.")
+    phone.evaluate("location.hash = '#/tab/tasks'")
+    expect(phone.locator("#pvEditSheet")).to_be_hidden()
+    open_scene(phone)
+    phone.locator("#pvEditBtn").tap()
+    expect(phone.locator("#pvEditText")).to_have_value(re.compile(r"Kept words\.$"))
+
+
+def test_a_refresh_keeps_the_page_the_phone_is_on(phone: Page, book_server: ProseviewServer):
+    plans = Path(book_server.root) / "plans"
+    plans.mkdir(exist_ok=True)
+    (plans / "PL-1001.md").write_text(
+        "---\nnumber: PL-1001\ntitle: Chapter 3 pacing\nstatus: open\npriority: P1\n---\n# Chapter 3 pacing\n\nTighten the race.\n",
+        encoding="utf-8",
+    )
+    open_home(phone, book_server)
+    for route, panel in (("#/plan/PL-1001", "tab-plan"), ("#/tab/tasks", "tab-tasks"), ("#/tab/timeline", "tab-timeline")):
+        phone.evaluate("r => { location.hash = r; }", route)
+        expect(phone.locator(f"#{panel}")).to_be_visible()
+        phone.reload()
+        expect(phone.locator(f"#{panel}")).to_be_visible()
+        assert phone.evaluate("location.hash") == route
+    phone.evaluate("r => { location.hash = r; }", "#/scene/" + SCENE)
+    expect(phone.locator("#pvSceneBar")).to_be_visible()
+    phone.reload()
+    expect(phone.locator("html")).to_have_attribute("data-view", "scene")

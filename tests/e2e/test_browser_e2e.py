@@ -9947,9 +9947,10 @@ def test_a_first_visit_opens_in_graphite_light_and_a_choice_is_kept(
 
 
 def test_a_phone_opens_with_the_file_list_closed_until_asked(browser: Browser, server: ProseviewServer):
-    """On a phone the open file list took over half the screen on first load.
+    """On a phone the file list covers the page when open.
 
-    It starts closed there, and opening it is remembered like any other choice.
+    It starts closed there every time, and opening it on the phone does not
+    change what a wide window remembers.
     """
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     try:
@@ -9966,9 +9967,18 @@ def test_a_phone_opens_with_the_file_list_closed_until_asked(browser: Browser, s
                        const strip = document.querySelector('.tab-nav').getBoundingClientRect();
                        return tab.left >= strip.left - 1 && tab.right <= strip.right + 1; }"""
         )
+        # Open, it is a full-width list over the page, not a column that
+        # pushes the page off the screen.
+        page.evaluate("setSidebarOpen(true)")
+        box = page.locator("#repoSidebar").bounding_box()
+        assert box["x"] == 0 and box["width"] == 390
+        assert page.evaluate("document.documentElement.scrollWidth") == 390
+        # Escape closes it; a reload starts closed again.
+        page.keyboard.press("Escape")
+        assert page.evaluate("document.documentElement.dataset.sidebar") == "closed"
         page.evaluate("setSidebarOpen(true)")
         page.reload(wait_until="load")
-        assert page.evaluate("document.documentElement.dataset.sidebar") != "closed"
+        assert page.evaluate("document.documentElement.dataset.sidebar") == "closed"
     finally:
         context.close()
 

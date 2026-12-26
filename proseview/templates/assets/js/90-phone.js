@@ -200,7 +200,8 @@
                     var m = meta[p] || {};
                     var name = m.chapter || p.split('/').slice(0, -1).join('/') || 'Scenes';
                     if (!byName[name]) {
-                        byName[name] = {name: name, scenes: []};
+                        // A bare number reads as "Chapter 3", as everywhere else.
+                        byName[name] = {name: /^\d+$/.test(String(name)) ? 'Chapter ' + name : name, scenes: []};
                         list.push(byName[name]);
                     }
                     byName[name].scenes.push(p);
@@ -903,7 +904,7 @@
                 var badge = document.getElementById('remoteBadge');
                 var popover = document.getElementById('remotePopover');
                 if (!badge || !popover) return;
-                if (open) syncRemoteBadge();
+                if (open) { syncRemoteBadge(); loadRemoteQr(); }
                 popover.hidden = !open;
                 badge.setAttribute('aria-expanded', open ? 'true' : 'false');
             }
@@ -926,6 +927,37 @@
                 });
                 syncRemoteBadge();
             }
+
+            // The QR code comes from the server once (/api/remote); the
+            // address is the same for as long as Proseview runs.
+            var remoteQrFor = '';
+            function loadRemoteQr() {
+                var box = document.getElementById('remotePopoverQr');
+                var url = root.dataset.remoteUrl || '';
+                if (!box || !url || remoteQrFor === url) return;
+                fetch('/api/remote', {cache: 'no-store'}).then(function(r) { return r.json(); }).then(function(data) {
+                    if (!data || !data.ok || !data.qr) return;
+                    box.innerHTML = data.qr;
+                    box.hidden = false;
+                    remoteQrFor = url;
+                }).catch(function() { /* the address below still works */ });
+            }
+
+            window.copyRemoteAddress = function() {
+                var url = root.dataset.remoteUrl || '';
+                var btn = document.getElementById('remotePopoverCopy');
+                if (!url || !btn) return;
+                var done = function(ok) {
+                    btn.textContent = ok ? 'Copied' : 'Copy failed';
+                    clearTimeout(window.copyRemoteAddress.timer);
+                    window.copyRemoteAddress.timer = setTimeout(function() { btn.textContent = 'Copy'; }, 1600);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(function() { done(true); }, function() { done(false); });
+                } else {
+                    done(false);
+                }
+            };
 
             window.openRemoteQr = function() {
                 setRemotePopover(false);
@@ -972,6 +1004,16 @@
                 }).observe(root, {attributes: true, attributeFilter: ['data-view']});
                 window.addEventListener('hashchange', function() {
                     if (!root.classList.contains('pv-phone')) return;
+                    // Back or a link left the scene: the edit sheet would cover
+                    // the next page. Its text stays as a draft and comes back
+                    // with Edit.
+                    if (state.edit) {
+                        var area = document.getElementById('pvEditText');
+                        if (area && !area.disabled && area.value !== state.edit.original) {
+                            writeDraft('edit', state.edit.path, {text: area.value, mtime: state.edit.mtime, kind: state.edit.kind, savedAt: Date.now()});
+                        }
+                        closeEditSheet();
+                    }
                     clearTapped();
                     syncBar();
                 });

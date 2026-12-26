@@ -65,23 +65,93 @@
             window.addEventListener('proseview:workspace-metrics', function() { setSidebarWidth(preferred); });
         })();
 
+        // On a phone or a narrow window the file browser covers the page
+        // (app.css), so it closes once a file is picked, and the choice is
+        // not remembered for the wide layout.
+        function sidebarCoversPage() {
+            const html = document.documentElement;
+            if (html.classList.contains('pv-phone')) return true;
+            try { return window.matchMedia('(max-width: 700px)').matches; } catch (e) { return false; }
+        }
+
+        let _sidebarOpener = null;
+
+        function closeSidebarIfCovering() {
+            if (sidebarCoversPage() && document.documentElement.dataset.sidebar !== 'closed') {
+                _sidebarOpener = null;
+                setSidebarOpen(false);
+            }
+        }
+
         function setSidebarOpen(open) {
             const html = document.documentElement;
+            const covers = sidebarCoversPage();
             if (open) {
                 html.dataset.sidebar = 'open';
-                try { localStorage.setItem('proseview-sidebar', 'open'); } catch(e) {}
+                if (!covers) { try { localStorage.setItem('proseview-sidebar', 'open'); } catch(e) {} }
                 if (!window.__sidebarRendered) {
                     try {
                         renderSidebarTree();
                         window.__sidebarRendered = true;
                     } catch(e) { console.error('proseview: sidebar render failed', e); }
                 }
+                if (covers) {
+                    const active = document.activeElement;
+                    _sidebarOpener = active && active !== document.body && !active.closest('#repoSidebar') ? active : null;
+                    const tree = document.getElementById('sidebarTree');
+                    const target = tree && (tree.querySelector('[role="treeitem"][tabindex="0"]') || tree.querySelector('[role="treeitem"]'));
+                    if (target) setTimeout(function() { try { target.focus({preventScroll: true}); } catch (e) {} }, 0);
+                }
             } else {
                 html.dataset.sidebar = 'closed';
-                try { localStorage.setItem('proseview-sidebar', 'closed'); } catch(e) {}
+                if (!covers) { try { localStorage.setItem('proseview-sidebar', 'closed'); } catch(e) {} }
+                if (covers && _sidebarOpener && document.contains(_sidebarOpener)) {
+                    try { _sidebarOpener.focus({preventScroll: true}); } catch (e) {}
+                }
+                _sidebarOpener = null;
             }
             if (typeof syncSidebarInteractiveState === 'function') syncSidebarInteractiveState();
         }
+
+        // A window narrowed below 700px would have the file browser cover
+        // the page, so it closes; widened again, the remembered choice
+        // comes back. Neither is stored.
+        (function followNarrowWidth() {
+            let query;
+            try { query = window.matchMedia('(max-width: 700px)'); } catch (e) { return; }
+            const onChange = function() {
+                const html = document.documentElement;
+                if (html.classList.contains('pv-phone')) return;
+                if (query.matches) {
+                    if (html.dataset.sidebar !== 'closed') {
+                        _sidebarOpener = null;
+                        html.dataset.sidebar = 'closed';
+                    }
+                } else {
+                    let stored = null;
+                    try { stored = localStorage.getItem('proseview-sidebar'); } catch (e) {}
+                    if (stored !== 'closed' && html.dataset.sidebar === 'closed') {
+                        setSidebarOpen(true);
+                        return;
+                    }
+                }
+                if (typeof syncSidebarInteractiveState === 'function') syncSidebarInteractiveState();
+            };
+            if (typeof query.addEventListener === 'function') query.addEventListener('change', onChange);
+            else if (typeof query.addListener === 'function') query.addListener(onChange);
+        })();
+
+        // Escape closes the covering file browser, unless one of its own
+        // menus or the rename field is open: that Escape is theirs.
+        document.addEventListener('keydown', function(event) {
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            if (!sidebarCoversPage() || document.documentElement.dataset.sidebar === 'closed') return;
+            if (document.querySelector('#repoSidebar .sidebar-action-menu:not([hidden]), #sidebarContextMenu:not([hidden])')) return;
+            if (event.target && event.target.closest && event.target.closest('#repoSidebar input, #repoSidebar textarea')) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setSidebarOpen(false);
+        }, true);
 
         function renderSidebarTree() {
             const container = document.getElementById('sidebarTree');
@@ -347,7 +417,7 @@
                     a.appendChild(sidebarLabel(node.name));
                     applySidebarNodeLabel(a, node.scene_path || '');
                     // openSceneModal reveals the scene in the sidebar itself.
-                    a.onclick = () => sidebarOpenScene(node);
+                    a.onclick = () => { closeSidebarIfCovering(); sidebarOpenScene(node); };
                 } else {
                     const kind = sidebarFileType(node);
                     a.appendChild(sidebarIcon(kind, 'sidebar-' + kind + '-icon'));
@@ -356,7 +426,7 @@
                     // repoFileByPath when present and fetches otherwise, which
                     // is the only way to open files outside the preview
                     // folders (manuscript notes, say).
-                    a.onclick = () => previewRepoFile(node.path);
+                    a.onclick = () => { closeSidebarIfCovering(); previewRepoFile(node.path); };
                 }
                 li.appendChild(a);
                 if (typeof sidebarAttachRowActions === 'function') sidebarAttachRowActions(node, li, a, depth);

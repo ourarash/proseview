@@ -26785,6 +26785,9 @@
         html.pv-phone #utilityTabGroup,
         html.pv-phone .discuss-resize-handle { display: none !important; }
 
+        /* Until the phone home is built, the rest of Overview waits, so it
+           does not show first and then jump down the page. */
+        html.pv-phone #tab-overview:not(:has(#phoneHome)) > * { visibility: hidden; }
         html.pv-phone #phoneHome { display: flex; flex-direction: column; gap: 12px; margin: 0 0 16px; }
         .pv-continue {
             display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%;

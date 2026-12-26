@@ -63,6 +63,19 @@
             document.documentElement.dataset.labelMode = mode;
         })();
         (function() {
+            // The phone layout from the first paint, so the page does not
+            // draw the narrow laptop layout and then switch. 90-phone.js
+            // keeps it in step afterwards with the same queries.
+            try {
+                const root = document.documentElement;
+                const narrow = window.matchMedia('(max-width: 760px)').matches;
+                const touch = window.matchMedia('(pointer: coarse)').matches;
+                if (narrow && (touch || root.dataset.remote === 'phone')) root.classList.add('pv-phone');
+            } catch (err) {
+                // 90-phone.js decides once it runs.
+            }
+        })();
+        (function() {
             // Open by default. On a phone or a narrow window the file list
             // covers the whole page, so it always starts closed there;
             // elsewhere an explicit choice wins.

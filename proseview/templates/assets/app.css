@@ -26758,11 +26758,6 @@
         html.pv-phone body { overflow-x: hidden; }
         html.pv-phone #exportOpenBtn,
         html.pv-phone .export-open-btn,
-        html.pv-phone #tab-overview .scene-list-card,
-        html.pv-phone #tab-overview > .view-header,
-        html.pv-phone #tab-overview #reentryCard,
-        html.pv-phone #tab-overview #overviewScenes,
-        html.pv-phone #tab-overview .progress-card .progress-stats,
         html.pv-phone #sceneBeatMapBtn,
         html.pv-phone #sceneImageMenuWrap,
         html.pv-phone .discuss-open-btn,
@@ -26784,10 +26779,8 @@
         html.pv-phone #utilityTabGroup,
         html.pv-phone .discuss-resize-handle { display: none !important; }
 
-        /* Until the phone home is built, the rest of Overview waits, so it
-           does not show first and then jump down the page. */
-        html.pv-phone #tab-overview:not(:has(#phoneHome)) > * { visibility: hidden; }
-        html.pv-phone #phoneHome { display: flex; flex-direction: column; gap: 12px; margin: 0 0 16px; }
+        /* The phone opens on the same Overview as the laptop (Ari's choice,
+           2026-12-25); the separate phone home stays hidden. */
         .pv-continue {
             display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%;
             padding: 16px; border: 1px solid var(--border); border-radius: 14px;
@@ -26981,19 +26974,8 @@
         html.pv-phone .sidebar-header :is(.sidebar-chrome-btn, .sidebar-close-btn) { width: 40px; height: 40px; }
         html.pv-phone .repo-tree :is(.file-link, .dir-toggle) { min-height: 44px; }
 
-        /* Every view on a phone, from the tab strip on its own row under the
-           header. It scrolls sideways; the open view is scrolled into sight. */
-        html.pv-phone .top-banner { flex-wrap: wrap; row-gap: 6px; }
-        html.pv-phone .top-banner .app-toolbar { display: contents; }
-        html.pv-phone .top-banner .scene-toolbar-leading { order: 1; }
-        html.pv-phone .top-banner .toolbar-actions { order: 2; margin-left: auto; }
-        html.pv-phone .top-banner .tab-nav {
-            display: flex !important; order: 3; flex: 1 1 100%; margin: 0 -10px; padding: 4px 10px 0;
-            border-top: 1px solid var(--border); overflow-x: auto; scrollbar-width: none;
-        }
-        html.pv-phone .top-banner .tab-nav button { height: 40px; padding: 0 12px; font-size: 14px; }
-        /* A plan is a page of its own (← Plans goes back): no empty tab row. */
-        html.pv-phone[data-plan-page]:not([data-view]) .top-banner .tab-nav { display: none !important; }
+        /* Every view on a phone: the tab strip stays in the header row and
+           scrolls sideways, as in a narrow window. */
 
         /* Mac-only controls on the phone. */
         html[data-remote="phone"] #filePreviewEditorBtn,

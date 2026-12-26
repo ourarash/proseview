@@ -39,17 +39,17 @@ section here becomes the release notes on GitHub.
 
 ### Changed
 
-- **Phone layout.** Every view is on a phone now, in a row of tabs under the
-  header: Outline, Analysis, Timeline, Links, Arcs, Tasks, Plans and
+- **Phone layout.** The phone opens on the same Overview as the laptop, drawn
+  that way from the first moment. Every view is in the tabs beside the header
+  icons, which scroll sideways: Outline, Analysis, Timeline, Links, Arcs, Tasks, Plans and
   Inspiration. Files opens a full-width file list that closes when you pick a
   file, press Files again or press Escape. An open file browser no longer
   pushes scenes off the right edge, which made the phone zoom the page out.
-  The phone home no longer repeats Overview below it, chapters read
-  "Chapter 3", Outline and Timeline fit the screen, and leaving a scene while
-  editing keeps the text as a draft. The phone pop-up on the Mac shows the QR
+  Outline and Timeline fit the screen, and leaving a scene while editing keeps the text as a draft. The phone pop-up on the Mac shows the QR
   code and address with a Copy button.
 - **Overview and Analysis cards** keep at least 280 to 320px each, even with
-  a divider position saved on a wider screen.
+  a divider position saved on a wider screen. The Overview cards stack when an
+  open side panel leaves them little room.
 - **Codex updates without restarting Proseview.** When Codex or its tool helper
   changes on disk, Proseview waits for active work and approvals to finish,
   restarts its Codex connection, and resumes the same conversations with their

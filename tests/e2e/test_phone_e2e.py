@@ -97,7 +97,7 @@ def phone(browser: Browser, request: pytest.FixtureRequest) -> Iterator[Page]:
 def open_home(page: Page, server: ProseviewServer) -> None:
     page.goto(server.url("/"))
     expect(page.locator("html")).to_have_class("pv-phone")
-    expect(page.locator("#phoneHome")).to_be_visible()
+    expect(page.locator("#tab-overview .progress-card")).to_be_visible()
 
 
 def open_scene(page: Page, rel: str = SCENE) -> None:
@@ -106,20 +106,19 @@ def open_scene(page: Page, rel: str = SCENE) -> None:
     expect(page.locator("#sceneProseHost p").first).to_be_visible()
 
 
-def test_home_shows_continue_reading_and_chapters_not_the_table(phone: Page, book_server: ProseviewServer):
+def test_home_is_the_overview_with_every_view_in_the_header(phone: Page, book_server: ProseviewServer):
+    """Ari chose the laptop's Overview for the phone home (2026-12-25)."""
     open_home(phone, book_server)
-    expect(phone.locator(".pv-continue")).to_contain_text("Down the Rabbit-Hole")
-    expect(phone.locator(".pv-chapter").first).to_contain_text("Down the Rabbit-Hole")
-    expect(phone.locator("#sceneTable")).to_be_hidden()
-    # Every view is a tap away in the tab row under the header.
-    expect(phone.locator(".tab-nav")).to_be_visible()
-    for tab in ("analysis", "timeline", "tasks", "plans"):
-        expect(phone.locator(f'.tab-nav [data-tab="{tab}"]')).to_be_visible()
-    phone.locator(".pv-chapter").nth(1).locator("summary").tap()
-    phone.locator(".pv-chapter").nth(1).locator(".pv-row").first.tap()
-    expect(phone.locator("html")).to_have_attribute("data-view", "scene")
-    expect(phone.locator("#pvReadBtn")).to_be_visible()
-
+    expect(phone.locator("#phoneHome")).to_be_hidden()
+    expect(phone.locator("#reentryCard")).to_be_visible()
+    expect(phone.locator("#overviewScenes")).to_be_visible()
+    assert phone.evaluate("document.documentElement.scrollWidth") == phone.viewport_size["width"]
+    # The header icons and the tab strip share one row.
+    files = phone.locator("#sidebarOpenBtn").bounding_box()
+    tab = phone.locator('.tab-nav [data-tab="overview"]').bounding_box()
+    assert abs((files["y"] + files["height"] / 2) - (tab["y"] + tab["height"] / 2)) < 8
+    phone.locator('.tab-nav [data-tab="tasks"]').tap()
+    expect(phone.locator("#tab-tasks")).to_be_visible()
 
 def test_a_tap_marks_a_paragraph_and_the_pill_adds_a_todo_above_it(phone: Page, book_server: ProseviewServer):
     open_home(phone, book_server)
@@ -241,18 +240,6 @@ def test_ask_opens_the_chat_with_the_agent_tabs_and_return_adds_a_line(phone: Pa
     assert json.loads(phone.evaluate("JSON.stringify(document.querySelectorAll('#discussLog .discuss-message-user').length)")) == 0
 
 
-def test_the_home_lists_every_todo_and_opens_its_scene_at_it(phone: Page, book_server: ProseviewServer):
-    open_home(phone, book_server)
-    todos = phone.locator(".pv-todos")
-    expect(todos).to_be_visible()
-    todos.locator("summary").tap()
-    row = todos.locator(".pv-todo-row", has_text="riddle stays unanswered")
-    expect(row).to_contain_text("A Mad Tea-Party")
-    row.tap()
-    expect(phone.locator("html")).to_have_attribute("data-view", "scene")
-    expect(phone.locator("#sceneProseHost .pm-annotation-todo", has_text="riddle stays unanswered")).to_be_in_viewport()
-
-
 def test_cover_hides_the_book_and_a_double_tap_uncovers_it(phone: Page, book_server: ProseviewServer):
     open_home(phone, book_server)
     phone.locator("#pvCoverTop").tap()
@@ -261,12 +248,12 @@ def test_cover_hides_the_book_and_a_double_tap_uncovers_it(phone: Page, book_ser
     screen.tap(position={"x": 200, "y": 400})
     screen.tap(position={"x": 200, "y": 400})
     expect(screen).to_be_hidden()
-    expect(phone.locator("#phoneHome")).to_be_visible()
+    expect(phone.locator("#tab-overview .progress-card")).to_be_visible()
 
 
 def test_read_the_book_and_settings_are_trimmed_for_the_phone(phone: Page, book_server: ProseviewServer):
     open_home(phone, book_server)
-    phone.locator("#phoneHome").get_by_role("button", name="Read the book").tap()
+    phone.locator("#bookOpenBtn").tap()
     expect(phone.locator("#bookWhere")).to_be_visible()
     for hidden in ("#bookViewSwitch", "#bookTitle", "#phoneHome"):
         expect(phone.locator(hidden)).to_be_hidden()
@@ -287,7 +274,7 @@ def test_read_the_book_hides_todo_and_note_comments(phone: Page, book_server: Pr
         encoding="utf-8",
     )
     open_home(phone, book_server)
-    phone.locator("#phoneHome").get_by_role("button", name="Read the book").tap()
+    phone.locator("#bookOpenBtn").tap()
     expect(phone.locator("#bookBody")).to_contain_text("Right under the note.")
     text = phone.locator("#bookBody").inner_text()
     assert "<!--" not in text and "hugging the paragraph" not in text
@@ -393,18 +380,11 @@ def test_the_password_box_has_unlock_and_a_double_tap_closes_it(phone: Page, boo
 
 def test_read_the_book_has_a_cover_button(phone: Page, book_server: ProseviewServer):
     open_home(phone, book_server)
-    phone.locator("#phoneHome").get_by_role("button", name="Read the book").tap()
+    phone.locator("#bookOpenBtn").tap()
     phone.locator("#pvCoverBook").tap()
     expect(phone.locator("#privacyScreen")).to_be_visible()
     phone.evaluate("privacyToggle()")
     expect(phone.locator("#privacyScreen")).to_be_hidden()
-
-
-def test_the_home_todo_list_follows_a_change_on_the_mac(phone: Page, book_server: ProseviewServer):
-    open_home(phone, book_server)
-    scene = book_server.root / "manuscript" / SCENE
-    scene.write_text(scene.read_text(encoding="utf-8") + "\n<!-- TODO: Added on the Mac -->\n\nMore.\n", encoding="utf-8")
-    expect(phone.locator(".pv-todos")).to_contain_text("Added on the Mac", timeout=15000)
 
 
 def test_an_idle_laptop_does_not_cover_a_phone_in_use(phone: Page, browser: Browser, book_server: ProseviewServer):
@@ -493,7 +473,7 @@ def test_the_files_button_opens_a_full_width_list_that_closes_on_a_pick(phone: P
     """The file list used to stay off-screen on a phone, and an open one
     pushed scenes off the right edge, so the phone zoomed the page out."""
     open_home(phone, book_server)
-    phone.locator("#phoneHome button.pv-btn", has_text="Files").tap()
+    phone.locator("#sidebarOpenBtn").tap()
     sidebar = phone.locator("#repoSidebar")
     expect(sidebar).to_be_visible()
     box = sidebar.bounding_box()

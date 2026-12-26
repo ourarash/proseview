@@ -517,6 +517,18 @@ def scene_cast(scene: SceneStats, names: list[str]) -> set[str]:
     }
 
 
+def _without_bodies(nodes: list[dict[str, object]]) -> list[dict[str, object]]:
+    """The file tree without each file's text; ``body_omitted`` marks where it was."""
+    out = []
+    for node in nodes:
+        if isinstance(node.get("body"), str):
+            node = {**node, "body": None, "body_omitted": True}
+        elif node.get("children"):
+            node = {**node, "children": _without_bodies(node["children"])}  # type: ignore[arg-type]
+        out.append(node)
+    return out
+
+
 def _js_json(data: object) -> str:
     """Return a JS expression ``JSON.parse('...')`` that evaluates to *data*.
 
@@ -1760,7 +1772,9 @@ def render_html_report(
         "editor_label_json": _js_json(editor_label),
         # Names "Reveal in Finder" for the computer the server runs on.
         "host_platform_json": _js_json(sys.platform),
-        "repo_tree_json": _js_json(tree_nodes),
+        # Other files' text is fetched when one is opened (/repo-file). A
+        # published snapshot has no server to ask, so it carries the text.
+        "repo_tree_json": _js_json(tree_nodes if static_snapshot else _without_bodies(tree_nodes)),
         "sidebar_tree_json": _js_json(sidebar_nodes),
         # No manuscript/ folder: the whole folder is the manuscript, so new
         # files can go at its top level.

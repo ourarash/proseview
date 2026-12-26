@@ -8944,7 +8944,7 @@ def test_scene_frontmatter_omits_suggested_files_and_notes_open_from_sidebar(
 
     page.locator('#sidebarTree .file-link[data-path="plans/opening-ledger-notes.md"]').click()
     page.wait_for_selector("#file-preview-panel", state="visible")
-    assert "Opening Ledger notes for the first scene." in page.locator("#filePreviewBody").inner_text()
+    expect(page.locator("#filePreviewBody")).to_contain_text("Opening Ledger notes for the first scene.")
 
 
 def test_add_frontmatter_button_writes_the_block_and_fills_in(

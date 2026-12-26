@@ -2204,6 +2204,29 @@
             return node;
         }
 
+        const _repoFileLoads = {};
+
+        // A file's text, for code that needs it without opening the file.
+        // Resolves to the full node, or null when it cannot be read.
+        function loadRepoFileText(path) {
+            const node = repoFileByPath[path];
+            if (!node || !node.body_omitted) return Promise.resolve(node || null);
+            if (!_repoFileLoads[path]) {
+                _repoFileLoads[path] = fetch('/repo-file?path=' + encodeURIComponent(path), { cache: 'no-store' })
+                    .then(function(response) { return response.json(); })
+                    .then(function(data) {
+                        if (!data || !data.ok || !data.node) return null;
+                        // An open or save in the meantime has the newer text.
+                        const now = repoFileByPath[path];
+                        if (now && now.body_omitted) repoFileByPath[path] = data.node;
+                        return repoFileByPath[path] || null;
+                    })
+                    .catch(function() { return null; })
+                    .then(function(loaded) { delete _repoFileLoads[path]; return loaded; });
+            }
+            return _repoFileLoads[path];
+        }
+
         // A plan's file opens as its plan page, which has a Plan | Markdown
         // switch; a link to the file opens the Markdown there. A broken plan
         // file (options.markdown) stays in the file view, to be fixed.
@@ -2232,8 +2255,10 @@
                 return Promise.resolve(null);
             }
             const requestVersion = ++_repoPreviewRequestVersion;
+            // The page lists every file without its text (body_omitted), which
+            // is fetched the first time the file is opened.
             const cached = repoFileByPath[path];
-            if (cached) return Promise.resolve(renderRepoFile(cached, options));
+            if (cached && !cached.body_omitted) return Promise.resolve(renderRepoFile(cached, options));
 
             saveActiveScrollPosition();
             highlightSidebarItem(path);
@@ -2248,6 +2273,14 @@
             document.documentElement.dataset.view = 'file';
             if (options.focus) document.getElementById('filePreviewTitle').focus({ preventScroll: true });
 
+            // Moving on to a scene or another view while the file loads must
+            // not be undone when it arrives.
+            function stillWanted() {
+                return requestVersion === _repoPreviewRequestVersion
+                    && document.documentElement.dataset.view === 'file'
+                    && document.getElementById('filePreviewTitle').textContent === path;
+            }
+
             return fetch('/repo-file?path=' + encodeURIComponent(path), { cache: 'no-store' })
                 .then(function(response) {
                     return response.json().then(function(data) {
@@ -2260,11 +2293,11 @@
                 .then(function(node) {
                     if (!node || node.path !== path) throw new Error('File preview returned the wrong document');
                     repoFileByPath[path] = node;
-                    if (requestVersion !== _repoPreviewRequestVersion) return null;
+                    if (!stillWanted()) return null;
                     return renderRepoFile(node, { route: false, focus: options.focus });
                 })
                 .catch(function(error) {
-                    if (requestVersion !== _repoPreviewRequestVersion) return null;
+                    if (!stillWanted()) return null;
                     document.getElementById('filePreviewMeta').textContent = 'Preview unavailable';
                     document.getElementById('filePreviewBody').innerHTML = '';
                     var warning = document.createElement('div');

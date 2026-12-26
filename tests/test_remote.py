@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import gzip
 import http.client
+import re
 import json
 import shutil
 
@@ -136,7 +137,8 @@ def listeners(tmp_path: Path):
     shutil.copytree(DEMO, book, ignore=shutil.ignore_patterns("exports", ".proseview"))
     session = RemoteSession("tailscale", Identity(DNS, LOGIN))
     handler = _make_handler(
-        lambda: "<!doctype html><html lang=\"en\"><body>book</body></html>", lambda: b"{}",
+        lambda: ("<!doctype html><html lang=\"en\"><style id=\"proseview-app-css\">p { color: red }</style>"
+                 "<body>book<script id=\"proseview-app\">let app = 1;</script></body></html>"), lambda: b"{}",
         lambda *a, **k: None, lambda: None, lambda q: None, lambda p: None,
         str(book), DiscussManager(book), "token",
     )
@@ -183,6 +185,23 @@ def test_the_page_says_which_side_it_is_on(listeners):
     _, laptop = listeners("laptop", "GET", "/", [("Host", "localhost")])
     assert b'data-remote="phone"' in phone and f'data-remote-url="https://{DNS}"'.encode() in phone
     assert b'data-remote="phone"' not in laptop and f'data-remote-url="https://{DNS}"'.encode() in laptop
+
+
+def test_the_phone_keeps_the_app_code_between_refreshes(listeners):
+    _, page = listeners("phone", "GET", "/", GOOD)
+    _, laptop = listeners("laptop", "GET", "/", [("Host", "localhost")])
+    assert b"let app = 1;" not in page and b"color: red" not in page
+    assert b"let app = 1;" in laptop and b"/assets/phone/" not in laptop
+    links = re.findall(rb"/assets/phone/app\.[0-9a-f]{20}\.(?:css|js)", page)
+    assert len(links) == 2
+    code = [listeners("phone", "GET", link.decode(), GOOD) for link in links]
+    assert code == [(200, b"p { color: red }"), (200, b"let app = 1;")]
+    status, packed = listeners("phone", "GET", links[1].decode(), GOOD + [("Accept-Encoding", "gzip")])
+    assert status == 200 and gzip.decompress(packed) == b"let app = 1;"
+    # The same names on the next refresh, so nothing is downloaded again.
+    assert re.findall(rb"/assets/phone/[^\"]+", listeners("phone", "GET", "/", GOOD)[1]) == links
+    assert listeners("phone", "GET", links[0].decode(), [("Host", DNS)])[0] == 403
+    assert listeners("phone", "GET", "/assets/phone/app.0.js", GOOD)[0] == 404
 
 
 def test_the_page_is_compressed_for_the_phone_only(listeners):

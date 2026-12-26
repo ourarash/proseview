@@ -2356,6 +2356,64 @@ class _Handler(BaseHTTPRequestHandler):
         except OSError:
             self._send_json({"ok": False, "error": "Could not save the plan. Try again."}, 500)
 
+    #: Proseview's own code as phones have been given it, by file name, already
+    #: gzipped. The name carries a hash of the content, so a phone keeps the
+    #: file for good and asks again only when Proseview changes.
+    _linked_code: dict[str, bytes] = {}
+
+    _LINKED_BLOCKS = (
+        ('<style id="proseview-app-css">', "</style>", "css",
+         '<link id="proseview-app-css" rel="stylesheet" href="/assets/phone/{name}">'),
+        ('<script id="proseview-app">', "</script>", "js",
+         '<script id="proseview-app" src="/assets/phone/{name}"></script>'),
+    )
+
+    def _link_app_code(self, html: str) -> str:
+        """Move the page's inline app code into files the phone can keep."""
+        for opening, closing, ext, tag in self._LINKED_BLOCKS:
+            start = html.find(opening)
+            end = html.find(closing, start)
+            if start < 0 or end < 0:
+                continue
+            code = html[start + len(opening):end].encode("utf-8")
+            name = f"app.{_hashlib.sha256(code).hexdigest()[:20]}.{ext}"
+            if name not in self._linked_code:
+                # Keep a few old versions for a page still loading them.
+                for old in list(self._linked_code)[:-6]:
+                    self._linked_code.pop(old, None)
+                self._linked_code[name] = gzip.compress(code, compresslevel=6)
+            html = html[:start] + tag.format(name=name) + html[end + len(closing):]
+        return html
+
+    def _handle_linked_code(self) -> None:
+        name = urlparse(self.path).path[len("/assets/phone/"):]
+        if name not in self._linked_code:
+            # Asked for by a page from before a restart: build this version.
+            try:
+                self._link_app_code(self.get_html())
+            except Exception:  # noqa: BLE001 - answered as missing below
+                pass
+        data = self._linked_code.get(name)
+        if data is None:
+            self.send_response(404)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        packed = "gzip" in self.headers.get("Accept-Encoding", "")
+        if not packed:
+            data = gzip.decompress(data)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/css; charset=utf-8" if name.endswith(".css")
+                         else "application/javascript; charset=utf-8")
+        self.send_header("Cache-Control", "private, max-age=31536000, immutable")
+        self.send_header("Vary", "Accept-Encoding")
+        if packed:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def _handle_lazy_asset(self) -> None:
         """Serve ``templates/assets/lazy/*.js|css``: features loaded on first use, kept out of the page."""
         name = urlparse(self.path).path[len("/assets/lazy/"):]
@@ -4019,6 +4077,9 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/assets/lazy/"):
             self._handle_lazy_asset()
             return
+        if self.path.startswith("/assets/phone/"):
+            self._handle_linked_code()
+            return
         if self.path.startswith("/vendor/"):
             self._handle_vendor()
             return
@@ -4047,6 +4108,8 @@ class _Handler(BaseHTTPRequestHandler):
                 attrs = (f'data-remote-url="{html_escape(self.remote_session.identity.url)}" '
                          f'data-remote-phones="{status["phones"]}" data-remote-last-seen="{seen}"')
                 html = html.replace("<html ", f"<html {attrs} ", 1)
+            if self.remote is not None:
+                html = self._link_app_code(html)
             html = html.encode("utf-8")
         except Exception as exc:
             self.send_response(500)

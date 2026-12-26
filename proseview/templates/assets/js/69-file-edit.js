@@ -498,6 +498,7 @@
                 }
                 var cached = (typeof repoFileByPath !== 'undefined' && repoFileByPath[path]) || {path: path, name: path.split('/').pop()};
                 cached.body = raw;
+                delete cached.body_omitted;
                 cached.mtime = result.data.mtime;
                 cached.size = new Blob([raw]).size;
                 if (typeof repoFileByPath !== 'undefined') repoFileByPath[path] = cached;

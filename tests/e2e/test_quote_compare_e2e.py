@@ -97,3 +97,45 @@ def test_source_linked_quotes_in_normal_chat_compare_other_files_and_report_miss
     block.locator('.discuss-quote-actions').nth(1).get_by_role('button', name='Compare', exact=True).click()
     expect(overlay.locator('#discussDiffModalContent')).to_contain_text('Could not locate this passage')
     page.keyboard.press('Escape')
+
+
+def test_a_file_is_loaded_when_opened_or_quoted_and_the_quote_is_then_judged(page, server):
+    """The page lists other files without their text. A quote waits as a plain
+    quote until its file arrives, then counts as a rewrite only if it is one."""
+    target = server.root / 'plans' / 'structure-notes.md'
+    target.write_text('The lamp was green.\n\nA quiet room.\n')
+    seed_recap(page, server)
+    path = 'plans/structure-notes.md'
+    assert page.evaluate('p => [repoFileByPath[p].body, repoFileByPath[p].body_omitted]', path) == [None, True]
+    draw = '''text => {
+        document.getElementById('lazyQuote')?.remove();
+        const node = document.createElement('div'); node.id = 'lazyQuote'; node.className = 'discuss-message';
+        renderDiscussMarkdown(node, '> ' + text + '\\n\\n[structure-notes.md · Line 1](plans/structure-notes.md#L1)');
+        document.body.appendChild(node);
+        const quote = node.querySelector('blockquote');
+        return [quote._discussMatchesSource, quote._discussProposedEdit];
+    }'''
+    assert page.evaluate(draw, 'The lamp was blue.') == [True, False]
+    page.wait_for_function('p => typeof repoFileByPath[p].body === "string"', arg=path)
+    assert page.evaluate(draw, 'The lamp was blue.') == [False, True]
+    assert page.evaluate(draw, 'The lamp was green.') == [True, False]
+
+    note = 'plans/other-notes.md'
+    (server.root / note).write_text('# Other\n\nOnly on disk.\n')
+    page.evaluate('p => { repoFileByPath[p] = {path: p, name: "other-notes.md", is_file: true, is_text: true, body: null, body_omitted: true}; previewRepoFile(p); }', note)
+    expect(page.locator('#filePreviewBody')).to_contain_text('Only on disk.')
+
+
+def test_a_file_that_loads_late_does_not_replace_the_scene_opened_since(page, server):
+    page.goto(server.url('/'))
+    held = []
+    page.route('**/repo-file?*', lambda route: held.append(route))
+    path = page.evaluate("Object.keys(repoFileByPath).find(p => repoFileByPath[p].body_omitted && !planFileMatch(p))")
+    page.evaluate('p => { window.__late = previewRepoFile(p); }', path)
+    page.wait_for_function("document.documentElement.dataset.view === 'file'")
+    page.evaluate('p => openSceneModal(p)', SCENE_REL)
+    expect(page.locator('#sceneModal')).to_be_visible()
+    held[0].continue_()
+    assert page.evaluate('() => window.__late') is None
+    expect(page.locator('#sceneModal')).to_be_visible()
+    assert page.evaluate('p => typeof repoFileByPath[p].body', path) == 'string'

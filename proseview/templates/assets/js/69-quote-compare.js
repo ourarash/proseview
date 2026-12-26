@@ -42,6 +42,30 @@ function discussQuoteDocumentText(quote) {
     return null;
 }
 
+// A quote from a file whose text the page has not loaded yet cannot be told
+// from a proposed rewrite. It counts as a plain quote until the text arrives,
+// then the conversation is drawn again with the real answer.
+var _discussQuoteLoads = {};
+function discussQuoteAwaitsSource(quote) {
+    var path = quote.dataset.targetPath || '';
+    if ((quote.dataset.targetKind || 'scene') === 'scene' || typeof repoFileByPath === 'undefined') return false;
+    var node = repoFileByPath[path];
+    if (!node || !node.body_omitted) return false;
+    if (_discussQuoteLoads[path] === 'failed') return false;
+    if (!_discussQuoteLoads[path]) {
+        _discussQuoteLoads[path] = 'loading';
+        loadRepoFileText(path).then(function(loaded) {
+            if (loaded && !loaded.body_omitted) delete _discussQuoteLoads[path];
+            else _discussQuoteLoads[path] = 'failed';
+            // One redraw once every quoted file is in.
+            if (Object.keys(_discussQuoteLoads).some(function(p) { return _discussQuoteLoads[p] === 'loading'; })) return;
+            if (typeof renderDiscussSnapshot === 'function') renderDiscussSnapshot();
+            if (document.querySelector('#sceneGroupPane blockquote')) renderSceneGroupPane();
+        });
+    }
+    return true;
+}
+
 function discussQuoteMatchesSource(quote) {
     var doc = discussQuoteDocumentText(quote);
     if (!doc) return false;
@@ -81,7 +105,9 @@ function decorateDiscussQuoteActions(wrap, quote, ctx) {
     var quoteText = extractDiscussQuoteText(quote);
     var hasLine = Number(quote.dataset.targetLine) > 0;
     var plainQuote = !italic && !unknownSource && !!quoteText;
-    var matchesSource = plainQuote && discussQuoteMatchesSource(quote);
+    // An explicit edit is one whatever its file says: nothing to wait for.
+    var known = quote._discussCompareOriginal || quote._discussExplicitEdit;
+    var matchesSource = plainQuote && ((!known && discussQuoteAwaitsSource(quote)) || discussQuoteMatchesSource(quote));
     quote._discussPlainQuote = plainQuote;
     quote._discussMatchesSource = matchesSource;
     quote._discussProposedEdit = !!(

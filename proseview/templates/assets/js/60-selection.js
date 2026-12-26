@@ -1594,7 +1594,13 @@
                 .then(function(r) { return r.text(); })
                 .then(function(css) {
                     var styleEl = document.getElementById('proseview-app-css');
-                    if (styleEl) styleEl.textContent = css;
+                    if (!styleEl) return;
+                    if (styleEl.tagName === 'STYLE') { styleEl.textContent = css; return; }
+                    // The phone links the stylesheet instead of carrying it.
+                    var inline = document.createElement('style');
+                    inline.id = styleEl.id;
+                    inline.textContent = css;
+                    styleEl.replaceWith(inline);
                 })
                 .catch(function() {});
         }

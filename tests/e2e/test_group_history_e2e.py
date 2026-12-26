@@ -2,6 +2,7 @@
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from playwright.sync_api import expect  # noqa: E402
 
 from .conftest import SCENE_REL
 from .test_browser_e2e import _wait_until, open_scene
@@ -36,7 +37,8 @@ def test_group_follows_scene_navigation_and_all_book_history_is_available(page, 
     page.evaluate("showScenePanelTab('group')")
     _group_idle(page)
     assert page.evaluate("_groupActiveSession.id") == first_id
-    assert pane.locator(".is-user").count() == 2
+    # The pane draws the reloaded thread after its state arrives.
+    expect(pane.locator(".is-user")).to_have_count(2)
     assert "help with the opening" in pane.locator(".group-topic-title").inner_text()
     pane.locator("#groupResetBtn").click()
     pane.locator("#groupInput").fill("@Codex start a different discussion.")

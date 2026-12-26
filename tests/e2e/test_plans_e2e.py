@@ -368,11 +368,10 @@ def test_pin_a_plan_beside_a_scene(page, server):
     expect(page.get_by_role('group', name='Conversation scope')).to_be_visible()
 
     # A reply copied to the plan shows up in the pinned plan without a reload.
-    page.fill('#discussInput', 'Is the opening too slow?')
-    page.press('#discussInput', 'Enter')
-    wait_for_discuss_answer(page, 'Fake answer')
+    _ask_and_wait_for_the_finished_reply(page)
     reply = page.locator('#discussLog .chat-message-card.assistant').last
     reply.hover()
+    expect(reply.get_by_role('button', name='Copy to plan')).to_be_visible()
     reply.get_by_role('button', name='Copy to plan').click()
     page.get_by_role('dialog', name='Copy reply to a plan').get_by_role('option', name=re.compile('Chapter 1 pacing')).click()
     expect(pinned).to_contain_text('Fake answer')
@@ -489,6 +488,14 @@ def test_history_icons_have_tooltips(page, server):
     page.keyboard.press('Escape')
     expect(tip).to_be_hidden()
 
+def _ask_and_wait_for_the_finished_reply(page):
+    page.fill('#discussInput', 'Is the opening too slow?')
+    page.press('#discussInput', 'Enter')
+    wait_for_discuss_answer(page, 'Fake answer')
+    # The text shows while the turn is still streaming; the message actions
+    # appear, and the log is drawn again, once the turn has finished.
+    page.wait_for_function("() => !_discussSnapshot.active_request_id && !_discussSnapshot.active_turn_id")
+
 
 def test_reply_actions_sit_bottom_right_with_tooltips(page, server):
     open_scene(page, server)
@@ -554,11 +561,10 @@ def test_my_message_actions_sit_bottom_right(page, server):
     open_scene(page, server)
     page.evaluate("() => showDiscussAgentTab('codex')")
     page.wait_for_function("document.querySelector('#discussConnection').innerText.startsWith('Live')")
-    page.fill('#discussInput', 'Is the opening too slow?')
-    page.press('#discussInput', 'Enter')
-    wait_for_discuss_answer(page, 'Fake answer')
+    _ask_and_wait_for_the_finished_reply(page)
     mine = page.locator('#discussLog .chat-message-card.user').last
     mine.hover()
+    expect(mine.get_by_role('button', name='Edit message')).to_be_visible()
     card = mine.bounding_box()
     tip = page.get_by_role('tooltip')
     for label in ('Copy message', 'Edit message'):

@@ -524,3 +524,20 @@ def test_a_refresh_keeps_the_page_the_phone_is_on(phone: Page, book_server: Pros
     expect(phone.locator("#pvSceneBar")).to_be_visible()
     phone.reload()
     expect(phone.locator("html")).to_have_attribute("data-view", "scene")
+
+
+def test_desktop_view_on_a_phone_keeps_welcome_back_readable(browser: Browser, book_server: ProseviewServer):
+    """Chrome's "Desktop site" is about 980px wide. An Analysis rule hid the
+    Overview divider there, so Welcome back fell into its 18px track."""
+    context = browser.new_context(viewport={"width": 980, "height": 1900}, has_touch=True, is_mobile=True)
+    try:
+        page = context.new_page()
+        page.goto(book_server.url("/"))
+        page.evaluate("setSidebarOpen(false)")
+        expect(page.locator("#reentryCard")).to_be_visible()
+        for width in (940, 980, 1100):
+            page.set_viewport_size({"width": width, "height": 1900})
+            for card in (".overview-desk-row .progress-card", "#reentryCard"):
+                assert page.locator(card).bounding_box()["width"] >= 300, (width, card)
+    finally:
+        context.close()

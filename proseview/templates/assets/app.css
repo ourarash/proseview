@@ -5109,7 +5109,9 @@
                 grid-template-columns: 1fr;
             }
 
-            .card-split-handle {
+            /* Only the Analysis divider: Overview decides for itself, and
+               hiding its divider here put Welcome back in the 18px track. */
+            .stats-layout .card-split-handle {
                 display: none;
             }
 
@@ -5161,7 +5163,7 @@
                 grid-template-columns: 1fr;
             }
 
-            html:not([data-sidebar="closed"]) .card-split-handle {
+            html:not([data-sidebar="closed"]) .stats-layout .card-split-handle {
                 display: none;
             }
         }

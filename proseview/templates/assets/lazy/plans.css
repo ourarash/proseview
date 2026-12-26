@@ -386,3 +386,51 @@
 #planPageRoot .plan-source .plan-source-input { width: 100%; min-height: max(360px, 60vh); resize: vertical; font: 13px/1.6 var(--plan-mono); tab-size: 4; }
 .plan-source > .plan-help { margin: 8px 0 0; font-size: 12px; }
 .plan-source-status.is-error { color: var(--text-danger); }
+
+/* Plan types. An idea is marked with the theme's warning tint (amber in the
+   dark themes): a thin edge on its row and a quiet badge, no priority. */
+.plan-badge-type { background: var(--surface-muted); color: var(--text-soft); border-color: var(--border); }
+.plan-badge-type.is-idea { background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--text-warning); border-color: color-mix(in srgb, var(--warning) 28%, transparent); }
+.plan-list-row.is-idea { position: relative; }
+.plan-list-row.is-idea::before {
+    content: ""; position: absolute; left: 2px; top: 16px; bottom: 16px; width: 2px; border-radius: 2px;
+    background: color-mix(in srgb, var(--warning) 70%, transparent);
+}
+.plan-list-row.is-idea[data-status="closed"]::before { opacity: .4; }
+.plan-row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.plan-filter-rows { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.plan-type-pills .plan-filter-pill.is-idea.active { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); }
+.plan-type-pill.is-idea { border-color: color-mix(in srgb, var(--warning) 35%, var(--border)); }
+
+/* Jot an idea: one line above the plan list. */
+.plan-jot { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 0 12px; min-height: 40px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface-card); }
+.plan-jot:focus-within { border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent); }
+.plan-jot-mark { width: 7px; height: 7px; flex: none; border-radius: 50%; background: color-mix(in srgb, var(--warning) 75%, transparent); }
+/* The box draws the border and focus ring, not the field inside it. */
+#plansRoot .plan-jot .plan-jot-input, #plansRoot .plan-jot .plan-jot-input:focus-visible {
+    border: 0; outline: 0; box-shadow: none; border-radius: 0; background: transparent; height: auto; min-height: 0; padding: 9px 0;
+}
+.plan-jot-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-main); font: inherit; font-size: 14px; padding: 9px 0; }
+.plan-jot-status { flex: none; font-size: 12px; }
+@media (max-width: 560px) { .plan-jot-status { display: none; } }
+
+/* The quick plan pop-up: anchored, nonmodal, closes on Escape or a click outside. */
+.plan-quick { z-index: 2300; width: min(380px, calc(100vw - 16px)); padding: 10px; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+.plan-quick-form { display: grid; gap: 8px; }
+.plan-quick .scene-view-switch { display: flex; width: 100%; }
+.plan-quick .scene-view-switch .scene-view-btn { flex: 1; justify-content: center; }
+.plan-quick-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plan-quick-row .plan-quick-switch { flex: 1 1 220px; width: auto; }
+.plan-quick-switch .scene-view-btn.is-idea[aria-pressed="true"] { color: var(--text-warning); }
+.plan-quick-priority select { font: inherit; font-size: 12.5px; color: var(--text-main); background: var(--surface-field); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
+.plan-quick-text { resize: vertical; min-height: 72px; line-height: 1.5; font-size: 13.5px; }
+.plan-quick-results { max-height: 220px; margin-top: 0; }
+.plan-quick-item.is-picked { background: color-mix(in srgb, var(--primary) 12%, transparent); box-shadow: inset 2px 0 0 var(--primary); }
+.plan-quick-empty { margin: 6px 4px; }
+.plan-quick-scope { display: flex; flex-wrap: wrap; gap: 6px; }
+.plan-quick-scope[hidden] { display: none; }
+.plan-quick-foot { display: flex; align-items: center; gap: 10px; }
+.plan-quick-status { flex: 1; min-width: 0; font-size: 12px; }
+.plan-quick-more { font-size: 12.5px; color: var(--text-soft); }
+.plan-quick-more:hover { color: var(--text-main); text-decoration: underline; text-underline-offset: 3px; }

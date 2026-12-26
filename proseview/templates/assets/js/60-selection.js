@@ -431,6 +431,7 @@
                         '<button class="selection-pill-action ai-only" id="selectionSkillsBtn" type="button" role="menuitem" tabindex="-1">Skills…</button>' +
                         '<button class="selection-pill-action" id="selectionTodoBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionTodoForm" aria-expanded="false">Add TODO</button>' +
                         '<button class="selection-pill-action" id="selectionNoteBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionNoteForm" aria-expanded="false">Add Note</button>' +
+                        '<button class="selection-pill-action" id="selectionPlanBtn" type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog">Add Plan…</button>' +
                         '<button class="selection-pill-action" id="selectionBookmarkBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionBookmarkForm" aria-expanded="false">Add Bookmark</button>' +
                         '<button class="selection-pill-action" id="selectionEditorBtn" type="button" role="menuitem" tabindex="-1">Open in editor at line</button>' +
                     '</div>' +
@@ -490,6 +491,19 @@
                 const menu = document.getElementById('selectionPillMenu');
                 const isOpen = !menu.hidden;
                 setSelectionMenuExpanded(!isOpen, {focusFirst: !isOpen});
+            });
+
+            // Add Plan…: the quick plan pop-up (71-plans-loader.js), with the
+            // passage quoted and the scene linked: a new plan or idea, or a
+            // comment on one you already have.
+            if (window.PROSEVIEW_STATIC) document.getElementById('selectionPlanBtn').hidden = true;
+            document.getElementById('selectionPlanBtn').addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (curIdx < 0 || typeof openQuickPlan !== 'function') return;
+                const quote = (currentSelectionText || '').trim();
+                const anchor = document.getElementById('selectionPillBtn');
+                collapseSelectionPillMenu();
+                openQuickPlan({scenes: [paths[curIdx]], quote: quote, anchor: anchor});
             });
 
             document.getElementById('selectionEditorBtn').addEventListener('click', function(e) {

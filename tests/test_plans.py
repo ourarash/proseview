@@ -214,3 +214,33 @@ def test_a_cases_folder_of_the_writers_own_is_left_alone(tmp_path):
     (tmp_path / "cases" / "CS-1002.md").write_text("no frontmatter")
     assert plans.create_plan(tmp_path, {"title": "Next"})["number"] == "PL-1002"
     assert sorted(p.name for p in (tmp_path / "cases").iterdir()) == ["CS-1002.md", "murder.md"]
+
+
+def test_plan_types_default_to_revision_and_ideas_have_no_priority(tmp_path):
+    plain = plans.create_plan(tmp_path, {"title": "Chapter 3 pacing"})
+    idea = plans.create_plan(tmp_path, {"title": "The Hatter met the Queen before", "type": "Idea", "priority": "P0"})
+    assert plain["type"] == "revision" and plain["type_label"] == "Revision"
+    assert idea["type"] == "idea"
+    raw = (tmp_path / "plans" / f"{idea['number']}.md").read_text()
+    assert "type: idea\n" in raw and "priority:" not in raw
+    with pytest.raises(PlanError):
+        plans.create_plan(tmp_path, {"title": "x", "type": "bug"})
+
+
+def test_a_plan_file_with_no_type_reads_as_a_revision(tmp_path):
+    folder = tmp_path / "plans"
+    folder.mkdir()
+    (folder / "PL-1001.md").write_text("---\nnumber: PL-1001\ntitle: Old plan\nstatus: open\npriority: P2\n---\n# Old plan\n")
+    plan = plans.get_plan(tmp_path, "PL-1001")
+    assert plan["type"] == "revision" and plan["priority"] == "P2"
+    assert plans.list_plans(tmp_path)["plans"][0]["type"] == "revision"
+
+
+def test_an_idea_becomes_a_revision_with_a_priority(tmp_path):
+    idea = plans.create_plan(tmp_path, {"title": "Pay off the key", "type": "idea"})
+    done = plans.save_plan(tmp_path, {"number": idea["number"], "hash": idea["hash"], "type": "revision", "priority": "P0"})
+    assert done["type"] == "revision" and done["priority"] == "P0"
+    raw = (tmp_path / "plans" / f"{idea['number']}.md").read_text()
+    assert "type: revision\n" in raw and "priority: P0\n" in raw
+    with pytest.raises(PlanError):
+        plans.save_plan(tmp_path, {"number": done["number"], "hash": done["hash"], "type": "nope"})

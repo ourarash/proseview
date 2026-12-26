@@ -191,24 +191,75 @@ def test_new_plan_for_a_scene_from_the_file_tree_and_scene_tools(page, server):
     scene = row.get_attribute('data-scene-path')
     row.dispatch_event('contextmenu', {'clientX': 120, 'clientY': 120})
     page.get_by_role('menuitem', name='New plan for this scene').click()
-    expect(page).to_have_url(re.compile(r"#/tab/plans$"))
-    form = page.locator('#planCreate')
-    expect(form.get_by_role('group', name='Covers')).to_be_visible()
-    form.get_by_label('Title', exact=True).fill('Opening drags')
-    form.get_by_role('button', name='Create plan').click()
-    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+    # The quick pop-up, with the scene linked: an idea by default, a
+    # revision here, the first line as its title.
+    quick = page.get_by_role('dialog', name='New plan')
+    expect(quick).to_be_visible()
+    expect(page).to_have_url(re.compile(r"#/tab/overview$"))
+    quick.get_by_role('button', name='Revision').click()
+    quick.get_by_label('Plan text').fill('Opening drags\nCut the second paragraph.')
+    quick.get_by_role('button', name='Create plan').click()
+    expect(quick).to_have_count(0)
     raw = (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
-    assert scene in raw
+    assert scene in raw and 'title: Opening drags' in raw and 'type: revision' in raw
+    assert 'Cut the second paragraph.' in raw
 
-    # From an open scene, Scene tools has the same action.
+    # From an open scene, Scene tools has the same action, and More details
+    # opens the full New plan page with what was typed.
     open_scene(page, server)
     current = page.evaluate('() => paths[curIdx]')
     page.locator('#sceneMoreBtn').click()
     page.locator('#modalNewPlanBtn').click()
+    quick = page.get_by_role('dialog', name='New plan')
+    quick.get_by_label('Plan text').fill('Another idea')
+    quick.get_by_role('button', name='More details').click()
     expect(page).to_have_url(re.compile(r"#/tab/plans$"))
     expect(page.locator('#sceneModal')).to_be_hidden()
-    expect(page.locator('#planCreate').get_by_label('Unlink ' + current)).to_be_visible()
+    form = page.locator('#planCreate')
+    expect(form.get_by_label('Unlink ' + current)).to_be_visible()
+    expect(form.get_by_label('Title', exact=True)).to_have_value('Another idea')
+    expect(form.get_by_label('Plan type')).to_have_value('idea')
 
+
+def test_quick_plan_adds_an_idea_or_a_comment_to_a_plan(page, server):
+    from proseview import plans as plan_store
+    plan_store.create_plan(server.root, {"title": "Courtroom payoffs"})
+    _open_plans(page, server)
+    # Jot an idea: Enter saves it and the box stays ready.
+    jot = page.get_by_label('Jot an idea')
+    jot.fill('The Hatter met the Queen before')
+    jot.press('Enter')
+    row = page.locator('.plan-list-row[data-number="PL-1002"]')
+    expect(row).to_have_attribute('data-type', 'idea')
+    expect(jot).to_have_value('')
+    expect(jot).to_be_focused()
+    page.locator('.plan-type-pills').get_by_role('button', name=re.compile('^Ideas')).click()
+    expect(page.locator('.plan-list-row')).to_have_count(1)
+    row.get_by_role('button', name='Make it a revision').click()
+    expect(page.locator('.plan-list-row')).to_have_count(0)
+    assert plan_store.get_plan(server.root, 'PL-1002')['type'] == 'revision'
+
+    # ⌘⇧P from anywhere; Add to a plan finds it with the dashboard's search.
+    page.keyboard.press('Meta+Shift+P' if page.evaluate('navigator.platform').startswith('Mac') else 'Control+Shift+P')
+    quick = page.locator('.plan-quick')
+    quick.get_by_role('button', name='Add to a plan').click()
+    expect(quick).to_have_attribute('aria-label', 'Add to a plan')
+    page.get_by_label('Search plans').last.fill('court pay')
+    expect(quick.locator('.plan-quick-item')).to_have_count(1)
+    quick.get_by_label('Comment').fill('Use the key here.')
+    page.keyboard.press(_submit_key(page))
+    expect(quick).to_have_count(0)
+    comments = plan_store.get_plan(server.root, 'PL-1001')['comments']
+    assert comments and comments[-1]['body'] == 'Use the key here.'
+
+    # Escape closes it and keeps what was typed for next time.
+    page.keyboard.press('Meta+Shift+P' if page.evaluate('navigator.platform').startswith('Mac') else 'Control+Shift+P')
+    quick = page.locator('.plan-quick')
+    page.locator('.plan-quick-text').fill('half a thought')
+    page.keyboard.press('Escape')
+    expect(quick).to_have_count(0)
+    page.keyboard.press('Meta+Shift+P' if page.evaluate('navigator.platform').startswith('Mac') else 'Control+Shift+P')
+    expect(page.locator('.plan-quick-text')).to_have_value('half a thought')
 
 
 def test_plan_chat_and_the_plan_global_switch(page, server):
@@ -689,8 +740,7 @@ def test_new_plan_for_a_chapter_from_the_file_tree(page, server):
     folder = page.locator('#sidebarTree [data-path$="ch01"]').first
     folder.dispatch_event('contextmenu', {'clientX': 120, 'clientY': 120})
     page.get_by_role('menuitem', name='New plan for this chapter').click()
-    form = page.locator('#planCreate')
-    expect(form.get_by_role('group', name='Covers')).to_contain_text('Chapter 1')
+    expect(page.get_by_role('dialog', name='New plan').locator('.plan-quick-scope')).to_contain_text('Chapter 1')
 
 
 def test_plans_for_the_open_scene_from_the_toolbar(page, server):

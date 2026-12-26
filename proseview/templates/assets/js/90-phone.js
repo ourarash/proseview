@@ -348,6 +348,19 @@
                 // Cover hides everything at once, so it is never beside a button
                 // in daily use: it closes each view's own menu, and the file
                 // list for the views without one.
+                // A thought caught on the phone: the quick plan pop-up, from
+                // the menus that have no New plan item of their own (Scene
+                // tools has "New plan for this scene").
+                [['repoSidebar', 'pvNewPlanFiles'], ['fileMoreMenu', 'pvNewPlanFile'], ['bookAppearanceMenu', 'pvNewPlanBook']].forEach(function(place) {
+                    var host = document.getElementById(place[0]);
+                    if (!host || document.getElementById(place[1]) || window.PROSEVIEW_STATIC || typeof openQuickPlan !== 'function') return;
+                    host.appendChild(el('button', {type: 'button', id: place[1], className: 'scene-toolbar-menu-action pv-new-plan-item',
+                                                   text: '+ New plan', onclick: function() {
+                        if (typeof closeSceneToolbarMenus === 'function') closeSceneToolbarMenus();
+                        if (typeof closeSidebarIfCovering === 'function') closeSidebarIfCovering();
+                        openQuickPlan({scenes: []});
+                    }}));
+                });
                 [['repoSidebar', 'pvCoverFiles'], ['sceneMoreMenu', 'pvCoverScene'],
                  ['fileMoreMenu', 'pvCoverFile'], ['bookAppearanceMenu', 'pvCoverBook']].forEach(function(place) {
                     var host = document.getElementById(place[0]);

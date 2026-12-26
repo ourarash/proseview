@@ -206,7 +206,7 @@
         });
         items.push(action('+ New plan for this scene', function() {
             closeMenu(false);
-            newPlanForScene(p);
+            newPlanForScene(p, opener);
         }));
 
         items.push(el('div', {className: 'scene-toolbar-menu-heading', text: 'Plan'}));

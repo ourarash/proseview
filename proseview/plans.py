@@ -60,6 +60,11 @@ FIRST_NUMBER = 1001
 PRIORITIES = ("P0", "P1", "P2")
 PRIORITY_LABELS = {"P0": "High", "P1": "Medium", "P2": "Low"}
 STATUSES = ("open", "closed")
+# What kind of plan it is. A file with no type is a revision, as every plan
+# was before types; an idea is a thought caught on the fly, with no priority
+# until it becomes a revision or research.
+TYPES = ("idea", "revision", "research")
+DEFAULT_TYPE = "revision"
 TITLE_MAX = 160
 COMMENT_MAX = 200_000
 
@@ -71,7 +76,7 @@ _MARKER_TEXT = "[//]: # (plan-comment"
 _MARKER_LINE_RE = re.compile(r"^\[//\]: # \((?:plan|case)-comment", re.MULTILINE)
 # The heading Proseview writes under each marker: "### 3 · You · 2026-…".
 _COMMENT_HEADING_RE = re.compile(r"\A### \d+(?: · [^\n]*)?[ \t]*(?:\n|\Z)")
-_META_ORDER = ("number", "title", "status", "priority", "created", "updated",
+_META_ORDER = ("number", "title", "type", "status", "priority", "created", "updated",
                "scenes", "threads", "resolution", "last_comment")
 _COMMENT_KEYS = ("n", "author", "created", "updated", "agent", "model", "source")
 
@@ -178,6 +183,9 @@ def _render(meta: dict[str, Any], description: str, comments: list[dict[str, Any
     for key, empty in (("resolution", ""), ("last_comment", 0), ("threads", [])):
         if key in ordered and ordered[key] in (empty, None):
             del ordered[key]
+    # An idea has no priority yet; it gets one when it becomes a plan to do.
+    if ordered.get("type") == "idea":
+        ordered.pop("priority", None)
     front = yaml.safe_dump(ordered, sort_keys=False, allow_unicode=True, default_flow_style=False, width=1000)
     parts = [f"---\n{front}---\n# {meta['title']}\n"]
     if description.strip():
@@ -234,10 +242,12 @@ def _parse(raw: str) -> tuple[dict[str, Any], str, list[dict[str, Any]]]:
 def _normalized_meta(meta: dict[str, Any], number: str) -> dict[str, Any]:
     status = meta.get("status") if meta.get("status") in STATUSES else "open"
     priority = str(meta.get("priority") or "").upper()
+    kind = str(meta.get("type") or "").strip().lower()
     return {
         **meta,
         "number": number,
         "title": _clean_title(meta.get("title")) or number,
+        "type": kind if kind in TYPES else DEFAULT_TYPE,
         "status": status,
         "priority": priority if priority in PRIORITIES else "P1",
         "created": str(meta.get("created") or ""),
@@ -271,6 +281,7 @@ def _view(root: Path, meta: dict[str, Any], description: str, comments: list[dic
     return {
         **meta,
         "priority_label": PRIORITY_LABELS[meta["priority"]],
+        "type_label": meta["type"].title(),
         "description": description,
         "comments": comments,
         "comment_count": len(comments),
@@ -372,10 +383,18 @@ def get_plan(root: Path, number: Any) -> dict[str, Any]:
     return _view(root, *_read(root, number))
 
 
+def _clean_type(value: Any) -> str:
+    kind = str(value or DEFAULT_TYPE).strip().lower()
+    if kind not in TYPES:
+        raise PlanError("Choose Idea, Revision or Research")
+    return kind
+
+
 def create_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     title = _clean_title(data.get("title"))
     if not title:
         raise PlanError("Give the plan a title")
+    kind = _clean_type(data.get("type"))
     priority = str(data.get("priority") or "P1").upper()
     if priority not in PRIORITIES:
         raise PlanError("Choose P0, P1 or P2")
@@ -385,7 +404,7 @@ def create_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
         number = f"PL-{max([FIRST_NUMBER - 1, *taken]) + 1}"
         stamp = _now()
         meta = {
-            "number": number, "title": title, "status": "open", "priority": priority,
+            "number": number, "title": title, "type": kind, "status": "open", "priority": priority,
             "created": stamp, "updated": stamp,
             "scenes": _clean_scenes(data.get("scenes")),
             "threads": _clean_threads(data.get("threads")),
@@ -408,6 +427,8 @@ def save_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
             if not title:
                 raise PlanError("Give the plan a title")
             meta["title"] = title
+        if "type" in data:
+            meta["type"] = _clean_type(data["type"])
         if "status" in data:
             if data["status"] not in STATUSES:
                 raise PlanError("Choose open or closed")

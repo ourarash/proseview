@@ -7,6 +7,16 @@ section here becomes the release notes on GitHub.
 
 ### Added
 
+- **Ideas in Plans.** Every plan now has a type: **Idea**, **Revision** or
+  **Research**. Plans from before read as revisions. An idea needs no
+  priority. Jot one in the box at the top of Plans and press Enter. Ideas get
+  an amber mark and an Ideas filter, and **Make it a revision** or **Drop**
+  sorts them later.
+- **Quick plan pop-up.** **⌘⇧P** (Ctrl+Shift+P), **New plan for this scene**,
+  **Add Plan…** on selected prose, and **+ New plan** in the phone's menus
+  open one small pop-up. Start a new plan or idea there, or add your text as a
+  comment on an existing plan using the Plans search. The open scene is
+  linked, and **More details** opens the full New plan page.
 - **AI features switch.** **Settings → General → AI features** turns every
   AI feature off on this computer: the agent tabs, suggestions, Beat map,
   Links, Arcs, Catch me up and the rest disappear, and Proseview refuses to

@@ -84,19 +84,34 @@
             return folder;
         }
 
-        // "New plan for this scene", from the file tree's menu or Scene tools:
-        // the New plan page in Plans, with the scene already linked. Going
-        // there through the URL keeps the unsaved-edit guard on the scene.
-        function newPlanForScene(scenePath) {
-            if (!scenePath) return;
-            ensurePlansScript().then(function() {
-                window.proseviewPlans.prepareNew({scenes: [scenePath]});
-                if (location.hash === '#/tab/plans') showTab('plans');
-                else location.hash = '#/tab/plans';
-            }, function() {
+        // The quick plan pop-up (lazy/plans.js): start a plan, an idea by
+        // default, or add the text to a plan as a comment, without leaving
+        // the page. opts: anchor (the element it opens under), scenes (linked
+        // from the start), quote (selected prose), mode ('new' or 'add').
+        function openQuickPlan(opts) {
+            if (window.PROSEVIEW_STATIC) return;
+            ensurePlansScript().then(function() { window.proseviewPlans.quick(opts || {}); }, function() {
                 sidebarShowToast('Plans could not load. Reload the page to try again.', true);
             });
         }
+
+        // "New plan for this scene" (or chapter), from the file tree's menu,
+        // Scene tools, a scene card or the Plans icon: the quick pop-up with
+        // the scene linked. More details there opens the full New plan page.
+        function newPlanForScene(scenePath, anchor) {
+            if (!scenePath) return;
+            openQuickPlan({scenes: [scenePath], anchor: anchor});
+        }
+
+        // ⌘⇧P / Ctrl+Shift+P: the quick pop-up from anywhere, linked to the
+        // open scene. Leaves a scene edit, a dialog or the phone alone.
+        document.addEventListener('keydown', function(event) {
+            if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey || event.repeat) return;
+            if (String(event.key).toLowerCase() !== 'p' || window.PROSEVIEW_STATIC) return;
+            event.preventDefault();
+            var scene = document.documentElement.dataset.view === 'scene' && typeof paths !== 'undefined' && typeof curIdx !== 'undefined' ? paths[curIdx] : '';
+            openQuickPlan({scenes: scene ? [scene] : [], anchor: null});
+        });
 
         // Chat scope on a plan page: the Plan | Global switch above the chat,
         // the history list it filters, and a Plan chat button. The work is in
@@ -241,7 +256,7 @@
             add.type = 'button';
             add.className = 'scene-toolbar-menu-action scene-plans-new';
             add.innerHTML = '<span aria-hidden="true">+</span> New plan for this scene';
-            add.onclick = function() { closeSceneToolbarMenus(); newPlanForScene(scene); };
+            add.onclick = function() { closeSceneToolbarMenus(); newPlanForScene(scene, document.getElementById('scenePlansBtn')); };
             menu.append(search, list, add);
             fill();
             if (hadFocus || !keepFocus) search.focus();

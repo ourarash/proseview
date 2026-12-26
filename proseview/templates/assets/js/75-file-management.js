@@ -316,13 +316,13 @@
                 }));
                 if (node.is_scene && node.scene_path && typeof newPlanForScene === 'function') {
                     menu.appendChild(sidebarMenuButton('New plan for this scene', 'new-plan', function() {
-                        newPlanForScene(node.scene_path);
+                        newPlanForScene(node.scene_path, anchor);
                     }));
                 }
                 var chapter = !node.is_file && typeof sidebarChapterFolder === 'function' ? sidebarChapterFolder(node) : '';
                 if (chapter && typeof newPlanForScene === 'function') {
                     menu.appendChild(sidebarMenuButton('New plan for this chapter', 'new-plan', function() {
-                        newPlanForScene(chapter);
+                        newPlanForScene(chapter, anchor);
                     }));
                 }
                 menu.appendChild(document.createElement('hr'));

@@ -8,6 +8,11 @@
     'use strict';
 
     var PRIORITY = {P0: 'High', P1: 'Medium', P2: 'Low'};
+    // What kind of plan it is. An idea is caught in a line, with no priority
+    // until it becomes a revision or research (plans.py TYPES).
+    var TYPES = [['idea', 'Idea'], ['revision', 'Revision'], ['research', 'Research']];
+    var TYPE_LABEL = {idea: 'Idea', revision: 'Revision', research: 'Research'};
+    function planType(c) { return c && TYPE_LABEL[c.type] ? c.type : 'revision'; }
     var STATE_KEY = 'proseview.plans.view';
     var root = null;             // where the current view draws
     var listRoot = null;         // the Plans tab: the dashboard and New plan
@@ -16,13 +21,13 @@
     var errors = [];
     var current = null;          // the open plan, with comments
     var view = 'list';           // list | new | plan
-    var filters = {q: '', status: '', priority: '', sort: 'updated'};
+    var filters = {q: '', status: '', type: '', priority: '', sort: 'updated'};
     var commentSort = 'desc';
     var ui = {editing: null, linking: false};
     // The plan page shows the plan or its Markdown, in the same frame. It
     // survives a reload of the plan (a file change), unlike ui.
     var pageSource = {number: '', view: 'plan', text: null, hash: '', draft: null, status: '', error: '', busy: false};
-    var newDraft = {title: '', description: '', priority: 'P1', scenes: [], force: false};
+    var newDraft = {title: '', description: '', type: 'revision', priority: 'P1', scenes: [], force: false};
 
     try {
         var saved = JSON.parse(sessionStorage.getItem(STATE_KEY) || '{}');
@@ -32,6 +37,7 @@
         if (typeof f.q === 'string') filters.q = f.q;
         if (['', 'open', 'closed'].indexOf(f.status) !== -1) filters.status = f.status;
         if (['', 'P0', 'P1', 'P2'].indexOf(f.priority) !== -1) filters.priority = f.priority;
+        if (['', 'idea', 'revision', 'research'].indexOf(f.type) !== -1) filters.type = f.type;
         if (['updated', 'priority', 'newest', 'oldest'].indexOf(f.sort) !== -1) filters.sort = f.sort;
         if (saved.sort) commentSort = saved.sort;
     } catch (e) {}
@@ -333,12 +339,14 @@
         if (c.resolution) return c.resolution;
         var text = String(c.description || '').replace(/[#*_`>]/g, '').replace(/\s+/g, ' ').trim();
         if (text.length > 180) text = text.slice(0, 180).replace(/\s+\S*$/, '') + '\u2026';
+        if (!text && planType(c) === 'idea') return c.status === 'open' ? 'An idea, not planned yet' : 'Dropped idea';
         return text || (c.status === 'open' ? 'Open plan · Ready for notes' : 'Closed plan');
     }
 
     function matches(item) {
         if (filters.status && item.status !== filters.status) return false;
-        if (filters.priority && item.priority !== filters.priority) return false;
+        if (filters.type && planType(item) !== filters.type) return false;
+        if (filters.priority && (planType(item) === 'idea' || item.priority !== filters.priority)) return false;
         if (!filters.q) return true;
         var haystack = (item.search_text || '').toLowerCase();
         return filters.q.toLowerCase().split(/\s+/).every(function(word) { return haystack.indexOf(word) !== -1; });
@@ -363,6 +371,10 @@
     }
 
     function drawList() {
+        // A redraw (a plan file changed on disk) keeps a jot being typed, and its focus.
+        var oldJot = root.querySelector('.plan-jot-input');
+        var jotTyped = oldJot ? oldJot.value : '';
+        var jotFocused = !!oldJot && document.activeElement === oldJot;
         var search = el('input', {type: 'search', name: 'q', value: filters.q, placeholder: 'Search by number, title or notes…', 'aria-label': 'Search plans'});
         var timer;
         search.addEventListener('input', function() {
@@ -380,8 +392,30 @@
                 selectField('Sort', 'sort', [['updated', 'Recently updated'], ['priority', 'Priority'], ['newest', 'Newest'], ['oldest', 'Oldest']],
                             filters.sort, function(value) { filters.sort = value; saveViewState(); drawRows(); }),
             ]),
-            el('div', {className: 'plan-filter-pills', role: 'group', 'aria-label': 'Plan status'}),
+            el('div', {className: 'plan-filter-rows'}, [
+                el('div', {className: 'plan-filter-pills', role: 'group', 'aria-label': 'Plan status'}),
+                el('div', {className: 'plan-filter-pills plan-type-pills', role: 'group', 'aria-label': 'Plan type'}),
+            ]),
         ]);
+        // An idea in one line: Enter saves it, and the box is ready for the next.
+        var jot = el('input', {type: 'text', className: 'plan-jot-input', name: 'jot', maxlength: '160', autocomplete: 'off',
+                               placeholder: 'Jot an idea and press Enter', 'aria-label': 'Jot an idea'});
+        var jotStatus = el('span', {className: 'plan-help plan-jot-status', role: 'status', 'aria-live': 'polite'});
+        jot.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape' && jot.value) { event.stopPropagation(); jot.value = ''; return; }
+            if (event.key !== 'Enter' || event.isComposing) return;
+            event.preventDefault();
+            var title = jot.value.trim();
+            if (!title || jot.readOnly) return;
+            jot.readOnly = true;
+            api('/api/plans/create', {title: title, type: 'idea'}).then(function(data) {
+                jot.readOnly = false;
+                jot.value = '';
+                addPlan(data.plan);
+                jotStatus.textContent = 'Saved ' + data.plan.number + ' as an idea';
+                jot.focus();
+            }, function(error) { jot.readOnly = false; fail(error); });
+        });
         put(root, [
             el('header', {className: 'view-header plans-page-header'}, [
                 el('div', {className: 'view-header-text'}, [
@@ -392,12 +426,15 @@
                 el('button', {type: 'button', className: 'view-header-pill plan-new-btn', 'aria-label': 'New plan', onclick: function() { resetDraft(); go('new'); }},
                    [el('span', {'aria-hidden': 'true', text: '+'}), ' New plan']),
             ]),
+            el('div', {className: 'plan-jot'}, [el('span', {className: 'plan-jot-mark', 'aria-hidden': 'true'}), jot, jotStatus]),
             toolbar,
             el('section', {className: 'plan-card plan-list-card', 'aria-label': 'Plan list'}),
             errors.length ? el('div', {className: 'plan-file-errors'}, errors.map(function(item) {
                 return el('div', {}, [textButton(item.path, function() { previewRepoFile(item.path, {markdown: true}); }), ' ' + item.error]);
             })) : null,
         ]);
+        if (jotTyped) jot.value = jotTyped;
+        if (jotFocused) jot.focus({preventScroll: true});
         drawRows();
     }
 
@@ -415,6 +452,39 @@
                                  onclick: function() { filters.status = pair[0]; saveViewState(); drawRows(); }},
                       [pair[1] + ' ', el('small', {text: String(count)})]);
         }));
+        var types = root.querySelector('.plan-type-pills');
+        if (!types) return;
+        types.hidden = !plans.length;
+        put(types, [['', 'All types'], ['idea', 'Ideas'], ['revision', 'Revisions'], ['research', 'Research']].map(function(pair) {
+            var count = plans.filter(function(c) { return (!filters.status || c.status === filters.status) && (!pair[0] || planType(c) === pair[0]); }).length;
+            return el('button', {type: 'button', className: 'plan-filter-pill' + (pair[0] ? ' is-' + pair[0] : '') + (filters.type === pair[0] ? ' active' : ''),
+                                 'aria-pressed': String(filters.type === pair[0]),
+                                 onclick: function() { filters.type = pair[0]; saveViewState(); drawRows(); }},
+                      [pair[1] + ' ', el('small', {text: String(count)})]);
+        }));
+    }
+
+    // A plan made here (the jot box or the quick pop-up) joins the list at once.
+    function addPlan(c) {
+        if (!plans.some(function(item) { return item.number === c.number; })) {
+            plans.push(Object.assign({}, c, {comment_count: 0, search_text: [c.number, c.title, c.description || ''].concat(c.scenes || []).join('\n')}));
+        }
+        if (typeof _scenePlans !== 'undefined' && _scenePlans) {
+            _scenePlans.list = null;
+            if (typeof scenePlansSync === 'function') scenePlansSync();
+        }
+        if (view === 'list' && listRoot && listRoot.isConnected) drawRows();
+    }
+
+    // An idea becomes a revision (it takes a priority then), or is dropped:
+    // closed, with "Dropped" as its conclusion, so it can be reopened.
+    function rowSave(c, fields, done) {
+        return api('/api/plans?number=' + encodeURIComponent(c.number)).then(function(data) {
+            return api('/api/plans/save', Object.assign({number: c.number, hash: data.plan.hash}, fields));
+        }).then(function(data) {
+            planChanged(data.plan, 'list');
+            if (done) sidebarShowToast(done.replace('{n}', data.plan.number));
+        }, fail);
     }
 
     function drawRows() {
@@ -435,13 +505,16 @@
                 event.preventDefault();
                 openPlan(c.number);
             }
-            return el('article', {className: 'plan-list-row', dataset: {number: c.number, status: c.status}}, [
+            var kind = planType(c);
+            var idea = kind === 'idea';
+            return el('article', {className: 'plan-list-row' + (idea ? ' is-idea' : ''), dataset: {number: c.number, status: c.status, type: kind}}, [
                 el('div', {className: 'plan-row-heading'}, [
                     // A real link, so ⌘-click or middle-click opens the plan in a new tab.
                     el('a', {className: 'plan-number plan-number-link', href: '#/plan/' + encodeURIComponent(c.number),
                              'aria-label': 'Open ' + c.number, onclick: openRowPlan, text: c.number}),
-                    el('span', {className: 'plan-badge plan-badge-priority is-' + String(c.priority || '').toLowerCase(),
+                    idea ? null : el('span', {className: 'plan-badge plan-badge-priority is-' + String(c.priority || '').toLowerCase(),
                                 title: 'Priority ' + c.priority + ' · ' + PRIORITY[c.priority], text: c.priority}),
+                    el('span', {className: 'plan-badge plan-badge-type is-' + kind, text: TYPE_LABEL[kind]}),
                     el('a', {className: 'plan-text-button plan-row-title', href: '#/plan/' + encodeURIComponent(c.number), onclick: openRowPlan},
                        [el('strong', {text: c.title})]),
                     el('span', {className: 'plan-badge ' + (c.status === 'open' ? 'plan-badge-open' : 'plan-badge-neutral'),
@@ -454,6 +527,16 @@
                     el('span', {text: count ? count + (count === 1 ? ' comment' : ' comments') : 'No comments'}),
                     el('span', {text: 'Updated ' + displayDate(c.updated)}),
                 ]),
+                idea && c.status === 'open' ? el('div', {className: 'plan-row-actions'}, [
+                    pill('Make it a revision', function(event) {
+                        event.currentTarget.disabled = true;
+                        rowSave(c, {type: 'revision', priority: 'P1'}, '{n} is now a revision. Set its priority on the plan.');
+                    }),
+                    pill('Drop', function(event) {
+                        event.currentTarget.disabled = true;
+                        rowSave(c, {status: 'closed', resolution: 'Dropped'}, 'Dropped {n}. Reopen it from the plan if you change your mind.');
+                    }),
+                ]) : null,
             ]);
         }));
     }
@@ -478,7 +561,18 @@
         priority.addEventListener('change', function() {
             priorityPill.className = 'plan-prop-pill plan-priority-pill is-' + priority.value.toLowerCase();
         });
-        function keepTyping() { draft.title = title.value; draft.description = description.value; draft.priority = priority.value; }
+        var kind = el('select', {name: 'type', 'aria-label': 'Plan type'}, TYPES.map(function(pair) {
+            return el('option', {value: pair[0], text: pair[1], selected: pair[0] === (draft.type || 'revision')});
+        }));
+        var typePill = el('label', {className: 'plan-prop-pill plan-type-pill is-' + kind.value}, [
+            el('span', {className: 'plan-prop-label', text: 'Type'}), kind]);
+        // An idea has no priority yet.
+        priorityPill.hidden = kind.value === 'idea';
+        kind.addEventListener('change', function() {
+            typePill.className = 'plan-prop-pill plan-type-pill is-' + kind.value;
+            priorityPill.hidden = kind.value === 'idea';
+        });
+        function keepTyping() { draft.title = title.value; draft.description = description.value; draft.priority = priority.value; draft.type = kind.value; }
         // Scenes the plan starts linked to: "New plan for this scene" fills this.
         var scenes = draft.scenes.length ? el('div', {className: 'plan-linked-scope'}, [
             el('div', {className: 'plan-prop-group', role: 'group', 'aria-label': 'Covers'}, draft.scenes.map(function(path) {
@@ -504,7 +598,7 @@
                             el('span', {className: 'plan-crumb-sep', 'aria-hidden': 'true', text: '/'}),
                             el('h1', {className: 'plan-number', text: 'New plan'}),
                         ]),
-                        el('div', {className: 'plan-props-row'}, [priorityPill]),
+                        el('div', {className: 'plan-props-row'}, [typePill, priorityPill]),
                     ]),
                 ]),
             ]),
@@ -538,7 +632,7 @@
             submitting(form, true);
             status.textContent = 'Creating plan…';
             api('/api/plans/create', {title: title.value.trim(), description: description.value.trim(), priority: priority.value,
-                                      scenes: draft.scenes}).then(function(data) {
+                                      type: kind.value, scenes: draft.scenes}).then(function(data) {
                 resetDraft();
                 current = data.plan;
                 plans.push(data.plan);
@@ -565,7 +659,7 @@
     }
 
     function resetDraft() {
-        newDraft = {title: '', description: '', priority: 'P1', scenes: [], force: false};
+        newDraft = {title: '', description: '', type: 'revision', priority: 'P1', scenes: [], force: false};
     }
 
     // Open New plan with scenes already linked. A New plan form still being
@@ -582,12 +676,15 @@
             newDraft.title = form.elements.title.value;
             newDraft.description = form.elements.description.value;
             newDraft.priority = form.elements.priority.value;
+            newDraft.type = form.elements.type.value;
         } else {
             resetDraft();
         }
         (options.scenes || []).forEach(function(path) {
             if (newDraft.scenes.indexOf(path) === -1) newDraft.scenes.push(path);
         });
+        // From the quick pop-up's More details: what was typed there.
+        if (options.draft) Object.assign(newDraft, options.draft);
         newDraft.force = true;
         view = 'new';
     }
@@ -660,7 +757,8 @@
                             el('form', {className: 'plan-props-row', onsubmit: function(e) { e.preventDefault(); }}, [
                                 propPill('Status', 'status', [['open', 'Open'], ['closed', 'Closed']], c.status,
                                          'plan-status-pill ' + (c.status === 'open' ? 'is-open' : 'is-closed')),
-                                propPill('Priority', 'priority', [['P0', 'P0 · High'], ['P1', 'P1 · Medium'], ['P2', 'P2 · Low']], c.priority,
+                                propPill('Type', 'type', TYPES, planType(c), 'plan-type-pill is-' + planType(c)),
+                                planType(c) === 'idea' ? null : propPill('Priority', 'priority', [['P0', 'P0 · High'], ['P1', 'P1 · Medium'], ['P2', 'P2 · Low']], c.priority,
                                          'plan-priority-pill is-' + c.priority.toLowerCase()),
                             ]),
                         ]),
@@ -1796,6 +1894,279 @@
     }
 
 
+    // ── Quick plan (the pop-up) ──────────────────────────────────────
+    // One small anchored pop-up to catch a thought without leaving what you
+    // are doing: start a plan (an idea by default) or add the text to an
+    // existing plan as a comment. Opened by ⌘⇧P, "New plan for this scene",
+    // Add Plan… on selected text, and the phone's menus. What you type
+    // survives closing it, until it is saved.
+    var quickBox = null;
+    var quickDraft = null;
+
+    function freshQuickDraft() {
+        return {mode: 'new', type: 'idea', priority: 'P1', text: '', q: '', picked: '', scenes: [], quote: ''};
+    }
+
+    function closeQuick(restoreFocus) {
+        if (!quickBox) return;
+        var box = quickBox;
+        quickBox = null;
+        document.removeEventListener('mousedown', box.outside, true);
+        box.remove();
+        if (restoreFocus && box.opener && box.opener.isConnected) box.opener.focus({preventScroll: true});
+    }
+
+    // Every word must appear, as on the Plans dashboard.
+    function planMatches(c, q) {
+        if (!q) return true;
+        var haystack = (c.search_text || (c.number + ' ' + c.title)).toLowerCase();
+        return q.toLowerCase().split(/\s+/).filter(Boolean).every(function(word) { return haystack.indexOf(word) !== -1; });
+    }
+
+    // The first line is the title; a quoted passage above it is not.
+    function splitIdea(text) {
+        var lines = String(text || '').replace(/\r/g, '').split('\n');
+        var at = lines.findIndex(function(line) { return line.trim() && !/^\s*>/.test(line); });
+        if (at === -1) {
+            var quoted = lines.map(function(line) { return line.replace(/^\s*>\s?/, ''); }).join(' ').replace(/\s+/g, ' ').trim();
+            return {title: quoted.length > 80 ? quoted.slice(0, 79).replace(/\s+\S*$/, '') + '\u2026' : quoted, description: String(text || '').trim()};
+        }
+        var title = lines[at].replace(/^[#*\-\s]+/, '').trim();
+        var rest = lines.slice(0, at).concat(lines.slice(at + 1)).join('\n').trim();
+        return {title: title, description: rest};
+    }
+
+    function sceneNote(scenes) {
+        var scene = (scenes || []).filter(function(p) { return p !== BOOK && !isChapter(p); })[0];
+        return scene ? '\n\nFrom ' + sceneTitle(scene) + ' (`' + scene + '`)' : '';
+    }
+
+    function quick(opts) {
+        opts = opts || {};
+        var opener = opts.anchor || document.activeElement;
+        if (quickBox) closeQuick(false);
+        if (typeof closeKeep === 'function') closeKeep(false);
+        var d = quickDraft || freshQuickDraft();
+        // A new place to start from replaces the scene and quote, never the typing.
+        if (opts.scenes) d.scenes = opts.scenes.slice();
+        if (opts.quote) {
+            var quote = String(opts.quote).trim().split('\n').map(function(line) { return '> ' + line; }).join('\n');
+            if (d.text.indexOf(quote) === -1) d.text = quote + '\n\n' + d.text.replace(/^\s+/, '');
+        }
+        if (opts.mode) d.mode = opts.mode;
+        quickDraft = d;
+
+        var status = el('span', {className: 'plan-help plan-quick-status', role: 'status', 'aria-live': 'polite'});
+        var text = autoGrow(el('textarea', {className: 'plan-field plan-quick-text', rows: '3', name: 'text'}), 220);
+        text.value = d.text;
+        text.addEventListener('input', function() { d.text = text.value; });
+        var search = el('input', {type: 'search', className: 'plan-field plan-quick-search', name: 'q', value: d.q || null,
+                                  placeholder: 'Search by number, title or notes…', 'aria-label': 'Search plans', autocomplete: 'off'});
+        var results = el('div', {className: 'plan-picker-list plan-quick-results', role: 'listbox', 'aria-label': 'Plans'});
+        var priority = el('select', {name: 'priority', 'aria-label': 'Priority'}, ['P0', 'P1', 'P2'].map(function(p) {
+            return el('option', {value: p, text: p + ' · ' + PRIORITY[p], selected: p === d.priority});
+        }));
+        priority.addEventListener('change', function() { d.priority = priority.value; });
+        var priorityField = el('label', {className: 'plan-inline-select plan-quick-priority'}, [el('span', {text: 'Priority'}), priority]);
+        var submit = el('button', {type: 'submit', className: 'plan-primary-pill'});
+        var more = textButton('More details', function() {
+            var parts = splitIdea(d.text);
+            closeQuick(false);
+            prepareNew({scenes: d.scenes, draft: {title: parts.title, description: parts.description, type: d.type, priority: d.priority}});
+            quickDraft = null;
+            if (location.hash === '#/tab/plans') showTab('plans'); else location.hash = '#/tab/plans';
+        }, {className: 'plan-text-button plan-quick-more'});
+
+        function seg(label, items, value, onpick) {
+            return el('div', {className: 'scene-view-switch plan-quick-switch', role: 'group', 'aria-label': label}, items.map(function(pair) {
+                return el('button', {type: 'button', className: 'scene-view-btn' + (pair[0] === 'idea' ? ' is-idea' : ''),
+                                     'aria-pressed': String(pair[0] === value), text: pair[1],
+                                     onclick: function() { onpick(pair[0]); }});
+            }));
+        }
+
+        var body = el('div', {className: 'plan-quick-body'});
+        var chips = el('div', {className: 'plan-quick-scope'});
+        function drawChips() {
+            put(chips, (d.scenes || []).map(function(path) {
+                return el('span', {className: 'plan-chip'}, [
+                    el('span', {className: 'plan-chip-link', title: scopeDetail(path), text: scopeLabel(path)}),
+                    el('button', {type: 'button', className: 'plan-chip-remove', 'aria-label': 'Unlink ' + scopeLabel(path), text: '×', onclick: function() {
+                        d.scenes = d.scenes.filter(function(p) { return p !== path; });
+                        drawChips();
+                        text.focus();
+                    }}),
+                ]);
+            }));
+            chips.hidden = !(d.scenes || []).length;
+        }
+
+        function fillResults() {
+            var q = search.value.trim();
+            d.q = search.value;
+            // Before you type: open plans first, most recently updated.
+            var shown = plans.filter(function(c) { return planMatches(c, q); }).sort(function(a, b) {
+                return ((a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1)) || String(b.updated).localeCompare(String(a.updated));
+            }).slice(0, 30);
+            if (d.picked && !shown.some(function(c) { return c.number === d.picked; })) d.picked = '';
+            if (!d.picked && shown.length) d.picked = shown[0].number;
+            put(results, shown.length ? shown.map(function(c) {
+                var kind = planType(c);
+                var picked = c.number === d.picked;
+                return el('button', {type: 'button', role: 'option', className: 'plan-picker-item plan-quick-item' + (picked ? ' is-picked' : ''),
+                                     'aria-selected': String(picked), dataset: {number: c.number},
+                                     onclick: function() { d.picked = c.number; fillResults(); text.focus(); }}, [
+                    el('span', {className: 'plan-picker-label', text: c.title}),
+                    el('span', {className: 'plan-picker-meta', text: c.number + ' · ' + TYPE_LABEL[kind] + (kind === 'idea' ? '' : ' · ' + c.priority) + (c.status === 'open' ? '' : ' · Closed')}),
+                ]);
+            }) : [el('p', {className: 'plan-help plan-quick-empty', text: plans.length ? 'No plans match.' : 'No plans yet. Switch to New plan to start one.'})]);
+            submit.disabled = !d.picked;
+        }
+
+        function drawBody() {
+            var adding = d.mode === 'add';
+            box.setAttribute('aria-label', adding ? 'Add to a plan' : 'New plan');
+            text.placeholder = adding ? 'Write a comment for this plan' : (d.type === 'idea' ? 'Write the idea. The first line is its title.' : 'What do you want to change? The first line is its title.');
+            text.setAttribute('aria-label', adding ? 'Comment' : 'Plan text');
+            submit.textContent = adding ? 'Add comment' : (d.type === 'idea' ? 'Save idea' : 'Create plan');
+            submit.disabled = false;
+            priorityField.hidden = adding || d.type === 'idea';
+            more.hidden = adding;
+            put(body, adding ? [search, results] : [
+                el('div', {className: 'plan-quick-row'}, [
+                    seg('Type', TYPES, d.type, function(next) { d.type = next; drawBody(); text.focus(); }),
+                    priorityField,
+                ]),
+            ]);
+            if (adding) {
+                put(results, [el('div', {className: 'reentry-skeleton plan-picker-skeleton', 'aria-hidden': 'true'},
+                                 [el('span', {className: 'is-title'}), el('span'), el('span', {className: 'is-short'})]),
+                              el('span', {className: 'sr-only', role: 'status', text: 'Loading plans'})]);
+                submit.disabled = true;
+                loadList().then(function() { if (quickBox === box && d.mode === 'add') fillResults(); }, fail);
+            }
+            modes.querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed', String(b.dataset.mode === d.mode)); });
+        }
+
+        var modes = el('div', {className: 'scene-view-switch plan-quick-modes', role: 'group', 'aria-label': 'Save as'},
+            [['new', 'New plan'], ['add', 'Add to a plan']].map(function(pair) {
+                return el('button', {type: 'button', className: 'scene-view-btn', dataset: {mode: pair[0]}, text: pair[1],
+                                     onclick: function() {
+                                         d.mode = pair[0];
+                                         drawBody();
+                                         (d.mode === 'add' ? search : text).focus();
+                                     }});
+            }));
+
+        var form = el('form', {className: 'plan-quick-form'}, [
+            modes, body, text, chips,
+            el('div', {className: 'plan-quick-foot'}, [status, more, submit]),
+        ]);
+        var box = el('div', {className: 'plan-picker plan-quick', role: 'dialog'}, [form]);
+
+        var timer;
+        search.addEventListener('input', function() {
+            clearTimeout(timer);
+            timer = setTimeout(fillResults, 120);
+        });
+        search.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') { event.preventDefault(); if (d.picked) text.focus(); }
+            else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                var items = Array.prototype.map.call(results.querySelectorAll('.plan-quick-item'), function(b) { return b.dataset.number; });
+                var at = items.indexOf(d.picked);
+                var next = items[event.key === 'ArrowDown' ? Math.min(at + 1, items.length - 1) : Math.max(at - 1, 0)];
+                if (next) {
+                    d.picked = next;
+                    fillResults();
+                    var row = results.querySelector('.is-picked');
+                    if (row) row.scrollIntoView({block: 'nearest'});
+                }
+            } else if (event.key === 'Escape' && search.value) {
+                event.preventDefault(); event.stopPropagation();
+                search.value = ''; fillResults();
+            }
+        });
+        box.addEventListener('keydown', function(event) {
+            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                event.preventDefault();
+                if (!form.dataset.submitting) form.requestSubmit();
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                closeQuick(true);
+            }
+        });
+        form.addEventListener('submit', function(event) {
+            event.preventDefault();
+            if (form.dataset.submitting) return;
+            var value = text.value.trim();
+            if (!value) { status.textContent = d.mode === 'add' ? 'Write a comment first.' : 'Write the idea first.'; text.focus(); return; }
+            var request;
+            if (d.mode === 'add') {
+                if (!d.picked) { status.textContent = 'Choose a plan.'; search.focus(); return; }
+                var number = d.picked;
+                request = api('/api/plans/comment', {number: number, text: value + sceneNote(d.scenes)}).then(function(data) {
+                    planChanged(data.plan, 'here');
+                    return {plan: data.plan, message: 'Added a comment to ' + data.plan.number + ' · ' + data.plan.title};
+                });
+            } else {
+                var parts = splitIdea(value);
+                if (!parts.title) { status.textContent = 'Give it a title on the first line.'; text.focus(); return; }
+                var fields = {title: parts.title, description: parts.description, type: d.type, scenes: d.scenes};
+                if (d.type !== 'idea') fields.priority = d.priority;
+                request = api('/api/plans/create', fields).then(function(data) {
+                    addPlan(data.plan);
+                    return {plan: data.plan, message: 'Saved ' + data.plan.number + (d.type === 'idea' ? ' as an idea' : '') + ' · ' + data.plan.title};
+                });
+            }
+            submitting(form, true);
+            status.textContent = 'Saving…';
+            request.then(function(done) {
+                quickDraft = null;
+                closeQuick(true);
+                sidebarShowToast(done.message);
+            }, function(error) {
+                submitting(form, false);
+                status.textContent = error.message;
+            });
+        });
+
+        box.opener = opener;
+        box.outside = function(event) {
+            if (!box.contains(event.target) && !(opener && opener.contains && opener.contains(event.target))) closeQuick(false);
+        };
+        document.body.appendChild(box);
+        quickBox = box;
+        drawChips();
+        drawBody();
+        placeQuick(box, opts.anchor);
+        setTimeout(function() { document.addEventListener('mousedown', box.outside, true); });
+        var focusOn = d.mode === 'add' ? search : text;
+        focusOn.focus();
+        if (focusOn === text) text.setSelectionRange(text.value.length, text.value.length);
+    }
+
+    // Under its opener when it has one on screen; otherwise near the top,
+    // in the middle. Fixed, in screen pixels divided by CSS zoom, as pickPlan.
+    function placeQuick(box, anchor) {
+        box.style.position = 'fixed';
+        var scale = box.getBoundingClientRect().width / parseFloat(getComputedStyle(box).width) || 1;
+        var size = box.getBoundingClientRect();
+        var w = size.width, h = Math.max(size.height, 360 * scale);
+        var rect = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
+        var top, left;
+        if (rect && rect.width) {
+            top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - h - 8));
+            left = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8));
+        } else {
+            top = Math.max(8, Math.min(window.innerHeight * 0.12, window.innerHeight - h - 8));
+            left = Math.max(8, (window.innerWidth - w) / 2);
+        }
+        box.style.top = top / scale + 'px';
+        box.style.left = left / scale + 'px';
+    }
+
     // ── Entry points ─────────────────────────────────────────────────
     function draw() {
         root = view === 'plan' ? pageRoot : listRoot;
@@ -1830,6 +2201,7 @@
 
     window.proseviewPlans = {
         keep: keep,
+        quick: quick,
         prepareNew: prepareNew,
         chatSync: chatSync,
         setChatScope: setChatScope,

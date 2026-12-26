@@ -5881,7 +5881,9 @@
             min-width: 0;
         }
 
-        #discussPanel.is-narrow :is(.group-header-actions, .group-composer-target, .discuss-conversation-actions) {
+        /* The conversation buttons wrap only if the heading holding them may
+           shrink to the panel. */
+        #discussPanel.is-narrow :is(.discuss-heading, .group-header-actions, .group-composer-target, .discuss-conversation-actions) {
             flex-shrink: 1;
             max-width: 100%;
         }

@@ -46,7 +46,7 @@
   </div>
   <p class="eyebrow">Free, local, and open source</p>
   <h1>The page you read is the page you <em>write&nbsp;on.</em></h1>
-  <p class="lede">A free writing studio for novels in plain Markdown, built for your Obsidian vault, Git repo, or any folder of chapters. Read and edit in clean book typography, revise locally with no account or server, and export a paperback or e-book.</p>
+  <p class="lede">A free writing studio for novels in plain Markdown, built for your Obsidian vault, Git repo, or any folder of chapters. Read and edit in clean book typography, revise locally with no account or server, and export a paperback or e-book. AI is optional, and one switch turns it off.</p>
   <div class="actions">
     <a class="button primary" href="demo/#/scene/ch01%2F01-down-the-rabbit-hole.md">Try a sample book</a>
     <a class="button" href="#get-started">Install Proseview</a>
@@ -69,28 +69,28 @@
     </figure>
     <svg class="hero-lines" viewBox="0 0 1200 463" aria-hidden="true">
       <g class="hl hl-parchment">
-        <path d="M 190 92 C 210 92, 214 84, 236 84"/>
+        <path d="M 190 92 C 237 92, 237 85, 288 85"/>
         <circle class="hl-origin" cx="190" cy="92" r="2.6"/>
-        <circle class="hl-halo" cx="236" cy="84" r="7.5"/>
-        <circle class="hl-dot" cx="236" cy="84" r="3.6"/>
+        <circle class="hl-halo" cx="288" cy="85" r="7.5"/>
+        <circle class="hl-dot" cx="288" cy="85" r="3.6"/>
       </g>
       <g class="hl hl-sage">
-        <path d="M 190 384 C 210 384, 212 394, 232 394"/>
+        <path d="M 190 384 C 226 384, 226 406, 255 406"/>
         <circle class="hl-origin" cx="190" cy="384" r="2.6"/>
-        <circle class="hl-halo" cx="232" cy="394" r="7.5"/>
-        <circle class="hl-dot" cx="232" cy="394" r="3.6"/>
+        <circle class="hl-halo" cx="255" cy="406" r="7.5"/>
+        <circle class="hl-dot" cx="255" cy="406" r="3.6"/>
       </g>
       <g class="hl hl-rose">
-        <path d="M 1010 120 C 974 120, 962 117, 928 117"/>
+        <path d="M 1010 120 C 983.5 120, 983.5 165, 957 165"/>
         <circle class="hl-origin" cx="1010" cy="120" r="2.6"/>
-        <circle class="hl-halo" cx="928" cy="117" r="7.5"/>
-        <circle class="hl-dot" cx="928" cy="117" r="3.6"/>
+        <circle class="hl-halo" cx="957" cy="165" r="7.5"/>
+        <circle class="hl-dot" cx="957" cy="165" r="3.6"/>
       </g>
       <g class="hl hl-slate">
-        <path d="M 1010 416 C 992 416, 990 440, 974 440"/>
+        <path d="M 1010 416 C 1000 416, 1000 459, 984 459 L 828 459"/>
         <circle class="hl-origin" cx="1010" cy="416" r="2.6"/>
-        <circle class="hl-halo" cx="974" cy="440" r="7.5"/>
-        <circle class="hl-dot" cx="974" cy="440" r="3.6"/>
+        <circle class="hl-halo" cx="818" cy="456" r="7.5"/>
+        <circle class="hl-dot" cx="818" cy="456" r="3.6"/>
       </g>
     </svg>
     <ul class="hero-callouts" aria-label="Editor highlights">
@@ -264,9 +264,39 @@
   </figure>
   <ul class="spotlight-notes">
     <li><strong>Outline</strong>Every chapter and scene with its summary, POV, and goal, as a table, cards, or a board. Edit a card and it saves to the scene.</li>
-    <li><strong>Tasks &amp; Plans</strong>Every TODO and note from your scenes in one list, and bigger revisions tracked as Markdown plans in your book.</li>
+    <li><strong>Tasks</strong>Every TODO and note from your scenes in one list, linked back to the paragraph it came from.</li>
     <li><strong>Arcs &amp; Links</strong>With an agent, follow how characters change from scene to scene and where each setup pays off.</li>
   </ul>
+</section>
+
+<section class="section-rule feature" id="plans">
+  <div class="copy">
+    <p class="eyebrow">Plans</p>
+    <h2>Track every revision you mean to make.</h2>
+    <p class="prose">A plan is a change you mean to make to the book: a beat to add, a thread to fix, a chapter to tighten. Give it a priority and the scenes it touches, then log progress as you go, in your own notes or from an agent's reply.</p>
+    <ul class="notes">
+      <li><strong>Plain files:</strong> each plan is a Markdown file in your book's <code>plans/</code> folder, readable in any editor and tracked by Git.</li>
+      <li><strong>One list for the book:</strong> filter by priority or status, search notes, and jump straight to the scenes a plan names.</li>
+    </ul>
+  </div>
+  <figure class="shot">
+    <img src="images/plans-light.png" data-light-src="images/plans-light.png" data-dark-src="images/plans-dark.png" width="2560" height="1520" loading="lazy" alt="The Plans view listing four plans for Alice's Adventures in Wonderland, each with a priority, a short description, the scenes it covers and its comments">
+  </figure>
+</section>
+
+<section class="section-rule feature flip" id="no-ai">
+  <div class="copy">
+    <p class="eyebrow">No AI mode</p>
+    <h2>Rather write without AI? Turn it off.</h2>
+    <p class="prose">One switch in Settings turns every AI feature off. Chat, suggestions, the Beat Map, Links and Arcs disappear, no agent runs, and you're left with a quiet editor, prose checks, outlines, plans and export, all working offline.</p>
+    <ul class="notes">
+      <li><strong>Nothing is lost:</strong> your files, chats, beat maps and links stay on disk, ready if you turn AI back on.</li>
+      <li><strong>Off by choice, on your terms:</strong> the setting lives on your computer, not in your book, so a shared manuscript never switches it for you.</li>
+    </ul>
+  </div>
+  <figure class="shot">
+    <img src="images/ai-switch-light.png" data-light-src="images/ai-switch-light.png" data-dark-src="images/ai-switch-dark.png" width="1676" height="528" loading="lazy" alt="The AI features switch in Proseview's Settings, asking to confirm turning off all AI features, with a note that files, chats, beat maps and links stay on disk">
+  </figure>
 </section>
 
 <div class="linen-band" id="ai">
@@ -556,7 +586,7 @@
         <tr><th scope="row">Account needed</th><td class="us">No</td><td>No (only for Obsidian Sync)</td><td>No</td><td>No</td><td>Google account</td><td>Yes</td><td>Yes</td></tr>
         <tr><th scope="row">Works offline</th><td class="us">Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>With an extension</td><td>No</td><td>Writing only, in its phone app</td></tr>
         <tr><th scope="row">On your phone</th><td class="us">Any phone browser over private Tailscale remote mode (free, iOS &amp; Android)</td><td>Free iOS and Android apps (sync via Obsidian Sync, iCloud, or plugins)</td><td>No native phone editor (web via VS Code for the Web / tunnels)</td><td>Paid iOS app ($23.99, synced via Dropbox); no Android app</td><td>iOS and Android apps (plus mobile web)</td><td>Mobile web browser</td><td>iOS and Android companion app</td></tr>
-        <tr><th scope="row">AI</th><td class="us">Your own Codex, Claude, or Antigravity, no API key; up to three debate in one chat</td><td>Community plugins (your own API key or local model)</td><td>GitHub Copilot or extensions (Claude Code, Codex, etc.)</td><td>None</td><td>Gemini, on eligible Google plans</td><td>The model you connect, with your own API key</td><td>Built in, edits paid with credits</td></tr>
+        <tr><th scope="row">AI</th><td class="us">Your own Codex, Claude, or Antigravity, no API key; up to three debate in one chat. Or none: one switch turns AI off</td><td>Community plugins (your own API key or local model)</td><td>GitHub Copilot or extensions (Claude Code, Codex, etc.)</td><td>None</td><td>Gemini, on eligible Google plans</td><td>The model you connect, with your own API key</td><td>Built in, edits paid with credits</td></tr>
         <tr><th scope="row">What the AI works with</th><td class="us">Searches the whole book itself, edits several files, and searches the web</td><td>Depends on plugin (active note, vault search, or linked notes)</td><td>Full workspace files and terminal, via agent extensions</td><td>None</td><td>The open document, plus Drive files, email, or the web if you pick them</td><td>The scenes and story-bible entries sent with your message, or the whole novel</td><td>Your Sudowrite documents and Story Bible; edits several after you approve a plan</td></tr>
         <tr><th scope="row">Export</th><td class="us">EPUB, PDF, Word</td><td>PDF built in; EPUB and Word via Pandoc or community plugins</td><td>Via Pandoc or Markdown export extensions</td><td>EPUB, PDF, Word, and more</td><td>EPUB, PDF, Word</td><td>Word, Markdown</td><td>Word</td></tr>
         <tr><th scope="row">Open source</th><td class="us">Yes (MIT)</td><td>No (closed app; open community plugins)</td><td>Open-source core (MIT); Microsoft builds have a proprietary license</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
@@ -608,8 +638,12 @@
   <p class="eyebrow center">FAQ</p>
   <h2>Questions</h2>
   <details>
-    <summary>Is it really free?</summary>
-    <p>Yes. Proseview is open source under the MIT license, with no paid version, no subscription, and no account. If you use the optional AI panel, Codex, Claude, or Antigravity bill you under your own plan with them.</p>
+    <summary>Is Proseview really free, even its premium features?</summary>
+    <p>Yes, all of it. There's no catch and no paid version waiting in the wings. Proseview is open source under the MIT license, with no subscription and no account. If you use the optional AI panel, Codex, Claude, or Antigravity bill you under your own plan with them.</p>
+  </details>
+  <details>
+    <summary>Why is it free?</summary>
+    <p>Honestly, because an app like this isn't hard to make anymore. Anyone with an AI agent could build something similar, maybe something better. So I'd rather share it and see what writers do with it. What I'm hoping for in return is your feedback and, if you're up for it, your contributions. That's how Proseview gets the human touch an AI can't give it.</p>
   </details>
   <details>
     <summary>Where is my book stored?</summary>

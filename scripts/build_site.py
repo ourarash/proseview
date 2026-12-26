@@ -33,6 +33,7 @@ LANDING_IMAGES = (
     "hero-bookplate.png", "hero-bookplate-dark.png", "ai-salon.png", "ai-salon-dark.png",
     "dashboard-card-dark.png", "dashboard-card-light.png",
     "write-a-scene.png", "write-a-scene-light.png",
+    "plans-dark.png", "plans-light.png", "ai-switch-dark.png", "ai-switch-light.png",
     "search-palette-dark.png", "search-palette-light.png",
     "highlights-final-dark.png", "highlights-final-light.png",
     "export-preview.png", "export-preview-light.png",

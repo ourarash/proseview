@@ -33,7 +33,7 @@ SUFFIX = "-light" if THEME.endswith("-light") else ""
 DEST = Path(os.environ.get("DEMO_OUT") or REPO / "docs" / "images")
 #: Landing-page stills whose dark version is named <name>-dark.png; the rest
 #: are <name>.png dark and <name>-light.png light.
-DARK_NAMED = {"dashboard-card", "search-palette", "highlights-final", "beat-map-strip", "scene-image-menu"}
+DARK_NAMED = {"plans", "ai-switch", "dashboard-card", "search-palette", "highlights-final", "beat-map-strip", "scene-image-menu"}
 #: The Claude model the agents clip asks, independent of local Claude settings.
 CLIP_CLAUDE_MODEL = "opus"
 VIEWPORT = {"width": 1280, "height": 760}
@@ -886,7 +886,28 @@ def shot_writing(page, base, docs):
             (el || document.scrollingElement).scrollTop = 0;
         }"""
     )
-    page.wait_for_timeout(1200)
+    page.wait_for_timeout(600)
+    # The edit bar floats over the bottom right of the prose. Scroll the
+    # least that puts it beside short lines only, so it hides no words.
+    page.evaluate(
+        """() => {
+            let el = document.querySelector('#sceneProseHost');
+            while (el && !(el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY !== 'visible')) el = el.parentElement;
+            const bar = document.querySelector('#sceneEditBar').getBoundingClientRect();
+            const rects = [];
+            document.querySelectorAll('#sceneProseHost .ProseMirror p').forEach(p => {
+                const r = document.createRange();
+                r.selectNodeContents(p);
+                for (const x of r.getClientRects()) rects.push(x);
+            });
+            const clear = s => rects.every(x => x.right < bar.left - 8
+                || x.bottom - s < bar.top - 4 || x.top - s > bar.bottom + 4);
+            for (let s = 0; s < 400; s++) {
+                if (clear(s)) { el.scrollTop = s; return s; }
+            }
+        }"""
+    )
+    page.wait_for_timeout(600)
 
 
 def shot_export_formats(page, base, docs):
@@ -1089,6 +1110,71 @@ SHOTS.update({
     "scene-image-menu": shot_scene_image_menu,
 })
 
+
+
+DEMO_PLANS = [
+    {"title": "Tighten the fall down the rabbit-hole", "priority": "P1",
+     "scenes": ["ch01/01-down-the-rabbit-hole.md", "ch01/02-down-down-down.md"],
+     "description": "The fall runs long. Keep Alice's chatter, cut the second geography aside, and land on the hall of doors sooner.",
+     "comments": [
+         {"text": "Cut the Latitude and Longitude musing. The Antipathies joke stays."},
+         {"agent": "claude", "text": "Done in Down, Down, Down: the fall is 140 words shorter and the joke now closes the paragraph."},
+     ]},
+    {"title": "Plant the Queen before the croquet ground", "priority": "P0", "scenes": ["ch08/"],
+     "description": "Readers meet the Queen cold in chapter 8. Seed her temper earlier, through the gardeners and the Rabbit's nerves.",
+     "comments": [{"text": "Start with the Rabbit in ch04: let him mutter about the Duchess and the Queen."}]},
+    {"title": "Give the Mock Turtle's story a clear turn", "priority": "P2", "scenes": ["ch09/", "ch10/"],
+     "description": "The Mock Turtle's lessons list wanders. Find the beat where Alice stops humouring him."},
+    {"title": "Keep Alice's size changes consistent", "priority": "P1", "scenes": ["*"],
+     "description": "Check every growth and shrink against the doors, the house and the court."},
+]
+
+
+def shot_plans(page, base, docs):
+    # The landing page's Plans still: a few plans in the demo book, made
+    # through the app's own API, as the Plans view lists them.
+    page.goto(f"{base}#/tab/plans", wait_until="load")
+    page.wait_for_function("() => typeof pvHeaders === 'function'")
+    page.evaluate(
+        """async plans => {
+            const post = (url, body) => fetch(url, {method: 'POST', headers: pvHeaders(), body: JSON.stringify(body)})
+                .then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); });
+            for (const plan of plans) {
+                const made = await post('/api/plans/create', plan);
+                const number = (made.plan || made).number;
+                for (const c of plan.comments || []) await post('/api/plans/comment', {number, ...c});
+            }
+        }""",
+        DEMO_PLANS,
+    )
+    page.reload(wait_until="load")
+    page.evaluate("() => setSidebarOpen(false)")
+    page.wait_for_selector("#tab-plans", state="visible")
+    page.wait_for_timeout(1500)
+
+
+def shot_ai_switch(page, base, docs):
+    # The landing page's no-AI still: Settings' AI features switch, clicked,
+    # with the confirmation that says what turning it off does.
+    page.goto(base, wait_until="load")
+    page.wait_for_selector("#tab-overview", state="visible")
+    page.evaluate("() => openSettings()")
+    page.wait_for_selector("#aiFeaturesRow", state="visible")
+    page.locator("#aiFeaturesRow input[type=checkbox], #aiFeaturesRow [role=switch]").first.click(force=True)
+    page.wait_for_selector("#aiFeaturesConfirm:not([hidden])")
+    page.wait_for_timeout(600)
+    return page.evaluate(
+        """() => {
+            const a = document.querySelector('#aiFeaturesRow').getBoundingClientRect();
+            const c = document.querySelector('#aiFeaturesConfirm').getBoundingClientRect();
+            const pad = 20;
+            return {x: a.left - pad, y: a.top - pad, width: Math.max(a.right, c.right) - a.left + 2 * pad,
+                    height: c.bottom - a.top + 2 * pad};
+        }"""
+    )
+
+
+SHOTS.update({"plans": shot_plans, "ai-switch": shot_ai_switch})
 
 def capture(name: str, flow, port: int = 7861) -> Path:
     DEST.mkdir(parents=True, exist_ok=True)

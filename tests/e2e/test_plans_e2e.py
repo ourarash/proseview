@@ -863,3 +863,25 @@ def test_a_plan_chat_is_about_the_plan_and_its_scenes(page, server):
     assert body['document'] == {'kind': 'file', 'path': 'plans/PL-1001.md'}
     assert [a.get('path') for a in body['attachments']][:2] == ['plans/PL-1001.md', scene]
     wait_for_discuss_answer(page, 'Fake answer')
+
+
+def test_mentioning_a_plan_in_chat_shows_its_title(page, server):
+    open_scene(page, server)
+    for title in ('Tighten the lighthouse chapter', 'Fix the storm night timeline'):
+        page.evaluate("""title => fetch('/api/plans/create', {method: 'POST', headers: pvHeaders(),
+            body: JSON.stringify({title})})""", title)
+    # The file tree is read when the page loads.
+    page.reload(wait_until="load")
+    page.evaluate("openDiscuss(document.querySelector('#utilityTabCodex'))")
+    composer = page.locator('#discussInput')
+    composer.press_sequentially('Look at @PL-')
+    options = page.locator('#discussContextOptions')
+    # The number alone says nothing, so each plan shows its title.
+    expect(options.locator('.discuss-context-option', has_text='plans/PL-1001.md')).to_contain_text('Tighten the lighthouse chapter')
+    expect(options.locator('.discuss-context-option', has_text='plans/PL-1002.md')).to_contain_text('Fix the storm night timeline')
+    # A word of the title finds the plan too.
+    composer.fill('Look at ')
+    composer.press_sequentially('@lighthouse')
+    expect(options.locator('.discuss-context-option')).to_have_count(1)
+    composer.press('Enter')
+    expect(composer).to_have_value('Look at @plans/PL-1001.md ')

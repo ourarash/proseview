@@ -2141,7 +2141,7 @@
                         ? (option.description || 'Skill')
                         : option.kind === 'editor'
                             ? (option.isAll ? '@all' : ('@' + option.handle + ((option.aliases || []).includes(option.agent) ? ' \u00b7 @' + _groupAgentDisplay(option.agent) : ' \u00b7 @' + option.handle + '-' + _groupAgentDisplay(option.agent))))
-                            : (option.kind === 'folder' ? 'Folder' : 'File');
+                            : (option.kind === 'folder' ? 'Folder' : discussPlanTitle(option.path) || 'File');
                     button.append(
                         elementWith('group-mention-name', labelText),
                         elementWith('group-mention-handle', handleText)
@@ -2201,8 +2201,9 @@
                         return typeof value === 'string' && value.toLowerCase().indexOf(query) >= 0;
                     });
                 }).map(function(option) { return Object.assign({kind: 'editor'}, option); });
+                discussPlanTitlesFor(discussContextCandidates(), function() { if (input.isConnected && chatInputHasFocus(input)) render(); });
                 var files = discussContextCandidates().filter(function(option) {
-                    return (option.name + ' ' + option.path).toLowerCase().indexOf(query) >= 0;
+                    return discussCandidateMatches(option, query);
                 }).slice(0, 12 - editors.length);
                 choices = editors.concat(files);
                 if (!choices.length) { close(); return; }
@@ -10933,6 +10934,22 @@ function loadDiscussDiffMode(mode) {
             return _discussContextCandidateCache;
         }
 
+        // A plan file reads as its number alone, so the mention lists show its
+        // title too, from the plan list the scene toolbar already loads.
+        function discussPlanTitle(path) {
+            if (typeof _scenePlans === 'undefined' || !_scenePlans || !_scenePlans.list || !/^plans\/PL-\d+\.md$/.test(path)) return '';
+            var plan = _scenePlans.list.filter(function(c) { return c.path === path; })[0];
+            return plan ? plan.title || '' : '';
+        }
+        function discussPlanTitlesFor(choices, rerender) {
+            if (window.PROSEVIEW_STATIC || typeof scenePlansLoad !== 'function' || (_scenePlans && _scenePlans.list)) return;
+            if (!choices.some(function(c) { return /^plans\/PL-\d+\.md$/.test(c.path || ''); })) return;
+            scenePlansLoad().then(function(list) { if (list && list.length) rerender(); });
+        }
+        function discussCandidateMatches(candidate, query) {
+            return !query || (candidate.name + ' ' + candidate.path + ' ' + discussPlanTitle(candidate.path)).toLowerCase().includes(query);
+        }
+
         function setDiscussContextExpanded(expanded) {
             document.getElementById('discussContextButton').setAttribute('aria-expanded', String(expanded));
             document.getElementById('discussInput').setAttribute('aria-expanded', String(expanded));
@@ -10981,8 +10998,9 @@ function loadDiscussDiffMode(mode) {
                 })
                 : discussContextCandidates().filter(function(candidate) {
                     if (_discussAttachments.some(function(item) { return item.kind === candidate.kind && item.path === candidate.path; })) return false;
-                    return !query || candidate.path.toLowerCase().includes(query) || candidate.name.toLowerCase().includes(query);
+                    return discussCandidateMatches(candidate, query);
                 }).slice(0, 12);
+            if (!skills) discussPlanTitlesFor(discussContextCandidates(), function() { if (discussMentionAtCaret()) renderDiscussContextOptions(); });
             _discussContextActiveIndex = Math.min(_discussContextActiveIndex, Math.max(0, _discussContextChoices.length - 1));
             var options = document.getElementById('discussContextOptions'); options.replaceChildren();
             if (!_discussContextChoices.length) {
@@ -10997,18 +11015,15 @@ function loadDiscussDiffMode(mode) {
                 option.dataset.path = choice.path; option.dataset.kind = choice.kind;
                 var icon = elementWith('discuss-context-option-icon', choice.kind === 'skill' ? '$' : choice.kind === 'file' ? '▤' : '▸'); icon.setAttribute('aria-hidden', 'true');
                 option.appendChild(icon);
-                if (choice.kind === 'skill') {
-                    var label = elementWith('discuss-context-option-path', choice.name);
-                    if (choice.description) {
-                        var about = document.createElement('small');
-                        about.className = 'discuss-context-option-about';
-                        about.textContent = choice.description;
-                        label.appendChild(about);
-                    }
-                    option.appendChild(label);
-                } else {
-                    option.appendChild(elementWith('discuss-context-option-path', choice.path));
+                var label = elementWith('discuss-context-option-path', choice.kind === 'skill' ? choice.name : choice.path);
+                var aboutText = choice.kind === 'skill' ? choice.description : discussPlanTitle(choice.path);
+                if (aboutText) {
+                    var about = document.createElement('small');
+                    about.className = 'discuss-context-option-about';
+                    about.textContent = aboutText;
+                    label.appendChild(about);
                 }
+                option.appendChild(label);
                 option.onmousedown = function(event) { event.preventDefault(); };
                 option.onclick = function() { selectDiscussContextOption(index); };
                 options.appendChild(option);

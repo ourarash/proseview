@@ -18423,16 +18423,15 @@
             display: none;
         }
 
-        @media (max-width: 1160px) {
-            html:not([data-sidebar="closed"]) .overview-desk-row {
-                grid-template-columns: minmax(0, 1fr);
-            }
-            html:not([data-sidebar="closed"]) .overview-desk-row .card-split-handle {
-                display: none;
-            }
+        /* The two cards stack when Overview itself is narrow, whatever
+           makes it so: a small window, the file browser, the side panel,
+           or a phone's desktop view. A window-width rule missed the side
+           panel and left Welcome back a sliver. */
+        #tab-overview {
+            container: overview-panel / inline-size;
         }
 
-        @media (max-width: 960px) {
+        @container overview-panel (max-width: 860px) {
             .overview-desk-row {
                 grid-template-columns: minmax(0, 1fr);
             }

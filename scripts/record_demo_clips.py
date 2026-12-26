@@ -33,7 +33,7 @@ SUFFIX = "-light" if THEME.endswith("-light") else ""
 DEST = Path(os.environ.get("DEMO_OUT") or REPO / "docs" / "images")
 #: Landing-page stills whose dark version is named <name>-dark.png; the rest
 #: are <name>.png dark and <name>-light.png light.
-DARK_NAMED = {"plans", "ai-switch", "dashboard-card", "search-palette", "highlights-final", "beat-map-strip", "scene-image-menu"}
+DARK_NAMED = {"beat-diagram", "beat-setups", "plans", "ai-switch", "dashboard-card", "search-palette", "highlights-final", "beat-map-strip", "scene-image-menu"}
 #: The Claude model the agents clip asks, independent of local Claude settings.
 CLIP_CLAUDE_MODEL = "opus"
 VIEWPORT = {"width": 1280, "height": 760}
@@ -1175,6 +1175,67 @@ def shot_ai_switch(page, base, docs):
 
 
 SHOTS.update({"plans": shot_plans, "ai-switch": shot_ai_switch})
+
+
+def _beat_map_view(page, base, view: str):
+    # The beat map's Diagram or Setups & payoffs view in a wide side panel,
+    # beside the opening scene. Needs a map with threads and links in BEATMAPS.
+    page.set_viewport_size({"width": VIEWPORT["width"], "height": 1100})
+    page.add_init_script("localStorage.setItem('proseview-frontmatter-collapsed','true')")
+    # An edit to Proseview's own files mid-take offers a reload; not here.
+    page.add_init_script("document.addEventListener('DOMContentLoaded', () => document.head.appendChild("
+                         "Object.assign(document.createElement('style'), {textContent: '#assetReloadBanner{display:none!important}'})))")
+    open_scene(page, base, SCENE)
+    page.evaluate("() => { setSidebarOpen(false); showScenePanelTab('beats'); }")
+    page.wait_for_selector(".sidebar-beat-group", timeout=30000)
+    page.evaluate("() => document.documentElement.style.setProperty('--utility-dock-w', '660px')")
+    page.locator(".beatmap-view-tab", has_text=view).first.click()
+    page.wait_for_timeout(2500)
+
+
+def _beat_map_view_box(page, end: str = ""):
+    # From the tension curve down: the panel's tabs and header add nothing.
+    return page.evaluate(
+        """end => {
+            const panel = document.querySelector('#discussPanel').getBoundingClientRect();
+            const leaf = re => [...document.querySelectorAll('#discussPanel *')]
+                .find(e => e.children.length === 0 && e.offsetParent && re.test(e.textContent.trim()));
+            const label = leaf(/^dramatic tension trajectory$/i);
+            const top = (label ? label.getBoundingClientRect().top : panel.top) - 14;
+            // Down to the end of what the still is about (a selector), or the panel's foot.
+            let bottom = panel.bottom;
+            if (end === 'card') {
+                const card = document.querySelector('#discussPanel .md-mermaid-card');
+                if (card) bottom = card.getBoundingClientRect().bottom + 16;
+            } else if (end) {
+                const stop = document.querySelector('#discussPanel ' + end);
+                if (stop) bottom = stop.getBoundingClientRect().top - 16;
+            }
+            return {x: panel.left, y: top, width: panel.width, height: Math.min(panel.bottom, bottom) - top};
+        }""",
+        end,
+    )
+
+
+def shot_beat_diagram(page, base, docs):
+    # The landing page's diagram still: the scene's beats as a Mermaid
+    # flowchart, with the story threads that run through them.
+    _beat_map_view(page, base, "Diagram")
+    page.wait_for_selector(".md-mermaid-card.is-rendered svg", timeout=20000)
+    # Zoomed out a step, so every beat of the scene fits.
+    page.locator(".md-mermaid-card button", has_text="−").first.click()
+    page.wait_for_timeout(800)
+    return _beat_map_view_box(page, "card")
+
+
+def shot_beat_setups(page, base, docs):
+    # The landing page's setups still: what one beat sets up and the beat
+    # that pays it off, joined by arrows.
+    _beat_map_view(page, base, "Setups")
+    return _beat_map_view_box(page, ".bm-open-head")
+
+
+SHOTS.update({"beat-diagram": shot_beat_diagram, "beat-setups": shot_beat_setups})
 
 def capture(name: str, flow, port: int = 7861) -> Path:
     DEST.mkdir(parents=True, exist_ok=True)

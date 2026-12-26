@@ -478,6 +478,15 @@ main > section,
   font-size: 13px;
 }
 
+.hero-tagline {
+  margin: 0 auto 18px;
+  font: 600 clamp(20px, 2.3vw, 26px)/1.3 var(--serif);
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  max-width: 760px;
+  text-wrap: balance;
+}
+
 .hero-stage {
   position: relative;
   margin: 34px auto 0;
@@ -1264,6 +1273,10 @@ kbd {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 32px;
   align-items: start;
+}
+
+.bm-extras {
+  margin-top: 56px;
 }
 
 .studio-card h3 {

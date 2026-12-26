@@ -72,7 +72,7 @@ Proseview prints a link such as `http://localhost:7842`; open it in your browser
 
 - **Outline** lists every chapter and scene with its summary, POV, and goal, as a table, cards, or a board. Edit a card and it saves to that scene's frontmatter.
 - **Timeline** shows storylines side by side, and reading order against story order.
-- **Tasks** gathers every `TODO` and note left in your scenes. **Plans** track bigger revisions across chapters as Markdown files in your book.
+- **Tasks** gathers every `TODO` and note left in your scenes. **Plans** hold the bigger changes your book needs, across chapters, as Markdown files in your book.
 
 ![The Outline view as a board: a column for each chapter, with a card for each scene showing its goal and word count](https://raw.githubusercontent.com/ourarash/proseview/main/docs/images/outline.png)
 

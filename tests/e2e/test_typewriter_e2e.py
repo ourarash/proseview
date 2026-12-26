@@ -209,14 +209,47 @@ def test_vertical_navigation_from_a_wrapped_line_end_follows_the_new_line(page, 
 def test_shift_home_end_select_within_the_line_without_scrolling(page, server):
     _ready(page, server)
     page.keyboard.press("ArrowDown")
+    page.keyboard.press("Home")
     _settle(page)
+    row_start = page.evaluate("_pmView.state.selection.head")
+    for _ in range(5):
+        page.keyboard.press("ArrowRight")
+    _settle(page)
+    middle = page.evaluate("_pmView.state.selection.head")
     before = _scroll(page)
-    for key in ["Shift+End", "Shift+Home"]:
-        page.keyboard.press(key)
-        _settle(page)
-        assert page.evaluate("!_pmView.state.selection.empty")
+
+    def selection():
+        return page.evaluate("[_pmView.state.selection.anchor, _pmView.state.selection.head]")
+
+    def same_scroll_and_no_line_guide():
         assert abs(_scroll(page) - before) <= 1
         expect(page.locator('#typewriterLineHighlight')).to_be_hidden()
+
+    page.keyboard.press("Shift+End")
+    _settle(page)
+    anchor, row_end = selection()
+    assert anchor == middle and row_end > middle
+    # The end is on the row being written, not the start of the next one.
+    assert page.evaluate("""([a, b]) => {
+        const row = _pmView.coordsAtPos(a), end = _pmView.coordsAtPos(b, -1);
+        return Math.max(row.top, end.top) < Math.min(row.bottom, end.bottom);
+    }""", [middle, row_end])
+    same_scroll_and_no_line_guide()
+
+    page.keyboard.press("Shift+Home")
+    _settle(page)
+    assert selection() == [middle, row_start]
+    same_scroll_and_no_line_guide()
+
+    # From the start of the row, Shift+End then Shift+Home comes back to it,
+    # even where the row ends at a soft wrap.
+    page.keyboard.press("Home")
+    page.keyboard.press("Shift+End")
+    _settle(page)
+    assert selection() == [row_start, row_end]
+    page.keyboard.press("Shift+Home")
+    _settle(page)
+    assert selection() == [row_start, row_start]
 
 
 @pytest.mark.parametrize("width", [1440, 800])

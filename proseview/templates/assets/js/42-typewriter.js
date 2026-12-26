@@ -116,11 +116,25 @@
                 if (!selection || typeof selection.modify !== 'function' || !view.dom.contains(selection.focusNode)) return false;
                 if (!dispatch) return true;
                 var before = _typewriterCaretCoords();
+                // Find the boundary from a collapsed caret: extending a
+                // selection by a line boundary can stall at a soft wrap.
+                // After End at a soft wrap the caret shows at the end of
+                // this row, but that offset also starts the next one, so
+                // step back a character to stay on the row the writer sees.
+                var head = state.selection.head;
+                var from = head;
+                var affinity = _typewriterCaretAffinity;
+                if (affinity && affinity.view === view && affinity.pos === head
+                        && state.selection.$head.parentOffset > 0) {
+                    from = head - 1;
+                }
+                var start = view.domAtPos(from);
+                selection.collapse(start.node, start.offset);
                 // Native Home/End can scroll the whole document on macOS.
                 // Let the browser locate the boundary of this wrapped line.
-                selection.modify(extend ? 'extend' : 'move', direction, 'lineboundary');
-                var anchor = view.posAtDOM(selection.anchorNode, selection.anchorOffset);
-                var head = view.posAtDOM(selection.focusNode, selection.focusOffset);
+                selection.modify('move', direction, 'lineboundary');
+                head = view.posAtDOM(selection.focusNode, selection.focusOffset);
+                var anchor = extend ? state.selection.anchor : head;
                 var tr = state.tr.setSelection(window._PM.TextSelection.create(state.doc, anchor, head));
                 // At a soft wrap the same document offset can mean the end
                 // of this line or the start of the next. Preserve End's side.

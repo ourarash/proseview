@@ -28,6 +28,12 @@ BEATMAPS = SCRATCH / "beatmaps"
 #: in light mode (written as <name>-light.*).
 THEME = os.environ.get("DEMO_THEME", "graphite-dark")
 SUFFIX = "-light" if THEME.endswith("-light") else ""
+#: Where the GIFs, videos and stills go. DEMO_OUT=/some/dir writes a trial
+#: take somewhere other than the images the README and site use.
+DEST = Path(os.environ.get("DEMO_OUT") or REPO / "docs" / "images")
+#: Landing-page stills whose dark version is named <name>-dark.png; the rest
+#: are <name>.png dark and <name>-light.png light.
+DARK_NAMED = {"dashboard-card", "search-palette", "highlights-final", "beat-map-strip", "scene-image-menu"}
 #: The Claude model the agents clip asks, independent of local Claude settings.
 CLIP_CLAUDE_MODEL = "opus"
 VIEWPORT = {"width": 1280, "height": 760}
@@ -101,6 +107,12 @@ def book_with_history() -> Path:
 
 
 def start_server(port: int, root: Path | None = None, env: dict | None = None):
+    # A server already on the port would answer for this one, and the clip
+    # would show whatever book it serves.
+    import socket
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", port)) == 0:
+            raise RuntimeError(f"port {port} is already in use")
     proc = subprocess.Popen(
         [sys.executable, "-m", "proseview", "--root", str(root or BOOK),
          "--no-open", "--port", str(port)],
@@ -140,6 +152,10 @@ def record(name: str, flow, port: int = 7860) -> Path:
             )
             ctx.add_init_script(f"localStorage.setItem('proseview-theme','{THEME}')")
             page = ctx.new_page()
+            # The video starts on about:blank, which is white: a flash at the
+            # start of every dark clip. Open on the theme's background instead.
+            if not SUFFIX:
+                page.set_content("<html style='background:#1b1d20'></html>")
             ROOM_MARKS["start"] = time.monotonic()
             flow(page, base, scenes(base))
             ctx.close()
@@ -188,6 +204,20 @@ def open_scene(page, base, rel):
 # is unreadable, and a README GIF is watched once without a scrub bar.
 
 SCENE = "ch01/01-down-the-rabbit-hole.md"
+
+
+#: Codex reports notes about the recording machine's own account and config
+#: (requirements, workspace ids, feature flags, paths under the home folder)
+#: into the conversation. They say nothing about Proseview and must never
+#: reach a public clip.
+CODEX_NOTICE_FILTER = r"""
+    new MutationObserver(() => document.querySelectorAll('.discuss-notice').forEach(n => {
+        if (/requirements|config\.toml|Under-development features|enterprise|workspace|\/Users\//i
+                .test(n.textContent)) n.remove();
+    // document, not document.documentElement: an init script runs before
+    // the <html> element exists.
+    })).observe(document, {childList: true, subtree: true});
+"""
 
 
 def beat(page, ms: int = 900) -> None:
@@ -296,14 +326,11 @@ def flow_agents(page, base, docs):
     the clip are real: a scripted stand-in would be a claim about output that
     never happened.
     """
+    page.add_init_script("localStorage.setItem('proseview-frontmatter-collapsed','true')")
     # Codex reports warnings about the recording machine's own account
     # configuration into the conversation. They say nothing about Proseview and
     # name that account's settings, so they are kept out of a public clip.
-    page.add_init_script("""
-        new MutationObserver(() => document.querySelectorAll('.discuss-notice').forEach(n => {
-            if (/requirements layers/.test(n.textContent)) n.remove();
-        })).observe(document.documentElement, {childList: true, subtree: true});
-    """)
+    page.add_init_script(CODEX_NOTICE_FILTER)
     open_scene(page, base, SCENE)
     beat(page, 900)
     page.evaluate("() => showDiscussAgentTab('codex')")
@@ -392,21 +419,15 @@ def flow_review(page, base, docs):
     throwaway copy of the demo book.
     """
     page.add_init_script("localStorage.setItem('proseview-frontmatter-collapsed','true')")
-    page.add_init_script("""
-        new MutationObserver(() => document.querySelectorAll('.discuss-notice').forEach(n => {
-            if (/requirements layers/.test(n.textContent)) n.remove();
-        })).observe(document.documentElement, {childList: true, subtree: true});
-    """)
+    page.add_init_script(CODEX_NOTICE_FILTER)
     open_scene(page, base, SCENE)
     page.evaluate("() => setSidebarOpen(false)")
     beat(page, 900)
     page.evaluate("() => showDiscussAgentTab('codex')")
     page.wait_for_selector("#discussSend:not([disabled])", timeout=30000)
     beat(page, 1200)
-    # A new chat already shows the review cards; otherwise open them.
+    # A new chat shows the review cards.
     run = page.get_by_role("button", name="Run Quick critique with defaults", exact=True)
-    if not run.is_visible():
-        page.click("#discussCraftButton")
     run.wait_for(state="visible")
     run.hover()
     beat(page, 1800)
@@ -445,6 +466,9 @@ def flow_review(page, base, docs):
         compare.nth(1).click()
         beat(page, 3200)
         page.keyboard.press("Escape")
+        overlay = page.locator("#discussDiffModalOverlay")
+        if overlay.is_visible():
+            overlay.get_by_role("button", name="Close", exact=True).last.click()
         beat(page, 900)
     # Select two findings, note one, and ask Codex to apply them.
     picks = page.locator("#discussLog .edit-selection-control input")
@@ -461,11 +485,13 @@ def flow_review(page, base, docs):
                 field.wait_for(state="visible")
                 field.type("Keep it as short as Alice would say it.", delay=35)
                 beat(page, 1000)
+    # Ticking findings writes the request into the composer. "Add to draft"
+    # shows only when the composer already holds other text.
     prepare = page.locator(".edit-selection-prepare").first
-    prepare.wait_for(state="visible")
-    prepare.hover()
-    beat(page, 800)
-    prepare.click()
+    if prepare.is_visible():
+        prepare.hover()
+        beat(page, 800)
+        prepare.click()
     beat(page, 2200)  # The composer now reads "Apply items ..." with the note.
     REVIEW_MARKS["apply"] = time.monotonic() - ROOM_MARKS["start"]
     page.click("#discussSend")
@@ -508,20 +534,20 @@ def flow_room(page, base, docs):
     real, so the clip is long while they think; main() speeds that part up.
     """
     page.add_init_script("localStorage.setItem('proseview-frontmatter-collapsed','true')")
-    page.add_init_script("""
-        new MutationObserver(() => document.querySelectorAll('.discuss-notice').forEach(n => {
-            if (/requirements layers/.test(n.textContent)) n.remove();
-        })).observe(document.documentElement, {childList: true, subtree: true});
-    """)
+    page.add_init_script(CODEX_NOTICE_FILTER)
     open_scene(page, base, SCENE)
     page.evaluate("() => setSidebarOpen(false)")
     beat(page, 900)
     page.evaluate("() => showScenePanelTab('group')")
     page.wait_for_selector("#groupInput", state="visible", timeout=30000)
     beat(page, 1600)
-    page.click("#groupInput")
+    # The textarea sits under the rich composer; click where a writer would.
+    box = page.locator("#groupInput").bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    # Answer from the open scene: an editor that goes searching the book's
+    # files can take many minutes, which no clip can wait for.
     page.keyboard.type("Should Alice's Latitude-and-Longitude musing stay or go? Two sentences each, "
-                       "and push back on each other.", delay=35)
+                       "from this scene alone, and push back on each other.", delay=35)
     beat(page, 700)
     ROOM_MARKS["send"] = time.monotonic() - ROOM_MARKS["start"]
     page.keyboard.press("Enter")
@@ -637,7 +663,8 @@ def flow_reading_room(page, base, docs):
     page.goto(base, wait_until="load")
     page.wait_for_selector("#tab-overview", state="visible")
     beat(page, 1200)
-    page.click("#navReadingRoomTab")
+    # The activity bar's Inspiration button (the view's code name is reading-room).
+    page.click('#activityBar .activity-btn[data-tab="reading-room"]')
     READING_ROOM_MARKS["open"] = time.monotonic() - ROOM_MARKS["start"]
     # A fresh state folder: the day's issue is fetched and curated now.
     page.wait_for_selector(".rr-lead-card", timeout=900_000)
@@ -724,7 +751,8 @@ def to_web(webm: Path, dest: Path, name: str) -> None:
 
 
 #: Clips the landing page plays as <video>, written as WebM and MP4 too.
-WEB_CLIPS = {"demo-reading-room"}
+WEB_CLIPS = {"demo-reading-room", "demo-room", "demo-review", "demo-agents", "demo-illustration",
+             "demo-phone", "demo-writing", "demo-highlights"}
 
 
 def to_gif(webm: Path, out: Path, fps: int = 8, width: int = 780) -> Path:
@@ -757,7 +785,7 @@ def main(argv: list[str]) -> int:
     if not shutil.which("ffmpeg"):
         print("ffmpeg is required to write the GIFs")
         return 2
-    dest = REPO / "docs" / "images"
+    dest = DEST
     dest.mkdir(parents=True, exist_ok=True)
     for name in names:
         if name in SHOTS:
@@ -878,6 +906,10 @@ def shot_export_preview(page, base, docs):
     # book's facing pages, as Export will make them.
     shot_export_formats(page, base, docs)
     page.get_by_role("button", name="Next: Book details").click()
+    # The demo book has no title in its settings; a reader would fill these in.
+    page.get_by_label("Title", exact=True).fill("Alice's Adventures in Wonderland")
+    page.get_by_label("Author", exact=True).fill("Lewis Carroll")
+    page.get_by_label("Author", exact=True).blur()
     page.wait_for_selector("#exportPaperView .pdf-page canvas", state="visible", timeout=120000)
     page.wait_for_timeout(1500)
 
@@ -894,22 +926,22 @@ def shot_storylines(page, base, docs):
     # Tall enough that the charts and the lanes fit without scrolling.
     page.set_viewport_size({"width": VIEWPORT["width"], "height": 1100})
     page.goto(base, wait_until="load")
-    page.evaluate("() => showTab('timeline')")
+    page.evaluate("() => { setSidebarOpen(false); showTab('timeline'); }")
     page.wait_for_selector("#tab-timeline", state="visible")
     # Charts animate in; a still taken too early catches half-drawn bars.
     page.wait_for_timeout(2600)
-    # From "Proportion of the book" down to the storylines' note, with a
-    # margin of the page's own background around it.
+    # The Book map (chapter lengths, scenes coloured by storyline) and Story
+    # time by day, with a margin of the page's own background around them.
     return page.evaluate(
         """() => {
-            const host = document.getElementById('timelineContent');
-            const top = host.getBoundingClientRect().top;
-            // The first note sums up the charts, the second the storylines.
-            const note = host.querySelectorAll('.story-note')[1];
-            const box = host.getBoundingClientRect();
-            const bottom = note ? note.getBoundingClientRect().bottom : box.bottom;
+            const sections = document.querySelectorAll('#timelineContent .story-section');
+            const first = sections[0].getBoundingClientRect();
+            const last = (sections[1] || sections[0]).getBoundingClientRect();
             const pad = 24;
-            return {x: box.left - pad, y: top - pad, width: box.width + 2 * pad, height: bottom - top + 2 * pad};
+            // Less above: the view's description sits just over the Book map.
+            const top = 12;
+            return {x: first.left - pad, y: first.top - top, width: first.width + 2 * pad,
+                    height: last.bottom - first.top + top + pad};
         }"""
     )
 
@@ -942,10 +974,129 @@ def shot_beatmap(page, base, docs):
 SHOTS["beat-map"] = shot_beatmap
 
 
+def _pad_box(page, selector: str, pad: int = 24, max_height: int | None = None):
+    """The bounding box of `selector` with a margin of page around it."""
+    return page.evaluate(
+        """([sel, pad, maxH]) => {
+            const b = document.querySelector(sel).getBoundingClientRect();
+            const h = maxH ? Math.min(b.height, maxH) : b.height;
+            return {x: Math.max(0, b.left - pad), y: Math.max(0, b.top - pad),
+                    width: b.width + 2 * pad, height: h + 2 * pad};
+        }""",
+        [selector, pad, max_height],
+    )
+
+
+def shot_outline(page, base, docs):
+    # The README's Plan and structure still: Outline as a board, a column of
+    # scene cards per chapter, without the file browser.
+    page.goto(f"{base}#/outline", wait_until="load")
+    page.evaluate("() => { setSidebarOpen(false); openWorkView('outline'); setOverviewSceneView('board'); }")
+    page.wait_for_selector("#sceneCardsGrid:not([hidden]) *", state="visible")
+    page.wait_for_timeout(1500)
+
+
+def shot_dashboard_card(page, base, docs):
+    # The landing page's progress still: Overview's Progress card alone.
+    page.set_viewport_size({"width": VIEWPORT["width"], "height": 1100})
+    page.goto(base, wait_until="load")
+    page.evaluate("() => setSidebarOpen(false)")
+    page.wait_for_selector("#tab-overview", state="visible")
+    page.wait_for_timeout(2600)
+    # The row holding the Progress card and Pick up where you left off,
+    # cut to the progress figures and the scene's opening lines.
+    return page.evaluate(
+        """() => {
+            const title = [...document.querySelectorAll('#tab-overview .card-title, #tab-overview h2, #tab-overview h3')]
+                .find(h => h.textContent.trim() === 'Progress');
+            let card = title.closest('section, .card') || title.parentElement;
+            const row = card.parentElement;
+            const b = row.getBoundingClientRect(), pad = 24;
+            // Less above: the view's description sits just over the cards.
+            const top = 10;
+            return {x: b.left - pad, y: b.top - top, width: b.width + 2 * pad, height: Math.min(b.height, 620) + top + pad};
+        }"""
+    )
+
+
+def shot_search_palette(page, base, docs):
+    # The landing page's search still: Cmd/Ctrl+K over a scene, searching Queen.
+    page.add_init_script("localStorage.setItem('proseview-frontmatter-collapsed','true')")
+    open_scene(page, base, SCENE)
+    page.evaluate("() => setSidebarOpen(false)")
+    page.keyboard.press("ControlOrMeta+k")
+    page.keyboard.type("Queen", delay=60)
+    page.wait_for_timeout(1500)
+
+
+def shot_highlights_final(page, base, docs):
+    # The landing page's prose-checks still: four checks on beside the scene.
+    page.add_init_script("localStorage.setItem('proseview-frontmatter-collapsed','true')")
+    open_scene(page, base, SCENE)
+    page.evaluate("() => setSidebarOpen(false)")
+    page.click("#sceneModal .discuss-open-btn")
+    page.wait_for_selector("#discussPanel:not([hidden])")
+    page.click("#utilityTabAnalysis")
+    page.wait_for_selector("#scenePassList", state="visible")
+    for pass_name in ("sensory", "filter_verbs", "repeats", "passive_voice"):
+        row = page.locator("#pass-row-" + pass_name)
+        if row.count():
+            row.first.click()
+            page.wait_for_timeout(300)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(1500)
+
+
+def shot_beat_map_strip(page, base, docs):
+    # The landing page's Beat Map strip: the tension line above the scene,
+    # with a moment chosen. Needs a map in BEATMAPS.
+    page.add_init_script("localStorage.setItem('proseview-frontmatter-collapsed','true')")
+    open_scene(page, base, SCENE)
+    page.evaluate("() => setSidebarOpen(false)")
+    page.evaluate("() => showScenePanelTab('beats')")
+    page.wait_for_selector(".sidebar-beat-group", timeout=30000)
+    page.locator(".sidebar-moment-card").nth(2).click()
+    page.evaluate("() => { showHorizontalStrip(); closeScenePanel(); }")
+    page.wait_for_selector("#sceneBeatMapStripContainer:not([hidden])", state="visible")
+    page.wait_for_timeout(1500)
+    # From the strip's top down through the chosen moment, scene header left out.
+    return page.evaluate(
+        """() => {
+            const m = document.getElementById('sceneModal').getBoundingClientRect();
+            const top = document.getElementById('sceneBeatMapStripContainer').getBoundingClientRect().top;
+            return {x: m.left, y: top, width: m.width, height: Math.min(600, m.bottom - top)};
+        }"""
+    )
+
+
+def shot_scene_image_menu(page, base, docs):
+    # The landing page's illustration styles: the scene image menu alone.
+    page.add_init_script("localStorage.setItem('proseview-frontmatter-collapsed','true')")
+    open_scene(page, base, SCENE)
+    page.evaluate("() => setSidebarOpen(false)")
+    page.click("#sceneImageOptionsBtn")
+    page.wait_for_selector("#sceneImageMenu .scene-image-style-card", state="visible")
+    page.wait_for_timeout(800)
+    return _pad_box(page, "#sceneImageMenu", pad=0)
+
+
+SHOTS.update({
+    "outline": shot_outline,
+    "dashboard-card": shot_dashboard_card,
+    "search-palette": shot_search_palette,
+    "highlights-final": shot_highlights_final,
+    "beat-map-strip": shot_beat_map_strip,
+    "scene-image-menu": shot_scene_image_menu,
+})
+
+
 def capture(name: str, flow, port: int = 7861) -> Path:
-    out = REPO / "docs" / "images" / f"{name}.png"
+    DEST.mkdir(parents=True, exist_ok=True)
+    out = DEST / f"{name}{SUFFIX or ('-dark' if name in DARK_NAMED else '')}.png"
     root = book_with_history()
-    proc, base = start_server(port, root)
+    # A state folder of its own, as for the clips: this machine's privacy
+    # screen, chats and settings never reach a still.
+    proc, base = start_server(port, root, env=reading_room_state(root.parent))
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()

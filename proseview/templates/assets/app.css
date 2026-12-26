@@ -12446,6 +12446,12 @@
             user-select: none;
         }
 
+        @media (max-width: 560px) {
+            .asset-reload-banner { left: 14px; border-radius: 14px; }
+            .asset-reload-banner-msg { flex: 1; min-width: 0; white-space: normal; }
+            .asset-reload-banner-msg::before { flex: none; }
+        }
+
         .asset-reload-banner-msg::before {
             content: '';
             display: inline-block;
@@ -26927,11 +26933,12 @@
         .pv-todo-row { padding: 10px 16px 10px 40px; }
         .pv-todo-row .pv-row-title { display: flex; flex-direction: column; gap: 2px; }
         .pv-todo-scene { font-size: 13px; }
-        .pv-cover-top { display: none; }
-        html.pv-phone .pv-cover-top { display: inline-flex; padding: 0 14px; font-weight: 600; }
-        /* A word, not an icon: wider than the top bar's 34px icon buttons. */
-        html.pv-phone .toolbar-actions .pv-cover-top { width: auto; padding: 0 10px; }
-        html.pv-phone .pv-cover-btn { flex: 0 0 auto; padding: 0 14px; }
+        .pv-cover-item { display: none; }
+        html.pv-phone .pv-cover-item {
+            display: flex; align-items: center; width: 100%; min-height: 48px;
+            margin-top: 6px; border-top: 1px solid var(--border); border-radius: 0;
+        }
+        html.pv-phone .repo-sidebar > .pv-cover-item { flex: 0 0 auto; margin: 0; padding: 0 16px; }
         html.pv-phone #privacyPassword { font-size: 16px; }
         /* Read the book on the phone: one line of where you are, Aa, and a
            thumb-sized bar at the bottom with the progress line above it. */
@@ -26993,7 +27000,10 @@
 
         /* Mac-only controls on the phone. */
         html[data-remote="phone"] #filePreviewEditorBtn,
-        html[data-remote="phone"] #privacySettingsRow,
+        /* Settings the phone cannot change stay listed and say so, rather
+           than failing when pressed or going missing. */
+        html:not([data-remote="phone"]) .settings-mac-only,
+        html[data-remote="phone"] #privacySettingsRow button,
         html[data-remote="phone"] #privacyPasswordForm { display: none !important; }
 
         /* ── Word variety & expandable scatter chart ─────────────────────── */

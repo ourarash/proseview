@@ -76,8 +76,8 @@ def test_restart_is_refused_while_an_agent_is_working(handler_server):
     assert calls == [1]
 
 
-def test_restart_is_laptop_only():
-    assert "/api/restart" in LAPTOP_ONLY_PATHS
+def test_restart_works_from_the_phone_too():
+    assert "/api/restart" not in LAPTOP_ONLY_PATHS
 
 
 def test_restart_command_keeps_book_options_and_the_port_in_use(tmp_path: Path):

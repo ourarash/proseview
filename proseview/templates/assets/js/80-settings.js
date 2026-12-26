@@ -578,7 +578,9 @@ window.restartProseview = async function restartProseview() {
         } catch (e) {}
         if (Date.now() - started > 60000) {
             if (btn) btn.disabled = false;
-            say('Proseview did not come back. Check the Terminal it runs in.');
+            say(document.documentElement.dataset.remote === 'phone'
+                ? 'Proseview did not come back. Start it again on your Mac.'
+                : 'Proseview did not come back. Check the Terminal it runs in.');
             return;
         }
         setTimeout(poll, 500);

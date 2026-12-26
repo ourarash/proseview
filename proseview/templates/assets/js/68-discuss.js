@@ -7169,6 +7169,7 @@
                 // the login already running, and then watch for it to finish.
                 if (notice.command === 'claude auth login' && typeof hostPlatform === 'string' && hostPlatform === 'darwin') {
                     if (_discussClaudeLogin === 'done') return renderClaudeLoggedInNotice(notice, node);
+                    var onPhone = document.documentElement.dataset.remote === 'phone';
                     var login = document.createElement('button');
                     login.type = 'button';
                     login.className = 'discuss-primary';
@@ -7187,7 +7188,8 @@
                             renderDiscussError(error.message);
                         });
                     };
-                    fix.insertBefore(login, fix.firstChild);
+                    // The login opens in Terminal, which a phone cannot see.
+                    fix.insertBefore(onPhone ? elementWith('settings-unit', 'Log in on your Mac') : login, fix.firstChild);
                 }
                 message.appendChild(fix);
             }

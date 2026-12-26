@@ -245,7 +245,8 @@ def test_ask_opens_the_chat_with_the_agent_tabs_and_return_adds_a_line(phone: Pa
 
 def test_cover_hides_the_book_and_a_double_tap_uncovers_it(phone: Page, book_server: ProseviewServer):
     open_home(phone, book_server)
-    phone.locator("#pvCoverTop").tap()
+    phone.locator("#sidebarOpenBtn").tap()
+    phone.locator("#pvCoverFiles").tap()
     expect(phone.locator("#privacyScreen")).to_be_visible()
     screen = phone.locator("#privacyScreen")
     screen.tap(position={"x": 200, "y": 400})
@@ -359,7 +360,8 @@ def test_the_chat_comes_back_after_the_mac_was_away(phone: Page, book_server: Pr
 
 def test_the_password_box_has_unlock_and_a_double_tap_closes_it(phone: Page, book_server: ProseviewServer, fake_home: Path):
     open_home(phone, book_server)
-    phone.locator("#pvCoverTop").tap()
+    phone.locator("#sidebarOpenBtn").tap()
+    phone.locator("#pvCoverFiles").tap()
     expect(phone.locator("#privacyScreen")).to_be_visible()
     # As if a password were set. The server's own state says there is none,
     # so what it sends back is made to say there is one.
@@ -381,13 +383,22 @@ def test_the_password_box_has_unlock_and_a_double_tap_closes_it(phone: Page, boo
     expect(screen).to_be_hidden()
 
 
-def test_read_the_book_has_a_cover_button(phone: Page, book_server: ProseviewServer):
+def test_cover_is_in_the_menus_and_not_beside_daily_buttons(phone: Page, book_server: ProseviewServer):
     open_home(phone, book_server)
     phone.locator("#bookOpenBtn").tap()
+    phone.locator("#bookAppearanceBtn").tap()
     phone.locator("#pvCoverBook").tap()
     expect(phone.locator("#privacyScreen")).to_be_visible()
     phone.evaluate("privacyToggle()")
     expect(phone.locator("#privacyScreen")).to_be_hidden()
+    phone.locator("#bookBackBtn").tap()
+    open_scene(phone)
+    expect(phone.locator("#pvSceneBar")).not_to_contain_text("Cover")
+    phone.locator("#sceneMoreBtn").tap()
+    phone.locator("#pvCoverScene").tap()
+    expect(phone.locator("#privacyScreen")).to_be_visible()
+    phone.evaluate("privacyToggle()")
+    expect(phone.locator("#pvCoverScene")).to_be_hidden()
 
 
 def test_an_idle_laptop_does_not_cover_a_phone_in_use(phone: Page, browser: Browser, book_server: ProseviewServer):
@@ -590,3 +601,14 @@ def test_a_slow_refresh_never_shows_overview_first(browser: Browser, book_server
         context.close()
         slow.shutdown()
         slow.server_close()
+
+
+def test_settings_say_what_only_the_mac_can_do(phone: Page, book_server: ProseviewServer):
+    open_home(phone, book_server)
+    row = phone.locator("#restartProseviewRow")
+    phone.evaluate("openSettings()")
+    phone.evaluate("document.documentElement.dataset.remote = 'phone'")
+    expect(row.locator("#restartProseviewBtn")).to_be_visible()
+    privacy = phone.locator("#privacySettingsRow")
+    expect(privacy.get_by_text("Change it on your Mac")).to_be_visible()
+    expect(privacy.locator("#privacySetBtn")).to_be_hidden()

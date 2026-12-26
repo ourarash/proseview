@@ -343,20 +343,22 @@
                     }}),
                     el('button', {type: 'button', id: 'pvEditBtn', className: 'pv-bar-btn', text: 'Edit', onclick: function() { openQuickEdit(); }}),
                     AI_ON ? el('button', {type: 'button', id: 'pvAskBtn', className: 'pv-bar-btn', text: 'Ask', onclick: function(event) { openAsk(event.currentTarget); }}) : null,
-                    el('button', {type: 'button', className: 'pv-bar-btn pv-cover-btn', text: 'Cover', 'aria-label': 'Cover the screen',
-                                  onclick: function() { cover(); }}),
                 ]);
                 document.body.appendChild(bar);
-                var bookControls = document.querySelector('#book-panel .file-preview-controls');
-                if (bookControls && !document.getElementById('pvCoverBook')) {
-                    bookControls.appendChild(el('button', {type: 'button', id: 'pvCoverBook', className: 'back-btn pv-cover-top', text: 'Cover',
-                                                           'aria-label': 'Cover the screen', onclick: function() { cover(); }}));
-                }
-                var actions = document.querySelector('.toolbar-actions');
-                if (actions && !document.getElementById('pvCoverTop')) {
-                    actions.appendChild(el('button', {type: 'button', id: 'pvCoverTop', className: 'theme-toggle pv-cover-top', text: 'Cover',
-                                                      'aria-label': 'Cover the screen', onclick: function() { cover(); }}));
-                }
+                // Cover hides everything at once, so it is never beside a button
+                // in daily use: it closes each view's own menu, and the file
+                // list for the views without one.
+                [['repoSidebar', 'pvCoverFiles'], ['sceneMoreMenu', 'pvCoverScene'],
+                 ['fileMoreMenu', 'pvCoverFile'], ['bookAppearanceMenu', 'pvCoverBook']].forEach(function(place) {
+                    var host = document.getElementById(place[0]);
+                    if (!host || document.getElementById(place[1])) return;
+                    host.appendChild(el('button', {type: 'button', id: place[1], className: 'scene-toolbar-menu-action pv-cover-item',
+                                                   text: 'Cover the screen', onclick: function() {
+                        if (typeof closeSceneToolbarMenus === 'function') closeSceneToolbarMenus();
+                        if (typeof closeSidebarIfCovering === 'function') closeSidebarIfCovering();
+                        cover();
+                    }}));
+                });
             }
 
             function syncBar() {
@@ -384,7 +386,8 @@
             }
 
             // ── Privacy screen ──────────────────────────────────────────────────
-            // The laptop covers with Cmd+J J; the phone has a Cover button,
+            // The laptop covers with Cmd+J J; the phone has Cover the screen
+            // in its menus,
             // and a double tap on the cover uncovers it (or asks for the
             // password, when one is set).
 

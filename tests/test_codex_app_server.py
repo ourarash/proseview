@@ -281,3 +281,61 @@ def test_stderr_diagnostics_never_retain_document_or_reasoning_text(tmp_path: Pa
         assert "RAW REASONING" not in str(client._stderr)
     finally:
         client.close()
+
+
+def _managed_codex(tmp_path: Path) -> Path:
+    """A fake Codex whose workspace allows only on-request approvals."""
+    path = tmp_path / "codex"
+    log = tmp_path / "requests.jsonl"
+    script = f"""#!/usr/bin/env python3
+import json, sys
+log = open({str(log)!r}, 'a')
+for line in sys.stdin:
+    msg = json.loads(line)
+    method = msg.get('method')
+    if 'id' not in msg:
+        continue
+    log.write(json.dumps({{'method': method, 'approvalPolicy': (msg.get('params') or {{}}).get('approvalPolicy')}}) + '\\n'); log.flush()
+    if method == 'initialize':
+        result = {{'userAgent': 'fake/1', 'codexHome': '/fake', 'platformFamily': 'unix', 'platformOs': 'macos'}}
+    elif method == 'account/read':
+        result = {{'account': {{'type': 'chatgpt'}}, 'requiresOpenaiAuth': True}}
+    elif method == 'configRequirements/read':
+        result = {{'requirements': {{'allowedApprovalPolicies': ['on-request']}}}}
+    elif method == 'thread/start':
+        result = {{'thread': {{'id': 'thread-1'}}}}
+    elif method == 'turn/start' and msg['params'].get('approvalPolicy') == 'never':
+        print(json.dumps({{'id': msg['id'], 'error': {{'code': -32600, 'message': 'invalid thread settings override: invalid value for `approval_policy`: `Never` is not in the allowed set [OnRequest] (set by enterprise-managed requirements Workspace default)'}}}}), flush=True)
+        continue
+    elif method == 'turn/start':
+        result = {{'turn': {{'id': 'turn-1', 'status': 'inProgress'}}}}
+    else:
+        result = {{}}
+    print(json.dumps({{'id': msg['id'], 'result': result}}), flush=True)
+"""
+    path.write_text(script, encoding="utf-8")
+    return _runnable(path)
+
+
+def test_background_turns_fall_back_to_an_approval_policy_the_workspace_allows(tmp_path: Path):
+    client = CodexAppServer(executable=str(_managed_codex(tmp_path)), cwd=tmp_path)
+    try:
+        client.start()
+        for _ in range(2):
+            client.request("thread/start", {"cwd": str(tmp_path), "approvalPolicy": "never", "ephemeral": True})
+            turn = client.request("turn/start", {"threadId": "thread-1", "input": [], "approvalPolicy": "never"})
+            assert turn["turn"]["id"] == "turn-1"
+    finally:
+        client.close()
+    sent = [json.loads(line) for line in (tmp_path / "requests.jsonl").read_text().splitlines()]
+    policies = [(r["method"], r["approvalPolicy"]) for r in sent if r["method"] in {"thread/start", "turn/start", "configRequirements/read"}]
+    # The first turn is refused once, the allowed set is read, and every
+    # later request asks for on-request straight away.
+    assert policies == [
+        ("thread/start", "never"),
+        ("turn/start", "never"),
+        ("configRequirements/read", None),
+        ("turn/start", "on-request"),
+        ("thread/start", "on-request"),
+        ("turn/start", "on-request"),
+    ]

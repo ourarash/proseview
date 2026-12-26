@@ -22,6 +22,21 @@ from typing import Any, Callable
 from .codex_installation import InstallationSignature, installation_signature
 
 
+#: Requests whose ``approvalPolicy`` a managed workspace may refuse.
+APPROVAL_POLICY_METHODS = frozenset({"thread/start", "thread/resume", "thread/fork", "turn/start"})
+#: Order to fall back in when the requested policy is not allowed. Prosview
+#: answers approval requests itself, so asking is better than failing.
+APPROVAL_POLICY_FALLBACKS = ("on-request", "untrusted", "on-failure")
+
+
+
+def _fallback_approval_policy(allowed: list[str]) -> str:
+    for fallback in APPROVAL_POLICY_FALLBACKS:
+        if fallback in allowed:
+            return fallback
+    return allowed[0]
+
+
 class CodexError(RuntimeError):
     pass
 
@@ -94,6 +109,9 @@ class CodexAppServer:
         self._update_seen_at = 0.0
         self._watch_stop = threading.Event()
         self._watcher: threading.Thread | None = None
+        #: Approval policies a managed workspace allows, read once per
+        #: app-server process. None means no limit (or not yet read).
+        self._allowed_approval_policies: list[str] | None = None
 
     @property
     def alive(self) -> bool:
@@ -110,6 +128,7 @@ class CodexAppServer:
             signature = installation_signature(executable)
             self._fatal = None
             self._starting = True
+            self._allowed_approval_policies = None
             try:
                 self._proc = subprocess.Popen(
                     [executable, "app-server"],
@@ -244,6 +263,7 @@ class CodexAppServer:
         timeout: float | None = None,
     ) -> dict[str, Any]:
         params = params or {}
+        params = self._with_allowed_approval_policy(method, params)
         thread_id = str(params.get("threadId") or "")
         with self._lifecycle_lock:
             if not self._starting:
@@ -260,7 +280,14 @@ class CodexAppServer:
                         self._request("thread/resume", dict(self._resume_params[thread_id]))
                         with self._lifecycle_lock:
                             self._needs_resume.discard(thread_id)
-            result = self._request(method, params, timeout=timeout)
+            try:
+                result = self._request(method, params, timeout=timeout)
+            except CodexRequestError as exc:
+                retry = self._after_approval_policy_refusal(method, params, exc)
+                if retry is None:
+                    raise
+                params = retry
+                result = self._request(method, params, timeout=timeout)
             with self._lifecycle_lock:
                 self._remember_thread(method, params, result)
             return result
@@ -274,6 +301,49 @@ class CodexAppServer:
         finally:
             with self._lifecycle_lock:
                 self._in_flight -= 1
+
+    def _with_allowed_approval_policy(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        """Swap a policy the workspace has already refused for an allowed one."""
+        allowed = self._allowed_approval_policies
+        policy = params.get("approvalPolicy")
+        if method not in APPROVAL_POLICY_METHODS or not allowed or not isinstance(policy, str) or policy in allowed:
+            return params
+        return {**params, "approvalPolicy": _fallback_approval_policy(allowed)}
+
+    def _after_approval_policy_refusal(
+        self, method: str, params: dict[str, Any], exc: CodexRequestError
+    ) -> dict[str, Any] | None:
+        """Return params to retry with when Codex refused the approval policy.
+
+        A managed Codex workspace can limit approval policies, and Codex then
+        rejects a turn that asks for another. Background jobs ask for
+        ``never``; where that is refused they retry with ``on-request``,
+        whose requests Prosview declines for one-off turns, so the job still
+        runs without prompting the writer. The allowed set is read once per
+        app-server process so later requests skip the refusal.
+        """
+        policy = params.get("approvalPolicy")
+        if method not in APPROVAL_POLICY_METHODS or not isinstance(policy, str):
+            return None
+        if "approval_policy" not in str(exc) or "allowed set" not in str(exc):
+            return None
+        allowed = self._allowed_approval_policies
+        if not allowed:
+            try:
+                result = self._request("configRequirements/read", {}, timeout=5.0)
+                requirements = result.get("requirements") if isinstance(result.get("requirements"), dict) else {}
+                values = requirements.get("allowedApprovalPolicies")
+                allowed = [value for value in values if isinstance(value, str)] if isinstance(values, list) else []
+            except CodexError:
+                allowed = []
+            # Without a readable list, on-request is the policy a managed
+            # workspace is most likely to allow.
+            allowed = allowed or ["on-request"]
+            self._allowed_approval_policies = allowed
+        fallback = _fallback_approval_policy(allowed)
+        if fallback == policy:
+            return None
+        return {**params, "approvalPolicy": fallback}
 
     def _remember_thread(self, method: str, params: dict[str, Any], result: dict[str, Any]) -> None:
         if method in {"thread/start", "thread/fork", "thread/resume"}:

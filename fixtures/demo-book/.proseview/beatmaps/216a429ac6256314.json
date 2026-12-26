@@ -1,0 +1,593 @@
+{
+  "overall_scene_summary": "Bored on the riverbank beside her sister, Alice sees a talking White Rabbit pull a watch from its waistcoat, chases it, and follows it down a rabbit-hole without thinking how she will get out. During a long, slow fall down a well lined with cupboards and shelves, she talks to herself about how brave she will seem at home, how far she has fallen, and what country she might land in on the other side of the earth.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Bored on Bank",
+      "summary": "Alice's drowsy boredom with her sister's picture-less book leaves her idly weighing a daisy-chain, so she is ready to notice when a White Rabbit runs past.",
+      "start_paragraph": 0,
+      "end_paragraph": 1,
+      "estimated_tension": 15,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is tired of sitting on the bank beside her sister with nothing to do.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Alice was beginning to get very tired of sitting by her sister on the bank",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She peeks into her sister's book and finds no pictures or conversations in it.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "once or twice she had peeped into the book her sister was reading",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice wonders what use a book is without pictures or conversations.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "what is the use of a book",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Sleepy from the heat, she wonders whether a daisy-chain is worth the trouble of getting up.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "whether the pleasure of making a daisy-chain would be worth the trouble",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "action",
+          "speaker": null,
+          "text": "A White Rabbit with pink eyes suddenly runs close by her.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "suddenly a White Rabbit with pink eyes ran close by her",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Chasing the Rabbit",
+      "summary": "A talking rabbit doesn't surprise Alice, but when it pulls a watch from its waistcoat-pocket her curiosity takes over, and she chases it and jumps down its hole without a thought for getting back.",
+      "start_paragraph": 2,
+      "end_paragraph": 3,
+      "estimated_tension": 50,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit frets aloud to itself that it will be late.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Oh dear! Oh dear! I shall be late!",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit takes a watch out of its waistcoat-pocket, checks it, and hurries on.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "took a watch out of its waistcoat-pocket",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Realizing she has never seen a rabbit with a waistcoat or a watch, Alice jumps to her feet.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Alice started to her feet",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Burning with curiosity, she runs across the field after the Rabbit.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "burning with curiosity, she ran across the field after it",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "She arrives just in time to see the Rabbit pop down a large hole under the hedge.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "pop down a large rabbit-hole under the hedge",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice dives in after it without considering how she will get out again.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "down went Alice after it, never once considering how in the world she was to get out again",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Into the Well",
+      "summary": "The tunnel suddenly drops into a deep well, and Alice falls slowly enough to look around at its strange furnished walls and carefully put an empty marmalade jar away.",
+      "start_paragraph": 4,
+      "end_paragraph": 5,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": null,
+          "text": "The tunnel drops so suddenly that Alice cannot stop herself.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "then dipped suddenly down",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She finds herself falling down a very deep well.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "falling down a very deep well",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She looks down to see where she is going, but it is too dark.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "it was too dark to see anything",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "The walls are lined with cupboards, bookshelves, maps, and pictures.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "filled with cupboards and book-shelves; here and there she saw maps and pictures hung upon pegs",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She takes a jar labeled orange marmalade from a shelf and is disappointed to find it empty.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "it was labelled “ORANGE MARMALADE”, but to her great disappointment it was empty",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Afraid of hitting someone below, she puts the jar in a cupboard as she falls past instead of dropping it.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "she did not like to drop the jar for fear of killing somebody underneath",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Brave Talk Aloud",
+      "summary": "As the fall goes on and on, Alice imagines how brave her family will think her and shows off her school lessons to nobody, estimating her depth and using grand words she doesn't understand.",
+      "start_paragraph": 6,
+      "end_paragraph": 7,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 18,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice decides that after this fall, tumbling down stairs will be nothing to her.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "I shall think nothing of tumbling down stairs!",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She imagines how brave everyone at home will think she is.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "How brave they’ll all think me at home!",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "action",
+          "speaker": null,
+          "text": "The fall keeps going, and she wonders if it will ever end.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "Down, down, down.",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice wonders aloud how many miles she has fallen.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "I wonder how many miles I’ve fallen by this time?",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She guesses at the distance to the center of the earth, practicing her lessons with no one there to hear.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "that would be four thousand miles down, I think",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She asks about her Latitude and Longitude without knowing what either word means, simply because they sound grand.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "Alice had no idea what Latitude was, or Longitude either",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Falling Through Earth",
+      "summary": "Alice wonders if she will come out on the other side of the earth, gets the word wrong, practices a curtsey and a polite question, then decides not to ask after all for fear of looking ignorant.",
+      "start_paragraph": 8,
+      "end_paragraph": 8,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice pictures coming out among people who walk with their heads downward.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "How funny it’ll seem to come out among the people that walk with their heads downward!",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She calls them the Antipathies, using the wrong word.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "The Antipathies, I think",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Sensing the word is wrong, she is glad that this time no one is listening.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "as it didn’t sound at all the right word",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She rehearses politely asking a lady which country she has landed in.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Please, Ma’am, is this New Zealand or Australia?",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She tries to curtsey while falling through the air.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "she tried to curtsey as she spoke",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Afraid of seeming an ignorant little girl, she decides not to ask and hopes to see the country's name written up somewhere.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "No, it’ll never do to ask: perhaps I shall see it written up somewhere.",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Following the Rabbit",
+      "beats": [
+        1,
+        2,
+        3
+      ],
+      "summary": "The White Rabbit's hurry draws Alice from the bank into the unknown, and the fall is her following its path.",
+      "notes": {
+        "1": "The Rabbit runs past her",
+        "2": "She chases it down the hole",
+        "3": "She falls through the well in its wake"
+      }
+    },
+    {
+      "name": "Imagined Grown-up Audience",
+      "beats": [
+        4,
+        5
+      ],
+      "summary": "Alice keeps acting for imagined adults, from her family at home to a strange lady overseas, which shows how much she cares about seeming brave and clever.",
+      "notes": {
+        "4": "Pictures her family admiring her bravery",
+        "5": "Fears a stranger will think her ignorant"
+      }
+    },
+    {
+      "name": "Schoolroom Knowledge",
+      "beats": [
+        4,
+        5
+      ],
+      "summary": "Alice recites half-understood lessons to keep herself company, and her shaky learning keeps coming through.",
+      "notes": {
+        "4": "Miles, Latitude, and Longitude as grand words",
+        "5": "Mangles Antipodes into Antipathies"
+      }
+    },
+    {
+      "name": "Pictures and Conversations",
+      "beats": [
+        1,
+        3,
+        4
+      ],
+      "summary": "Alice's wish for pictures and conversation instead of dull reading is answered by the strange, talkative world she falls into.",
+      "notes": {
+        "1": "Dismisses a book with no pictures",
+        "3": "The well's walls hold shelves, maps, and pictures",
+        "4": "She makes her own conversation by talking aloud"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 2,
+      "to": 3,
+      "label": "no way back",
+      "reason": "Alice jumps in without thinking how to get out, and right away she is falling helplessly down a deep well.",
+      "from_moment": 11,
+      "to_moment": 13
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "books and pictures",
+      "reason": "The bored girl who complained of a book without pictures now falls past shelves of books and walls hung with pictures.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 15
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "talking to oneself",
+      "reason": "The Rabbit's worried muttering to itself is mirrored by Alice chattering aloud to herself as she falls.",
+      "kind": "echo",
+      "from_moment": 6,
+      "to_moment": 21
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "no one listening",
+      "reason": "Alice first regrets having no audience for her showing off, then is relieved no one hears her get a word wrong.",
+      "kind": "echo",
+      "from_moment": 22,
+      "to_moment": 26
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "what they'll think",
+      "reason": "Her daydream of being admired as brave at home flips into fear of being judged an ignorant little girl.",
+      "kind": "echo",
+      "from_moment": 19,
+      "to_moment": 29
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "people below",
+      "reason": "Her careful worry about hitting someone underneath becomes a playful picture of upside-down people on the far side of the earth.",
+      "kind": "echo",
+      "from_moment": 17,
+      "to_moment": 24
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "how deep",
+      "reason": "Her estimate that she is near the center of the earth leads her to wonder if she will fall right through it.",
+      "from_moment": 21,
+      "to_moment": 24
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 2,
+      "label": "getting out",
+      "moment": 11,
+      "note": "Alice never thinks about how to climb back out, and the scene ends with no way home in sight."
+    },
+    {
+      "beat": 2,
+      "label": "Rabbit's lateness",
+      "moment": 6,
+      "note": "We never learn where the Rabbit is hurrying to or what it is late for."
+    },
+    {
+      "beat": 5,
+      "label": "landing place",
+      "moment": 29,
+      "note": "The fall hasn't ended, so where she lands and what is written there are still unknown."
+    },
+    {
+      "beat": 1,
+      "label": "sister left behind",
+      "moment": 1,
+      "note": "Her sister is left reading on the bank, unaware Alice has disappeared."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_e5cc701d2d84",
+  "scene_path": "ch01/01-down-the-rabbit-hole.md",
+  "analyzed_revision_hash": "sha256:89b7fceae4056e57849e8c5a2039d29ce5e9d7871bcc92f8e4e77bafe0605d37",
+  "generated_at": "2026-12-26T16:51:39.367458+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

@@ -1,0 +1,573 @@
+{
+  "overall_scene_summary": "Alice's garbled recitation of 'Tis the Voice of the Lobster' draws criticism and confused demands for explanation from the Mock Turtle, until the Gryphon cuts her second verse short and asks the Mock Turtle to sing a sobbing 'Turtle Soup' instead. A distant cry that the trial is beginning makes the Gryphon drag Alice away mid-chorus, with the melancholy refrain fading behind them.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Recitation Gone Wrong",
+      "summary": "Alice's verse comes out as nonsense about a boastful, then timid lobster, and the Gryphon's and Mock Turtle's scornful reactions leave her despairing that nothing will ever be natural again.",
+      "start_paragraph": 0,
+      "end_paragraph": 3,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice's recited verse ends with the lobster bold on dry sand but timid and tremulous when sharks come near.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "His voice has a timid and tremulous sound",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon notes the poem differs from the version it learned as a child.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "used to say when I was a child",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle dismisses the verse as uncommon nonsense.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "but it sounds uncommon nonsense",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice sits silently with her face buried in her hands.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "she had sat down with her face in her hands",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice wonders whether anything will ever happen naturally again.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "happen in a natural way again",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Pressed to Explain",
+      "summary": "The Mock Turtle keeps demanding an explanation Alice cannot give while the Gryphon impatiently pushes her on, so she starts the next verse in a trembling voice, sure it will go wrong.",
+      "start_paragraph": 4,
+      "end_paragraph": 9,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle asks to have the poem explained.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "I should like to have it explained",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon hastily says Alice can't explain it and orders her onward.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Go on with the next verse",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle persists, puzzling over how the lobster could turn out its toes with its nose.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "turn them out with his nose",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice offers a lame answer about dancing positions, baffled herself and longing to change the subject.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "the first position in dancing",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon impatiently repeats its order and supplies the next verse's opening line.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "the Gryphon repeated impatiently",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Afraid to disobey and certain it will come out wrong, Alice begins in a trembling voice.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "she went on in a trembling voice",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Second Verse Halted",
+      "summary": "Alice's second verse drifts toward a Panther devouring an Owl until the Mock Turtle's protest leads the Gryphon to call it off, to Alice's relief.",
+      "start_paragraph": 10,
+      "end_paragraph": 13,
+      "estimated_tension": 42,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice recites how the Owl and the Panther were sharing a pie.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "How the Owl and the Panther were sharing a pie",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "The verse darkens as the growling Panther moves to conclude the banquet, and it breaks off before the grim ending.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "And concluded the banquet",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle interrupts, calling unexplained recitation the most confusing thing it ever heard.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "the Mock Turtle interrupted",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon tells Alice she had better stop.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "better leave off",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice is only too glad to quit.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "Alice was only too glad to do so",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Turtle Soup Song",
+      "summary": "Offered a dance or a song, Alice eagerly chooses the song, mildly offending the Gryphon, and the Mock Turtle sobs through a mournful hymn to Beautiful Soup.",
+      "start_paragraph": 14,
+      "end_paragraph": 18,
+      "estimated_tension": 22,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon offers another figure of the dance or a song from the Mock Turtle.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "Shall we try another figure of the Lobster Quadrille?",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice eagerly asks for a song.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Oh, a song, please, if the Mock Turtle would be so kind",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon, slightly offended, grumbles about tastes and requests 'Turtle Soup.'",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "No accounting for tastes!",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "action",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle sighs deeply and starts singing, its voice choked with sobs.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "in a voice sometimes choked with sobs",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle sings a lament to rich green soup in a hot tureen.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "Beautiful Soup, so rich and green",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "In the second verse the Mock Turtle prizes soup above every other dish, building to a loud final cry.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "Who cares for fish",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Summoned to Trial",
+      "summary": "A distant cry that the trial is beginning makes the Gryphon drag Alice off mid-chorus, ignoring her questions, while the song's refrain fades behind them.",
+      "start_paragraph": 19,
+      "end_paragraph": 22,
+      "estimated_tension": 55,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon calls for the chorus again, and the Mock Turtle begins to repeat it.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "Chorus again!",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "action",
+          "speaker": null,
+          "text": "A distant cry announces that the trial is beginning.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "was heard in the distance",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "action",
+          "speaker": "Gryphon",
+          "text": "The Gryphon grabs Alice's hand and rushes off without waiting for the song to end.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "taking Alice by the hand, it hurried off",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Out of breath, Alice asks what trial it is.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "What trial is it?",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "action",
+          "speaker": "Gryphon",
+          "text": "The Gryphon only repeats 'Come on!' and runs faster.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "ran the faster",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle's melancholy refrain drifts faintly after them on the breeze.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "Beautiful, beautiful Soup!",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Gryphon running things",
+      "beats": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "summary": "The Gryphon keeps directing the entertainment, pushing verses, cutting them off, choosing songs, and finally dragging Alice to the trial.",
+      "notes": {
+        "1": "Judges the poem against its own childhood version",
+        "2": "Brushes off explanations and orders the next verse",
+        "3": "Calls a halt to the recitation",
+        "4": "Offers dance or song and picks 'Turtle Soup'",
+        "5": "Abandons the song to haul Alice off"
+      }
+    },
+    {
+      "name": "Demand for explanation",
+      "beats": [
+        2,
+        3
+      ],
+      "summary": "The Mock Turtle keeps insisting the nonsense verses be explained, which builds pressure on Alice until the recitation is stopped.",
+      "notes": {
+        "2": "Presses Alice about the lobster's toes",
+        "3": "Interrupts in frustration, ending the recitation"
+      }
+    },
+    {
+      "name": "Alice's warped lessons",
+      "beats": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "summary": "Alice's familiar lessons keep coming out wrong, deepening her sense that the world has stopped behaving naturally.",
+      "notes": {
+        "1": "Despairs that nothing is natural",
+        "2": "Starts the next verse sure it will go wrong",
+        "3": "Glad to be released from reciting",
+        "5": "Swept toward a trial no one will explain"
+      }
+    },
+    {
+      "name": "Mock Turtle's sorrow",
+      "beats": [
+        4,
+        5
+      ],
+      "summary": "The Mock Turtle's sorrow comes out in a sobbing song about soup that lingers after the others leave.",
+      "notes": {
+        "4": "Sings through sobs",
+        "5": "Its refrain fades, left unfinished"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 2,
+      "label": "trembling voice",
+      "reason": "The lobster's timid, tremulous voice in the poem returns when Alice, cowed by the Gryphon, recites in a trembling voice of her own.",
+      "kind": "echo",
+      "from_moment": 1,
+      "to_moment": 11
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "explain it",
+      "reason": "The Mock Turtle's first request for an explanation grows into the exasperated interruption that ends the recitation.",
+      "from_moment": 6,
+      "to_moment": 14
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "comes out wrong",
+      "reason": "Alice's certainty that the verse will go wrong comes true when it slides into a Panther about to devour the Owl.",
+      "from_moment": 11,
+      "to_moment": 13
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "eager escape",
+      "reason": "Alice's relief at being allowed to stop explains how eagerly she grabs the song over more dancing or reciting.",
+      "from_moment": 16,
+      "to_moment": 18
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "being eaten",
+      "reason": "The banquet where the Owl is about to be eaten comes back as the Mock Turtle's tearful hymn to soup, the dish a mock turtle is made into.",
+      "kind": "echo",
+      "from_moment": 13,
+      "to_moment": 21
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "fading refrain",
+      "reason": "The full, sobbing song shrinks to a faint refrain on the breeze as Alice is pulled away.",
+      "kind": "echo",
+      "from_moment": 21,
+      "to_moment": 28
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "nothing natural",
+      "reason": "Alice's wish for things to happen naturally again comes back when she is hurried toward a trial nobody will explain.",
+      "kind": "echo",
+      "from_moment": 5,
+      "to_moment": 26
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 5,
+      "label": "the trial",
+      "moment": 24,
+      "note": "A trial is announced and Alice's question about it goes unanswered, pointing to the next scene."
+    },
+    {
+      "beat": 3,
+      "label": "unfinished banquet",
+      "moment": 13,
+      "note": "The Owl-and-Panther verse breaks off right before its grim ending, which is never spoken."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_44917b225791",
+  "scene_path": "ch10/03-voice-of-the-lobster.md",
+  "analyzed_revision_hash": "sha256:dc256c1274e813be65b9f56a6627173af27c2242c1cfed93df3ef957f577dd00",
+  "generated_at": "2026-12-26T17:00:14.520378+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

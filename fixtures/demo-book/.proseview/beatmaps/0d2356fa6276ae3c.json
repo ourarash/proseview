@@ -1,0 +1,598 @@
+{
+  "overall_scene_summary": "Alice watches two pompous footmen exchange the Queen's croquet invitation for the Duchess, then tries to get into the house but is stonewalled by the Frog-Footman's absurd logic, even as a plate flies out at his head. Exasperated, she opens the door herself and steps into a pepper-choked kitchen where the Duchess, a howling baby, a cook and a grinning cat await.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Footmen's Ceremony",
+      "summary": "Alice secretly watches a Fish-Footman deliver the Queen's croquet invitation to a Frog-Footman, and their bow ends so absurdly that her laughter drives her back into the wood.",
+      "start_paragraph": 0,
+      "end_paragraph": 3,
+      "estimated_tension": 20,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": null,
+          "text": "A fish-faced footman in livery runs out of the wood and raps at the house door.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "a footman in livery came running out of the wood",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Curious, Alice creeps out of hiding to eavesdrop.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "crept a little way out of the wood to listen",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Fish-Footman",
+          "text": "The Fish-Footman solemnly presents a huge letter inviting the Duchess to the Queen's croquet game.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "For the Duchess. An invitation from the Queen to play croquet.",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Frog-Footman",
+          "text": "The Frog-Footman repeats the message with the word order shuffled.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "From the Queen. An invitation for the Duchess to play croquet.",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "action",
+          "speaker": null,
+          "text": "Both footmen bow so low that their powdered curls tangle together.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "their curls got entangled together",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice laughs so hard she has to retreat into the wood so they won't hear her.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Alice laughed so much at this",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Futile Knocking",
+      "summary": "When Alice knocks, the Frog-Footman explains with maddening logic why knocking is useless, while violent noises from inside hint at chaos and leave her question unanswered.",
+      "start_paragraph": 4,
+      "end_paragraph": 8,
+      "estimated_tension": 35,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice approaches the door timidly and knocks.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Alice went timidly up to the door, and knocked.",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Frog-Footman",
+          "text": "The Footman says knocking is pointless, because he is on her side of the door and the noise inside would drown it out anyway.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "There’s no sort of use in knocking",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice hears howling, sneezing and smashing crockery coming from inside the house.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "a constant howling and sneezing, and every now and then a great crash",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice asks how she is supposed to get in.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "how am I to get in?",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice judges the sky-gazing Footman rude, then excuses him because of where his eyes sit.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "this Alice thought decidedly uncivil",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Frog-Footman",
+          "text": "The Footman announces he will sit there until tomorrow.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "I shall sit here",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "The Flying Plate",
+      "summary": "A plate hurled from the house nearly hits the Footman, who carries on undisturbed, and his deflection of Alice's louder question frays her temper.",
+      "start_paragraph": 9,
+      "end_paragraph": 13,
+      "estimated_tension": 48,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": null,
+          "text": "The door opens and a plate flies out, grazes the Footman's nose and shatters against a tree.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "a large plate came skimming out, straight at the Footman’s head",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Frog-Footman",
+          "text": "The Footman finishes his sentence calmly, as though nothing had happened.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "exactly as if nothing had happened",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice repeats her question, louder this time.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "asked Alice again, in a louder tone",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Frog-Footman",
+          "text": "The Footman asks whether she should get in at all.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "you to get in at all?",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice resents having the point made to her and mutters that the creatures' arguing will drive her crazy.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "It’s enough to drive one crazy!",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Alice Barges In",
+      "summary": "The Footman's endless repetition and whistling indifference push Alice past politeness until she opens the door herself and walks in.",
+      "start_paragraph": 14,
+      "end_paragraph": 17,
+      "estimated_tension": 55,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Frog-Footman",
+          "text": "The Footman repeats with variations that he will sit there for days.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "on and off, for days and days.",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice asks plaintively what she is supposed to do.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "But what am",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "action",
+          "speaker": "Frog-Footman",
+          "text": "The Footman tells her to do anything she likes and starts whistling.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "and began whistling",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice gives up on him in desperation and calls him perfectly idiotic.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "he’s perfectly idiotic!",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice opens the door herself and goes inside.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "she opened the door and went in",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Peppered Kitchen",
+      "summary": "Inside, Alice finds a smoky, pepper-filled kitchen where the Duchess nurses a howling baby, the cook stirs soup, and only the cook and a grinning cat are not sneezing.",
+      "start_paragraph": 18,
+      "end_paragraph": 20,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 23,
+          "type": "action",
+          "speaker": null,
+          "text": "The door opens directly into a large kitchen full of smoke.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "a large kitchen, which was full of smoke from one end to the other",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "action",
+          "speaker": "Duchess",
+          "text": "The Duchess sits on a three-legged stool, nursing a baby.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "the Duchess was sitting on a three-legged stool in the middle, nursing a baby",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "action",
+          "speaker": "Cook",
+          "text": "The cook leans over the fire, stirring a cauldron of soup.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "stirring a large cauldron which seemed to be full of soup",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Between sneezes, Alice decides the soup has far too much pepper in it.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "There’s certainly too much pepper in that soup!",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "action",
+          "speaker": null,
+          "text": "The baby alternates between sneezing and howling without a pause.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "sneezing and howling alternately without a moment’s pause",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "silent_reaction",
+          "speaker": null,
+          "text": "A large cat sits on the hearth, grinning from ear to ear and not sneezing.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "a large cat which was sitting on the hearth and grinning from ear to ear",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Getting inside",
+      "beats": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "summary": "Alice's simple goal of entering the house drives the whole scene and turns each exchange with the Footman into an obstacle.",
+      "notes": {
+        "2": "Knocking is declared useless",
+        "3": "Her louder question is deflected",
+        "4": "She opens the door herself",
+        "5": "She is finally inside"
+      }
+    },
+    {
+      "name": "Chaos within",
+      "beats": [
+        2,
+        3,
+        5
+      ],
+      "summary": "Noise and violence from inside the house build from offstage hints into the full spectacle of the kitchen.",
+      "notes": {
+        "2": "Howling, sneezing and crashes are heard",
+        "3": "A plate flies out the door",
+        "5": "The peppered kitchen is revealed"
+      }
+    },
+    {
+      "name": "Alice's fraying patience",
+      "beats": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary": "Alice's mood slides from amusement to exasperation, which builds the pressure that leads to her decision to act.",
+      "notes": {
+        "1": "She laughs at the footmen",
+        "2": "She finds the Footman uncivil but excuses him",
+        "3": "She mutters about crazy arguments",
+        "4": "She calls him idiotic and acts"
+      }
+    },
+    {
+      "name": "Queen's croquet invitation",
+      "beats": [
+        1,
+        5
+      ],
+      "summary": "The Queen's summons to the Duchess opens the scene and ties this household to a larger event ahead.",
+      "notes": {
+        "1": "The invitation is delivered",
+        "5": "The Duchess, its recipient, appears"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 2,
+      "to": 3,
+      "label": "crashing crockery",
+      "reason": "The offstage crashes of broken dishes pay off when a plate comes flying out of the door at the Footman.",
+      "from_moment": 9,
+      "to_moment": 13
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "howling explained",
+      "reason": "The mysterious howling and sneezing heard through the door turn out to come from the peppered baby.",
+      "from_moment": 9,
+      "to_moment": 27
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "door logic",
+      "reason": "The Footman's elaborate argument about why knocking is useless is undercut when Alice just opens the door.",
+      "from_moment": 8,
+      "to_moment": 22
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "the Duchess",
+      "reason": "The invitation addressed to the Duchess introduces her by name before she finally appears in the kitchen.",
+      "from_moment": 3,
+      "to_moment": 24
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "I shall sit",
+      "reason": "The Footman's vow to sit until tomorrow comes back stretched to days and days, which makes his uselessness clear.",
+      "kind": "echo",
+      "from_moment": 12,
+      "to_moment": 18
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "how to get in",
+      "reason": "Alice's polite question returns louder, which marks her rising frustration.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 15
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "repetition with variations",
+      "reason": "The Frog-Footman's reshuffled repetition of the invitation, funny at first, returns as the repeat-with-variations habit that exasperates Alice.",
+      "kind": "echo",
+      "from_moment": 4,
+      "to_moment": 18
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "sneezing source",
+      "reason": "The sneezing heard from outside is explained by the pepper that fills the kitchen air.",
+      "from_moment": 9,
+      "to_moment": 26
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 1,
+      "label": "croquet invitation",
+      "moment": 3,
+      "note": "The Queen's croquet game is announced, but the scene never shows it."
+    },
+    {
+      "beat": 5,
+      "label": "grinning cat",
+      "moment": 28,
+      "note": "The strange grinning cat is introduced without explanation."
+    },
+    {
+      "beat": 5,
+      "label": "the baby",
+      "moment": 27,
+      "note": "The Duchess's howling baby is introduced, and the scene does not say what becomes of it."
+    },
+    {
+      "beat": 5,
+      "label": "the cook",
+      "moment": 25,
+      "note": "The cook, one of only two figures who don't sneeze, is presented as a looming presence who does nothing yet."
+    },
+    {
+      "beat": 4,
+      "label": "Footman's vigil",
+      "moment": 18,
+      "note": "The Footman's vow to sit outside for days is left hanging."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_e3f25f8e4917",
+  "scene_path": "ch06/01-pig-and-pepper.md",
+  "analyzed_revision_hash": "sha256:dd868377ac46ed83932dfd757a09d1df036458e7d3c641391bfaf518906af22f",
+  "generated_at": "2026-12-26T16:55:09.500999+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

@@ -1,0 +1,802 @@
+{
+  "overall_scene_summary": "The Hatter testifies before the King and the staring Queen while Alice begins to grow again and squeezes the Dormouse. Repeated threats of execution reduce the Hatter's testimony to fragments, and the scene ends with him on one knee and a cheering guinea-pig stuffed into a bag.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Disputed Tea Dates",
+      "summary": "The King demands when the Hatter's tea began, the three tea-party guests each give a different date, and the jury dutifully records and sums all three.",
+      "start_paragraph": 0,
+      "end_paragraph": 4,
+      "estimated_tension": 28,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King impatiently says the Hatter ought to have finished and asks when he began.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "You ought to have finished",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "action",
+          "speaker": "Hatter",
+          "text": "The Hatter looks to the March Hare for support before answering.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "The Hatter looked at the March Hare",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter tentatively offers the fourteenth of March.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "Fourteenth of March, I *think* it was",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "The March Hare contradicts him with the fifteenth.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Fifteenth",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse adds a third date, the sixteenth.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Sixteenth",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "action",
+          "speaker": "Jury",
+          "text": "The jury writes down all three dates, adds them up and converts the total into money.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "reduced the answer to shillings and pence",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "The Stolen Hat",
+      "summary": "When ordered to remove his hat, the Hatter says it isn't his, and the King immediately leaps to a charge of theft, which the jury records despite the Hatter's explanation.",
+      "start_paragraph": 5,
+      "end_paragraph": 8,
+      "estimated_tension": 36,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King orders the Hatter to take off his hat.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Take off your hat",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter disowns the hat.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "It isn’t mine",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King exclaims that the hat is stolen.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "*Stolen!*",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": "Jury",
+          "text": "The jury instantly notes the supposed theft.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "who instantly made a memorandum of the fact",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter explains that he keeps hats to sell because he is a hatter.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "I keep them to sell",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Queen's Withering Stare",
+      "summary": "The Queen fixes her spectacles on the Hatter, and the King's threat of execution if he's nervous throws him into such confusion that he bites his teacup.",
+      "start_paragraph": 9,
+      "end_paragraph": 11,
+      "estimated_tension": 52,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": "Queen",
+          "text": "The Queen puts on her spectacles and stares at the Hatter.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "the Queen put on her spectacles",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "silent_reaction",
+          "speaker": "Hatter",
+          "text": "The Hatter turns pale and fidgets under her gaze.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "who turned pale and fidgeted",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King tells the Hatter not to be nervous, on pain of immediate execution.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "don’t be nervous, or I’ll have you executed on the spot",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": "Hatter",
+          "text": "In his panic the Hatter bites a piece out of his teacup instead of his bread-and-butter.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "he bit a large piece out of his teacup instead of the bread-and-butter",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Alice Begins Growing",
+      "summary": "Alice starts growing again and decides to stay, which leads to a squabble with the squashed Dormouse, who storms off to the other side of the court.",
+      "start_paragraph": 12,
+      "end_paragraph": 17,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 16,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice realizes that the curious sensation she feels is herself growing larger.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "she was beginning to grow larger again",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She decides to stay put for as long as there is room for her.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "she decided to remain where she was as long as there was room for her",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse complains that Alice is squeezing him.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "I wish you wouldn’t squeeze so",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice meekly explains that she is growing.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "I’m growing",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice grows bolder and points out that the Dormouse is growing too.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "you know you’re growing too",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "action",
+          "speaker": "Dormouse",
+          "text": "The Dormouse sulkily relocates across the court.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "he got up very sulkily and crossed over to the other side of the court",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "The Concert List",
+      "summary": "The Queen, who has been staring all along, calls for the list of singers from the last concert, which terrifies the Hatter so badly that he shakes off his shoes, and the King renews his threat regardless of nerves.",
+      "start_paragraph": 18,
+      "end_paragraph": 19,
+      "estimated_tension": 64,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 22,
+          "type": "silent_reaction",
+          "speaker": "Queen",
+          "text": "The Queen's stare has never left the Hatter.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "the Queen had never left off staring at the Hatter",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen ominously demands the list of singers from the last concert.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "Bring me the list of the singers in the last concert!",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "silent_reaction",
+          "speaker": "Hatter",
+          "text": "The Hatter trembles so hard he shakes both shoes off.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "he shook both his shoes off",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King angrily threatens execution whether or not the Hatter is nervous.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "or I’ll have you executed, whether you’re nervous or not",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "Twinkling of Tea",
+      "summary": "The Hatter's halting testimony about thin bread-and-butter and the twinkling of the tea gets tangled in a pun the King angrily misreads.",
+      "start_paragraph": 20,
+      "end_paragraph": 23,
+      "estimated_tension": 50,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter begins his testimony by pleading that he is a poor man.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "I’m a poor man, your Majesty",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "His rambling account trails off at the twinkling of the tea.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "the twinkling of the tea",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King seizes on the strange word.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "The twinkling of the *what?*",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter insists that it began with the tea.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "It *began* with the tea",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        },
+        {
+          "order": 30,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King takes this as a spelling lesson and is sharply offended.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "Do you take me for a dunce?",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    },
+    {
+      "order": 7,
+      "title": "Witnesses Deny Everything",
+      "summary": "When the Hatter cites the March Hare, the Hare flatly denies it and the King strikes the testimony, and the Hatter's attempt to cite the Dormouse fizzles because the Dormouse is asleep.",
+      "start_paragraph": 24,
+      "end_paragraph": 30,
+      "estimated_tension": 50,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 31,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter starts to attribute something to the March Hare.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "only the March Hare said",
+            "valid_anchor": true
+          },
+          "id": "m-31",
+          "valid_anchor": true
+        },
+        {
+          "order": 32,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "The March Hare hastily interrupts with a denial.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "I didn’t!",
+            "valid_anchor": true
+          },
+          "id": "m-32",
+          "valid_anchor": true
+        },
+        {
+          "order": 33,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "After the Hatter insists, the March Hare formally denies it.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "I deny it!",
+            "valid_anchor": true
+          },
+          "id": "m-33",
+          "valid_anchor": true
+        },
+        {
+          "order": 34,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King orders that part of the testimony struck.",
+          "source_ref": {
+            "paragraph": 28,
+            "exact_quote": "leave out that part",
+            "valid_anchor": true
+          },
+          "id": "m-34",
+          "valid_anchor": true
+        },
+        {
+          "order": 35,
+          "type": "action",
+          "speaker": "Dormouse",
+          "text": "The Hatter turns to the Dormouse's account, but the Dormouse is asleep and denies nothing.",
+          "source_ref": {
+            "paragraph": 29,
+            "exact_quote": "the Dormouse denied nothing, being fast asleep",
+            "valid_anchor": true
+          },
+          "id": "m-35",
+          "valid_anchor": true
+        },
+        {
+          "order": 36,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter skips ahead to cutting more bread-and-butter.",
+          "source_ref": {
+            "paragraph": 30,
+            "exact_quote": "I cut some more bread-and-butter",
+            "valid_anchor": true
+          },
+          "id": "m-36",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-7"
+    },
+    {
+      "order": 8,
+      "title": "Hatter Breaks Down",
+      "summary": "A juror presses about the Dormouse's words, the Hatter can't remember, a third execution threat brings him to his knees, the King mocks his plea, and a cheering guinea-pig is suppressed in a bag.",
+      "start_paragraph": 31,
+      "end_paragraph": 36,
+      "estimated_tension": 66,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 37,
+          "type": "dialogue",
+          "speaker": "Juror",
+          "text": "A juror asks what the Dormouse said.",
+          "source_ref": {
+            "paragraph": 31,
+            "exact_quote": "But what did the Dormouse say?",
+            "valid_anchor": true
+          },
+          "id": "m-37",
+          "valid_anchor": true
+        },
+        {
+          "order": 38,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter admits that he can't remember.",
+          "source_ref": {
+            "paragraph": 32,
+            "exact_quote": "That I can’t remember",
+            "valid_anchor": true
+          },
+          "id": "m-38",
+          "valid_anchor": true
+        },
+        {
+          "order": 39,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King insists that he must remember or be executed.",
+          "source_ref": {
+            "paragraph": 33,
+            "exact_quote": "You *must* remember",
+            "valid_anchor": true
+          },
+          "id": "m-39",
+          "valid_anchor": true
+        },
+        {
+          "order": 40,
+          "type": "action",
+          "speaker": "Hatter",
+          "text": "The Hatter drops his teacup and bread-and-butter and kneels to plead again.",
+          "source_ref": {
+            "paragraph": 34,
+            "exact_quote": "went down on one knee",
+            "valid_anchor": true
+          },
+          "id": "m-40",
+          "valid_anchor": true
+        },
+        {
+          "order": 41,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King twists the poor-man plea into a jibe about his speaking.",
+          "source_ref": {
+            "paragraph": 35,
+            "exact_quote": "You’re a *very* poor *speaker*",
+            "valid_anchor": true
+          },
+          "id": "m-41",
+          "valid_anchor": true
+        },
+        {
+          "order": 42,
+          "type": "action",
+          "speaker": "Officers of the court",
+          "text": "A guinea-pig cheers and is suppressed by being bagged head first and sat upon.",
+          "source_ref": {
+            "paragraph": 36,
+            "exact_quote": "into this they slipped the guinea-pig, head first, and then sat upon it",
+            "valid_anchor": true
+          },
+          "id": "m-42",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-8"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Execution threats",
+      "beats": [
+        3,
+        5,
+        8
+      ],
+      "summary": "The King's escalating, illogical threats of execution are what push the Hatter from nervousness to collapse.",
+      "notes": {
+        "3": "Threatens execution for nervousness",
+        "5": "Threatens execution regardless of nerves",
+        "8": "Threatens execution for forgetting"
+      }
+    },
+    {
+      "name": "Queen's silent menace",
+      "beats": [
+        3,
+        4,
+        5
+      ],
+      "summary": "The Queen's unbroken stare and her mysterious interest in the concert give the trial an unspoken source of dread beyond the King's bluster.",
+      "notes": {
+        "3": "Puts on spectacles and stares",
+        "4": "Keeps staring while Alice grows",
+        "5": "Calls for the concert list"
+      }
+    },
+    {
+      "name": "Tea-party companions",
+      "beats": [
+        1,
+        4,
+        7
+      ],
+      "summary": "The March Hare and the Dormouse, the Hatter's fellow witnesses, contradict, abandon or fail him at every turn.",
+      "notes": {
+        "1": "Each gives a different date",
+        "4": "Dormouse quarrels with Alice and moves",
+        "7": "Hare denies, Dormouse sleeps"
+      }
+    },
+    {
+      "name": "Jury's absurd records",
+      "beats": [
+        1,
+        2,
+        8
+      ],
+      "summary": "The jury's eager, nonsensical note-taking shows a court that records everything and understands nothing.",
+      "notes": {
+        "1": "Sums the dates into money",
+        "2": "Records the hat as stolen",
+        "8": "Juror presses about the Dormouse"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 3,
+      "to": 5,
+      "label": "threat repeated",
+      "reason": "The threat to execute the Hatter if he is nervous returns as a threat to execute him whether he is nervous or not, which removes any way to comply.",
+      "kind": "echo",
+      "from_moment": 14,
+      "to_moment": 25
+    },
+    {
+      "from": 5,
+      "to": 8,
+      "label": "third threat",
+      "reason": "The King's execution threat comes back a third time, now attached to memory, and it finally breaks the Hatter.",
+      "kind": "echo",
+      "from_moment": 25,
+      "to_moment": 39
+    },
+    {
+      "from": 6,
+      "to": 8,
+      "label": "poor man",
+      "reason": "The Hatter's repeated plea that he is a poor man is turned by the King into a sneer about his poor speaking.",
+      "kind": "echo",
+      "from_moment": 26,
+      "to_moment": 41
+    },
+    {
+      "from": 3,
+      "to": 8,
+      "label": "the teacup",
+      "reason": "In his early confusion the Hatter bites his teacup, and in his final collapse he drops the teacup altogether.",
+      "kind": "echo",
+      "from_moment": 15,
+      "to_moment": 40
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "Queen's stare",
+      "reason": "The Queen's silent scrutiny through her spectacles pays off when she abruptly demands the concert singers' list.",
+      "from_moment": 12,
+      "to_moment": 23
+    },
+    {
+      "from": 7,
+      "to": 8,
+      "label": "dropped thread",
+      "reason": "The Hatter abandons his account of what the Dormouse said, and a juror pulls him back to it with a question he cannot answer.",
+      "from_moment": 35,
+      "to_moment": 37
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "label": "jury notes",
+      "reason": "The jury's eager recording of three contradictory dates is mirrored by its instant note of a theft that never happened.",
+      "kind": "echo",
+      "from_moment": 6,
+      "to_moment": 10
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 5,
+      "label": "concert list",
+      "moment": 23,
+      "note": "The Queen orders the list of concert singers, but it never arrives and its significance is never explained in this scene."
+    },
+    {
+      "beat": 4,
+      "label": "Alice's growth",
+      "moment": 16,
+      "note": "Alice keeps growing as long as there is room, and nothing in the scene resolves what happens when there is no more room."
+    },
+    {
+      "beat": 2,
+      "label": "stolen hat",
+      "moment": 10,
+      "note": "The jury records the hat as stolen and the false charge is never corrected."
+    },
+    {
+      "beat": 8,
+      "label": "Dormouse's words",
+      "moment": 38,
+      "note": "What the Dormouse said at the tea party remains unknown."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_5f66badfb399",
+  "scene_path": "ch11/02-the-hatter-s-evidence.md",
+  "analyzed_revision_hash": "sha256:9027576f4e15ac6e6944d4d49782845aa35a804ce7404a74f57a491ff377a183",
+  "generated_at": "2026-12-26T17:00:27.586828+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

@@ -1,0 +1,575 @@
+{
+  "overall_scene_summary": "Alice watches the Duchess's baby turn into a pig, lets it trot off into the wood, and then meets the grinning Cheshire Cat. The Cat answers her questions about which way to go with logic games, insists everyone here is mad, hints at the Queen's croquet game, then vanishes and reappears.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Baby Becomes Pig",
+      "summary": "Alice's growing unease about the baby's snout and grunts ends in the undeniable fact that she is carrying a pig.",
+      "start_paragraph": 0,
+      "end_paragraph": 2,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice anxiously notes that the baby's nose looks like a snout.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "it had a *very* turn-up nose, much more like a snout than a real nose",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice hopes the noise was only sobbing and looks for tears.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "But perhaps it was only sobbing",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice seriously warns the baby she will disown it if it turns into a pig.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "I’ll have nothing more to do with you",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "action",
+          "speaker": null,
+          "text": "The creature makes a sound that could be either a sob or a grunt.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "or grunted, it was impossible to say which",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice wonders what she will do with the creature once she gets it home.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Now, what am I to do with this creature when I get it home?",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "After a violent grunt, Alice sees beyond doubt that it is a pig.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "it was neither more nor less than a pig",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Release and Encounter",
+      "summary": "Relieved to let the pig go, Alice muses about which children would make good pigs until the sudden sight of the Cheshire Cat makes her cautiously ask it for directions.",
+      "start_paragraph": 3,
+      "end_paragraph": 5,
+      "estimated_tension": 35,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 7,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice sets the pig down and is relieved when it trots off into the wood.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "So she set the little creature down, and felt quite relieved to see it trot away quietly into the wood.",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice decides it would have been an ugly child but makes a handsome pig.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "it makes rather a handsome pig, I think.",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice thinks over children she knows who might do well as pigs.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "And she began thinking over other children she knew, who might do very well as pigs",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice is startled to see the Cheshire Cat sitting on a nearby bough.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "she was a little startled by seeing the Cheshire Cat sitting on a bough of a tree a few yards off",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "silent_reaction",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat only grins at Alice; she notes its claws and teeth and resolves to treat it with respect.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "The Cat only grinned when it saw Alice.",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice timidly asks the Cat which way she ought to go.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Would you tell me, please, which way I ought to go from here?",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Which Way to Go",
+      "summary": "The Cat turns Alice's request for directions back on her: since she has no destination, any road will do.",
+      "start_paragraph": 6,
+      "end_paragraph": 10,
+      "estimated_tension": 25,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat says the right way depends on where Alice wants to get to.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "That depends a good deal on where you want to get to",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice admits she doesn't much care where.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "I don’t much care where",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat replies that then it doesn't matter which way she goes.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Then it doesn’t matter which way you go",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice adds that she wants to get somewhere.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "so long as I get *somewhere*",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat assures her she will, as long as she walks long enough.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "if you only walk long enough.",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "We're All Mad",
+      "summary": "When Alice asks who lives nearby, the Cat names two mad neighbors, then claims that everyone here, Alice included, is mad and proves its own madness with a twisted logic that Alice disputes.",
+      "start_paragraph": 11,
+      "end_paragraph": 21,
+      "estimated_tension": 45,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat points one way to a Hatter and the other to a March Hare, and says both are mad.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "Visit either you like: they’re both mad.",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice objects that she doesn't want to go among mad people.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "But I don’t want to go among mad people",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat declares that everyone here is mad, the Cat and Alice included.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "we’re all mad here. I’m mad. You’re mad.",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat argues that Alice must be mad, or she wouldn't have come here.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "or you wouldn’t have come here",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat proves its madness by being the reverse of a dog in growling and tail-wagging.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "Therefore I’m mad.",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice objects to the Cat's choice of word, saying it is purring, not growling.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "call it purring, not growling",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Croquet and Vanishing",
+      "summary": "The Cat brushes off Alice's objection, mentions the Queen's croquet game, promises she will see it there, and vanishes, only to reappear while Alice, now used to oddities, is still looking at the spot.",
+      "start_paragraph": 22,
+      "end_paragraph": 25,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat abruptly asks whether Alice is playing croquet with the Queen today.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "Do you play croquet with the Queen to-day?",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice says she would like to but hasn't been invited.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "but I haven’t been invited yet",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat promises Alice will see it there.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "You’ll see me there",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "action",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat vanishes.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "said the Cat, and vanished.",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is hardly surprised, having grown used to strange happenings.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "she was getting so used to queer things happening",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "action",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat suddenly reappears where it had been.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "it suddenly appeared again",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Alice's lost direction",
+      "beats": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "summary": "Alice wanders without a destination, and the scene keeps offering her possible places to go: home, the Hatter or the March Hare, and the Queen's croquet.",
+      "notes": {
+        "1": "She wonders about taking the baby home",
+        "2": "She asks the Cat which way to go",
+        "3": "With no destination, any way will do",
+        "4": "The Cat points her to two mad households",
+        "5": "The croquet game offers a real destination"
+      }
+    },
+    {
+      "name": "Logic of madness",
+      "beats": [
+        3,
+        4,
+        5
+      ],
+      "summary": "The Cat's claim that everyone here is mad recasts all of Wonderland's absurdity, including Alice's own presence in it.",
+      "notes": {
+        "3": "Circular answers about where to go",
+        "4": "Everyone, Alice included, is declared mad",
+        "5": "The Cat dismisses the argument and vanishes"
+      }
+    },
+    {
+      "name": "Alice adapting",
+      "beats": [
+        1,
+        2,
+        5
+      ],
+      "summary": "Alice moves from anxiety, to startled caution, to calm acceptance of strange events, which shows how far she has adjusted to Wonderland.",
+      "notes": {
+        "1": "Anxious about the baby changing",
+        "2": "Relieved by the pig, then startled by the Cat",
+        "5": "Barely surprised when the Cat vanishes"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 2,
+      "to": 4,
+      "label": "directions given",
+      "reason": "Alice's plea for which way to go gets dodged at first, and the Cat only points her somewhere when she asks who lives nearby.",
+      "from_moment": 12,
+      "to_moment": 18
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "a destination",
+      "reason": "The Cat says the way depends on where she wants to get to, and then gives her somewhere to want to go: the Queen's croquet game.",
+      "from_moment": 13,
+      "to_moment": 24
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "naming animal sounds",
+      "reason": "Alice could not tell a sob from a grunt, and now she argues over whether the Cat's sound is a purr or a growl.",
+      "kind": "echo",
+      "from_moment": 4,
+      "to_moment": 23
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "startle to acceptance",
+      "reason": "Alice is startled when the Cat appears, but by the time it vanishes she is barely surprised.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 28
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "the Cat returns",
+      "reason": "The grinning Cat that first appeared on the bough refuses to stay gone and reappears in the same spot.",
+      "kind": "echo",
+      "from_moment": 11,
+      "to_moment": 29
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "Hatter and Hare",
+      "moment": 18,
+      "note": "The Cat points Alice toward a mad Hatter and a mad March Hare, but she has not yet chosen to visit either."
+    },
+    {
+      "beat": 5,
+      "label": "croquet promise",
+      "moment": 26,
+      "note": "The Cat promises to be at the Queen's croquet game, though Alice has not been invited."
+    },
+    {
+      "beat": 5,
+      "label": "Cat reappears",
+      "moment": 29,
+      "note": "The scene ends just as the Cat reappears, leaving what it wants unanswered."
+    },
+    {
+      "beat": 4,
+      "label": "Alice's madness",
+      "moment": 21,
+      "note": "The Cat's claim that Alice must be mad goes unrefuted."
+    },
+    {
+      "beat": 2,
+      "label": "children as pigs",
+      "moment": 9,
+      "note": "Alice's musing about the right way to change children into pigs is cut off and never resolved."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_fc59a923bf40",
+  "scene_path": "ch06/03-the-baby-that-was-a-pig.md",
+  "analyzed_revision_hash": "sha256:71a8e18bc379996100112db1a0a5abdf48f25be2bc056316cf197cbf78c3a64d",
+  "generated_at": "2026-12-26T16:56:01.522618+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

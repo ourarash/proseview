@@ -450,6 +450,14 @@ window.proseviewArcs = (function() {
         Object.keys(xs).forEach(function(p) { xs[p] = 70 + (xs[p] - 70) * scale; });
         return xs;
     }
+    // Axis text is 12px; an average character is about 6.6px wide.
+    function fitLabel(text, room) {
+        var chars = Math.floor(room / 6.6);
+        if (text.length <= chars) return text;
+        var m = text.match(/^((?:Ch )?[0-9IVXLCDM]+)[.:]\s/i);
+        if (m && m[1].length <= Math.max(chars, 2)) return m[1];
+        return chars > 2 ? text.slice(0, chars - 1).trimEnd() + '\u2026' : '';
+    }
     function path(points) {
         return points.map(function(p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + y(p[1]).toFixed(1); }).join(' ');
     }
@@ -458,10 +466,18 @@ window.proseviewArcs = (function() {
         // chapter bands
         var bands = {};
         a.scenes.forEach(function(sc) { var f = folder(sc.path); (bands[f] = bands[f] || []).push(xs[sc.path]); });
-        Object.keys(bands).forEach(function(f, i) {
+        var folders = Object.keys(bands);
+        folders.forEach(function(f, i) {
             var lo = Math.min.apply(null, bands[f]) - 12, hi = Math.max.apply(null, bands[f]) + 12;
             if (i % 2 === 0) s.append(svg('rect', {x: lo, y: TOP - 8, width: hi - lo, height: BOTTOM - TOP + 16, class: 'arcs-band'}));
-            s.append(svg('text', {x: (lo + hi) / 2, y: H - 10, class: 'arcs-axis', 'text-anchor': 'middle'}, chapterOf(a.scenes.find(function(sc) { return folder(sc.path) === f; }).path).replace(/^Chapter /, 'Ch ')));
+            // A label gets the room up to its neighbours' bands, and shortens
+            // to fit it: "I. Down the Rabbit-Hole" becomes "I", then "I. Down…".
+            var prev = i ? Math.max.apply(null, bands[folders[i - 1]]) + 12 : lo - 24;
+            var next = i < folders.length - 1 ? Math.min.apply(null, bands[folders[i + 1]]) - 12 : hi + 24;
+            var full = chapterOf(a.scenes.find(function(sc) { return folder(sc.path) === f; }).path).replace(/^Chapter /, 'Ch ');
+            var label = svg('text', {x: (lo + hi) / 2, y: H - 10, class: 'arcs-axis', 'text-anchor': 'middle'}, fitLabel(full, Math.min(hi - prev, next - lo) - 8));
+            if (label.textContent !== full) label.append(svg('title', {}, full));
+            s.append(label);
         });
         s.append(svg('text', {x: 8, y: TOP + 4, class: 'arcs-axis'}, a.hi));
         s.append(svg('text', {x: 8, y: BOTTOM, class: 'arcs-axis'}, a.lo));

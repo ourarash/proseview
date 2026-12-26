@@ -4,6 +4,8 @@ requests answered from memory by the same handler the local server uses."""
 from __future__ import annotations
 
 import io
+import shutil
+import time
 import json
 import zipfile
 from pathlib import Path
@@ -106,3 +108,81 @@ def test_a_word_export_runs_in_the_browser_and_downloads(book: Path):
     assert file["path"].endswith(".docx") and file["checks"]["ready"], file
     download = browser.request("GET", f"/api/export/file?path={file['path']}")
     assert download["status"] == 200 and bytes(download["body"])[:2] == b"PK"
+
+
+# ── The online demo: the same app on the Alice book ───────────────────────
+
+DEMO_BOOK = Path(__file__).resolve().parent.parent / "fixtures" / "demo-book"
+
+
+@pytest.fixture
+def demo(tmp_path: Path, monkeypatch) -> Path:
+    root = tmp_path / "demo-book"
+    shutil.copytree(DEMO_BOOK, root, ignore=shutil.ignore_patterns("backups", "server.json"))
+    monkeypatch.setattr(browser, "_cache", {"html": None, "analysis": None})
+    monkeypatch.setattr(browser, "_events", [])
+    monkeypatch.setattr(browser, "ROOT", browser.ROOT)
+    monkeypatch.setattr(browser, "_handler_class", None)
+    monkeypatch.setattr(browser, "_demo", False)
+    browser.open_book(root, demo=True)
+    return root
+
+
+def test_unpacking_a_book_keeps_each_files_date(tmp_path: Path):
+    archive = tmp_path / "book.zip"
+    with zipfile.ZipFile(archive, "w") as book:
+        book.writestr(zipfile.ZipInfo("demo-book/manuscript/a.md", (2026, 12, 1, 9, 30, 0)), "Once.")
+    browser.unpack_book(archive, tmp_path / "out")
+    scene = tmp_path / "out" / "demo-book" / "manuscript" / "a.md"
+    assert scene.read_text(encoding="utf-8") == "Once."
+    assert time.localtime(scene.stat().st_mtime)[:5] == (2026, 12, 1, 9, 30)
+
+
+def test_the_demo_chat_opens_with_a_sample_and_answers_honestly(demo: Path):
+    opened = _post("/api/discuss/conversations/open", {"kind": "scene", "path": "ch01/01-down-the-rabbit-hole.md",
+                                                      "agent": "claude"})
+    assert opened["status"] == 200, opened["body"]
+    snapshot = json.loads(opened["body"])["snapshot"]
+    assert [m["role"] for m in snapshot["messages"]] == ["user", "assistant"]
+    assert "Sample conversation" in snapshot["notices"][0]["message"]
+    assert snapshot["connection"] == "Live"
+
+    cid = snapshot["conversation_id"]
+    asked = _post(f"/api/discuss/conversations/{cid}/questions",
+                  {"client_request_id": "r1", "question": "Tighten the fall?"})
+    assert asked["status"] == 202, asked["body"]
+    event = json.loads(asked["events"][-1])
+    assert event["proseview_discuss"] == cid and event["event"] == "snapshot"
+    last = event["data"]["messages"][-1]
+    assert last["role"] == "assistant" and "online demo" in last["text"]
+
+
+def test_the_demo_says_plainly_what_needs_an_agent_or_the_web(demo: Path):
+    for path in ("/api/setup-links/run", "/api/scene/beatmap/generate", "/api/arcs/run"):
+        reply = _post(path, {})
+        assert reply["status"] == 400
+        assert "online demo has no agent" in json.loads(reply["body"])["error"]
+    feeds = _post("/api/reading-room/refresh", {})
+    assert "from the web" in json.loads(feeds["body"])["error"]
+
+
+def test_the_demo_shows_the_books_plans_and_saves_new_ones(demo: Path):
+    listed = json.loads(browser.request("GET", "/api/plans")["body"])
+    assert {p["number"] for p in listed["plans"]} >= {"PL-1001", "PL-1002", "PL-1003"}
+    made = _post("/api/plans/create", {"title": "Try a plan", "scenes": ["ch01/01-down-the-rabbit-hole.md"]})
+    assert made["status"] == 200, made["body"]
+    assert (demo / "plans" / "PL-1004.md").is_file()
+
+
+def test_a_new_file_shows_in_the_sidebar_without_a_reload(demo: Path):
+    # Nothing watches the files in a browser, so a save that adds one says so
+    # itself, with the new tree, as the installed app's watcher does.
+    browser.request("GET", "/")
+    made = _post("/api/plans/create", {"title": "Try a plan"})
+    reloads = [json.loads(e) for e in made["events"] if e.startswith("{")]
+    files = next(r["files"] for r in reloads if r.get("files"))
+    assert files["added"] == ["plans/PL-1004.md"]
+    plans = next(n for n in files["sidebar"] if n["path"] == "plans")
+    assert "plans/PL-1004.md" in {c["path"] for c in plans["children"]}
+    saved = _post("/api/plans/save", {"number": "PL-1004", "title": "Renamed"})
+    assert not any('"files"' in e for e in saved["events"])

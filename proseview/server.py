@@ -3851,7 +3851,9 @@ class _Handler(BaseHTTPRequestHandler):
                 payload = get_issue_state(
                     date_str=req_date,
                     locked=privacy_locked,
-                    static=False,
+                    # In a web browser (site/write/, the demo) there are no
+                    # threads to build an issue in, and no way to reach the feeds.
+                    static=sys.platform == "emscripten",
                     available_agents=available,
                 )
                 payload["hero_scene"] = hero_path

@@ -1,0 +1,425 @@
+{
+  "overall_scene_summary": "The Cheshire Cat asks Alice what became of the baby, then keeps vanishing and reappearing until she complains, at which point it fades away slowly and leaves only its grin. Alice walks on to the March Hare's fur-thatched house, makes herself taller with the mushroom, and approaches nervously, half wishing she had gone to see the Hatter instead.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "The Baby's Fate",
+      "summary": "The Cat casually asks after the baby, and when Alice calmly reports that it turned into a pig, the Cat says it expected as much and vanishes.",
+      "start_paragraph": 0,
+      "end_paragraph": 2,
+      "estimated_tension": 28,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Cat",
+          "text": "The Cat offhandedly asks what became of the baby.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "By-the-bye, what became of the baby?",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice reports that the baby turned into a pig.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "It turned into a pig",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice delivers the absurd news as though it were perfectly ordinary.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "just as if it had come back in a natural way",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Cat",
+          "text": "The Cat is unsurprised and says it expected the transformation.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "I thought it would",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "action",
+          "speaker": "Cat",
+          "text": "The Cat abruptly vanishes again.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "and vanished again",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Walking On",
+      "summary": "Alice waits for the Cat, gives up, and sets off toward the March Hare while reasoning that it may be less mad in May, and then the Cat reappears in a tree.",
+      "start_paragraph": 3,
+      "end_paragraph": 3,
+      "estimated_tension": 25,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 6,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice lingers, half expecting the Cat to return.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Alice waited a little, half expecting to see it again",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She gives up and heads toward the March Hare's home.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "she walked on in the direction in which the March Hare was said to live",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice dismisses the Hatter as the less novel choice.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "I’ve seen hatters before",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She hopes that because it is May, the March Hare will not be raving mad.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "perhaps as this is May it won’t be raving mad",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": "Cat",
+          "text": "Alice looks up and finds the Cat back again, perched on a branch.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "there was the Cat again, sitting on a branch of a tree",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Grin Without Cat",
+      "summary": "The Cat's quibble over 'pig or fig' pushes Alice to complain about its sudden vanishings, so it obliges by fading away slowly until only its grin remains, which leaves Alice astonished.",
+      "start_paragraph": 4,
+      "end_paragraph": 7,
+      "estimated_tension": 40,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Cat",
+          "text": "The Cat pedantically asks whether Alice said pig or fig.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Did you say pig, or fig?",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice complains that the Cat's sudden appearing and vanishing makes her giddy.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "I wish you wouldn’t keep appearing and vanishing so suddenly",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": "Cat",
+          "text": "The Cat obliges and vanishes slowly, starting from its tail.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "it vanished quite slowly, beginning with the end of the tail",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "action",
+          "speaker": "Cat",
+          "text": "The grin lingers in the air after the rest of the Cat is gone.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "ending with the grin, which remained some time after the rest of it had gone",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice marvels that she has seen a grin without a cat.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "but a grin without a cat!",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "The Hare's House",
+      "summary": "Alice reaches the March Hare's ear-chimneyed, fur-thatched house, makes herself taller with the mushroom to approach it, and goes forward timidly as her fear that the Hare is mad returns.",
+      "start_paragraph": 8,
+      "end_paragraph": 8,
+      "estimated_tension": 42,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 16,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice comes in sight of the March Hare's house.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "she came in sight of the house of the March Hare",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She recognizes the house by its ear-shaped chimneys and fur roof.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "the chimneys were shaped like ears and the roof was thatched with fur",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Daunted by the house's size, she eats some mushroom to grow to about two feet.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "nibbled some more of the lefthand bit of mushroom",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Approaching timidly, she fears the Hare may be raving mad after all.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Suppose it should be raving mad after all!",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She half regrets not choosing the Hatter instead.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "I almost wish I’d gone to see the Hatter instead!",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Cat's Vanishing Act",
+      "beats": [
+        1,
+        2,
+        3
+      ],
+      "summary": "The Cheshire Cat keeps disappearing and reappearing, which unsettles Alice and builds to the image of the grin left without a cat.",
+      "notes": {
+        "1": "Vanishes abruptly after the pig news",
+        "2": "Reappears unexpectedly in a tree",
+        "3": "Fades slowly, leaving only the grin"
+      }
+    },
+    {
+      "name": "Visit to March Hare",
+      "beats": [
+        2,
+        4
+      ],
+      "summary": "Alice's choice to visit the March Hare rather than the Hatter carries her from the Cat's tree to the Hare's door.",
+      "notes": {
+        "2": "Chooses the Hare over the Hatter",
+        "4": "Arrives and second-guesses the choice"
+      }
+    },
+    {
+      "name": "The Pig-Baby",
+      "beats": [
+        1,
+        3
+      ],
+      "summary": "The aftermath of the Duchess's baby turning into a pig gives the Cat its reason for appearing.",
+      "notes": {
+        "1": "Alice reports the transformation",
+        "3": "Cat quibbles over pig or fig"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 3,
+      "label": "pig or fig",
+      "reason": "Alice's plain report that the baby became a pig comes back as the Cat's absurd quibble over pig or fig.",
+      "kind": "echo",
+      "from_moment": 2,
+      "to_moment": 11
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "vanishing again",
+      "reason": "The Cat's abrupt vanishing is repeated as a deliberately slow disappearance in answer to Alice's complaint.",
+      "kind": "echo",
+      "from_moment": 5,
+      "to_moment": 13
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "raving mad",
+      "reason": "Alice's hope that the Hare won't be raving mad in May reverses into her fear that it is mad after all.",
+      "from_moment": 9,
+      "to_moment": 19
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "the Hatter",
+      "reason": "Alice passes over the Hatter as too familiar, then nearly wishes she had gone to him instead.",
+      "from_moment": 8,
+      "to_moment": 20
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "Hare's house",
+      "reason": "Her decision to head toward the March Hare is fulfilled when she reaches its house.",
+      "from_moment": 7,
+      "to_moment": 16
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "Hare's madness",
+      "moment": 19,
+      "note": "Whether the March Hare really is raving mad is left unanswered as Alice approaches the door."
+    },
+    {
+      "beat": 4,
+      "label": "two feet tall",
+      "moment": 18,
+      "note": "Alice arrives at only two feet tall, and the scene doesn't show how her size will matter at the house."
+    },
+    {
+      "beat": 3,
+      "label": "lingering grin",
+      "moment": 14,
+      "note": "The Cat's grin is left hanging in the air, and nothing says whether or when the Cat will return."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_35ca34265823",
+  "scene_path": "ch06/04-the-cheshire-cat.md",
+  "analyzed_revision_hash": "sha256:e5eee96c5c125e3b6fe2911ec476372c47581767c5b4142331b79cd32449257c",
+  "generated_at": "2026-12-26T16:55:54.805585+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

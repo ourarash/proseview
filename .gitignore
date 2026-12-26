@@ -4,6 +4,13 @@ __pycache__/
 *.so
 
 .proseview/
+# The demo book keeps the agents' saved results, so the online demo can show
+# Links, Arcs and beat maps; the rest of its .proseview/ stays local.
+!fixtures/demo-book/.proseview/
+fixtures/demo-book/.proseview/*
+!fixtures/demo-book/.proseview/arcs.json
+!fixtures/demo-book/.proseview/setup_links.json
+!fixtures/demo-book/.proseview/beatmaps/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

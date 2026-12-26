@@ -1,0 +1,495 @@
+{
+  "overall_scene_summary": "Treading water in the pool of tears, Alice keeps offending a skittish Mouse by chattering first about her cat Dinah and then about a rat-killing terrier, until she coaxes it back with a promise to drop both subjects. The Mouse agrees to tell its history once they reach land, and Alice leads a growing crowd of creatures to the shore.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "French Blunder",
+      "summary": "Alice guesses the Mouse is French and asks after her cat in French, which terrifies it and draws an indignant retort.",
+      "start_paragraph": 0,
+      "end_paragraph": 1,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice decides the Mouse must be French and arrived with William the Conqueror.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "come over with William the Conqueror",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice recites the first line of her French lesson-book, which asks where her cat is.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Où est ma chatte?",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "silent_reaction",
+          "speaker": "Mouse",
+          "text": "The Mouse leaps out of the water, quivering with fright.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "The Mouse gave a sudden leap out of the water, and seemed to quiver all over with fright",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice hastily apologizes, worried she has hurt its feelings.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "cried Alice hastily, afraid that she had hurt the poor animal",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse shrilly demands whether Alice would like cats if she were a mouse.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "like cats if you were me?",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Praising Dinah",
+      "summary": "Alice tries to soothe the Mouse but drifts into praising Dinah, including her talent for catching mice, which provokes a furious outburst against cats.",
+      "start_paragraph": 2,
+      "end_paragraph": 3,
+      "estimated_tension": 52,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice wishes she could show the Mouse her cat Dinah to win it over.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "I wish I could show you our cat Dinah",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Half to herself, Alice fondly describes Dinah purring by the fire.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "she sits purring so nicely by the fire",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice blurts out that Dinah is excellent at catching mice.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "such a capital one for catching mice",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "silent_reaction",
+          "speaker": "Mouse",
+          "text": "The Mouse bristles all over, and Alice apologizes again.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "this time the Mouse was bristling all over",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "Trembling, the Mouse denounces cats as its family's hated enemy.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "nasty, low, vulgar things!",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse forbids Alice to mention cats again.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "let me hear the name again!",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "The Terrier Gaffe",
+      "summary": "Alice rushes to change the subject to dogs, but her praise of a rat-killing terrier offends the Mouse so badly that it swims away.",
+      "start_paragraph": 4,
+      "end_paragraph": 4,
+      "estimated_tension": 60,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice hurriedly tries to change the subject.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "in a great hurry to change the subject of conversation",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "silent_reaction",
+          "speaker": "Mouse",
+          "text": "The Mouse stays silent when asked about dogs.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "The Mouse did not answer",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice eagerly describes a neighbor's bright-eyed terrier.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "A little bright-eyed terrier, you know, with oh, such long curly brown hair!",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice lets slip that the terrier kills all the rats.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "He says it kills all the rats and",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "action",
+          "speaker": "Mouse",
+          "text": "The Mouse swims away as hard as it can, churning up the pool.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "the Mouse was swimming away from her as hard as it could go",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Coaxing It Back",
+      "summary": "Alice softly promises to avoid cats and dogs, and the Mouse returns, pale with emotion, offering to explain its hatred once they reach shore.",
+      "start_paragraph": 5,
+      "end_paragraph": 5,
+      "estimated_tension": 45,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice calls softly after the Mouse, promising to avoid cats and dogs.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Mouse dear! Do come back again",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "action",
+          "speaker": "Mouse",
+          "text": "The Mouse turns and swims slowly back to her.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "it turned round and swam slowly back to her",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "silent_reaction",
+          "speaker": "Mouse",
+          "text": "The Mouse's face is pale, which Alice reads as passion.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "its face was quite pale (with passion, Alice thought)",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "In a low, trembling voice, the Mouse proposes going ashore so it can tell its history.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "tell you my history",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Swim to Shore",
+      "summary": "With the pool filling up with fallen creatures, Alice leads the whole party to the shore.",
+      "start_paragraph": 6,
+      "end_paragraph": 6,
+      "estimated_tension": 20,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 21,
+          "type": "action",
+          "speaker": null,
+          "text": "The pool grows crowded with birds and animals that have fallen in.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "the pool was getting quite crowded with the birds and animals that had fallen into it",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "action",
+          "speaker": null,
+          "text": "A Duck, a Dodo, a Lory, an Eaglet and other curious creatures appear.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "there were a Duck and a Dodo, a Lory and an Eaglet",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice leads the party as they all swim to shore.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "Alice led the way, and the whole party swam to the shore.",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Mouse's hidden grudge",
+      "beats": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary": "The Mouse's intense hatred of cats and dogs is hinted at and then promised an explanation, which drives its reactions to everything Alice says.",
+      "notes": {
+        "1": "Fright at the word for cat",
+        "2": "Family hatred of cats declared",
+        "3": "Flees at the rat-killing dog",
+        "4": "Promises to tell its history"
+      }
+    },
+    {
+      "name": "Alice's tactless chatter",
+      "beats": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary": "Alice's well-meaning, absent-minded talk keeps sliding back to the Mouse's predators, so each attempt at kindness produces the next offense.",
+      "notes": {
+        "1": "French cat question",
+        "2": "Drifts into Dinah catching mice",
+        "3": "Terrier kills rats",
+        "4": "Finally vows silence on both"
+      }
+    },
+    {
+      "name": "Pool of tears",
+      "beats": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "summary": "The pool is the setting for the whole exchange, and it fills up until the swim to shore ends the scene.",
+      "notes": {
+        "1": "Mouse leaps from the water",
+        "2": "Alice swims lazily about",
+        "3": "Mouse churns up the pool",
+        "5": "Crowded pool, party swims ashore"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 2,
+      "label": "repeat recoil",
+      "reason": "The Mouse's frightened quiver at the cat question returns as bristling over Dinah, and Alice's apology repeats with it.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 9
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "predator slip",
+      "reason": "Alice's slip about Dinah catching mice is repeated almost exactly when she praises the terrier for killing rats.",
+      "kind": "echo",
+      "from_moment": 8,
+      "to_moment": 15
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "forbidden subject",
+      "reason": "The Mouse forbids any mention of cats, and Alice finally honors it by promising to avoid both cats and dogs.",
+      "from_moment": 11,
+      "to_moment": 17
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "flight reversed",
+      "reason": "The Mouse's frantic swim away is mirrored by its slow swim back once Alice softens.",
+      "kind": "echo",
+      "from_moment": 16,
+      "to_moment": 18
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "why it hates",
+      "reason": "The Mouse's indignant question about liking cats is answered by its offer to explain why it hates cats and dogs.",
+      "from_moment": 5,
+      "to_moment": 20
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "get to shore",
+      "reason": "The Mouse proposes getting to the shore, and the scene ends with the whole party swimming there.",
+      "from_moment": 20,
+      "to_moment": 23
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "Mouse's history",
+      "moment": 20,
+      "note": "The Mouse promises to tell its history and explain its hatred, but the telling never comes within this scene."
+    },
+    {
+      "beat": 5,
+      "label": "new creatures",
+      "moment": 22,
+      "note": "The Duck, Dodo, Lory and Eaglet arrive in the pool without any role yet, setting up their part on shore."
+    },
+    {
+      "beat": 2,
+      "label": "Dinah",
+      "moment": 6,
+      "note": "Alice's attachment to Dinah is established and then dropped by her promise, so it remains free to resurface later."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_3fefeadf9e98",
+  "scene_path": "ch02/03-a-french-mouse.md",
+  "analyzed_revision_hash": "sha256:aa8cf1c58c917e5400dc5a26e3ce78d49a01ff465150060d168f219f294e9f10",
+  "generated_at": "2026-12-26T16:52:26.980307+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

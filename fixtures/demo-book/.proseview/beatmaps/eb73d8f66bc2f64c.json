@@ -1,0 +1,388 @@
+{
+  "overall_scene_summary": "Alice escapes the giant puppy, rests and remembers that she must find a way to grow back to her proper size, then searches the undergrowth for something to eat or drink. When she peers over the top of a large mushroom, she comes face to face with a blue caterpillar smoking a hookah, who ignores her completely.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Escape the Puppy",
+      "summary": "Alice sees a chance to escape the puppy and runs until she is exhausted and its bark has faded behind her.",
+      "start_paragraph": 0,
+      "end_paragraph": 0,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice judges that this is her chance to get away.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "This seemed to Alice a good opportunity for making her escape",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She bolts immediately.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "she set off at once",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She runs until she is worn out and breathless.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "ran till she was quite tired and out of breath",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "action",
+          "speaker": null,
+          "text": "The puppy's bark fades into the distance, so she is safe.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "the puppy’s bark sounded quite faint in the distance",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "The Size Problem",
+      "summary": "Resting, Alice thinks fondly of the puppy, and that leads her to remember that she still has to grow back to normal size and does not know how.",
+      "start_paragraph": 1,
+      "end_paragraph": 1,
+      "estimated_tension": 25,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice speaks warmly of the puppy she has just run from.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "And yet what a dear little puppy it was!",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She rests against a buttercup and fans herself with a leaf, which shows how small she is.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "leant against a buttercup to rest herself",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She wishes she could have taught it tricks, and stumbles over the fact that she is the wrong size.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "I should have liked teaching it tricks very much, if—if I’d only been the right size to do it!",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She suddenly remembers that she still has to grow back up.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "Oh dear! I’d nearly forgotten that I’ve got to grow up again!",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She works out that she must eat or drink something, but she does not know what.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "I suppose I ought to eat or drink something or other; but the great question is, what?",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Searching the Grass",
+      "summary": "Alice searches the flowers and grass and finds nothing suitable, until a mushroom her own height catches her curiosity.",
+      "start_paragraph": 2,
+      "end_paragraph": 2,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 10,
+          "type": "interiority",
+          "speaker": null,
+          "text": "The narrator repeats Alice's question, which underlines how stuck she is.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "The great question certainly was, what?",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She looks all around and sees nothing that seems right to eat or drink.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Alice looked all round her at the flowers and the blades of grass",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": null,
+          "text": "She notices a large mushroom about as tall as she is.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "There was a large mushroom growing near her, about the same height as herself",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Having checked under and around it, she decides to look on top as well.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "it occurred to her that she might as well look and see what was on the top of it",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Meeting the Caterpillar",
+      "summary": "When Alice peers over the edge of the mushroom, she meets the eyes of a large blue caterpillar smoking a hookah, who pays her no attention at all.",
+      "start_paragraph": 3,
+      "end_paragraph": 3,
+      "estimated_tension": 50,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 14,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice stretches up on tiptoe.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "She stretched herself up on tiptoe",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She peeks over the rim of the mushroom.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "peeped over the edge of the mushroom",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Her eyes meet those of a large blue caterpillar.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "her eyes immediately met those of a large blue caterpillar",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "action",
+          "speaker": "Caterpillar",
+          "text": "The caterpillar sits with its arms folded, calmly smoking a hookah.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "quietly smoking a long hookah",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "silent_reaction",
+          "speaker": "Caterpillar",
+          "text": "It ignores Alice and everything else around it.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "taking not the smallest notice of her or of anything else",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Regaining her size",
+      "beats": [
+        2,
+        3,
+        4
+      ],
+      "summary": "Alice's need to grow back to normal size drives her search and brings her to the mushroom and the caterpillar.",
+      "notes": {
+        "2": "She remembers she must grow and must eat or drink something",
+        "3": "She searches and finds only a mushroom",
+        "4": "The search leads her to the caterpillar"
+      }
+    },
+    {
+      "name": "The giant puppy",
+      "beats": [
+        1,
+        2
+      ],
+      "summary": "The puppy Alice flees stays on her mind, and it shows how dangerously small she has become.",
+      "notes": {
+        "1": "She escapes until its bark fades",
+        "2": "She remembers it fondly and wishes she were the right size for it"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 2,
+      "to": 3,
+      "label": "the great question",
+      "reason": "The narrator repeats Alice's own phrase, turning her worry into the scene's central problem.",
+      "kind": "echo",
+      "from_moment": 9,
+      "to_moment": 10
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "something to eat",
+      "reason": "Alice's need for something to eat or drink is what makes the mushroom stand out as a possible answer.",
+      "from_moment": 9,
+      "to_moment": 12
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "look on top",
+      "reason": "Her idle decision to check the top of the mushroom pays off with the unexpected caterpillar.",
+      "from_moment": 13,
+      "to_moment": 16
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "label": "fear to fondness",
+      "reason": "The puppy she ran from in fear becomes, once she is safe, a dear little puppy she misses.",
+      "kind": "echo",
+      "from_moment": 4,
+      "to_moment": 5
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "right size",
+      "reason": "Her complaint about being the wrong size comes back in a mushroom exactly her own height.",
+      "kind": "echo",
+      "from_moment": 7,
+      "to_moment": 12
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 2,
+      "label": "how to grow",
+      "moment": 9,
+      "note": "Alice still has not found what will make her grow when the scene ends."
+    },
+    {
+      "beat": 3,
+      "label": "the mushroom",
+      "moment": 12,
+      "note": "The mushroom has been raised as a possible solution, but no one has tried eating it yet."
+    },
+    {
+      "beat": 4,
+      "label": "caterpillar's indifference",
+      "moment": 18,
+      "note": "The caterpillar ignores Alice, so whether or how they will talk is left open."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_01141b3b05ae",
+  "scene_path": "ch04/04-the-puppy-and-the-mushroom.md",
+  "analyzed_revision_hash": "sha256:7675f317eb493383f2c8fac7a9c954893e3b3a9984805557e8dcdc52ab57c083",
+  "generated_at": "2026-12-26T16:53:33.911410+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

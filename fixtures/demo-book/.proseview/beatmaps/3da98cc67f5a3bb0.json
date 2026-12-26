@@ -1,0 +1,832 @@
+{
+  "overall_scene_summary": "Alice tries to hear the Dormouse's story of three sisters living in a treacle-well, but the Hatter and March Hare keep derailing and mocking her until a final insult drives her from the tea-party. Wandering off in disgust, she finds a door in a tree that leads back to the long hall, and this time she uses the key and mushroom correctly to reach the beautiful garden at last.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Treacle Story Begins",
+      "summary": "Alice's curiosity about what the well-dwelling sisters ate draws absurd answers from the Dormouse, which only make her press further about why they lived in a well.",
+      "start_paragraph": 0,
+      "end_paragraph": 4,
+      "estimated_tension": 22,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice asks what the sisters lived on.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "What did they live on?",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse says they lived on treacle.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "They lived on treacle",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice gently objects that a treacle diet would have made them ill.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "they’d have been ill.",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse calmly agrees that they were very ill.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "So they were",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice tries to imagine such a life and can't make sense of it.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "but it puzzled her too much",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice asks why they lived at the bottom of a well.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "But why did they live at the bottom of a well?",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Tea Wordplay Spat",
+      "summary": "The March Hare's offer of 'more' tea lets the Hatter score a logical point off Alice, and when she snaps at him he turns her own earlier complaint about personal remarks against her.",
+      "start_paragraph": 5,
+      "end_paragraph": 10,
+      "estimated_tension": 42,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "The March Hare earnestly urges Alice to take more tea.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Take some more tea",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice, offended, says she can't take more when she's had nothing.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "I’ve had nothing yet",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter corrects her logic: it's easy to take more than nothing.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "it’s very easy to take",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice snaps that nobody asked his opinion.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Nobody asked",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter triumphantly accuses her of making personal remarks.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "Who’s making personal remarks now?",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Stumped, Alice helps herself to tea and bread-and-butter and repeats her question to the Dormouse.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "so she helped herself to some tea and bread-and-butter",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Treacle-Well Rebuke",
+      "summary": "Alice's angry disbelief at a 'treacle-well' gets her shushed and threatened with the story's end, so she humbly promises not to interrupt, then breaks that promise almost at once.",
+      "start_paragraph": 11,
+      "end_paragraph": 16,
+      "estimated_tension": 50,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse explains it was a treacle-well.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "It was a treacle-well.",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice angrily starts to insist there's no such thing.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "There’s no such thing!",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "Shushed by the others, the Dormouse sulkily tells her to finish the story herself.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "If you can’t be civil, you’d better finish the story for yourself.",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice humbly begs it to go on and promises not to interrupt.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "I won’t interrupt again.",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse resumes: the three little sisters were learning to draw.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "they were learning to draw, you know",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice immediately asks what they drew, forgetting her promise.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "quite forgetting her promise",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Move One Place",
+      "summary": "The Hatter abruptly demands a clean cup and shifts everyone round the table, a rotation that benefits only him and leaves Alice with a milk-soaked plate.",
+      "start_paragraph": 17,
+      "end_paragraph": 18,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter interrupts to demand a clean cup and orders everyone to move along.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "I want a clean cup",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice reluctantly moves into the March Hare's seat.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "Alice rather unwillingly took the place of the March Hare",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "action",
+          "speaker": null,
+          "text": "Only the Hatter gains from the change.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "The Hatter was the only one who got any advantage from the change",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice inherits a plate the March Hare has just spilled milk into.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "the March Hare had just upset the milk-jug into his plate",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Well In Pun",
+      "summary": "Alice cautiously returns to the story, ignores the Hatter calling her stupid, and is so baffled by the Dormouse's 'well in' pun that she falls quiet.",
+      "start_paragraph": 19,
+      "end_paragraph": 23,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Careful not to offend, Alice asks where they drew the treacle from.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "Where did they draw the treacle from?",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter answers with mock logic and calls her stupid.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "eh, stupid?",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice pointedly ignores the insult and presses the Dormouse.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "not choosing to notice this last remark",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse puns that they were 'well in.'",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "well in.",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Confused, Alice lets the Dormouse go on without interrupting.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "This answer so confused poor Alice",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "Muchness Bewilderment",
+      "summary": "As the drowsy Dormouse rambles into drawings of things beginning with M, Alice is shut down by the March Hare, bewildered by 'muchness,' and finally told by the Hatter she shouldn't talk at all.",
+      "start_paragraph": 24,
+      "end_paragraph": 30,
+      "estimated_tension": 58,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The yawning Dormouse says the sisters drew everything beginning with M.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "everything that begins with an M",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "When Alice asks why M, the March Hare retorts, 'Why not?'",
+          "source_ref": {
+            "paragraph": 26,
+            "exact_quote": "Why not?",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        },
+        {
+          "order": 30,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice has no answer and goes silent.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "Alice was silent.",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        },
+        {
+          "order": 31,
+          "type": "action",
+          "speaker": "Hatter",
+          "text": "The Hatter pinches the dozing Dormouse awake.",
+          "source_ref": {
+            "paragraph": 28,
+            "exact_quote": "on being pinched by the Hatter, it woke up again with a little shriek",
+            "valid_anchor": true
+          },
+          "id": "m-31",
+          "valid_anchor": true
+        },
+        {
+          "order": 32,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse lists M-things and asks if Alice has ever seen a drawing of a muchness.",
+          "source_ref": {
+            "paragraph": 28,
+            "exact_quote": "did you ever see such a thing as a drawing of a muchness?",
+            "valid_anchor": true
+          },
+          "id": "m-32",
+          "valid_anchor": true
+        },
+        {
+          "order": 33,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "As Alice falters, the Hatter cuts her off: then she shouldn't talk.",
+          "source_ref": {
+            "paragraph": 30,
+            "exact_quote": "Then you shouldn’t talk",
+            "valid_anchor": true
+          },
+          "id": "m-33",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    },
+    {
+      "order": 7,
+      "title": "Alice Walks Out",
+      "summary": "The Hatter's rudeness finally breaks Alice's patience, and she storms off, half-hoping to be called back while the party carries on without her.",
+      "start_paragraph": 31,
+      "end_paragraph": 32,
+      "estimated_tension": 68,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 34,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "The insult is more than Alice can bear.",
+          "source_ref": {
+            "paragraph": 31,
+            "exact_quote": "This piece of rudeness was more than Alice could bear",
+            "valid_anchor": true
+          },
+          "id": "m-34",
+          "valid_anchor": true
+        },
+        {
+          "order": 35,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice gets up in disgust and walks away from the table.",
+          "source_ref": {
+            "paragraph": 31,
+            "exact_quote": "she got up in great disgust, and walked off",
+            "valid_anchor": true
+          },
+          "id": "m-35",
+          "valid_anchor": true
+        },
+        {
+          "order": 36,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She looks back, half-hoping they'll call after her, but no one notices.",
+          "source_ref": {
+            "paragraph": 31,
+            "exact_quote": "half hoping that they would call after her",
+            "valid_anchor": true
+          },
+          "id": "m-36",
+          "valid_anchor": true
+        },
+        {
+          "order": 37,
+          "type": "action",
+          "speaker": null,
+          "text": "Her last sight is the Hatter and March Hare stuffing the Dormouse into the teapot.",
+          "source_ref": {
+            "paragraph": 31,
+            "exact_quote": "they were trying to put the Dormouse into the teapot",
+            "valid_anchor": true
+          },
+          "id": "m-37",
+          "valid_anchor": true
+        },
+        {
+          "order": 38,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Picking through the wood, Alice declares it the stupidest tea-party of her life.",
+          "source_ref": {
+            "paragraph": 32,
+            "exact_quote": "It’s the stupidest tea-party I ever was at in all my life!",
+            "valid_anchor": true
+          },
+          "id": "m-38",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-7"
+    },
+    {
+      "order": 8,
+      "title": "Into the Garden",
+      "summary": "A door in a tree returns Alice to the long hall, where she applies what she has learned to finally unlock and shrink her way into the beautiful garden.",
+      "start_paragraph": 33,
+      "end_paragraph": 34,
+      "estimated_tension": 38,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 39,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice spots a door leading right into a tree.",
+          "source_ref": {
+            "paragraph": 33,
+            "exact_quote": "one of the trees had a door leading right into it",
+            "valid_anchor": true
+          },
+          "id": "m-39",
+          "valid_anchor": true
+        },
+        {
+          "order": 40,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Shrugging off the strangeness, she decides to go straight in.",
+          "source_ref": {
+            "paragraph": 33,
+            "exact_quote": "But everything’s curious today.",
+            "valid_anchor": true
+          },
+          "id": "m-40",
+          "valid_anchor": true
+        },
+        {
+          "order": 41,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Back in the long hall, Alice resolves to manage better this time.",
+          "source_ref": {
+            "paragraph": 34,
+            "exact_quote": "Now, I’ll manage better this time",
+            "valid_anchor": true
+          },
+          "id": "m-41",
+          "valid_anchor": true
+        },
+        {
+          "order": 42,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She takes the golden key first and unlocks the garden door.",
+          "source_ref": {
+            "paragraph": 34,
+            "exact_quote": "taking the little golden key, and unlocking the door that led into the garden",
+            "valid_anchor": true
+          },
+          "id": "m-42",
+          "valid_anchor": true
+        },
+        {
+          "order": 43,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She nibbles her saved piece of mushroom until she is a foot high.",
+          "source_ref": {
+            "paragraph": 34,
+            "exact_quote": "she went to work nibbling at the mushroom",
+            "valid_anchor": true
+          },
+          "id": "m-43",
+          "valid_anchor": true
+        },
+        {
+          "order": 44,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice at last reaches the beautiful garden.",
+          "source_ref": {
+            "paragraph": 34,
+            "exact_quote": "she found herself at last in the beautiful garden",
+            "valid_anchor": true
+          },
+          "id": "m-44",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-8"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The Dormouse's Story",
+      "beats": [
+        1,
+        3,
+        5,
+        6,
+        7
+      ],
+      "summary": "The tale of the three treacle-well sisters is Alice's reason for staying at the table, and every interruption chips away at it until it dissolves unfinished.",
+      "notes": {
+        "1": "Sisters introduced living on treacle",
+        "3": "Treacle-well revealed; story nearly withdrawn",
+        "5": "Drawing treacle becomes a pun",
+        "6": "Rambles into M-things and muchness",
+        "7": "Dormouse falls asleep; tale abandoned"
+      }
+    },
+    {
+      "name": "Alice's Fraying Patience",
+      "beats": [
+        2,
+        3,
+        5,
+        6,
+        7
+      ],
+      "summary": "Alice swings between indignation and humble restraint, each swing pushing her closer to walking out.",
+      "notes": {
+        "2": "Snaps at the Hatter and loses the point",
+        "3": "Anger, then humble promise, then lapse",
+        "5": "Chooses to ignore an insult",
+        "6": "Silenced twice over",
+        "7": "Patience breaks; she leaves"
+      }
+    },
+    {
+      "name": "Hatter's Rudeness",
+      "beats": [
+        2,
+        4,
+        5,
+        6
+      ],
+      "summary": "The Hatter steadily escalates from logical one-upmanship to open insult, and he drives the scene's climax.",
+      "notes": {
+        "2": "Scores off Alice's wording",
+        "4": "Reshuffles the table for his own gain",
+        "5": "Calls her stupid",
+        "6": "Tells her she shouldn't talk"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 3,
+      "label": "the well question",
+      "reason": "Alice's question about why they lived in a well is derailed by the tea spat and finally answered with the absurd 'treacle-well.'",
+      "from_moment": 6,
+      "to_moment": 13
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "minding the promise",
+      "reason": "Having broken her promise not to interrupt, Alice later approaches the Dormouse very cautiously so as not to offend it again.",
+      "from_moment": 16,
+      "to_moment": 23
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "draw",
+      "reason": "The sisters 'learning to draw' returns as drawing treacle from a well, turning one word into a pun.",
+      "kind": "echo",
+      "from_moment": 17,
+      "to_moment": 23
+    },
+    {
+      "from": 2,
+      "to": 6,
+      "label": "verbal gotcha",
+      "reason": "The Hatter's triumphant twist of Alice's words recurs as a harsher gotcha that turns her uncertainty into a reason to be silent.",
+      "kind": "echo",
+      "from_moment": 11,
+      "to_moment": 33
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "silenced Alice",
+      "reason": "Alice's confused silence after 'well in' repeats when the March Hare's 'Why not?' leaves her speechless again.",
+      "kind": "echo",
+      "from_moment": 27,
+      "to_moment": 30
+    },
+    {
+      "from": 6,
+      "to": 7,
+      "label": "last straw",
+      "reason": "The Hatter telling Alice she shouldn't talk is the rudeness that finally makes her get up and leave.",
+      "from_moment": 33,
+      "to_moment": 34
+    },
+    {
+      "from": 5,
+      "to": 7,
+      "label": "stupid",
+      "reason": "The Hatter calls Alice stupid, and she throws the word back at the whole party as she leaves.",
+      "kind": "echo",
+      "from_moment": 24,
+      "to_moment": 38
+    },
+    {
+      "from": 6,
+      "to": 7,
+      "label": "Dormouse manhandled",
+      "reason": "The Hatter pinching the Dormouse awake escalates into the two of them stuffing it into the teapot.",
+      "kind": "echo",
+      "from_moment": 31,
+      "to_moment": 37
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 3,
+      "label": "three sisters",
+      "moment": 17,
+      "note": "The Dormouse's tale of the three sisters never reaches an ending."
+    },
+    {
+      "beat": 6,
+      "label": "drawing a muchness",
+      "moment": 32,
+      "note": "The riddle of a drawing of a muchness is left unanswered."
+    },
+    {
+      "beat": 7,
+      "label": "never again",
+      "moment": 38,
+      "note": "Alice vows never to return to the tea-party, and the scene leaves open whether she will meet these characters again."
+    },
+    {
+      "beat": 8,
+      "label": "the garden",
+      "moment": 44,
+      "note": "Alice finally reaches the garden she has long wanted, but what she finds there is left for later."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_29610cd53e65",
+  "scene_path": "ch07/03-the-treacle-well.md",
+  "analyzed_revision_hash": "sha256:f3f7cd99b697f8406d17d8d74bca4b989bb25dfce82ac5de9492191f3bd8d33e",
+  "generated_at": "2026-12-26T16:57:28.378905+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

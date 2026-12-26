@@ -1,0 +1,408 @@
+{
+  "overall_scene_summary": "Alice returns to find the executioner, King and Queen arguing over whether the Cheshire Cat's bodiless head can be cut off, and the Queen threatens to execute everyone if nothing is done. Alice deflects the question to the Duchess, but while the executioner fetches her the Cat's head fades away entirely, leaving the King and executioner searching wildly as everyone else goes back to the game.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Crowd in Dispute",
+      "summary": "Alice comes back to find a tense crowd around the Cat, where three authorities are arguing, and all three immediately press her to settle it.",
+      "start_paragraph": 0,
+      "end_paragraph": 1,
+      "estimated_tension": 42,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice returns to the Cheshire Cat and is surprised to find a large crowd gathered.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "she was surprised to find quite a large crowd collected round it",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "action",
+          "speaker": null,
+          "text": "The executioner, King and Queen are locked in a dispute, all talking at once.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "there was a dispute going on between the executioner, the King, and the Queen, who were all talking at once",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "silent_reaction",
+          "speaker": null,
+          "text": "Everyone else stands silent and visibly uncomfortable.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "all the rest were quite silent, and looked very uncomfortable",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "action",
+          "speaker": null,
+          "text": "As soon as Alice appears, all three disputants appeal to her to decide the matter.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "she was appealed to by all three to settle the question",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice struggles to follow their overlapping arguments.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "she found it very hard indeed to make out exactly what they said",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Three Arguments",
+      "summary": "The executioner refuses to behead a head with no body, the King insists anything with a head can be beheaded, and the Queen escalates by threatening to execute everyone.",
+      "start_paragraph": 2,
+      "end_paragraph": 4,
+      "estimated_tension": 65,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Executioner",
+          "text": "The executioner argues that a head can't be cut off without a body to cut it from.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "you couldn’t cut off a head unless there was a body to cut it off from",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Executioner",
+          "text": "He refuses to start doing such a thing at his age.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "he wasn’t going to begin at *his* time of life",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King insists that anything with a head can be beheaded and dismisses the objection as nonsense.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "anything that had a head could be beheaded",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen threatens to have everybody executed unless something is done immediately.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "she’d have everybody executed, all round",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "silent_reaction",
+          "speaker": null,
+          "text": "The Queen's threat is what has made the whole party so grave and anxious.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "made the whole party look so grave and anxious",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Alice Deflects",
+      "summary": "Unable to resolve the dispute, Alice redirects it to the Cat's owner, the Duchess, and the Queen sends the executioner to fetch her from prison.",
+      "start_paragraph": 5,
+      "end_paragraph": 6,
+      "estimated_tension": 58,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 11,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is at a loss for any real answer.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Alice could think of nothing else to say",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice says the Cat belongs to the Duchess and suggests they ask her.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "It belongs to the Duchess: you’d better ask *her* about it.",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen says the Duchess is in prison and orders the executioner to fetch her.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "fetch her here.",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "action",
+          "speaker": "Executioner",
+          "text": "The executioner rushes off at once.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "the executioner went off like an arrow",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Head Fades Away",
+      "summary": "The Cat's head fades completely while the executioner is gone, which dissolves the dispute into a futile search as the rest of the party drifts back to the game.",
+      "start_paragraph": 7,
+      "end_paragraph": 7,
+      "estimated_tension": 38,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": null,
+          "text": "The Cat's head begins to fade as soon as the executioner leaves.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "The Cat’s head began fading away the moment he was gone",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "action",
+          "speaker": null,
+          "text": "By the time the executioner returns with the Duchess, the head has vanished completely.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "by the time he had come back with the Duchess, it had entirely disappeared",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "action",
+          "speaker": null,
+          "text": "The King and the executioner run around frantically searching for the head.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "the King and the executioner ran wildly up and down looking for it",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "action",
+          "speaker": null,
+          "text": "Everyone else simply returns to the game.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "the rest of the party went back to the game",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The Cat's head",
+      "beats": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary": "The Cheshire Cat's bodiless head is the object of the whole dispute, and it slips out of reach just as authority moves to deal with it.",
+      "notes": {
+        "1": "The crowd gathers around the Cat",
+        "2": "Its bodiless head becomes the legal problem",
+        "3": "Alice assigns ownership to the Duchess",
+        "4": "The head fades away entirely"
+      }
+    },
+    {
+      "name": "Queen's execution threat",
+      "beats": [
+        2,
+        3
+      ],
+      "summary": "The Queen's threat to execute everyone hangs over the party and drives the urgency of the dispute.",
+      "notes": {
+        "2": "She threatens execution all round",
+        "3": "She acts by sending for the Duchess"
+      }
+    },
+    {
+      "name": "The imprisoned Duchess",
+      "beats": [
+        3,
+        4
+      ],
+      "summary": "The Duchess, already in prison, is pulled back into events as the supposed authority on her Cat.",
+      "notes": {
+        "3": "Named as owner and summoned from prison",
+        "4": "Arrives too late to matter"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 2,
+      "to": 4,
+      "label": "no body",
+      "reason": "The executioner objects that the head has no body, and the head then disappears entirely, so there is nothing left to cut.",
+      "from_moment": 6,
+      "to_moment": 16
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "King's insistence",
+      "reason": "The King insists anything with a head can be beheaded and ends up running wildly after a head that no longer exists.",
+      "from_moment": 8,
+      "to_moment": 17
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "settle the question",
+      "reason": "All three ask Alice to settle the question, and she answers by passing it to someone else.",
+      "from_moment": 4,
+      "to_moment": 12
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "something done",
+      "reason": "The Queen demands that something be done in less than no time, and her order to fetch the Duchess is that something.",
+      "from_moment": 9,
+      "to_moment": 13
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "fetched too late",
+      "reason": "The Duchess is sent for to resolve the matter, but she arrives only after the head has vanished, which makes her summons pointless.",
+      "from_moment": 13,
+      "to_moment": 16
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "the rest",
+      "reason": "The rest of the party, silent and uncomfortable at the start, reappears at the end calmly returning to the game once the crisis evaporates.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 18
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "Duchess summoned",
+      "moment": 16,
+      "note": "The Duchess is brought from prison, but the scene never shows her being questioned or what becomes of her."
+    },
+    {
+      "beat": 2,
+      "label": "execution threat",
+      "moment": 9,
+      "note": "The Queen's threat to execute everyone is never withdrawn or carried out."
+    },
+    {
+      "beat": 4,
+      "label": "unfinished search",
+      "moment": 17,
+      "note": "The King and executioner are still hunting for the vanished head when the scene ends."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_efebc52b0380",
+  "scene_path": "ch08/04-a-head-to-cut-off.md",
+  "analyzed_revision_hash": "sha256:978f197f5583b869df2f2afb85a810986a8b9690151b60270c4953e4808d9220",
+  "generated_at": "2026-12-26T16:57:55.593019+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

@@ -1,0 +1,566 @@
+{
+  "overall_scene_summary": "At the trial, the Hatter's testimony collapses into absurdity and a cheering guinea-pig is suppressed, then the Hatter flees the Queen's beheading order. The cook refuses to testify and vanishes in the uproar the Dormouse causes, and the White Rabbit calls Alice as the next witness.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Applause Suppressed",
+      "summary": "Alice finally understands what courtroom suppression means, and the King's attempt to dismiss the Hatter turns into wordplay that ends with the second guinea-pig silenced too.",
+      "start_paragraph": 0,
+      "end_paragraph": 5,
+      "estimated_tension": 28,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice reflects that she now understands the newspaper phrase about suppressed applause.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "I never understood what it meant till now",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King tells the Hatter he may stand down.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "you may stand down",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter protests that he is already on the floor and can go no lower.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "on the floor, as it is",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King amends his order and tells the Hatter he may sit down.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Then you may *sit* down",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "action",
+          "speaker": null,
+          "text": "The other guinea-pig cheers and is suppressed.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Here the other guinea-pig cheered, and was suppressed.",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "With both guinea-pigs gone, Alice expects the trial to run more smoothly.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Now we shall get on better.",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Hatter's Escape",
+      "summary": "The Hatter is anxious about the Queen, so he takes the King's dismissal and runs, escaping just before the Queen's order to behead him can be carried out.",
+      "start_paragraph": 6,
+      "end_paragraph": 9,
+      "estimated_tension": 55,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "silent_reaction",
+          "speaker": "Hatter",
+          "text": "The Hatter says he would rather finish his tea while he watches the Queen nervously.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "with an anxious look at the Queen, who was reading the list of singers",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "action",
+          "speaker": "Hatter",
+          "text": "Dismissed by the King, the Hatter rushes out of court without his shoes.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "the Hatter hurriedly left the court, without even waiting to put his shoes on",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen orders an officer to behead the Hatter outside.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "and just take his head off outside",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": "Hatter",
+          "text": "The Hatter is gone before the officer can reach the door.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "the Hatter was out of sight before the officer could get to the door",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King calls for the next witness.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "Call the next witness!",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "The Cook Refuses",
+      "summary": "The Duchess's cook arrives in a cloud of sneezing and refuses to testify, so the King reluctantly cross-examines her about the tarts and gets only pepper for an answer.",
+      "start_paragraph": 10,
+      "end_paragraph": 15,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice recognizes the cook from the sneezing that spreads near the door.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "by the way the people near the door began sneezing all at once",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Cook",
+          "text": "The cook flatly refuses to give evidence.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "Shan’t",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "silent_reaction",
+          "speaker": "King",
+          "text": "Stumped, the King looks anxiously to the White Rabbit for help.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "The King looked anxiously at the White Rabbit",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit tells the King quietly that he must cross-examine this witness.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "Your Majesty must cross-examine *this* witness.",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "After a show of frowning severity, the King asks what tarts are made of.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "What are tarts made of?",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Cook",
+          "text": "The cook answers that tarts are made mostly of pepper.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Pepper, mostly,",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Dormouse Uproar",
+      "summary": "The Dormouse calls out \"Treacle\" and sets off the Queen's fury, and in the chaos of throwing him out the cook disappears, which leaves the relieved King to hand the next cross-examination to the Queen.",
+      "start_paragraph": 16,
+      "end_paragraph": 19,
+      "estimated_tension": 62,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse sleepily calls out \"Treacle\" from behind the cook.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "said a sleepy voice behind her",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen shrieks for the Dormouse to be beheaded, thrown out and suppressed.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "Behead that Dormouse! Turn that Dormouse out of court! Suppress him!",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "Her rage tips into the absurd demand to take off his whiskers.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "Off with his whiskers!",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "action",
+          "speaker": null,
+          "text": "When the court settles after the confusion, the cook has vanished.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "the cook had disappeared",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "silent_reaction",
+          "speaker": "King",
+          "text": "The King is visibly relieved to be rid of the witness.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "with an air of great relief",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King quietly asks the Queen to do the next cross-examination because it makes his forehead ache.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "It quite makes my forehead ache!",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Alice Is Called",
+      "summary": "Alice watches with curiosity for the next witness, noting how little evidence there is, and is astonished when the White Rabbit calls her own name.",
+      "start_paragraph": 20,
+      "end_paragraph": 20,
+      "estimated_tension": 78,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 24,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit fumbles over the list of witnesses.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "Alice watched the White Rabbit as he fumbled over the list",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is curious about the next witness and privately notes that the court has little evidence so far.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "feeling very curious to see what the next witness would be like",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit reads out the next name at the top of his shrill voice.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "Imagine her surprise, when the White Rabbit read out, at the top of his shrill little voice",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The name called is Alice, and she goes from spectator to witness.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "Alice!",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Queen's beheading mania",
+      "beats": [
+        2,
+        4
+      ],
+      "summary": "The Queen keeps ordering executions that never happen, a constant threat that drives witnesses to flee and puts the court in uproar.",
+      "notes": {
+        "2": "Orders the Hatter beheaded, but he escapes",
+        "4": "Shrieks for the Dormouse's head and whiskers"
+      }
+    },
+    {
+      "name": "Trial without evidence",
+      "beats": [
+        3,
+        4,
+        5
+      ],
+      "summary": "The trial over the stolen tarts keeps failing to produce real evidence, which sets up Alice's own summons.",
+      "notes": {
+        "3": "The King's tart question gets 'pepper'",
+        "4": "The only witness vanishes in the chaos",
+        "5": "Alice notes there is little evidence yet"
+      }
+    },
+    {
+      "name": "King's reluctant judging",
+      "beats": [
+        1,
+        3,
+        4
+      ],
+      "summary": "The King handles the proceedings with comic reluctance, misspeaks, leans on the Rabbit and finally offloads the job onto the Queen.",
+      "notes": {
+        "1": "Garbles the Hatter's dismissal",
+        "3": "Cross-examines only because the Rabbit says he must",
+        "4": "Hands the next cross-examination to the Queen"
+      }
+    },
+    {
+      "name": "Alice as observer",
+      "beats": [
+        1,
+        5
+      ],
+      "summary": "Alice comments on the trial from the sidelines until the scene pulls her into it.",
+      "notes": {
+        "1": "Learns what 'suppressed' means and expects order",
+        "5": "Her curiosity ends when she is called"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 2,
+      "to": 5,
+      "label": "next witness",
+      "reason": "Each call for the next witness builds a pattern that ends when Alice herself is the witness called.",
+      "from_moment": 11,
+      "to_moment": 27
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "suppression",
+      "reason": "The suppression Alice just learned about comes back as the Queen's shrieked order to suppress the Dormouse.",
+      "kind": "echo",
+      "from_moment": 5,
+      "to_moment": 19
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "off with heads",
+      "reason": "The Queen's casual order to behead the Hatter is repeated, louder, against the Dormouse.",
+      "kind": "echo",
+      "from_moment": 9,
+      "to_moment": 19
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "vanishing witness",
+      "reason": "The Hatter slips out before the officer reaches him, and the cook disappears the same way in the confusion.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 21
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "order undone",
+      "reason": "Alice expects the court to get on better without the guinea-pigs, and the Dormouse uproar overturns that hope.",
+      "from_moment": 6,
+      "to_moment": 21
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "passing the duty",
+      "reason": "The Rabbit tells the King he must cross-examine, and the King then passes that same duty to the Queen.",
+      "kind": "echo",
+      "from_moment": 15,
+      "to_moment": 23
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "no evidence",
+      "reason": "The King's tart question gets a nonsense answer, which is why Alice later notes that the court has little evidence.",
+      "from_moment": 16,
+      "to_moment": 25
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 5,
+      "label": "Alice summoned",
+      "moment": 27,
+      "note": "Alice is called as a witness, but her testimony and what the court will make of it are left for the next scene."
+    },
+    {
+      "beat": 2,
+      "label": "Hatter's sentence",
+      "moment": 9,
+      "note": "The Queen's order to behead the Hatter is never carried out or brought up again."
+    },
+    {
+      "beat": 3,
+      "label": "tart question",
+      "moment": 16,
+      "note": "The question of what the tarts were made of, and who stole them, is still unanswered."
+    },
+    {
+      "beat": 4,
+      "label": "Queen cross-examines",
+      "moment": 23,
+      "note": "The King asks the Queen to cross-examine the next witness, and the scene ends before she does."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_dd53406e3da0",
+  "scene_path": "ch11/03-suppressing-the-guinea-pigs.md",
+  "analyzed_revision_hash": "sha256:bee7144fc8b81fe1e2f748d0d431f1426b329550404f314735684853b381da52",
+  "generated_at": "2026-12-26T17:00:56.329869+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

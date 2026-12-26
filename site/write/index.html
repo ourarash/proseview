@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Start a new book · Proseview</title>
+<!-- scripts/build_site.py writes the demo's copy of this page with content="demo". -->
+<meta name="proseview-book" content="write">
 <meta name="description" content="Start a novel in your browser with Proseview: chapters and scenes in plain Markdown, saved in this browser. Nothing to install.">
 <style>
   :root { color-scheme: light dark; --paper: #f7f3ea; --ink: #2a2620; --muted: #7d7568; }
@@ -27,8 +29,20 @@
 // does: the book stays open.
 (function () {
   var frame = document.getElementById('book');
+  // write/: a new book of the visitor's own. demo/: the Alice sample book,
+  // on the same app, with edits that last until the page is left.
+  var DEMO = document.querySelector('meta[name="proseview-book"]').content === 'demo';
+  if (DEMO) {
+    document.getElementById('bootTitle').textContent = 'Opening Alice in Wonderland…';
+    document.getElementById('bootNote').textContent = 'The first visit downloads the writing studio, about 7 MB.';
+  }
 
   function fail(message) {
+    if (DEMO) {
+      // A browser that cannot run the app still gets the book, read-only.
+      location.replace('static/' + location.hash);
+      return;
+    }
     document.getElementById('boot').hidden = false;
     frame.classList.remove('open');
     document.getElementById('bootTitle').textContent = 'Proseview could not start in this browser.';
@@ -40,7 +54,7 @@
     return;
   }
 
-  var worker = new Worker('worker.js', { type: 'module' });
+  var worker = new Worker(DEMO ? 'worker.js?book=demo&shared=../write/' : 'worker.js', { type: 'module' });
   var pending = new Map();
   var next = 0;
   // Live reload: the dashboard's EventSource listens here (see inFrame).
@@ -70,26 +84,43 @@
   // Runs first in the dashboard: live reload comes from the worker here.
   function inFrame() {
     var hub = window.parent.__proseviewEvents;
+    // One conversation's events in the demo arrive as
+    // {"proseview_discuss": id, "event": type, "data": ...} (proseview/browser.py).
+    var DISCUSS_EVENT = '{"proseview_discuss":';
     function WorkerEvents(url) {
       var source = this;
       this.url = String(url);
       this.readyState = 1;
       this.onopen = this.onmessage = this.onerror = null;
-      this._handlers = [];
+      this._handlers = {};
+      var path = new URL(this.url, location.href).pathname;
+      var discuss = path.match(/\/api\/discuss\/conversations\/([^/]+)\/events$/);
+      var conversation = discuss ? decodeURIComponent(discuss[1]) : '';
       this._listen = function (data) {
         if (source.readyState === 2) return;
-        var event = new MessageEvent('message', { data: data });
-        if (source.onmessage) source.onmessage(event);
-        source._handlers.forEach(function (fn) { fn(event); });
+        var type = 'message';
+        if (typeof data === 'string' && data.indexOf(DISCUSS_EVENT) === 0) {
+          var routed = JSON.parse(data);
+          if (routed.proseview_discuss !== conversation) return;
+          type = routed.event;
+          data = JSON.stringify(routed.data);
+        } else if (discuss) {
+          return;
+        }
+        var event = new MessageEvent(type, { data: data });
+        if (type === 'message' && source.onmessage) source.onmessage(event);
+        (source._handlers[type] || []).forEach(function (fn) { fn(event); });
       };
-      // Only the book's own stream has anything to say here.
-      var path = new URL(this.url, location.href).pathname;
-      if (path.slice(-7) === '/events' && path.indexOf('/api/discuss/') < 0) hub.add(this._listen);
+      // The book's own stream, and a conversation's in the demo; nothing else
+      // has anything to say here.
+      if ((path.slice(-7) === '/events' && path.indexOf('/api/discuss/') < 0) || discuss) hub.add(this._listen);
       setTimeout(function () { if (source.onopen) source.onopen(new Event('open')); }, 0);
     }
     WorkerEvents.CONNECTING = 0; WorkerEvents.OPEN = 1; WorkerEvents.CLOSED = 2;
-    WorkerEvents.prototype.addEventListener = function (type, fn) { if (type === 'message') this._handlers.push(fn); };
-    WorkerEvents.prototype.removeEventListener = function () {};
+    WorkerEvents.prototype.addEventListener = function (type, fn) { (this._handlers[type] = this._handlers[type] || []).push(fn); };
+    WorkerEvents.prototype.removeEventListener = function (type, fn) {
+      this._handlers[type] = (this._handlers[type] || []).filter(function (other) { return other !== fn; });
+    };
     WorkerEvents.prototype.close = function () { this.readyState = 2; hub.delete(this._listen); };
     window.EventSource = WorkerEvents;
     window.addEventListener('pagehide', function () { hub.clear(); });
@@ -114,18 +145,20 @@
         setTimeout(function () { URL.revokeObjectURL(save.href); }, 10000);
       }).catch(function (err) { console.error(err); });
     });
-    // Keep the side panel on Analysis/History (never a hidden AI/Group tab from /demo/).
-    try {
-      var savedTab = localStorage.getItem('proseview-scene-panel-tab');
-      if (savedTab && savedTab !== 'analysis' && savedTab !== 'history') {
-        localStorage.setItem('proseview-scene-panel-tab', 'analysis');
-      }
-    } catch (e) {}
-    document.addEventListener('DOMContentLoaded', function () {
-      document.querySelectorAll('.discuss-open-btn').forEach(function (btn) {
-        btn.setAttribute('title', 'Show or hide side panel (Analysis, History)');
+    if (!window.PROSEVIEW_SITE_DEMO) {
+      // Keep the side panel on Analysis/History (never a hidden AI/Group tab from /demo/).
+      try {
+        var savedTab = localStorage.getItem('proseview-scene-panel-tab');
+        if (savedTab && savedTab !== 'analysis' && savedTab !== 'history') {
+          localStorage.setItem('proseview-scene-panel-tab', 'analysis');
+        }
+      } catch (e) {}
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.discuss-open-btn').forEach(function (btn) {
+          btn.setAttribute('title', 'Show or hide side panel (Analysis, History)');
+        });
       });
-    });
+    }
     // The page's address follows the dashboard's, so a refresh comes back to it.
     ['pushState', 'replaceState'].forEach(function (name) {
       var original = history[name];
@@ -146,15 +179,25 @@
     + ' #modalPrintLayoutBtn, #bookViewSwitch, .export-format-card:has(input[value^="pdf"]), .export-format-card:has(input[value="all"]),'
     + ' .export-save-row, .export-style-more, .export-file-actions button { display: none !important; }'
     + '</style>';
+  var DEMO_STYLE = '<style id="proseview-browser-css">'
+    // The demo shows everything the app does, but other editors and PDF page
+    // layout need the installed app.
+    + '.editor-btn, #modalEditorBtn, #filePreviewEditorBtn, #selectionEditorBtn,'
+    + ' #modalPrintLayoutBtn, #bookViewSwitch { display: none !important; }'
+    + '</style>';
+  var DEMO_NOTE = '<p class="static-snapshot-note" role="note">Demo: edits stay in this page and are never uploaded.'
+    + ' Made with <a href="https://github.com/ourarash/proseview" target="_blank" rel="noopener">Proseview</a></p>';
   var NOTE = '<p class="static-snapshot-note" role="note">Your book is saved in this browser.'
     + ' <a href="/browser/book.zip" download="my-novel.zip">Download it</a>'
     + ' · <a href="../#get-started" target="_blank" rel="noopener">Get Proseview</a> for PDF, AI agents and your own folders</p>';
 
   function dressed(html) {
     return html
-      .replace(/<head([^>]*)>/i, function (tag) { return tag + '<script>(' + inFrame.toString() + ')();<\/script>'; })
-      .replace(/<\/head>/i, BROWSER_STYLE + '</head>')
-      .replace(/<body([^>]*)>/i, function (tag) { return tag + NOTE; });
+      .replace(/<head([^>]*)>/i, function (tag) {
+        return tag + '<script>' + (DEMO ? 'window.PROSEVIEW_SITE_DEMO = true; window.PROSEVIEW_PREBUILT_EXPORTS = true;' : '') + '(' + inFrame.toString() + ')();<\/script>';
+      })
+      .replace(/<\/head>/i, (DEMO ? DEMO_STYLE : BROWSER_STYLE) + '</head>')
+      .replace(/<body([^>]*)>/i, function (tag) { return tag + (DEMO ? DEMO_NOTE : NOTE); });
   }
 
   navigator.serviceWorker.addEventListener('message', function (event) {
@@ -180,7 +223,7 @@
     inner.addEventListener('hashchange', function () { history.replaceState(null, '', inner.location.hash || '#'); });
     history.replaceState(null, '', inner.location.hash || '#');
 
-    if (firstLoad) {
+    if (firstLoad && !DEMO) {
       firstLoad = false;
       // Show the Files sidebar on desktop so the chapter/scene structure and '+' button are visible right away.
       if (inner.innerWidth >= 900 && typeof inner.setSidebarOpen === 'function') {
@@ -210,7 +253,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
     });
   }).then(function () {
-    var initialHash = (location.hash && location.hash !== '#') ? location.hash : '#/scene/ch01%2F01-first-scene.md';
+    var initialHash = (location.hash && location.hash !== '#') ? location.hash
+      : (DEMO ? '' : '#/scene/ch01%2F01-first-scene.md');
     frame.src = 'book' + initialHash;
   }).catch(function (err) {
     console.error(err);

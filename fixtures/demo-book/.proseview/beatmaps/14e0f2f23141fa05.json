@@ -1,0 +1,531 @@
+{
+  "overall_scene_summary": "Alice botches a familiar poem, decides she must have turned into Mabel, and weeps from loneliness. She then shrinks nearly to nothing, finds the garden door locked again, and slips into the pool of her own tears, where she meets a silent, winking mouse and asks it the way out.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Garbled Recitation",
+      "summary": "Alice's wrong recitation convinces her she has become Mabel, and her defiant identity crisis collapses into tears of loneliness.",
+      "start_paragraph": 0,
+      "end_paragraph": 2,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice recites a poem that comes out as a verse about a crocodile.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "How doth the little crocodile Improve his shining tail",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "The verse ends on a predatory image of the crocodile's smiling jaws.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "welcome little fishes in With gently smiling jaws!",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice realizes the words are wrong and her eyes fill with tears again.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "her eyes filled with tears again",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She concludes she must have turned into Mabel and dreads Mabel's poorer life.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "I must be Mabel after all",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She defiantly vows to stay below until she becomes someone she likes being.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "I’ll stay down here till I’m somebody else",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Her defiance breaks into sobs as she confesses how lonely she is.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "I am so *very* tired of being all alone here!",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Shrinking Away",
+      "summary": "Alice finds that the Rabbit's fan is shrinking her toward nothing, drops it just in time, and runs for the garden only to find the door locked again.",
+      "start_paragraph": 3,
+      "end_paragraph": 4,
+      "estimated_tension": 68,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 7,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice notices she has absent-mindedly put on one of the Rabbit's gloves.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "she had put on one of the Rabbit’s little white kid gloves",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She takes the glove as a sign that she is shrinking.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "I must be growing small again.",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "action",
+          "speaker": null,
+          "text": "Measuring herself against the table, she finds she is two feet high and still shrinking fast.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "she was now about two feet high, and was going on shrinking rapidly",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She realizes the fan is the cause and drops it just before she vanishes entirely.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "she dropped it hastily, just in time to avoid shrinking away altogether",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Frightened but relieved, Alice calls it a narrow escape and turns toward the garden.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "That *was* a narrow escape!",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": null,
+          "text": "The little door is shut again and the key is back on the table, out of reach.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "the little door was shut again, and the little golden key was lying on the glass table as before",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Into the Tears",
+      "summary": "Alice slips into salt water, first mistakes it for the sea, then realizes it is her own pool of tears and fears she will drown in it.",
+      "start_paragraph": 5,
+      "end_paragraph": 6,
+      "estimated_tension": 62,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice's foot slips and she plunges up to her chin in salt water.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "her foot slipped, and in another moment, splash!",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She assumes she has fallen into the sea and plans to go home by railway.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "in that case I can go back by railway",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She realizes the water is the pool of tears she wept when she was giant-sized.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "she was in the pool of tears which she had wept when she was nine feet high",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Swimming in search of a way out, Alice regrets her crying.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "I wish I hadn’t cried so much!",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She fears being punished by drowning in her own tears.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "by being drowned in my own tears!",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She resigns herself to the strangeness of the day.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "However, everything is queer to-day.",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Meeting the Mouse",
+      "summary": "A splashing creature turns out to be a mouse, and when Alice formally asks it the way out of the pool, it only winks and stays silent.",
+      "start_paragraph": 7,
+      "end_paragraph": 8,
+      "estimated_tension": 38,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 19,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice hears something splashing nearby and swims closer.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "she heard something splashing about in the pool a little way off",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She first takes the creature for a walrus or hippopotamus, then remembers how small she is.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "at first she thought it must be a walrus or hippopotamus",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She sees it is only a mouse that has fallen in, as she did.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "it was only a mouse that had slipped in like herself",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice reasons that down here the mouse might well be able to talk.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "at any rate, there’s no harm in trying.",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "In a mock-Latin formal style, she asks the Mouse the way out and says she is tired of swimming.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "O Mouse, do you know the way out of this pool?",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "silent_reaction",
+          "speaker": "Mouse",
+          "text": "The Mouse looks at her curiously, seems to wink, and says nothing.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "seemed to her to wink with one of its little eyes, but it said nothing",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Alice's changing size",
+      "beats": [
+        2,
+        3,
+        4
+      ],
+      "summary": "Her uncontrolled growing and shrinking drives the danger and decides how she sees everything around her.",
+      "notes": {
+        "2": "The fan shrinks her almost to nothing",
+        "3": "Her tears from her giant size are now a sea",
+        "4": "Being tiny makes a mouse look like a walrus"
+      }
+    },
+    {
+      "name": "Getting out",
+      "beats": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary": "Alice's goal of reaching the garden narrows to simply escaping wherever she is, which keeps her moving through the scene.",
+      "notes": {
+        "1": "She vows to stay down rather than come up",
+        "2": "She runs for the garden but the door is locked",
+        "3": "She swims about, looking for a way out",
+        "4": "She asks the Mouse for the way out"
+      }
+    },
+    {
+      "name": "Loneliness and company",
+      "beats": [
+        1,
+        4
+      ],
+      "summary": "Alice's longing for someone to speak to sits under her solitary struggles until she finds the Mouse.",
+      "notes": {
+        "1": "She sobs that she is tired of being alone",
+        "4": "She addresses the first creature she meets"
+      }
+    },
+    {
+      "name": "Who Alice is",
+      "beats": [
+        1,
+        3
+      ],
+      "summary": "Her fear that she has become someone else colors how she reads every strange thing that happens.",
+      "notes": {
+        "1": "She decides she must be Mabel",
+        "3": "She shrugs that everything is queer today"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 3,
+      "label": "tears become pool",
+      "reason": "Alice's crying, mentioned here as happening \"again,\" pays off when she discovers she is swimming in the pool her earlier tears made.",
+      "from_moment": 3,
+      "to_moment": 15
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "very tired",
+      "reason": "\"So very tired of being all alone\" returns as \"very tired of swimming about,\" now said to a companion instead of to no one.",
+      "kind": "echo",
+      "from_moment": 6,
+      "to_moment": 23
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "loneliness answered",
+      "reason": "Her wish for someone to come is answered, comically, by a mouse that has fallen in just as she did.",
+      "from_moment": 6,
+      "to_moment": 21
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "smallness misjudged",
+      "reason": "The shrinking she just went through explains why she first takes an ordinary mouse for a walrus or hippopotamus.",
+      "from_moment": 9,
+      "to_moment": 20
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "near annihilation",
+      "reason": "Just after nearly shrinking out of existence, Alice faces a second threat of ending, this time by drowning.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 17
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "misreading surroundings",
+      "reason": "She misreads the pool as the seaside and then the mouse as a walrus, each time correcting herself once she remembers her real situation.",
+      "kind": "echo",
+      "from_moment": 14,
+      "to_moment": 20
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "regretted tears",
+      "reason": "The tears she cannot stop in the first beat become the tears she wishes she had never shed.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 16
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "way out",
+      "reason": "The locked garden door leaves her without an exit, and that need comes back as her plea to the Mouse for the way out.",
+      "from_moment": 12,
+      "to_moment": 23
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 2,
+      "label": "the garden",
+      "moment": 12,
+      "note": "The garden door stays locked and the key out of reach, so Alice's main goal is unmet."
+    },
+    {
+      "beat": 4,
+      "label": "silent Mouse",
+      "moment": 24,
+      "note": "The Mouse winks but never answers, so whether it can talk or help is left open."
+    },
+    {
+      "beat": 1,
+      "label": "Mabel question",
+      "moment": 4,
+      "note": "Alice's fear that she has become Mabel is raised and never settled."
+    },
+    {
+      "beat": 2,
+      "label": "Rabbit's belongings",
+      "moment": 7,
+      "note": "She still wears the Rabbit's glove, and its owner and his missing things are left hanging."
+    },
+    {
+      "beat": 1,
+      "label": "staying down",
+      "moment": 5,
+      "note": "Her vow to stay down until someone tells her who she is goes untested because nobody comes."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_6e7c464b9eb6",
+  "scene_path": "ch02/02-the-pool-of-tears.md",
+  "analyzed_revision_hash": "sha256:9b0251479e2648a0e213ad1e8bbbb708e1fa6ccc4d03318f2f846ee37d92c04a",
+  "generated_at": "2026-12-26T16:52:14.305201+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

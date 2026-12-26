@@ -1,0 +1,589 @@
+{
+  "overall_scene_summary": "Alice's demand for sense at the Mad Tea-Party draws out the Hatter's story of quarrelling with Time, which explains why it is always six o'clock and why they circle the table forever. When Alice asks what happens when they come round to the beginning again, the March Hare changes the subject, and the half-asleep Dormouse is pinched awake to start a hurried story.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Riddle Without Answer",
+      "summary": "Alice admits she is confused and gives up on the Hatter's riddle, and he and the March Hare confess they never had an answer either.",
+      "start_paragraph": 0,
+      "end_paragraph": 6,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is baffled by the Hatter's remark, which sounds like English but means nothing.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Alice felt dreadfully puzzled",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice politely says she doesn't understand.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "I don’t quite understand you",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "action",
+          "speaker": "Hatter",
+          "text": "The Hatter ignores her and pours hot tea on the sleeping Dormouse's nose.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "he poured a little hot tea upon its nose",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse, eyes still shut, pretends it was about to say the same thing.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "just what I was going to remark myself",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter asks Alice whether she has guessed the riddle.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Have you guessed the riddle yet?",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "After Alice gives up, the Hatter admits he has no idea of the answer.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "I haven’t the slightest idea",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Arguing About Time",
+      "summary": "Alice complains that they are wasting time, and the Hatter turns this into a lecture on Time as a person who will reset the clock for anyone on good terms with him.",
+      "start_paragraph": 7,
+      "end_paragraph": 16,
+      "estimated_tension": 38,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice wearily scolds them for asking riddles with no answers.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "than waste it in asking riddles that have no answers",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter insists Time is a person, a 'him' rather than an 'it'.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "If you knew Time as well as I do",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice cautiously mentions that she has to beat time in her music lessons.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "I have to beat time when I learn music",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter explains that a friendly Time would spin the clock ahead to dinner-time on request.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "round goes the clock in a twinkling!",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "The March Hare whispers to itself that it wishes it really were dinner-time.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "I only wish it was",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice asks whether that is how the Hatter manages things himself.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "Is that the way *you* manage?",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "The Quarrel Revealed",
+      "summary": "The Hatter sadly describes how his singing at the Queen's concert led her to sentence him to death, and since then Time has frozen at six o'clock.",
+      "start_paragraph": 17,
+      "end_paragraph": 26,
+      "estimated_tension": 50,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 13,
+          "type": "silent_reaction",
+          "speaker": "Hatter",
+          "text": "The Hatter's manner turns mournful.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "The Hatter shook his head mournfully.",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "He reveals that he and Time fell out last March.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "We quarrelled last March",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "He recites the nonsense song he sang at the Queen's concert.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "Twinkle, twinkle, little bat!",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "action",
+          "speaker": "Dormouse",
+          "text": "The Dormouse starts singing in its sleep and has to be pinched to stop.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "began singing in its sleep",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter recalls the Queen accusing him of murdering the time and ordering his execution.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "He’s murdering the time! Off with his head!",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "He explains the consequence: Time refuses him, so it is always six o'clock.",
+          "source_ref": {
+            "paragraph": 26,
+            "exact_quote": "It’s always six o’clock now.",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Endless Tea-Time",
+      "summary": "Alice works out why the table is crowded with tea-things and pushes the logic until she reaches the awkward question of what happens when they come back round to the start.",
+      "start_paragraph": 27,
+      "end_paragraph": 31,
+      "estimated_tension": 42,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 19,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice suddenly sees how the tea-things connect to the stopped clock.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "A bright idea came into Alice’s head.",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter confirms it is always tea-time, so the dishes never get washed.",
+          "source_ref": {
+            "paragraph": 28,
+            "exact_quote": "it’s always tea-time, and we’ve no time to wash the things between whiles",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice guesses that they keep moving round the table.",
+          "source_ref": {
+            "paragraph": 29,
+            "exact_quote": "Then you keep moving round, I suppose?",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice ventures the question that would break their system.",
+          "source_ref": {
+            "paragraph": 31,
+            "exact_quote": "But what happens when you come to the beginning again?",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Changing the Subject",
+      "summary": "The March Hare cuts off Alice's question and demands a story, and when Alice can't supply one, the Dormouse is pinched awake and rushes into a tale.",
+      "start_paragraph": 32,
+      "end_paragraph": 39,
+      "estimated_tension": 32,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "The March Hare yawns, interrupts, and asks Alice for a story.",
+          "source_ref": {
+            "paragraph": 32,
+            "exact_quote": "Suppose we change the subject",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice is alarmed at being put on the spot.",
+          "source_ref": {
+            "paragraph": 33,
+            "exact_quote": "rather alarmed at the proposal",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "action",
+          "speaker": null,
+          "text": "The Hatter and the March Hare pinch the Dormouse from both sides to wake it.",
+          "source_ref": {
+            "paragraph": 34,
+            "exact_quote": "they pinched it on both sides at once",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse hoarsely claims it was never asleep.",
+          "source_ref": {
+            "paragraph": 35,
+            "exact_quote": "I heard every word you fellows were saying.",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter tells the Dormouse to hurry before it falls asleep again.",
+          "source_ref": {
+            "paragraph": 38,
+            "exact_quote": "or you’ll be asleep again before it’s done",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse rushes into a story about three sisters living at the bottom of a well.",
+          "source_ref": {
+            "paragraph": 39,
+            "exact_quote": "Once upon a time there were three little sisters",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Dormouse's sleep",
+      "beats": [
+        1,
+        3,
+        5
+      ],
+      "summary": "The Dormouse keeps drifting off and being roused by force, and its drowsiness both interrupts the talk and finally becomes the way out of Alice's question.",
+      "notes": {
+        "1": "Tea poured on its nose",
+        "3": "Sings in its sleep, gets pinched",
+        "5": "Pinched awake to tell a story"
+      }
+    },
+    {
+      "name": "Hatter's feud with Time",
+      "beats": [
+        2,
+        3,
+        4
+      ],
+      "summary": "The Hatter treats Time as a person he has fallen out with, which explains why the tea-party never ends.",
+      "notes": {
+        "2": "Time introduced as a person",
+        "3": "The quarrel and its curse",
+        "4": "Consequence: endless tea-time"
+      }
+    },
+    {
+      "name": "Alice seeking sense",
+      "beats": [
+        1,
+        2,
+        4
+      ],
+      "summary": "Alice keeps trying to get logical answers from the party, and each attempt is dodged.",
+      "notes": {
+        "1": "Confused, gives up the riddle",
+        "2": "Protests at wasted time",
+        "4": "Pushes logic to its limit"
+      }
+    },
+    {
+      "name": "March Hare's impatience",
+      "beats": [
+        2,
+        5
+      ],
+      "summary": "The March Hare's quiet boredom and hunger build until it takes over the conversation.",
+      "notes": {
+        "2": "Wishes it were dinner-time",
+        "5": "Yawns and changes the subject"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 2,
+      "label": "answerless riddle",
+      "reason": "The Hatter's admission that the riddle has no answer directly provokes Alice's complaint about wasting time on riddles.",
+      "from_moment": 6,
+      "to_moment": 7
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "Time as person",
+      "reason": "The Hatter's claim that Time is a 'him' pays off when he describes a personal quarrel with Time.",
+      "from_moment": 8,
+      "to_moment": 14
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "beating time",
+      "reason": "Alice's harmless 'beat time' in music returns as the Queen's accusation that the Hatter is 'murdering the time.'",
+      "kind": "echo",
+      "from_moment": 9,
+      "to_moment": 17
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "frozen clock",
+      "reason": "The Hatter's picture of Time cheerfully moving the clock is reversed when Time leaves it stuck at six o'clock.",
+      "from_moment": 10,
+      "to_moment": 18
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "twinkling",
+      "reason": "The clock turning 'in a twinkling' comes back as the 'Twinkle, twinkle' song that caused the quarrel.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 15
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "feigned wakefulness",
+      "reason": "The Dormouse twice pretends it was awake and following along when it plainly wasn't.",
+      "kind": "echo",
+      "from_moment": 4,
+      "to_moment": 26
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "rough waking",
+      "reason": "The hot tea on the Dormouse's nose is repeated as a double pinch, the same casual cruelty used to wake it.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 25
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "question dodged",
+      "reason": "Alice's question about coming back to the beginning is met immediately by the March Hare's change of subject, which shows the question is too uncomfortable to answer.",
+      "from_moment": 22,
+      "to_moment": 23
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "the beginning",
+      "moment": 22,
+      "note": "No one ever says what happens when the party comes back round to the used places."
+    },
+    {
+      "beat": 1,
+      "label": "riddle's answer",
+      "moment": 6,
+      "note": "The raven-and-writing-desk riddle stays without an answer."
+    },
+    {
+      "beat": 5,
+      "label": "three sisters",
+      "moment": 28,
+      "note": "The Dormouse's story of the sisters at the bottom of a well has only just begun when the scene ends."
+    },
+    {
+      "beat": 3,
+      "label": "death sentence",
+      "moment": 17,
+      "note": "The scene never explains how the Hatter escaped the Queen's order to cut off his head."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_7e807a728980",
+  "scene_path": "ch07/02-a-raven-and-a-writing-desk.md",
+  "analyzed_revision_hash": "sha256:1a4b8c5ec957002028d2e79ff2616ff0c47ea1699e41e5d9a580c91cbabf7370",
+  "generated_at": "2026-12-26T16:56:58.466255+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

@@ -39,6 +39,14 @@ section here becomes the release notes on GitHub.
 
 ### Changed
 
+- **The online demo is the real app.** The Alice demo now runs Proseview
+  itself in the browser, as the Start a new book page does, so every view
+  works there: Plans, Links, Arcs, beat maps, the Outline's Board and Grid,
+  find and replace, Mention in chat and New plan for this scene. Changes stay
+  in the visitor's page. The chat panel opens with a sample conversation,
+  marked as one, and anything that needs an agent says it runs in the
+  installed app. A browser that cannot run it gets the read-only copy.
+
 - **Phone layout.** The phone opens on the same Overview as the laptop, drawn
   that way from the first moment. Every view is in the tabs beside the header
   icons, which scroll sideways: Outline, Analysis, Timeline, Links, Arcs, Tasks, Plans and

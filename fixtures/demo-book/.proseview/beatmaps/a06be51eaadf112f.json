@@ -1,0 +1,587 @@
+{
+  "overall_scene_summary": "Trapped and giant-sized inside the Rabbit's house, Alice debates herself about growing up until the Rabbit arrives demanding entry; her blind snatches out the window send the Rabbit and Pat crashing into the cucumber-frames, and the scene ends with a crowd hauling ladders to the roof and ordering Bill down the chimney.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Arguing With Herself",
+      "summary": "Wedged inside the house, Alice weighs home against wonder and debates whether she can ever grow older, until a voice outside stops her.",
+      "start_paragraph": 0,
+      "end_paragraph": 3,
+      "estimated_tension": 20,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice wishes she were back home, where she wasn't always changing size or being ordered about.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "It was much pleasanter at home,",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She decides a book ought to be written about her adventures.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "There ought to be a book written about me, that there ought!",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She sorrowfully notes she is already 'grown up', with no room to grow any more.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "but I’m grown up now",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She wonders if she will never get older, and therefore never escape lessons.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "shall I *never* get any older than I am now?",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice scolds herself: there is no room for lesson-books in here anyway.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Oh, you foolish Alice!",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "A voice outside interrupts her two-sided conversation.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "she heard a voice outside, and stopped to listen",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "The Rabbit Returns",
+      "summary": "The Rabbit tries to force its way in, and Alice, though frightened, blocks the door and snatches at the window, sending it crashing into glass.",
+      "start_paragraph": 4,
+      "end_paragraph": 6,
+      "estimated_tension": 55,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit calls for Mary Ann to fetch its gloves.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Mary Ann! Mary Ann!",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice trembles so hard she shakes the house, forgetting she is now vastly larger than the Rabbit.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "she trembled till she shook the house",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit's attempt at the door fails against Alice's pressed elbow.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Alice’s elbow was pressed hard against it",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit resolves to come in through the window.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Then I’ll go round and get in at the window.",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice spreads her hand and snatches at the air outside the window.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "she suddenly spread out her hand, and made a snatch in the air",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": null,
+          "text": "A shriek, a fall and breaking glass follow; Alice guesses at a cucumber-frame.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "she heard a little shriek and a fall, and a crash of broken glass",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "An Arm, Yer Honour",
+      "summary": "The Rabbit summons Pat, who identifies the monstrous thing in the window as an arm, and the Rabbit orders him to remove it.",
+      "start_paragraph": 7,
+      "end_paragraph": 13,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit angrily calls for Pat.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "Pat! Pat! Where are you?",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Pat",
+          "text": "Pat answers that he is digging for apples.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "Digging for apples, yer honour!",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "Once freed from the glass, the Rabbit asks what is in the window.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "Now tell me, Pat, what’s that in the window?",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Pat",
+          "text": "Pat calmly identifies it as an arm.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "Sure, it’s an arm, yer honour!",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit protests no arm could be that size, since it fills the whole window.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "Why, it fills the whole window!",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit orders Pat to remove the arm.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "go and take it away!",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "The Second Snatch",
+      "summary": "After whispered bullying overcomes Pat's reluctance, Alice snatches again, producing two shrieks and more broken glass, and wishes they could pull her free.",
+      "start_paragraph": 14,
+      "end_paragraph": 14,
+      "estimated_tension": 55,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Pat",
+          "text": "Pat whispers that he doesn't like the job at all.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "Sure, I don’t like it, yer honour, at all, at all!",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit calls Pat a coward and insists.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "Do as I tell you, you coward!",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice spreads her hand and snatches again.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "made another snatch in the air",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "action",
+          "speaker": null,
+          "text": "Two shrieks and more broken glass follow.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "This time there were *two* little shrieks",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice wishes they could pull her out; she wants to leave as much as they want her gone.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "I’m sure *I* don’t want to stay in here any longer!",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Ladders and Bill",
+      "summary": "A crowd arrives with cart and ladders, bungles its way onto the roof, and pushes the dreaded chimney job down the chain until it lands on Bill.",
+      "start_paragraph": 15,
+      "end_paragraph": 15,
+      "estimated_tension": 60,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 24,
+          "type": "action",
+          "speaker": null,
+          "text": "Cartwheels rumble up and many voices start talking at once.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "a rumbling of little cartwheels",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Crowd",
+          "text": "The workers squabble over ladders and lash them together.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Where’s the other ladder?",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "action",
+          "speaker": "Crowd",
+          "text": "A loose slate falls from the roof with a crash.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Oh, it’s coming down! Heads below!",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "Crowd",
+          "text": "Someone asks who will go down the chimney, and everyone refuses.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Who’s to go down the chimney?",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "Crowd",
+          "text": "The job is passed to Bill.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Bill’s to go down",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "dialogue",
+          "speaker": "Crowd",
+          "text": "Bill is told the master has ordered him down the chimney.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Here, Bill! the master says you’re to go down the chimney!",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Evicting the intruder",
+      "beats": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "summary": "The Rabbit's escalating campaign to get the giant thing out of its house drives all the outside action.",
+      "notes": {
+        "2": "Door fails; window attempt ends in glass",
+        "3": "Pat ordered to remove the arm",
+        "4": "Pat's attempt ends in two shrieks",
+        "5": "Ladders, roof, and Bill sent down the chimney"
+      }
+    },
+    {
+      "name": "Longing to leave",
+      "beats": [
+        1,
+        4
+      ],
+      "summary": "Alice's wish to be out of the house and back to a saner life runs under her musing and her defiance.",
+      "notes": {
+        "1": "Home seemed pleasanter",
+        "4": "She wishes they could pull her out"
+      }
+    },
+    {
+      "name": "Cucumber-frame guesses",
+      "beats": [
+        2,
+        4
+      ],
+      "summary": "Alice, unable to see out, reconstructs the chaos below only from sounds of shrieks and shattering glass.",
+      "notes": {
+        "2": "First crash suggests a cucumber-frame",
+        "4": "She marvels at how many frames there must be"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 2,
+      "to": 4,
+      "label": "second snatch",
+      "reason": "Alice's first blind grab at the window is repeated deliberately, now as a tactic rather than an impulse.",
+      "kind": "echo",
+      "from_moment": 11,
+      "to_moment": 21
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "doubled shrieks",
+      "reason": "The single shriek and crash return doubled, showing the same move now catches two victims.",
+      "kind": "echo",
+      "from_moment": 12,
+      "to_moment": 22
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "fear reversed",
+      "reason": "Alice trembles in fear of the Rabbit, but soon it is the Rabbit's servant who is too afraid of her to act.",
+      "kind": "echo",
+      "from_moment": 8,
+      "to_moment": 20
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "reluctant order",
+      "reason": "The Rabbit's order to take the arm away is met by Pat's whispered refusal and must be forced through.",
+      "from_moment": 18,
+      "to_moment": 19
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "wanting out",
+      "reason": "Her wistful wish for home hardens into an outright plea to be pulled free of the house.",
+      "kind": "echo",
+      "from_moment": 1,
+      "to_moment": 23
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "no room",
+      "reason": "Alice's complaint that there is no room to grow is mirrored from outside when the Rabbit sees her arm filling the whole window.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 17
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "escalating removal",
+      "reason": "The order to remove the arm escalates from one servant at the window to a crew on the roof sending Bill down the chimney.",
+      "from_moment": 18,
+      "to_moment": 29
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 5,
+      "label": "Bill's descent",
+      "moment": 29,
+      "note": "Bill is ordered down the chimney, but the scene ends before he goes or meets Alice."
+    },
+    {
+      "beat": 4,
+      "label": "still trapped",
+      "moment": 23,
+      "note": "Alice wants out of the house, but no way of escaping or shrinking has appeared yet."
+    },
+    {
+      "beat": 1,
+      "label": "her book",
+      "moment": 2,
+      "note": "Alice's vow to write a book about her adventures is left hanging."
+    },
+    {
+      "beat": 1,
+      "label": "never older",
+      "moment": 4,
+      "note": "Her question whether she will ever grow older goes unanswered."
+    },
+    {
+      "beat": 2,
+      "label": "the gloves",
+      "moment": 7,
+      "note": "The Rabbit's demand for its gloves from 'Mary Ann' is never fulfilled in this scene."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_4a234f5db1b8",
+  "scene_path": "ch04/02-filling-the-whole-house.md",
+  "analyzed_revision_hash": "sha256:b99841fb580c32dce1ac5e51e58faf7f60199c5e112fc0ee5f6a00ff0ff8e58e",
+  "generated_at": "2026-12-26T16:53:42.274496+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

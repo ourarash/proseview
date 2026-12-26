@@ -1,0 +1,576 @@
+{
+  "overall_scene_summary": "The Dodo declares that everyone has won the Caucus-race and makes Alice hand out comfits as prizes, then solemnly gives her back her own thimble. Alice asks the Mouse for its promised history, but her literal-minded misreadings of 'tale' and 'not' offend it, and it stalks off with the story unfinished while the remaining creatures squabble over the lesson.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Everybody Has Won",
+      "summary": "The Dodo's verdict that all must have prizes turns the crowd on Alice, who rescues the moment by handing out comfits from her pocket.",
+      "start_paragraph": 0,
+      "end_paragraph": 3,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": null,
+          "text": "The Dodo strikes a grave, Shakespearean thinking pose while the others wait in silence.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "sat for a long time with one finger pressed upon its forehead",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Dodo",
+          "text": "The Dodo rules that everybody has won and everyone gets a prize.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "*Everybody* has won, and all must have prizes.",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "The party",
+          "text": "A chorus of voices asks who will give out the prizes.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "But who is to give the prizes?",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "action",
+          "speaker": null,
+          "text": "The Dodo points at Alice, and the whole party crowds round her demanding prizes.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "said the Dodo, pointing to Alice with one finger",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "action",
+          "speaker": null,
+          "text": "In despair, Alice finds a dry box of comfits in her pocket.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "pulled out a box of comfits",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "action",
+          "speaker": null,
+          "text": "By luck there is exactly one comfit for each creature.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "There was exactly one a-piece, all round.",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "The Thimble Ceremony",
+      "summary": "The Mouse insists Alice must have a prize too, so the Dodo takes her thimble and formally presents it back to her, and she keeps a straight face through the absurd ceremony.",
+      "start_paragraph": 4,
+      "end_paragraph": 9,
+      "estimated_tension": 28,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse points out that Alice needs a prize herself.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "But she must have a prize herself, you know,",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Dodo",
+          "text": "The Dodo gravely asks what else Alice has in her pocket.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "What else have you got in your pocket?",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice sadly admits she has only a thimble.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "Only a thimble,",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Dodo",
+          "text": "The Dodo solemnly presents Alice's own thimble back to her as a prize, to cheers.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "We beg your acceptance of this elegant thimble;",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice finds it absurd, but everyone is so grave that she doesn't dare laugh.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "she did not dare to laugh",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": null,
+          "text": "Lost for words, Alice bows and accepts the thimble as solemnly as she can.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "she simply bowed, and took the thimble",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "A Long Tale",
+      "summary": "After the comfits are eaten, Alice reminds the Mouse of its promised history, but she mishears 'tale' as 'tail' and pictures the story winding down its tail.",
+      "start_paragraph": 10,
+      "end_paragraph": 14,
+      "estimated_tension": 35,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": null,
+          "text": "Eating the comfits causes confusion: the large birds can't taste theirs and the small ones choke.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "the small ones choked and had to be patted on the back",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice reminds the Mouse of its promise to tell its history and whispers 'C and D' so as not to offend it again.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "You promised to tell me your history, you know,",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse sighs that its tale is long and sad.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "Mine is a long and a sad tale!",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice takes 'tale' for 'tail' and wonders why the Mouse calls its tail sad.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "It *is* a long tail, certainly,",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice's distracted picture of the tale: Fury forces a mouse into a rigged trial and appoints itself judge and jury.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "I’ll try the whole cause, and condemn you to death.",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Not, Knot",
+      "summary": "The Mouse catches Alice not listening, and when she mishears its angry 'not' as 'knot' and offers to untie it, the Mouse takes it as an insult and walks out.",
+      "start_paragraph": 15,
+      "end_paragraph": 19,
+      "estimated_tension": 62,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse sharply accuses Alice of not paying attention.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "You are not attending!",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice humbly apologises, but shows she's been tracking the story as a tail by asking about the 'fifth bend'.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "you had got to the fifth bend, I think?",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse angrily snaps that it had not.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "cried the Mouse, sharply and very angrily",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice hears 'a knot' and eagerly offers to help undo it.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "Oh, do let me help to undo it!",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "action",
+          "speaker": null,
+          "text": "The Mouse gets up and starts walking away.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "getting up and walking away",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse declares that Alice's nonsense is an insult.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "You insult me by talking such nonsense!",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Lesson in Temper",
+      "summary": "Alice's half-apology and the group's pleading fail to bring the Mouse back, and once it is gone, an old Crab moralises about temper and gets snapped at by her daughter.",
+      "start_paragraph": 20,
+      "end_paragraph": 23,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice's plea backfires as she half-blames the Mouse for being easily offended.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "But you’re so easily offended, you know!",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice begs the Mouse to come back and finish, and the others join in a chorus.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "Please come back and finish your story!",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "action",
+          "speaker": null,
+          "text": "The Mouse shakes its head and walks faster, leaving the story unfinished.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "the Mouse only shook its head impatiently, and walked a little quicker",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "Lory",
+          "text": "Once the Mouse is out of sight, the Lory sighs that it's a pity it wouldn't stay.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "What a pity it wouldn’t stay!",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "Old Crab",
+          "text": "An old Crab uses the Mouse as a moral, warning her daughter never to lose her temper.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "Let this be a lesson to you never to lose *your* temper!",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "dialogue",
+          "speaker": "Young Crab",
+          "text": "The young Crab snaps back, losing her own temper on the spot.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "You’re enough to try the patience of an oyster!",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The Mouse's history",
+      "beats": [
+        3,
+        4,
+        5
+      ],
+      "summary": "The Mouse's promised explanation of why it hates cats and dogs is the payoff Alice is waiting for, and her misunderstandings keep it from ever being told.",
+      "notes": {
+        "3": "Alice calls in the promise and the tale begins",
+        "4": "Interrupted by the tail and knot mix-ups",
+        "5": "The Mouse leaves with it unfinished"
+      }
+    },
+    {
+      "name": "The Mouse's touchiness",
+      "beats": [
+        3,
+        4,
+        5
+      ],
+      "summary": "The Mouse's quickness to take offence hangs over every exchange with Alice and finally drives it away.",
+      "notes": {
+        "3": "Alice whispers 'C and D' for fear of offending it",
+        "4": "Her knot misreading tips it into insult",
+        "5": "She calls it easily offended and the Crabs turn it into a moral"
+      }
+    },
+    {
+      "name": "Mock-solemn prizes",
+      "beats": [
+        1,
+        2,
+        3
+      ],
+      "summary": "The race's nonsense prize-giving runs on everyone's deadly seriousness, which pulls Alice into the ritual and leaves her emptying her own pocket.",
+      "notes": {
+        "1": "The Dodo's verdict makes Alice the prize-giver",
+        "2": "Her own thimble is ceremonially returned to her",
+        "3": "Eating the comfits ends the ceremony in confusion"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 3,
+      "to": 5,
+      "label": "promised history",
+      "reason": "Alice holds the Mouse to its promise to tell its history, and the scene ends with her begging it to finish what it never got to tell.",
+      "from_moment": 14,
+      "to_moment": 25
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "tail picture",
+      "reason": "Alice imagines the tale as a winding tail, which is why she asks about the 'fifth bend' and gives away that she wasn't listening.",
+      "from_moment": 16,
+      "to_moment": 19
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "misheard words",
+      "reason": "The harmless tale/tail mix-up comes back as not/knot, and this time the same literal-mindedness reads as an insult.",
+      "kind": "echo",
+      "from_moment": 16,
+      "to_moment": 21
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "the comfits",
+      "reason": "The comfits Alice hands out as prizes come back as a chaotic meal that the big birds can't taste and the small ones choke on.",
+      "from_moment": 5,
+      "to_moment": 13
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "label": "grave faces",
+      "reason": "The Dodo's grave Shakespearean pose sets the solemn tone that Alice later feels she must match instead of laughing.",
+      "kind": "echo",
+      "from_moment": 1,
+      "to_moment": 11
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "the chorus",
+      "reason": "The crowd that once crowded Alice in chorus demanding prizes now pleads in chorus with the Mouse and gets nowhere.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 25
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "lost temper",
+      "reason": "The Mouse's offended exit becomes the Crab's moral about temper, and her daughter promptly loses hers.",
+      "kind": "echo",
+      "from_moment": 23,
+      "to_moment": 28
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 3,
+      "label": "C and D",
+      "moment": 14,
+      "note": "Why the Mouse hates cats and dogs is never explained, because its history is cut short."
+    },
+    {
+      "beat": 3,
+      "label": "Fury's trial",
+      "moment": 17,
+      "note": "The rigged trial in which Fury is both judge and jury is left hanging as a picture of arbitrary justice."
+    },
+    {
+      "beat": 5,
+      "label": "Mouse departs",
+      "moment": 26,
+      "note": "The Mouse leaves still offended, and the scene never says whether Alice will make amends or see it again."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_caee0e2b7cb7",
+  "scene_path": "ch03/02-the-caucus-race.md",
+  "analyzed_revision_hash": "sha256:1a46ea9cd2de700face2527dec37ca5146d0d40b4353259a0d170bc7716ae5bc",
+  "generated_at": "2026-12-26T16:52:52.198695+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

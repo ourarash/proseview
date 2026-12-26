@@ -1,0 +1,675 @@
+{
+  "overall_scene_summary": "Alice's long fall ends in a heap of leaves. She chases the White Rabbit into a hall of locked doors, finds a tiny golden key that opens a door to a garden she is too big to enter, and returns to the table to find a bottle labelled \"DRINK ME.\" The scene closes as she cautiously checks whether it is marked poison before drinking.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Drowsy Endless Fall",
+      "summary": "With nothing to do while falling, Alice chatters about Dinah until her questions blur into a dream, and the fall suddenly ends with a thump.",
+      "start_paragraph": 0,
+      "end_paragraph": 0,
+      "estimated_tension": 20,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice fills the silence by talking about her cat, Dinah, missing her at home.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Dinah’ll miss me very much to-night, I should think!",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice wonders aloud whether cats eat bats.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "But do cats eat bats, I wonder?",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Growing sleepy, she muddles the question and decides the order hardly matters.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "it didn’t much matter which way she put it",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She drifts into a dream of walking hand in hand with Dinah.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "had just begun to dream that she was walking hand in hand with Dinah",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "action",
+          "speaker": null,
+          "text": "The fall ends abruptly as she lands on a heap of sticks and leaves.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "thump! thump! down she came upon a heap of sticks and dry leaves",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Chasing the Rabbit",
+      "summary": "Unhurt, Alice sees the White Rabbit hurrying ahead and races after it, but loses it at a corner and finds herself in a long, lamp-lit hall.",
+      "start_paragraph": 1,
+      "end_paragraph": 1,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 6,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice springs to her feet at once, unhurt.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "jumped up on to her feet in a moment",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit is still in sight, hurrying down another passage.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "the White Rabbit was still in sight, hurrying down it",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice dashes after it at full speed.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "away went Alice like the wind",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit frets about how late it is as it turns a corner.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "Oh my ears and whiskers, how late it’s getting!",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": null,
+          "text": "Around the corner the Rabbit has vanished, leaving Alice in a long, low hall.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "the Rabbit was no longer to be seen",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Locked In",
+      "summary": "Every door in the hall is locked, and after trying them all Alice walks sadly through the middle, unsure how she will ever get out.",
+      "start_paragraph": 2,
+      "end_paragraph": 2,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 11,
+          "type": "action",
+          "speaker": null,
+          "text": "The hall is ringed with doors, and every one is locked.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "There were doors all round the hall, but they were all locked",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice works her way down one side and up the other, testing each door.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "trying every door",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Defeated, she walks sadly down the middle of the hall.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "she walked sadly down the middle",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She wonders how she will ever escape.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "wondering how she was ever to get out again",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "The Golden Key",
+      "summary": "A glass table holds a tiny golden key that fits none of the doors, until a second search turns up a hidden curtain and a little door the key opens.",
+      "start_paragraph": 3,
+      "end_paragraph": 3,
+      "estimated_tension": 50,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice comes upon a little three-legged table made of glass.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "a little three-legged table, all made of solid glass",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "action",
+          "speaker": null,
+          "text": "The only thing on the table is a tiny golden key.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "there was nothing on it except a tiny golden key",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "The key is the wrong size and opens none of the hall's doors.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "it would not open any of them",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "On a second round she finds a low curtain she had missed before.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "she came upon a low curtain she had not noticed before",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Behind the curtain is a tiny door, and the key fits its lock, to her delight.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "to her great delight it fitted!",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Garden Out of Reach",
+      "summary": "The door reveals a lovely garden, but Alice is far too big to fit through, and she wishes she could shut up like a telescope, now half believing nothing is impossible.",
+      "start_paragraph": 4,
+      "end_paragraph": 4,
+      "estimated_tension": 55,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 20,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Kneeling, Alice glimpses a beautiful garden through the rat-hole passage.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "looked along the passage into the loveliest garden you ever saw",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She longs to leave the dark hall for the flowers and fountains.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "How she longed to get out of that dark hall",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She cannot even get her head through the doorway.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "she could not even get her head through the doorway",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice wishes she could fold herself up like a telescope.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Oh, how I wish I could shut up like a telescope!",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "So much strangeness has happened that she now thinks very little is impossible.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "very few things indeed were really impossible",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "DRINK ME",
+      "summary": "Returning to the table in hope of another key or a book of rules, Alice instead finds a bottle that was not there before, labelled \"DRINK ME.\"",
+      "start_paragraph": 5,
+      "end_paragraph": 5,
+      "estimated_tension": 55,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 25,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice goes back to the table, hoping for another key or a guide to shrinking.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "she went back to the table, half hoping she might find another key on it",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "action",
+          "speaker": null,
+          "text": "This time a little bottle sits on the table.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "this time she found a little bottle on it",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice notes that the bottle was definitely not there before.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "which certainly was not here before",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "action",
+          "speaker": null,
+          "text": "A paper label round the bottle's neck reads \"DRINK ME\" in large, beautiful letters.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "beautifully printed on it in large letters",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    },
+    {
+      "order": 7,
+      "title": "Look Before Drinking",
+      "summary": "Mindful of cautionary tales about children who forgot simple rules, Alice refuses to drink until she has checked whether the bottle is marked poison.",
+      "start_paragraph": 6,
+      "end_paragraph": 6,
+      "estimated_tension": 50,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 29,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice resists the label's command and will not drink in a hurry.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "the wise little Alice was not going to do *that* in a hurry",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        },
+        {
+          "order": 30,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She resolves to look first for a poison warning.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "No, I’ll look first",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        },
+        {
+          "order": 31,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She recalls cautionary stories of children harmed for ignoring simple rules.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "she had read several nice little histories about children who had got burnt",
+            "valid_anchor": true
+          },
+          "id": "m-31",
+          "valid_anchor": true
+        },
+        {
+          "order": 32,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She remembers that drinking from a bottle marked poison is sure to disagree with you.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "it is almost certain to disagree with you, sooner or later",
+            "valid_anchor": true
+          },
+          "id": "m-32",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-7"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Escaping the hall",
+      "beats": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "summary": "From the moment she is trapped, Alice's search for a way out of the hall drives every discovery in the scene.",
+      "notes": {
+        "3": "Every door is locked and she despairs",
+        "4": "The golden key opens a hidden little door",
+        "5": "The way out is too small for her",
+        "6": "The bottle offers a possible means",
+        "7": "Caution delays using it"
+      }
+    },
+    {
+      "name": "The telescope wish",
+      "beats": [
+        5,
+        6,
+        7
+      ],
+      "summary": "Alice's wish to shrink small enough for the little door turns her search toward a magical solution.",
+      "notes": {
+        "5": "She wishes she could shut up like a telescope",
+        "6": "She hopes for a book of rules and finds the bottle",
+        "7": "She hesitates over the possible remedy"
+      }
+    },
+    {
+      "name": "Wonder versus rules",
+      "beats": [
+        1,
+        5,
+        7
+      ],
+      "summary": "Alice wavers between accepting that anything is possible and clinging to the sensible rules of the world above.",
+      "notes": {
+        "1": "Logic dissolves into drowsy nonsense",
+        "5": "She decides few things are impossible",
+        "7": "She falls back on nursery-tale rules"
+      }
+    },
+    {
+      "name": "The White Rabbit",
+      "beats": [
+        2,
+        3
+      ],
+      "summary": "The hurrying Rabbit draws Alice deeper underground and then vanishes, leaving her stranded.",
+      "notes": {
+        "2": "She chases and loses the Rabbit",
+        "3": "Left alone in the hall it led her to"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 3,
+      "to": 4,
+      "label": "a way out",
+      "reason": "Alice's despair over how to get out is answered when the golden key opens the hidden door.",
+      "from_moment": 14,
+      "to_moment": 19
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "searching again",
+      "reason": "Her fruitless round of every door is repeated, and the second round reveals the curtain she missed.",
+      "kind": "echo",
+      "from_moment": 12,
+      "to_moment": 18
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "label": "the glass table",
+      "reason": "The glass table that held only the key returns as the place where the bottle appears.",
+      "from_moment": 15,
+      "to_moment": 26
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "label": "not there before",
+      "reason": "The curtain she had not noticed before is echoed by a bottle that she insists was not there before, so the hall seems to change around her.",
+      "kind": "echo",
+      "from_moment": 18,
+      "to_moment": 27
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "telescope wish",
+      "reason": "Her wish to shut up like a telescope sends her back to the table hoping for rules on how to do it.",
+      "from_moment": 23,
+      "to_moment": 25
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "too big",
+      "reason": "Being too big for the doorway sets up the bottle's \"DRINK ME\" label as a possible remedy.",
+      "from_moment": 22,
+      "to_moment": 28
+    },
+    {
+      "from": 5,
+      "to": 7,
+      "label": "rules return",
+      "reason": "Her belief that little is impossible is checked when she reaches for the sensible rules of cautionary tales.",
+      "kind": "echo",
+      "from_moment": 24,
+      "to_moment": 31
+    },
+    {
+      "from": 1,
+      "to": 7,
+      "label": "questioning first",
+      "reason": "Her idle, unanswerable question about cats and bats becomes a practical question she can check: is the bottle poison?",
+      "kind": "echo",
+      "from_moment": 2,
+      "to_moment": 30
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 6,
+      "label": "DRINK ME",
+      "moment": 28,
+      "note": "The scene ends before Alice decides whether to drink, or what the bottle does."
+    },
+    {
+      "beat": 5,
+      "label": "the garden",
+      "moment": 20,
+      "note": "The lovely garden stays out of reach, and how she will get there is unresolved."
+    },
+    {
+      "beat": 2,
+      "label": "Rabbit's lateness",
+      "moment": 9,
+      "note": "Where the White Rabbit is rushing to and why it is late remain unexplained."
+    },
+    {
+      "beat": 4,
+      "label": "the golden key",
+      "moment": 19,
+      "note": "The key has opened the little door, but it is left unclear whether she keeps it or what becomes of it."
+    },
+    {
+      "beat": 1,
+      "label": "Dinah at home",
+      "moment": 1,
+      "note": "Alice's worry that Dinah will miss her, and whether anyone will feed her, is left behind with the world above."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_1ec062a01e4f",
+  "scene_path": "ch01/02-down-down-down.md",
+  "analyzed_revision_hash": "sha256:c4aeb29967503a1bf593aa31df3727090c3cab43a8698bace7f5ebdd02804b63",
+  "generated_at": "2026-12-26T16:51:29.592192+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

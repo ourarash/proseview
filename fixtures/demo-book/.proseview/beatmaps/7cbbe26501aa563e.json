@@ -1,0 +1,481 @@
+{
+  "overall_scene_summary": "Alice, suddenly grown huge, upsets the jury-box, then gives evidence that she knows nothing and openly mocks the King's invented Rule Forty-two, rattling him into calling for a verdict. The White Rabbit stalls the verdict with a newly found paper, which turns out to be a set of unsigned verses whose authorship the jury begins to question.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Jury-Box Upset",
+      "summary": "Alice's sudden size makes her topple the jury-box, and the King's insistence that every juror be restored forces her into a clumsy, guilty clean-up that leaves the jury dazed.",
+      "start_paragraph": 0,
+      "end_paragraph": 4,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice jumps up, forgetting her new size, and tips over the jury-box.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "she jumped up in such a hurry that she tipped over the jury-box",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "The sprawling jurymen remind Alice of the goldfish bowl she upset the week before.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "reminding her very much of a globe of goldfish she had accidentally upset the week before",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice apologizes in dismay and rushes to put the jurymen back before they 'die'.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "she exclaimed in a tone of great dismay",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King gravely declares the trial cannot proceed until all jurors are in place, staring hard at Alice.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "The trial cannot proceed",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice discovers she put the Lizard in upside down and rights it, privately doubting it matters.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "she had put the Lizard in head downwards",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "silent_reaction",
+          "speaker": "Lizard",
+          "text": "While the others record the accident, the stunned Lizard just gapes at the roof.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "sit with its mouth open, gazing up into the roof of the court",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Nothing Whatever",
+      "summary": "The King questions Alice, who claims to know nothing, and his inability to decide whether that is important or unimportant exposes the court's incoherence to her.",
+      "start_paragraph": 5,
+      "end_paragraph": 12,
+      "estimated_tension": 35,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King asks Alice what she knows about the business.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "What do you know about this business?",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Pressed by the King, Alice firmly repeats that she knows nothing whatever.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Nothing whatever",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King tells the jury that her ignorance is very important.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "That’s very important",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit politely corrects the King to 'unimportant' while making faces at him.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "frowning and making faces at him as he spoke",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "interiority",
+          "speaker": "King",
+          "text": "The King mutters both words to himself, testing which sounds best.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "as if he were trying which word sounded best",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Seeing the jury split between the two words, Alice decides it doesn't matter at all.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "but it doesn’t matter a bit",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Rule Forty-two",
+      "summary": "The King invents a rule to expel the giant Alice, but she exposes it as fabricated, and her retort leaves him shaken and rushing the jury toward a verdict.",
+      "start_paragraph": 13,
+      "end_paragraph": 21,
+      "estimated_tension": 62,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King reads out Rule Forty-two, ordering anyone over a mile high to leave the court.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "Rule Forty-two.",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "silent_reaction",
+          "speaker": null,
+          "text": "The whole court turns to look at Alice.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "Everybody looked at Alice.",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice refuses to go and accuses the King of inventing the rule on the spot.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "you invented it just now",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King claims it is the oldest rule in the book.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "It’s the oldest rule in the book",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice counters that the oldest rule should then be Number One.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "Then it ought to be Number One",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "silent_reaction",
+          "speaker": "King",
+          "text": "The King turns pale, snaps his note-book shut, and tremblingly tells the jury to consider their verdict.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "The King turned pale, and shut his note-book hastily.",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "The Mysterious Paper",
+      "summary": "The White Rabbit stalls the verdict with a newly found paper, which goes from supposed letter to unaddressed verses, and the jury starts asking whether the prisoner wrote it.",
+      "start_paragraph": 22,
+      "end_paragraph": 28,
+      "estimated_tension": 50,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit jumps up to announce more evidence: a paper just picked up.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "There’s more evidence to come yet",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "Without opening it, the White Rabbit says it seems to be a letter from the prisoner to somebody.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "it seems to be a letter, written by the prisoner to—to somebody",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King reasons that it must be to somebody, since writing to nobody isn't usual.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "unless it was written to nobody, which isn’t usual",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "Unfolding the unaddressed paper, the White Rabbit reveals it is a set of verses, not a letter.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "it’s a set of verses",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Juryman",
+          "text": "A juryman asks whether the verses are in the prisoner's handwriting.",
+          "source_ref": {
+            "paragraph": 28,
+            "exact_quote": "Are they in the prisoner’s handwriting?",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The King's improvised law",
+      "beats": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary": "The King makes up procedure and logic as he goes, which keeps the trial absurd and lets Alice challenge it.",
+      "notes": {
+        "1": "Insists every juror be back in place",
+        "2": "Wavers between important and unimportant",
+        "3": "Invents Rule Forty-two and is exposed",
+        "4": "Reasons nonsensically about the letter's recipient"
+      }
+    },
+    {
+      "name": "Alice's growing size",
+      "beats": [
+        1,
+        3
+      ],
+      "summary": "Alice's unchecked growth causes her first blunder and then becomes the court's pretext for throwing her out.",
+      "notes": {
+        "1": "Her size makes her tip the jury-box",
+        "3": "Becomes grounds for Rule Forty-two"
+      }
+    },
+    {
+      "name": "The hapless jury",
+      "beats": [
+        1,
+        2,
+        4
+      ],
+      "summary": "The jury diligently records whatever it hears without judgment, showing how empty the trial's machinery is.",
+      "notes": {
+        "1": "Writes a history of its own upset",
+        "2": "Splits between 'important' and 'unimportant'",
+        "4": "Questions the paper's address and handwriting"
+      }
+    },
+    {
+      "name": "White Rabbit's stage-management",
+      "beats": [
+        2,
+        4
+      ],
+      "summary": "The White Rabbit quietly steers the King and the proceedings, keeping the trial from collapsing.",
+      "notes": {
+        "2": "Corrects the King's slip with faces",
+        "4": "Produces new evidence to stall the verdict"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 3,
+      "label": "dangerous size",
+      "reason": "Alice's sudden size causes the jury-box accident and then becomes the King's pretext for Rule Forty-two.",
+      "from_moment": 1,
+      "to_moment": 13
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "procedure abandoned",
+      "reason": "The King who refused to proceed without strict order now rushes to a verdict once Alice rattles him.",
+      "from_moment": 4,
+      "to_moment": 18
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "contempt voiced",
+      "reason": "Alice's private sense that the court's words don't matter becomes an open, cutting challenge to the King.",
+      "kind": "echo",
+      "from_moment": 12,
+      "to_moment": 17
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "Rabbit intervenes",
+      "reason": "The White Rabbit again steps in to rescue the King, first correcting a word and then derailing the verdict.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 19
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "royal nonsense",
+      "reason": "The King's word-tasting over important/unimportant returns as equally empty reasoning about letters to nobody.",
+      "kind": "echo",
+      "from_moment": 11,
+      "to_moment": 21
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "handwriting question",
+      "moment": 23,
+      "note": "Whether the verses are in the prisoner's handwriting is asked but not answered."
+    },
+    {
+      "beat": 4,
+      "label": "unread verses",
+      "moment": 22,
+      "note": "The verses are revealed but their content and meaning are not yet read."
+    },
+    {
+      "beat": 3,
+      "label": "pending verdict",
+      "moment": 18,
+      "note": "The King calls for a verdict, but the scene ends before one is given."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_3971c4a2b38d",
+  "scene_path": "ch12/01-alice-s-evidence.md",
+  "analyzed_revision_hash": "sha256:3a779ab231c20e2c7c2952fd43ae98016d3504cfdd17eac44d8c92bfe1995b27",
+  "generated_at": "2026-12-26T17:01:02.946562+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

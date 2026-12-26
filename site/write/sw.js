@@ -3,8 +3,14 @@
 // server: this hands each one to the page that holds the worker.
 
 const BASE = new URL('./', self.location).pathname;
-// The app's own files, served from the site as they are.
-const SHELL = new Set(['', 'index.html', 'worker.js', 'sw.js', 'app.zip', 'pyodide', 'vendor']);
+// The app's own files, served from the site as they are. The demo adds the
+// Alice book (book.zip), its ready-made exports, and a static copy for
+// browsers that cannot run the app.
+const SHELL = new Set(['', 'index.html', 'worker.js', 'sw.js', 'app.zip', 'pyodide', 'vendor',
+  'book.zip', 'export', 'static']);
+
+// The demo's worker loads Pyodide and the app from write/; those are files too.
+const SHARED = new URL('../write/', self.location).pathname;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
@@ -14,6 +20,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   let path = url.pathname;
   let page = false;
+  if (SHARED !== BASE && path.startsWith(SHARED)) return;
   if (path.startsWith(BASE)) {
     const rest = path.slice(BASE.length);
     if (SHELL.has(rest.split('/')[0])) return;

@@ -1,0 +1,601 @@
+{
+  "overall_scene_summary": "Mistaken for the White Rabbit's housemaid Mary Ann, Alice runs to the Rabbit's house to fetch his fan and gloves, but she drinks from an unlabeled bottle there. She grows so enormous that she ends up wedged inside the room with no apparent way out.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Rabbit's Lost Gloves",
+      "summary": "The White Rabbit returns, frantically searching for his lost fan and gloves for fear of the Duchess, and Alice kindly joins the hunt in a landscape that has changed around her.",
+      "start_paragraph": 0,
+      "end_paragraph": 0,
+      "estimated_tension": 35,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit trots back, anxiously searching as if it has lost something.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "trotting slowly back again, and looking anxiously about as it went",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit mutters that the Duchess will have it executed.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "She’ll get me executed, as sure as ferrets are ferrets!",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice works out that the Rabbit is looking for its fan and gloves and helps search.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Alice guessed in a moment that it was looking for the fan and the pair of white kid gloves",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "action",
+          "speaker": null,
+          "text": "The great hall with its glass table and little door has vanished entirely.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "the great hall, with the glass table and the little door, had vanished completely",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Mistaken for Housemaid",
+      "summary": "The Rabbit angrily mistakes Alice for its servant Mary Ann and orders her home, and Alice is too frightened to correct it, so she runs to its house and slips inside, afraid of meeting the real maid.",
+      "start_paragraph": 1,
+      "end_paragraph": 2,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit angrily addresses Alice as Mary Ann.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "Why, Mary Ann, what",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit orders her to run home and fetch gloves and a fan.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "Run home this moment, and fetch me a pair of gloves and a fan!",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Frightened, Alice obeys at once without explaining the mistake.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "Alice was so much frightened that she ran off at once",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice remarks to herself that the Rabbit took her for its housemaid and imagines its surprise when it learns the truth.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "He took me for his housemaid",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice finds a neat little house with a brass plate reading W. RABBIT.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "a bright brass plate with the name",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She hurries upstairs, afraid of meeting the real Mary Ann and being turned out.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "in great fear lest she should meet the real Mary Ann",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Errand Daydream",
+      "summary": "Alice is amused at running errands for a rabbit and imagines her cat Dinah ordering her about in the same way, which briefly eases the tension.",
+      "start_paragraph": 3,
+      "end_paragraph": 3,
+      "estimated_tension": 20,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice finds it strange to be running messages for a rabbit.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "to be going messages for a rabbit!",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She imagines Dinah sending her on messages next.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "I suppose Dinah’ll be sending me on messages next!",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She acts out a scene in which she has to guard a mouse hole for Dinah.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Coming in a minute, nurse! But I’ve got to see that the mouse doesn’t get out.",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She decides that a cat who ordered people about would not be allowed to stay in the house.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "they’d let Dinah stop in the house if it began ordering people about like that!",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "The Unlabeled Bottle",
+      "summary": "Alice finds the fan and gloves, but her curiosity draws her to an unlabeled bottle, and she drinks from it hoping to regain her normal size.",
+      "start_paragraph": 4,
+      "end_paragraph": 4,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice finds the fan and gloves on a table in a tidy room and picks them up.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "a fan and two or three pairs of tiny white kid gloves",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "As she is about to leave, she notices a little bottle by the looking-glass.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "her eye fell upon a little bottle that stood near the looking-glass",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Although it has no DRINK ME label, she uncorks it and drinks.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "nevertheless she uncorked it and put it to her lips",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice reasons that something interesting always happens when she eats or drinks.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "so I’ll just see what this bottle does",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She hopes the bottle will make her grow large again.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "I do hope it’ll make me grow large again",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Growing Out of Control",
+      "summary": "The bottle grants her wish far too well: Alice grows uncontrollably until she is crammed against the walls, with an arm out the window and a foot up the chimney, helpless to stop it.",
+      "start_paragraph": 5,
+      "end_paragraph": 6,
+      "estimated_tension": 82,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 20,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Before she has drunk half the bottle, her head hits the ceiling.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "she found her head pressing against the ceiling",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice realizes she is already too big to get out through the door.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "I can’t get out at the door",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She regrets drinking so much.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "I do wish I hadn’t drunk quite so much!",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She keeps growing and has to kneel, then lie down with her elbow against the door.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "very soon had to kneel down on the floor",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "As a last resort she thrusts an arm out the window and a foot up the chimney.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "she put one arm out of the window, and one foot up the chimney",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice gives in to helplessness and wonders what will become of her.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "Now I can do no more, whatever happens.",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "Wedged and Unhappy",
+      "summary": "The growth finally stops, but Alice is left wedged in the room with no apparent way out and feels miserable.",
+      "start_paragraph": 7,
+      "end_paragraph": 7,
+      "estimated_tension": 60,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 26,
+          "type": "action",
+          "speaker": null,
+          "text": "The bottle's effect runs its course and Alice stops growing.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "the little magic bottle had now had its full effect, and she grew no larger",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She remains painfully cramped.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "still it was very uncomfortable",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She sees no chance of ever getting out of the room.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "there seemed to be no sort of chance of her ever getting out of the room again",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice feels unhappy at her predicament.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "no wonder she felt unhappy",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Fan and gloves errand",
+      "beats": [
+        1,
+        2,
+        4,
+        6
+      ],
+      "summary": "The Rabbit's lost fan and gloves drive Alice into its house, and the errand is left undelivered once she becomes trapped.",
+      "notes": {
+        "1": "The Rabbit searches for the lost items",
+        "2": "Alice is ordered to fetch them",
+        "4": "She finds the fan and gloves",
+        "6": "Trapped, she cannot deliver them"
+      }
+    },
+    {
+      "name": "Alice's changing size",
+      "beats": [
+        1,
+        4,
+        5,
+        6
+      ],
+      "summary": "Alice's unstable size, first hinted at by the vanished hall, turns from something she wishes for into the trap that ends the scene.",
+      "notes": {
+        "1": "The world has changed since her swim",
+        "4": "She hopes to grow large again",
+        "5": "Uncontrollable growth",
+        "6": "Growth stops, leaving her stuck"
+      }
+    },
+    {
+      "name": "Servant identity",
+      "beats": [
+        2,
+        3
+      ],
+      "summary": "Being mistaken for Mary Ann turns Alice into an errand-runner, a role she both fears and finds absurd.",
+      "notes": {
+        "2": "Mistaken for the housemaid",
+        "3": "She jokes about running messages"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 2,
+      "to": 4,
+      "label": "errand fulfilled",
+      "reason": "The Rabbit's order to fetch gloves and a fan is answered when Alice finds them on the table.",
+      "from_moment": 6,
+      "to_moment": 15
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "wish overgranted",
+      "reason": "Her hope to grow large again comes true at once and far too much, as her head hits the ceiling.",
+      "from_moment": 19,
+      "to_moment": 20
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "barred door",
+      "reason": "The vanished little door of the hall returns as a new door she is now too large to pass through.",
+      "kind": "echo",
+      "from_moment": 4,
+      "to_moment": 21
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "no way out",
+      "reason": "Her first fear that she cannot fit through the door hardens into the conviction that she will never leave the room.",
+      "from_moment": 21,
+      "to_moment": 28
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "ordered about",
+      "reason": "The Rabbit bossing her around comes back in her fantasy of Dinah ordering people about, which she now finds ridiculous.",
+      "kind": "echo",
+      "from_moment": 6,
+      "to_moment": 14
+    },
+    {
+      "from": 2,
+      "to": 6,
+      "label": "turned out",
+      "reason": "Her fear of being turned out of the house is ironically reversed when she cannot get out of it at all.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 28
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "rash drink",
+      "reason": "Drinking from an unlabeled bottle without caution leads directly to her regret at having drunk so much.",
+      "from_moment": 17,
+      "to_moment": 22
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 1,
+      "label": "Duchess's wrath",
+      "moment": 2,
+      "note": "The Rabbit's fear of execution by the Duchess is never resolved in this scene."
+    },
+    {
+      "beat": 2,
+      "label": "real Mary Ann",
+      "moment": 10,
+      "note": "The real housemaid Alice fears meeting never appears."
+    },
+    {
+      "beat": 4,
+      "label": "undelivered gloves",
+      "moment": 15,
+      "note": "Alice has the fan and gloves but is trapped before she can deliver them to the Rabbit."
+    },
+    {
+      "beat": 6,
+      "label": "escape unresolved",
+      "moment": 28,
+      "note": "The scene ends with Alice wedged in the house and no means of escape."
+    },
+    {
+      "beat": 2,
+      "label": "identity revealed",
+      "moment": 8,
+      "note": "Alice anticipates the Rabbit's surprise at learning who she really is, but that reckoning never comes in this scene."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_73280f53bfac",
+  "scene_path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
+  "analyzed_revision_hash": "sha256:fed9e3a5b5555ebc6b3fda13efaf3fa7adab9e3b7b78c09b44160a8f3068b9bf",
+  "generated_at": "2026-12-26T16:53:37.082828+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

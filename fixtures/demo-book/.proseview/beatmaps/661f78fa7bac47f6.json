@@ -1,0 +1,591 @@
+{
+  "overall_scene_summary": "Alice's polite questions about the grinning cat draw only rudeness from the Duchess, while the cook hurls kitchenware, the Duchess orders Alice beheaded, and then sings a brutal lullaby to her baby. The Duchess flings the baby to Alice and leaves for croquet, and Alice carries the strange, grunting child outside to save it.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "The Grinning Cat",
+      "summary": "Alice timidly asks why the cat grins, and the Duchess's curt, insulting answers rebuff her attempt at polite conversation.",
+      "start_paragraph": 0,
+      "end_paragraph": 6,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice timidly asks why the cat grins.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "why your cat grins like that?",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess dismisses the question and violently shouts 'Pig!' at the baby.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "and that’s why. Pig!",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice is startled, then realizes the outburst was meant for the baby.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Alice quite jumped",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice admits she didn't know cats could grin at all.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "that cats *could* grin",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess insists all cats can grin.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "They all can",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess bluntly tells Alice she doesn't know much.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "You don’t know much",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Kitchen Barrage",
+      "summary": "The cook begins hurling kitchenware, Alice cries out in terror for the baby, and her attempt to show off her knowledge provokes the Duchess into ordering her beheaded.",
+      "start_paragraph": 7,
+      "end_paragraph": 12,
+      "estimated_tension": 62,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 7,
+          "type": "action",
+          "speaker": "Cook",
+          "text": "The cook starts throwing fire-irons, saucepans and dishes at the Duchess and baby.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "set to work throwing everything within her reach at the Duchess and the baby",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice cries out as a saucepan nearly takes off the baby's nose.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "there goes his *precious* nose!",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess growls that everyone should mind their own business.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "If everybody minded their own business",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice seizes the chance to lecture on the earth's rotation.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "the earth takes twenty-four hours to turn round on its axis",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "Punning on 'axes', the Duchess orders Alice's head chopped off.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "chop off her head!",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice anxiously checks whether the cook will act, then nervously resumes.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "Alice glanced rather anxiously at the cook",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "The Rough Lullaby",
+      "summary": "Refusing to hear about figures, the Duchess sings a cruel lullaby while violently shaking and tossing the howling baby, with the cook and baby joining the chorus.",
+      "start_paragraph": 13,
+      "end_paragraph": 20,
+      "estimated_tension": 48,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess cuts Alice off, declaring she can't abide figures.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "I never could abide figures!",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "action",
+          "speaker": "Duchess",
+          "text": "She nurses the baby, shaking it violently at the end of each line.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "giving it a violent shake at the end of every line",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess sings about speaking roughly to and beating her boy.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "Speak roughly to your little boy",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Cook and baby",
+          "text": "The cook and baby join in a howling chorus.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "Wow! wow! wow!",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "action",
+          "speaker": "Duchess",
+          "text": "During the second verse she tosses the baby so violently Alice can barely hear.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "she kept tossing the baby violently up and down",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The second verse claims the boy sneezes because he enjoys the pepper.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "The pepper when he pleases!",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Baby Flung Away",
+      "summary": "The Duchess abruptly flings the baby at Alice and leaves for croquet with the Queen, dodging the cook's frying-pan, and Alice struggles to catch the squirming creature.",
+      "start_paragraph": 21,
+      "end_paragraph": 22,
+      "estimated_tension": 58,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess offers Alice the baby to nurse.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "you may nurse it a bit, if you like!",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "action",
+          "speaker": "Duchess",
+          "text": "She flings the baby straight at Alice.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "flinging the baby at her as she spoke",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess announces she must prepare for croquet with the Queen and hurries out.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "I must go and get ready to play croquet with the Queen",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "action",
+          "speaker": "Cook",
+          "text": "The cook hurls a frying-pan after the departing Duchess and narrowly misses.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "The cook threw a frying-pan after her as she went out, but it just missed her.",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice catches the baby with difficulty.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "Alice caught the baby with some difficulty",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice thinks the queer-shaped, sprawling baby looks like a star-fish.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "just like a star-fish",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Rescue Into Air",
+      "summary": "Alice works out how to hold the baby, carries it outside resolving to save it from being killed, and scolds it when it grunts in reply.",
+      "start_paragraph": 23,
+      "end_paragraph": 23,
+      "estimated_tension": 42,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 25,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice twists the baby into a knot and holds its right ear and left foot.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "keep tight hold of its right ear and left foot",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice carries the baby out of the kitchen into the open air.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "she carried it out into the open air",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice reasons that the household would kill the child within days.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "they’re sure to kill it in a day or two",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice says aloud that leaving it behind would be murder.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "wouldn’t it be murder to leave it behind?",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "silent_reaction",
+          "speaker": "Baby",
+          "text": "The baby, no longer sneezing, grunts in reply.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "the little thing grunted in reply",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        },
+        {
+          "order": 30,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice scolds the baby that grunting is improper.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "Don’t grunt",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The baby's peril",
+      "beats": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "summary": "The abused, howling baby is in danger throughout the scene and becomes Alice's responsibility by the end.",
+      "notes": {
+        "1": "Shouted at as 'Pig!'",
+        "2": "Nose nearly lost to a saucepan",
+        "3": "Shaken and tossed during the lullaby",
+        "4": "Flung at Alice",
+        "5": "Carried outside to safety"
+      }
+    },
+    {
+      "name": "Cook's flying crockery",
+      "beats": [
+        2,
+        3,
+        4
+      ],
+      "summary": "The cook's indiscriminate barrage of kitchenware keeps the kitchen chaotic and dangerous.",
+      "notes": {
+        "2": "Hurls fire-irons and dishes",
+        "3": "Joins the howling chorus",
+        "4": "Frying-pan just misses the Duchess"
+      }
+    },
+    {
+      "name": "Alice's good manners",
+      "beats": [
+        1,
+        2,
+        5
+      ],
+      "summary": "Alice keeps trying to behave politely and display knowledge in a household that rewards neither.",
+      "notes": {
+        "1": "Polite question rebuffed",
+        "2": "Astronomy lecture cut off by a death threat",
+        "5": "Lectures the baby on proper expression"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 5,
+      "label": "Pig foreshadowed",
+      "reason": "The Duchess calling the baby 'Pig!' is answered when the baby starts grunting like one.",
+      "from_moment": 2,
+      "to_moment": 29
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "sneezing stops",
+      "reason": "The lullaby blames the boy's sneezing on pepper, and once out of the kitchen he has left off sneezing and grunts instead.",
+      "kind": "echo",
+      "from_moment": 18,
+      "to_moment": 29
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "concern for baby",
+      "reason": "Alice's terror over the baby's nose grows into her resolve to save it from being killed.",
+      "from_moment": 8,
+      "to_moment": 27
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "flying pans",
+      "reason": "The cook's opening barrage returns as a parting frying-pan aimed at the Duchess herself.",
+      "kind": "echo",
+      "from_moment": 7,
+      "to_moment": 22
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "rough handling",
+      "reason": "The Duchess's violent shaking is mirrored by Alice's own odd, tight grip, now used to keep the baby safe rather than hurt it.",
+      "kind": "echo",
+      "from_moment": 14,
+      "to_moment": 25
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "corrective tone",
+      "reason": "Alice, scolded for knowing little, ends the scene scolding the baby for its improper manners.",
+      "kind": "echo",
+      "from_moment": 6,
+      "to_moment": 30
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 1,
+      "label": "the grin",
+      "moment": 1,
+      "note": "Why the Cheshire cat grins is never really explained."
+    },
+    {
+      "beat": 4,
+      "label": "Queen's croquet",
+      "moment": 21,
+      "note": "The Duchess leaves for croquet with the Queen, which the scene does not show."
+    },
+    {
+      "beat": 2,
+      "label": "beheading order",
+      "moment": 11,
+      "note": "The Duchess's order to chop off Alice's head is ignored and never followed up."
+    },
+    {
+      "beat": 5,
+      "label": "grunting baby",
+      "moment": 29,
+      "note": "What the queer, grunting baby really is remains unrevealed by the scene's end."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_bbbe7968a0b4",
+  "scene_path": "ch06/02-the-duchess-s-kitchen.md",
+  "analyzed_revision_hash": "sha256:5c765e9a902d3f302b66a110a05159ced7515f09050eb57970ba86a9704a3b69",
+  "generated_at": "2026-12-26T16:55:50.389773+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

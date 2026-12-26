@@ -1,0 +1,565 @@
+{
+  "overall_scene_summary": "Uneasy amid the Queen's beheadings, Alice gets relief when the Cheshire Cat appears, narrowly covers an insult the Queen overhears, and watches the King's dislike of the Cat bring a death sentence on it. She then goes back into the chaotic croquet game, fails to make a shot, and returns to her friend.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Unease and Grin",
+      "summary": "Alice's fear of the beheading-mad Queen sends her looking for escape, and instead she finds the Cheshire Cat slowly appearing, a welcome companion.",
+      "start_paragraph": 0,
+      "end_paragraph": 3,
+      "estimated_tension": 35,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice grows uneasy that a dispute with the Queen could break out at any minute.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Alice began to feel very uneasy",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She reflects that beheading is so common here that it's a wonder anyone is left alive.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "They’re dreadfully fond of beheading people here",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice looks for a way to slip away unseen.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "She was looking about for some way of escape",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "A puzzling shape in the air turns out to be the Cheshire Cat's grin.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "she made it out to be a grin",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat asks how she is getting on as soon as it has a mouth to speak with.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "How are you getting on?",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "action",
+          "speaker": null,
+          "text": "The Cat's whole head appears, and no more of it follows.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "In another minute the whole head appeared",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Overheard Complaint",
+      "summary": "Alice vents to the Cat about the lawless game, and when the Cat asks about the Queen she nearly insults her, catching herself just in time because the Queen is listening.",
+      "start_paragraph": 4,
+      "end_paragraph": 7,
+      "estimated_tension": 50,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice complains that the game has no rules and that the live hedgehogs and arches wander off.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "they don’t seem to have any rules in particular",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat quietly asks what Alice thinks of the Queen.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "How do you like the Queen?",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice starts to say plainly that she doesn't like the Queen.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "Not at all",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She notices the Queen standing right behind her, listening.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "she noticed that the Queen was close behind her, listening",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice turns her insult into flattery mid-sentence.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "likely to win, that it’s hardly worth while finishing the game",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": "Queen",
+          "text": "Pleased, the Queen smiles and moves on.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "The Queen smiled and passed on.",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "King Meets Cat",
+      "summary": "The curious King is introduced to the Cat, takes offense when it refuses his condescending offer, and hides behind Alice while she defends the Cat's right to stare.",
+      "start_paragraph": 8,
+      "end_paragraph": 13,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King comes over, curious about who Alice is talking to.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "said the King, going up to Alice, and looking at the Cat’s head with great curiosity",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice introduces the Cat as her friend.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "It’s a friend of mine—a Cheshire Cat",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King dislikes the Cat's looks but allows it to kiss his hand.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "it may kiss my hand if it likes",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Cheshire Cat",
+          "text": "The Cat coolly declines.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "I’d rather not",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "action",
+          "speaker": "King",
+          "text": "Calling the Cat impertinent, the King hides behind Alice.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "He got behind Alice as he spoke.",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice defends the Cat with a half-remembered proverb.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "A cat may look at a king",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Off With Head",
+      "summary": "The King's wounded pride escalates into a death sentence: he asks the Queen to remove the Cat, she orders its beheading without looking, and he rushes off to fetch the executioner.",
+      "start_paragraph": 14,
+      "end_paragraph": 16,
+      "estimated_tension": 70,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King firmly asks the passing Queen to have the Cat removed.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "I wish you would have this cat removed!",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "action",
+          "speaker": null,
+          "text": "The narrator notes that the Queen has only one solution for every problem.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "The Queen had only one way of settling all difficulties, great or small.",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "Without even turning around, the Queen orders the Cat beheaded.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Off with his head!",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King eagerly hurries off to fetch the executioner himself.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "I’ll fetch the executioner myself",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Chaos Resumes",
+      "summary": "Alice goes back into the game while the Queen screams sentences in the distance, loses her chance at a shot to runaway hedgehogs and a wandering flamingo, and heads back to the Cat.",
+      "start_paragraph": 17,
+      "end_paragraph": 19,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 23,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice hears the Queen screaming in the distance and decides to rejoin the game.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "heard the Queen’s voice in the distance, screaming with passion",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice recalls the Queen sentencing three players to death for missing their turns, which unsettles her.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "sentence three of the players to be executed for having missed their turns",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice finds her hedgehog fighting another one and sees a chance for a shot.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "The hedgehog was engaged in a fight with another hedgehog",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "action",
+          "speaker": null,
+          "text": "Her flamingo has wandered across the garden and is trying to fly into a tree.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "trying in a helpless sort of way to fly up into a tree",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Finding the hedgehogs gone, Alice shrugs it off, since there are no arches on this side anyway.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "all the arches are gone from this side of the ground",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "With the flamingo tucked under her arm, Alice goes back to talk with the Cat.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "went back for a little more conversation with her friend",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The Beheading Threat",
+      "beats": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "summary": "The Queen's habit of ordering executions hangs over the whole scene and finally lands on Alice's new ally.",
+      "notes": {
+        "1": "Alice fears the Queen's love of beheading",
+        "2": "Alice dodges offending the listening Queen",
+        "4": "The Queen sentences the Cat to beheading",
+        "5": "Distant sentences of three players"
+      }
+    },
+    {
+      "name": "The Croquet Game",
+      "beats": [
+        1,
+        2,
+        5
+      ],
+      "summary": "The chaotic, rule-free game with live equipment keeps going in the background and frustrates Alice.",
+      "notes": {
+        "1": "Alice puts down her flamingo",
+        "2": "Alice complains about the lawless game",
+        "5": "Hedgehogs and flamingo foil her shot"
+      }
+    },
+    {
+      "name": "The Cat as Friend",
+      "beats": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "summary": "The Cheshire Cat gives Alice a sympathetic listener and an anchor in a hostile court.",
+      "notes": {
+        "1": "The grin appears as a welcome companion",
+        "2": "The Cat draws out her real opinion",
+        "3": "Alice introduces and defends her friend",
+        "5": "Alice returns for more conversation"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 4,
+      "label": "beheading fear",
+      "reason": "Alice's fear that everyone here gets beheaded comes true when the Queen orders her friend's head off.",
+      "from_moment": 2,
+      "to_moment": 21
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "only a head",
+      "reason": "The Cat appears as nothing but a head, which makes the order to take off its head absurd.",
+      "kind": "echo",
+      "from_moment": 6,
+      "to_moment": 21
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "escape found",
+      "reason": "Alice first looks for a way out of the game, and by the end her refuge is going back to the Cat.",
+      "from_moment": 3,
+      "to_moment": 28
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "no rules",
+      "reason": "Alice's complaint that nobody follows the rules turns grim when players are sentenced to death for missing turns in a game where no one knows whose turn it is.",
+      "kind": "echo",
+      "from_moment": 7,
+      "to_moment": 24
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "Queen passing",
+      "reason": "The Queen passes by twice: first she leaves smiling after Alice's flattery, then she is stopped and hands down a death sentence.",
+      "kind": "echo",
+      "from_moment": 12,
+      "to_moment": 19
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "my friend",
+      "reason": "Alice calls the Cat her friend in front of the King and keeps that loyalty by going back to it, even though it is now condemned.",
+      "kind": "echo",
+      "from_moment": 14,
+      "to_moment": 28
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "the executioner",
+      "moment": 22,
+      "note": "The King goes to fetch the executioner, and the scene ends before he comes back."
+    },
+    {
+      "beat": 5,
+      "label": "Cat's sentence",
+      "moment": 28,
+      "note": "Alice returns to the Cat with its death sentence still unresolved."
+    },
+    {
+      "beat": 5,
+      "label": "condemned players",
+      "moment": 24,
+      "note": "The fate of the three players sentenced for missing their turns is never settled."
+    },
+    {
+      "beat": 2,
+      "label": "Alice's dislike",
+      "moment": 9,
+      "note": "Alice's hidden dislike of the Queen, which she only just concealed, could still cause trouble with her later."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_ba4977dd7209",
+  "scene_path": "ch08/03-the-queen-s-croquet-ground.md",
+  "analyzed_revision_hash": "sha256:b6ef5c10b2b89a33e4248846065cf2315a508ba54589bac4265a1bb1d4daab6f",
+  "generated_at": "2026-12-26T16:58:02.077083+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

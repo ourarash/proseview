@@ -1,0 +1,549 @@
+{
+  "overall_scene_summary": "The tearful Mock Turtle and the Gryphon describe the Lobster Quadrille to Alice, acting it out in a growing frenzy, then collapse into gloom and solemnly perform the first figure while the Mock Turtle sings of a whiting coaxing a reluctant snail. Alice, relieved it is over, praises the song and nearly admits that she has eaten whiting, the second time she has almost confessed to eating sea creatures.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Sobs and Introduction",
+      "summary": "Once the Gryphon thumps the sobbing Mock Turtle back into speech, he insists Alice cannot imagine a Lobster Quadrille, nearly prompting her to confess she has tasted lobster, and she asks what the dance is.",
+      "start_paragraph": 0,
+      "end_paragraph": 2,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle tries to speak to Alice but is choked by sobs.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "for a minute or two sobs choked his voice",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "action",
+          "speaker": "Gryphon",
+          "text": "The Gryphon roughly shakes and punches the Mock Turtle to clear his voice.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "set to work shaking him and punching him in the back",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice starts to admit she has tasted lobster, then catches herself and denies knowing any.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "I once tasted",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle declares that Alice can have no idea how delightful a Lobster Quadrille is.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "what a delightful thing a Lobster Quadrille is!",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice politely asks what sort of dance it is.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "What sort of a dance is it?",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Frenzied Explanation",
+      "summary": "The Gryphon and the Mock Turtle compete to explain the dance, interrupting and correcting each other until the description becomes a wild, shouting performance.",
+      "start_paragraph": 3,
+      "end_paragraph": 15,
+      "estimated_tension": 48,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon begins explaining that the dancers form a line along the shore.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "you first form into a line along the sea-shore",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle cuts in to correct him: two lines.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Two lines!",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon interrupts with a dry aside about clearing away the jellyfish.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "generally takes some time",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "action",
+          "speaker": "Gryphon",
+          "text": "The Gryphon leaps into the air as he shouts that the lobsters are thrown out to sea.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "with a bound into the air",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle capers wildly about, acting out a somersault in the sea.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "capering wildly about",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "At the peak of the frenzy, the Gryphon yells the next step at the top of his voice.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "yelled the Gryphon at the top of its voice",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Sudden Melancholy",
+      "summary": "The two creatures abruptly drop back into gloom, and Alice's timid compliment leads them to offer a demonstration of the first figure, without lobsters.",
+      "start_paragraph": 16,
+      "end_paragraph": 21,
+      "estimated_tension": 35,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 12,
+          "type": "silent_reaction",
+          "speaker": "Mock Turtle",
+          "text": "The frenzy collapses as both creatures sit down sadly and quietly and stare at Alice.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "sat down again very sadly and quietly, and looked at Alice",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice timidly offers that it must be a very pretty dance.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "said Alice timidly",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle offers to show her some of the dance.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "Would you like to see a little of it?",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle proposes doing the first figure without lobsters.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "We can do without lobsters, you know.",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon passes the singing to the Mock Turtle, saying he has forgotten the words.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "forgotten the words",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Whiting and Snail",
+      "summary": "The creatures solemnly dance around Alice, treading on her toes, while the Mock Turtle sings of a whiting urging a reluctant snail to join a dance that ends with being thrown out to sea.",
+      "start_paragraph": 22,
+      "end_paragraph": 25,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 17,
+          "type": "action",
+          "speaker": null,
+          "text": "The two dance solemnly around Alice and step on her toes when they pass too close.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "every now and then treading on her toes when they passed too close",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The song opens with a whiting urging a snail to hurry, with a porpoise close behind.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "Will you walk a little faster?",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The whiting promises the snail delight in being thrown out to sea with the lobsters.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "You can really have no notion how delightful it will be",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The snail politely declines to join the dance.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "he thanked the whiting kindly, but he would not join the dance",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The whiting presses on, saying there is always another shore on the other side.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "There is another shore, you know, upon the other side.",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Near Slip Again",
+      "summary": "Relieved that the dance is over, Alice praises the whiting song, and when the Mock Turtle asks whether she has seen whiting, she nearly admits she has seen them at dinner.",
+      "start_paragraph": 26,
+      "end_paragraph": 28,
+      "estimated_tension": 38,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 22,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is privately glad the dance is finally over.",
+          "source_ref": {
+            "paragraph": 26,
+            "exact_quote": "feeling very glad that it was over at last",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice politely praises the curious song about the whiting.",
+          "source_ref": {
+            "paragraph": 26,
+            "exact_quote": "I do so like that curious song about the whiting!",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle starts to explain whiting, then asks whether Alice has seen them.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "seen them, of course?",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice begins to say she has often seen whiting at dinner.",
+          "source_ref": {
+            "paragraph": 28,
+            "exact_quote": "often seen them at dinn",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice stops herself mid-word before the confession slips out.",
+          "source_ref": {
+            "paragraph": 28,
+            "exact_quote": "she checked herself hastily",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Alice's Seafood Appetite",
+      "beats": [
+        1,
+        5
+      ],
+      "summary": "Alice keeps nearly revealing that she eats the creatures her hosts treat as dance partners and friends, which gives her politeness an undercurrent of comic danger.",
+      "notes": {
+        "1": "She almost admits she has tasted lobster",
+        "5": "She almost admits she has eaten whiting"
+      }
+    },
+    {
+      "name": "Rival Narrators",
+      "beats": [
+        1,
+        2,
+        3
+      ],
+      "summary": "The Gryphon and the Mock Turtle compete to tell the story, with the Gryphon pushing and interrupting the more sorrowful Mock Turtle.",
+      "notes": {
+        "1": "Gryphon thumps the Mock Turtle into speech",
+        "2": "They interrupt and outshout each other",
+        "3": "Gryphon hands the singing to the Mock Turtle"
+      }
+    },
+    {
+      "name": "Absent Lobsters",
+      "beats": [
+        2,
+        3,
+        4
+      ],
+      "summary": "The lobsters at the center of the dance are described, thrown, dropped from the performance, and finally sung about, so the dance always circles around them without their being there.",
+      "notes": {
+        "2": "Lobsters are partnered and flung out to sea",
+        "3": "The figure is done without lobsters",
+        "4": "Song promises being thrown with the lobsters"
+      }
+    },
+    {
+      "name": "Alice's Forced Politeness",
+      "beats": [
+        1,
+        3,
+        5
+      ],
+      "summary": "Alice humors her strange hosts with careful compliments that hide her discomfort.",
+      "notes": {
+        "1": "Asks politely about the dance",
+        "3": "Timidly calls it a pretty dance",
+        "5": "Praises the song while relieved it's over"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 5,
+      "label": "checked herself",
+      "reason": "Alice's caught slip about tasting lobster comes back as an almost identical slip about seeing whiting at dinner, and both times she checks herself hastily.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 26
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "no idea, no notion",
+      "reason": "The Mock Turtle's claim that Alice has no idea how delightful the dance is reappears in the whiting telling the snail it has no notion how delightful the dance will be.",
+      "kind": "echo",
+      "from_moment": 4,
+      "to_moment": 19
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "thrown to sea",
+      "reason": "The Gryphon's shouted step of throwing the lobsters out to sea becomes the song's promise of being thrown out to sea, which the snail refuses.",
+      "from_moment": 9,
+      "to_moment": 19
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "who sings",
+      "reason": "The Gryphon's claim that he has forgotten the words is why the Mock Turtle sings the whiting song.",
+      "from_moment": 16,
+      "to_moment": 18
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "wild to solemn",
+      "reason": "The wild capering of the explanation turns into a slow, solemn dance that clumsily treads on Alice's toes.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 17
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "invitation accepted",
+      "reason": "Alice eagerly accepts the offer to see the dance, and the payoff is her private relief that it is finally over.",
+      "from_moment": 14,
+      "to_moment": 22
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "polite praise",
+      "reason": "Her timid 'pretty dance' compliment returns as a polite praise of the song that covers how glad she is the dance has ended.",
+      "kind": "echo",
+      "from_moment": 13,
+      "to_moment": 23
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 5,
+      "label": "whiting explanation",
+      "moment": 24,
+      "note": "The Mock Turtle begins to explain something about whiting and breaks off, so what he meant to say is left unanswered."
+    },
+    {
+      "beat": 5,
+      "label": "dinner slip",
+      "moment": 26,
+      "note": "The scene ends before we learn whether the creatures noticed Alice's half-spoken confession about eating whiting."
+    },
+    {
+      "beat": 4,
+      "label": "snail's refusal",
+      "moment": 20,
+      "note": "The song ends with the whiting still pleading and the snail never shown to change its mind."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_fab1367c2f5c",
+  "scene_path": "ch10/01-the-lobster-quadrille.md",
+  "analyzed_revision_hash": "sha256:f0a86aef7707e0007c5890fb7e23a36cb34d0ae1b03a3156cda190235341f371",
+  "generated_at": "2026-12-26T16:59:05.829424+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

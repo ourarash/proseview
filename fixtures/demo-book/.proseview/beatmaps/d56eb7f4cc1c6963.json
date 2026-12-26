@@ -1,0 +1,509 @@
+{
+  "overall_scene_summary": "Alice finds three card-gardeners squabbling as they paint white roses red to hide a mistake that could cost them their heads, and they confess the scheme just before the Queen's procession arrives. When the Queen confronts her, Alice realizes the court is only a pack of cards and answers her with surprising defiance.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Gardeners' Quarrel",
+      "summary": "Alice comes upon three gardeners painting white roses red, and their bickering over spilled paint turns into an argument about who deserves the Queen's death sentence.",
+      "start_paragraph": 0,
+      "end_paragraph": 6,
+      "estimated_tension": 35,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": null,
+          "text": "Three gardeners are painting the white roses on a rose-tree red.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "busily painting them red",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Two",
+          "text": "Two scolds Five for splashing paint on him.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Look out now, Five! Don’t go splashing paint over me like that!",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Five",
+          "text": "Five sulkily blames Seven for jogging his elbow.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "Seven jogged my elbow.",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Five",
+          "text": "Five retaliates by revealing that the Queen said Seven deserved beheading.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "I heard the Queen say only yesterday you deserved to be beheaded!",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Seven",
+          "text": "Seven tells Two the matter is none of his business.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "That’s none of *your* business, Two!",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Five",
+          "text": "Five discloses Seven's absurd offense: bringing the cook tulip-roots instead of onions.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "it was for bringing the cook tulip-roots instead of onions.",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Confession and Alarm",
+      "summary": "Seven's outburst is cut short when the gardeners notice Alice, and her question draws out a confession of their life-or-death cover-up just as the Queen's approach sends them flat on their faces.",
+      "start_paragraph": 7,
+      "end_paragraph": 9,
+      "estimated_tension": 58,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "silent_reaction",
+          "speaker": "Seven",
+          "text": "Mid-protest, Seven spots Alice and stops short, and all three bow low.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "he checked himself suddenly",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice timidly asks why they are painting the roses.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "why you are painting those roses?",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Two",
+          "text": "Two admits they planted a white rose-tree by mistake where a red one belonged.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "we put a white one in by mistake",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Two",
+          "text": "Two explains that if the Queen finds out, all three will be beheaded.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "we should all have our heads cut off, you know",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Five",
+          "text": "Five, keeping watch, cries out that the Queen is coming.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "The Queen! The Queen!",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": null,
+          "text": "The gardeners throw themselves face-down on the ground.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "the three gardeners instantly threw themselves flat upon their faces",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "The Royal Procession",
+      "summary": "The court of cards parades into the garden in grand order, and Alice, reasoning that a procession is meant to be seen, chooses to remain standing.",
+      "start_paragraph": 10,
+      "end_paragraph": 11,
+      "estimated_tension": 48,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": null,
+          "text": "The procession opens with club-bearing soldiers shaped exactly like the flat, oblong gardeners.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "First came ten soldiers carrying clubs",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "silent_reaction",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit hurries past among the guests, nervous and fawning, without noticing Alice.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "went by without noticing her",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": "Knave of Hearts",
+          "text": "The Knave of Hearts carries the King's crown on a velvet cushion.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "carrying the King’s crown on a crimson velvet cushion",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "action",
+          "speaker": null,
+          "text": "Last of all come the King and Queen of Hearts.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "THE KING AND QUEEN OF HEARTS",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice wonders whether to lie down like the gardeners and reasons that a procession nobody can see would be pointless.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "what would be the use of a procession",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice stays standing and waits.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "So she stood still where she was, and waited.",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Facing the Queen",
+      "summary": "The Queen halts the procession to interrogate Alice, but Alice's realization that the court is only cards gives her the nerve to dismiss the Queen's demand about the hidden gardeners.",
+      "start_paragraph": 12,
+      "end_paragraph": 16,
+      "estimated_tension": 70,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Queen of Hearts",
+          "text": "The procession stops, and the Queen severely asks the Knave who Alice is.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "Who is this?",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Queen of Hearts",
+          "text": "The Knave only bows and smiles, and the Queen calls him an idiot.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "Idiot!",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice answers the Queen with careful politeness.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "My name is Alice, so please your Majesty",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice privately decides they are only a pack of cards and she need not fear them.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "they’re only a pack of cards, after all. I needn’t be afraid of them!",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Queen of Hearts",
+          "text": "The Queen demands to know who the face-down gardeners are, since she cannot tell them from the rest of the pack.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "And who are *these?*",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice boldly says it is no business of hers, surprising even herself.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "“How should *I* know?” said Alice, surprised at her own courage.",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Beheading threat",
+      "beats": [
+        1,
+        2,
+        4
+      ],
+      "summary": "The Queen's habit of ordering executions hangs over the gardeners and gives every exchange its menace.",
+      "notes": {
+        "1": "Seven is said to deserve beheading",
+        "2": "All three fear losing their heads",
+        "4": "The Queen turns her attention to them"
+      }
+    },
+    {
+      "name": "Rose-tree cover-up",
+      "beats": [
+        1,
+        2,
+        4
+      ],
+      "summary": "The gardeners' scramble to hide their planting mistake before the Queen notices drives the scene toward discovery.",
+      "notes": {
+        "1": "The roses are being painted",
+        "2": "The mistake is confessed, then interrupted",
+        "4": "The Queen points at them by the tree"
+      }
+    },
+    {
+      "name": "Alice's growing courage",
+      "beats": [
+        2,
+        3,
+        4
+      ],
+      "summary": "Alice moves from timid observer to someone who openly defies the Queen.",
+      "notes": {
+        "2": "She asks timidly",
+        "3": "She chooses to remain standing",
+        "4": "She dismisses the Queen"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 4,
+      "label": "none of my business",
+      "reason": "Seven's petty brush-off of Two returns as Alice's defiant brush-off of the Queen herself.",
+      "kind": "echo",
+      "from_moment": 5,
+      "to_moment": 24
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "label": "beheading habit",
+      "reason": "Five's gossip about Seven's sentence establishes the Queen's ruthlessness, and Two's confession shows the whole crew is at risk.",
+      "from_moment": 4,
+      "to_moment": 10
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "Queen arrives",
+      "reason": "Five's alarm announces the Queen, and the procession ends with her entrance.",
+      "from_moment": 11,
+      "to_moment": 16
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "lie down?",
+      "reason": "The gardeners' prostration makes Alice debate whether she should do the same.",
+      "from_moment": 12,
+      "to_moment": 17
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "faces hidden",
+      "reason": "Lying face-down hides the gardeners' identities, so the Queen cannot tell what kind of cards they are.",
+      "from_moment": 12,
+      "to_moment": 23
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "only cards",
+      "reason": "The flat, oblong soldiers shaped like the gardeners lead Alice to realize the whole court is a pack of cards.",
+      "from_moment": 13,
+      "to_moment": 22
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "timid to bold",
+      "reason": "Alice's timid question to lowly gardeners is reversed by her bold retort to the Queen.",
+      "kind": "echo",
+      "from_moment": 8,
+      "to_moment": 24
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 1,
+      "label": "half-painted roses",
+      "moment": 1,
+      "note": "The partly painted rose-tree stands in plain sight, and the scene ends before anyone discovers the deception."
+    },
+    {
+      "beat": 2,
+      "label": "gardeners' fate",
+      "moment": 10,
+      "note": "The Queen has singled out the prostrate gardeners, but whether they will be beheaded is left unresolved."
+    },
+    {
+      "beat": 4,
+      "label": "Queen's response",
+      "moment": 24,
+      "note": "Alice's defiance hangs in the air, and the scene never shows how the Queen reacts."
+    },
+    {
+      "beat": 3,
+      "label": "Knave with crown",
+      "moment": 15,
+      "note": "The Knave carrying the King's crown is introduced pointedly, with no payoff in this scene."
+    },
+    {
+      "beat": 3,
+      "label": "nervous Rabbit",
+      "moment": 14,
+      "note": "The White Rabbit hurries past without noticing Alice, so his role at court stays unexplained."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_181c543fdd17",
+  "scene_path": "ch08/01-painting-the-roses-red.md",
+  "analyzed_revision_hash": "sha256:2519e2de920343b558908e80be83c48b053ae8b79792f589c15a223b8f3042f8",
+  "generated_at": "2026-12-26T16:57:09.313863+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

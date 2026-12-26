@@ -81,7 +81,7 @@
 
         // preset: null (whole book), {scene: key} or {chapterOf: key}, or
         // {folder: 'manuscript/ch01'} from the file browser.
-        function exportIsDemo() { return !!window.PROSEVIEW_STATIC; }
+        function exportIsDemo() { return !!(window.PROSEVIEW_STATIC || window.PROSEVIEW_PREBUILT_EXPORTS); }
 
         function exportPreviewUrl(token, href) {
             // Relative, so it stays under the page's own address: in the browser

@@ -1,12 +1,15 @@
 name: Site
 
-# Publishes Proseview's website to GitHub Pages: the landing page (site/), the
-# demo manuscript (fixtures/demo-book) at demo/, and Proseview itself running in
-# the browser at write/, where a visitor starts a book of their own.
+# Publishes Proseview's website to GitHub Pages: the landing page (site/),
+# Proseview itself running in the browser at write/, where a visitor starts a
+# book of their own, and the same app on the demo manuscript
+# (fixtures/demo-book) at demo/.
 #
-# The demo lets anyone try Proseview without installing it -- editing included,
-# with saves that stay in the visitor's tab, and Export, with ready-made EPUB and
-# PDF files of the whole book. Built with `proseview snapshot --demo`.
+# The demo lets anyone try Proseview without installing it: every view, with
+# edits, plans and the rest kept in the visitor's page, and Export, with
+# ready-made EPUB and PDF files of the whole book. Those come from a static
+# copy written by `proseview snapshot --demo` into demo/static/, which is also
+# what a browser that cannot run the app opens.
 
 on:
   push:
@@ -36,6 +39,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The demo dates each of its files by its last commit.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -44,14 +50,14 @@ jobs:
         run: pip install .
       - name: Write the snapshot
         run: >-
-          proseview snapshot --root fixtures/demo-book --out _site/demo --demo
+          proseview snapshot --root fixtures/demo-book --out _site/demo/static --demo
           --title "Alice's Adventures in Wonderland · Proseview demo"
           --book-author "Lewis Carroll"
           --description "Try Proseview in your browser: a local dashboard for Markdown novels. Read, search, open the analysis, and edit a scene of Alice in Wonderland."
-          --site-url https://ourarash.github.io/proseview/demo/
+          --site-url https://ourarash.github.io/proseview/demo/static/
           --preview-image docs/images/demo-preview.png
-      # The landing page, and Proseview itself in the browser at write/,
-      # running on Pyodide served from this site.
+      # The landing page, and Proseview itself in the browser at write/ and
+      # demo/, running on Pyodide served from this site.
       - name: Write the landing page and the in-browser app
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/pyodide" pyodide@314.0.7

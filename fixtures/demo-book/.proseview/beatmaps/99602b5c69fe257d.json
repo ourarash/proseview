@@ -1,0 +1,474 @@
+{
+  "overall_scene_summary": "Alice arrives at the Knave of Hearts' trial and names the courtroom's parts while watching a hopelessly foolish jury, which she quietly sabotages by taking Bill the Lizard's squeaky pencil. The White Rabbit reads the accusation, stops the King from rushing straight to a verdict, and calls the first witness, the Hatter, who arrives still holding his tea.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Court Assembled",
+      "summary": "Alice finds the court gathered around the chained Knave and a tempting dish of tarts, and she passes the time by proudly naming its parts, from the bewigged judge to the jury-box.",
+      "start_paragraph": 0,
+      "end_paragraph": 3,
+      "estimated_tension": 20,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": null,
+          "text": "The Knave stands before the King and Queen in chains, guarded by two soldiers.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "the Knave was standing before them, in chains",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "The dish of tarts in the middle of the court makes Alice hungry.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "it made Alice quite hungry to look at them",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice wishes the trial would end so the refreshments could be handed round.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "I wish they’d get the trial done",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice works out that the judge is the one in the great wig.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "because of his great wig.",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "action",
+          "speaker": null,
+          "text": "The judge is the King, who looks uncomfortable with his crown perched over the wig.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "he wore his crown over the wig",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice repeats the word 'jurors' to herself, proud that she knows it.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "being rather proud of it",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Foolish Jury",
+      "summary": "When the Gryphon explains that the jurors are writing down their own names, Alice's indignant outburst gets the court called to silence and gets copied onto the jurors' slates, and she then quietly takes Bill the Lizard's squeaky pencil.",
+      "start_paragraph": 4,
+      "end_paragraph": 8,
+      "estimated_tension": 32,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon explains that the jurors are writing their names so they won't forget them before the trial ends.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "for fear they should forget them before the end of the trial.",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice calls the jurors stupid out loud.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "Stupid things!",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit calls for silence, and the King peers round to find who was talking.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "Silence in the court!",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "silent_reaction",
+          "speaker": null,
+          "text": "The jurors write Alice's insult on their slates, and one of them can't spell 'stupid'.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "one of them didn’t know how to spell",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Annoyed by the squeak, Alice sneaks behind a juror and takes his pencil.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "very soon found an opportunity of taking it away",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": "Bill",
+          "text": "Bill the Lizard is left writing with his finger, which leaves no mark on the slate.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "he was obliged to write with one finger for the rest of the day",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Accusation Read",
+      "summary": "The White Rabbit formally reads the charge that the Knave stole the Queen's tarts, and when the King tries to go straight to a verdict, the Rabbit has to stop him.",
+      "start_paragraph": 9,
+      "end_paragraph": 13,
+      "estimated_tension": 45,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King orders the herald to read the accusation.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "Herald, read the accusation!",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit sounds the trumpet three times and unrolls the scroll.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "blew three blasts on the trumpet",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The charge, read as a rhyme, is that the Knave stole the Queen's tarts.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "The Knave of Hearts, he stole those tarts",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King tells the jury to consider their verdict at once.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "Consider your verdict",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit hastily interrupts, saying much more has to happen first.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "There’s a great deal to come before that!",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "First Witness",
+      "summary": "The King calls the first witness, and the Hatter comes in with his unfinished tea and apologizes for bringing it.",
+      "start_paragraph": 14,
+      "end_paragraph": 15,
+      "estimated_tension": 38,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King orders the first witness to be called.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "Call the first witness",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit sounds the trumpet again and summons the witness.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "called out",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "action",
+          "speaker": "Hatter",
+          "text": "The Hatter enters holding a teacup and a piece of bread-and-butter.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "He came in with a teacup in one hand and a piece of bread-and-butter in the other.",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter apologizes, explaining he hadn't finished his tea when he was sent for.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "I hadn’t quite finished my tea when I was sent for.",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The stolen tarts",
+      "beats": [
+        1,
+        3
+      ],
+      "summary": "The tarts on display are both the evidence in the Knave's case and an object of Alice's appetite, so they tie the scenery to the charge.",
+      "notes": {
+        "1": "Tarts sit on the table and make Alice hungry",
+        "3": "Accusation names them as stolen"
+      }
+    },
+    {
+      "name": "Jury's incompetence",
+      "beats": [
+        1,
+        2,
+        3
+      ],
+      "summary": "The jurors are absurdly unfit to judge, which undercuts the trial's legitimacy before any evidence is heard.",
+      "notes": {
+        "1": "Alice proudly names the jurors",
+        "2": "They write names, insults, misspellings",
+        "3": "King asks them for a verdict prematurely"
+      }
+    },
+    {
+      "name": "Rushed royal justice",
+      "beats": [
+        3,
+        4
+      ],
+      "summary": "The King keeps pushing toward an outcome, and only the White Rabbit's procedural corrections keep the trial in order.",
+      "notes": {
+        "3": "King jumps to verdict, Rabbit objects",
+        "4": "King moves on to witnesses"
+      }
+    },
+    {
+      "name": "Alice's impatience",
+      "beats": [
+        1,
+        2
+      ],
+      "summary": "Alice watches the trial as a bored, hungry outsider who meddles in it, and her viewpoint frames the court's absurdity.",
+      "notes": {
+        "1": "Wants refreshments, passes time naming things",
+        "2": "Outburst and pencil theft"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 3,
+      "label": "tarts as evidence",
+      "reason": "The tarts that make Alice hungry turn out to be the stolen goods named in the formal accusation.",
+      "from_moment": 2,
+      "to_moment": 15
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "chained Knave",
+      "reason": "The Knave shown in chains at the opening is revealed as the accused tart thief once the charge is read.",
+      "from_moment": 1,
+      "to_moment": 15
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "hurry the trial",
+      "reason": "Alice privately wishes the trial were over, and the King openly tries to skip straight to the verdict.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 16
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "label": "proud word deflated",
+      "reason": "Alice's pride in the dignified word 'jurors' is undercut when the jurors turn out to need reminders of their own names.",
+      "kind": "echo",
+      "from_moment": 6,
+      "to_moment": 7
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "three trumpet blasts",
+      "reason": "The Rabbit's three-blast trumpet ritual opens the accusation and returns to summon the first witness.",
+      "kind": "echo",
+      "from_moment": 14,
+      "to_moment": 19
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "more to come",
+      "reason": "The Rabbit insists there is a great deal before the verdict, and the King answers by calling the first witness.",
+      "from_moment": 17,
+      "to_moment": 18
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "refreshments",
+      "reason": "Alice longs for refreshments during the trial, and the Hatter arrives actually holding his unfinished tea.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 21
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "Hatter's testimony",
+      "moment": 21,
+      "note": "The Hatter has only just arrived, and the scene ends before he gives any evidence."
+    },
+    {
+      "beat": 3,
+      "label": "Knave's guilt",
+      "moment": 15,
+      "note": "The charge against the Knave is read, but the scene never decides whether he is guilty."
+    },
+    {
+      "beat": 2,
+      "label": "muddled slates",
+      "moment": 10,
+      "note": "Alice predicts the jurors' slates will be a muddle by the end, but the scene doesn't show how that affects the trial."
+    },
+    {
+      "beat": 2,
+      "label": "Bill's blank slate",
+      "moment": 12,
+      "note": "Bill is left writing marks that don't show, and his useless notes are never addressed."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_9fc77cf4e591",
+  "scene_path": "ch11/01-who-stole-the-tarts.md",
+  "analyzed_revision_hash": "sha256:79cf0aeb295c2a690f85efca942c0abe7ec85c3998e3c4d0d48016b9b9a5b897",
+  "generated_at": "2026-12-26T17:00:01.388384+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

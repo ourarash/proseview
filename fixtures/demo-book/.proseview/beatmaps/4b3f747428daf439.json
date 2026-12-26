@@ -1,0 +1,708 @@
+{
+  "overall_scene_summary": "The Gryphon brings Alice to the weeping Mock Turtle, who agrees to tell his history on condition that no one interrupts. Alice keeps questioning his pun-filled account of school under the sea, and the creatures keep scolding her, until her logic about lessons that shrink each day leads the Gryphon to cut the subject off and call for games.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "The Long Silence",
+      "summary": "The Mock Turtle agrees to tell his history only if no one interrupts, then gives a single mournful sentence and goes quiet, and Alice waits against her own impatience.",
+      "start_paragraph": 0,
+      "end_paragraph": 5,
+      "estimated_tension": 28,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "silent_reaction",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle greets them with tearful eyes and silence.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "looked at them with large eyes full of tears, but said nothing",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon presents Alice's request to hear the Mock Turtle's history.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "she wants for to know your history, she do",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle agrees but forbids anyone to speak until he has finished.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "don’t speak a word till I’ve finished",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice privately wonders how he can finish if he never starts.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "if he doesn’t begin",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "He finally offers one tragic line about his former self.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "I was a real Turtle.",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice almost leaves but decides there must be more, and stays silent.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "so she sat still and said nothing",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "The Tortoise Rebuke",
+      "summary": "Alice's sensible question about the Tortoise pun gets her called dull and shamed, and her next attempt to defend herself is shut down, which makes her the scolded outsider.",
+      "start_paragraph": 6,
+      "end_paragraph": 13,
+      "estimated_tension": 48,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle starts on his schooldays under the sea.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "we went to school in the sea",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice breaks the silence to question the name Tortoise.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "Why did you call him Tortoise, if he wasn’t one?",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle explains the pun angrily and calls Alice dull.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "We called him Tortoise because he taught us",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Shamed by both creatures' stares, Alice wishes she could vanish.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "who felt ready to sink into the earth",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice protests an accusation she never made.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "I never said I didn’t!",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon silences Alice before she can argue further.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "Hold your tongue!",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Battle of Schools",
+      "summary": "Alice responds to the Mock Turtle's boasting with her own day-school, and the two compete over extras until the washing detail lets him claim victory and then admit, with a sigh, that he could not afford it.",
+      "start_paragraph": 14,
+      "end_paragraph": 22,
+      "estimated_tension": 36,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice matches his boast with her own day-school.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "you needn’t be so proud as all that",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle anxiously asks whether her school had extras.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "asked the Mock Turtle a little anxiously",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice indignantly denies being taught washing.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "Certainly not!",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "Relieved, the Mock Turtle declares her school inferior.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "then yours wasn’t a really good school",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice points out that washing is pointless at the bottom of the sea.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "living at the bottom of the sea",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle sighs that he could never afford the extra anyway.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "I couldn’t afford to learn it.",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Uglification Humiliation",
+      "summary": "The Mock Turtle's punning curriculum confuses Alice, and when she asks about Uglification the Gryphon calls her a simpleton, so she stops questioning that topic.",
+      "start_paragraph": 23,
+      "end_paragraph": 29,
+      "estimated_tension": 42,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle lists the regular course, starting with Reeling and Writhing.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "Reeling and Writhing, of course, to begin with",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "He names the twisted branches of Arithmetic.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "Ambition, Distraction, Uglification, and Derision",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "action",
+          "speaker": "Gryphon",
+          "text": "The Gryphon throws up its paws, amazed at Alice's ignorance.",
+          "source_ref": {
+            "paragraph": 26,
+            "exact_quote": "The Gryphon lifted up both its paws in surprise.",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice hesitantly defines beautify, feeling trapped.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "it means—to—make—anything—prettier",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon concludes that Alice is a simpleton.",
+          "source_ref": {
+            "paragraph": 28,
+            "exact_quote": "a simpleton",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Discouraged, Alice drops the topic and asks the Mock Turtle about other subjects.",
+          "source_ref": {
+            "paragraph": 29,
+            "exact_quote": "Alice did not feel encouraged to ask any more questions about it",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Laughing and Grief",
+      "summary": "The Mock Turtle and the Gryphon fondly recall their eccentric masters until mention of the old crab who taught Laughing and Grief makes both of them break down, and Alice hurries to change the subject.",
+      "start_paragraph": 30,
+      "end_paragraph": 36,
+      "estimated_tension": 32,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle describes the conger-eel who taught Drawling and Fainting in Coils.",
+          "source_ref": {
+            "paragraph": 30,
+            "exact_quote": "Fainting in Coils",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "He says he cannot demonstrate it because he is too stiff, and the Gryphon never learned it.",
+          "source_ref": {
+            "paragraph": 32,
+            "exact_quote": "I’m too stiff. And the Gryphon never learnt it.",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon recalls studying under the Classics master, an old crab.",
+          "source_ref": {
+            "paragraph": 33,
+            "exact_quote": "I went to the Classics master, though.",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle sighs that the crab taught Laughing and Grief.",
+          "source_ref": {
+            "paragraph": 34,
+            "exact_quote": "he taught Laughing and Grief, they used to say",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "action",
+          "speaker": "Gryphon",
+          "text": "Both creatures bury their faces in their paws, overcome.",
+          "source_ref": {
+            "paragraph": 35,
+            "exact_quote": "both creatures hid their faces in their paws",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        },
+        {
+          "order": 30,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice quickly steers away from the grief with a question about lesson hours.",
+          "source_ref": {
+            "paragraph": 36,
+            "exact_quote": "in a hurry to change the subject",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "Lessons That Lessen",
+      "summary": "The Gryphon's pun that lessons lessen each day leads Alice to work out the consequences eagerly, and when she presses toward the impossible twelfth day the Gryphon cuts off the topic and asks for games instead.",
+      "start_paragraph": 37,
+      "end_paragraph": 43,
+      "estimated_tension": 38,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 31,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle describes a schedule that shrinks by an hour each day.",
+          "source_ref": {
+            "paragraph": 37,
+            "exact_quote": "Ten hours the first day",
+            "valid_anchor": true
+          },
+          "id": "m-31",
+          "valid_anchor": true
+        },
+        {
+          "order": 32,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon explains the pun: lessons lessen from day to day.",
+          "source_ref": {
+            "paragraph": 39,
+            "exact_quote": "because they lessen from day to day",
+            "valid_anchor": true
+          },
+          "id": "m-32",
+          "valid_anchor": true
+        },
+        {
+          "order": 33,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is intrigued and thinks the idea through.",
+          "source_ref": {
+            "paragraph": 40,
+            "exact_quote": "This was quite a new idea to Alice",
+            "valid_anchor": true
+          },
+          "id": "m-33",
+          "valid_anchor": true
+        },
+        {
+          "order": 34,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice reasons that the eleventh day must have been a holiday, and the Mock Turtle agrees.",
+          "source_ref": {
+            "paragraph": 40,
+            "exact_quote": "Then the eleventh day must have been a holiday?",
+            "valid_anchor": true
+          },
+          "id": "m-34",
+          "valid_anchor": true
+        },
+        {
+          "order": 35,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice eagerly asks about the twelfth day, which the system cannot account for.",
+          "source_ref": {
+            "paragraph": 42,
+            "exact_quote": "And how did you manage on the twelfth?",
+            "valid_anchor": true
+          },
+          "id": "m-35",
+          "valid_anchor": true
+        },
+        {
+          "order": 36,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon firmly ends the talk of lessons and asks for the games.",
+          "source_ref": {
+            "paragraph": 43,
+            "exact_quote": "tell her something about the games now",
+            "valid_anchor": true
+          },
+          "id": "m-36",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Mock Turtle's history",
+      "beats": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "summary": "The promised life story is the reason for the meeting, but it keeps breaking into tangents and is never completed.",
+      "notes": {
+        "1": "Promised, then stalled after one line",
+        "2": "Schooldays begin, then derailed by the pun",
+        "3": "Turns into a boast about his school",
+        "4": "Becomes a list of punning subjects",
+        "5": "Memories of masters bring on grief",
+        "6": "Gryphon cuts it off in favor of games"
+      }
+    },
+    {
+      "name": "The no-interruption rule",
+      "beats": [
+        1,
+        2,
+        3,
+        4,
+        6
+      ],
+      "summary": "The Mock Turtle's demand for silence frames every question Alice asks as a breach and sets up each scolding.",
+      "notes": {
+        "1": "Rule imposed; Alice obeys",
+        "2": "First breach brings shame",
+        "3": "Alice challenges him openly",
+        "4": "Questioning earns her the name simpleton",
+        "6": "Gryphon becomes the one who interrupts"
+      }
+    },
+    {
+      "name": "Gryphon as driver",
+      "beats": [
+        1,
+        2,
+        4,
+        6
+      ],
+      "summary": "The Gryphon keeps pushing the story along and disciplining Alice, controlling the pace of the scene.",
+      "notes": {
+        "1": "Brings Alice's request",
+        "2": "Shames Alice and hurries the Turtle",
+        "4": "Calls Alice a simpleton",
+        "6": "Ends the lessons topic"
+      }
+    },
+    {
+      "name": "Pun curriculum",
+      "beats": [
+        2,
+        4,
+        5,
+        6
+      ],
+      "summary": "Each school detail is a pun that Alice takes literally, and that gap drives most of the friction in the scene.",
+      "notes": {
+        "2": "Tortoise because he taught us",
+        "4": "Reeling, Writhing, Uglification",
+        "5": "Drawling, and Laughing and Grief",
+        "6": "Lessons that lessen"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 2,
+      "label": "silence broken",
+      "reason": "The Mock Turtle's ban on speaking is broken as soon as Alice defends herself, and she is punished for it.",
+      "from_moment": 3,
+      "to_moment": 11
+    },
+    {
+      "from": 1,
+      "to": 6,
+      "label": "never finishes",
+      "reason": "Alice wonders how he can ever finish, and the history never does: the Gryphon drops it for games.",
+      "from_moment": 4,
+      "to_moment": 36
+    },
+    {
+      "from": 2,
+      "to": 6,
+      "label": "Gryphon interrupts",
+      "reason": "The Gryphon who once told Alice to hold her tongue is now the one who interrupts the story.",
+      "kind": "echo",
+      "from_moment": 12,
+      "to_moment": 36
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "simple to simpleton",
+      "reason": "The shame over a simple question grows into the Gryphon calling Alice a simpleton outright.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 23
+    },
+    {
+      "from": 2,
+      "to": 6,
+      "label": "explained puns",
+      "reason": "The Tortoise pun is explained with contempt, while the lessons pun is offered as a lesson, and this time Alice takes it up eagerly.",
+      "kind": "echo",
+      "from_moment": 9,
+      "to_moment": 32
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "shared tears",
+      "reason": "The Mock Turtle's opening tears return when both creatures hide their faces over the master who taught Grief.",
+      "kind": "echo",
+      "from_moment": 1,
+      "to_moment": 29
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "Alice retreats",
+      "reason": "Alice's wish to sink into the earth comes back as her quiet retreat from asking about Uglification.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 24
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 6,
+      "label": "the games",
+      "moment": 36,
+      "note": "The Gryphon calls for the games, and the scene ends before they are described."
+    },
+    {
+      "beat": 1,
+      "label": "real Turtle",
+      "moment": 5,
+      "note": "How the Mock Turtle stopped being a real Turtle is never explained."
+    },
+    {
+      "beat": 6,
+      "label": "twelfth day",
+      "moment": 35,
+      "note": "Alice's question about the twelfth day is cut off and never answered."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_99e15166d554",
+  "scene_path": "ch09/03-the-mock-turtle-s-story.md",
+  "analyzed_revision_hash": "sha256:b980dd5075766d56bbc167a7432fc76d372a6ddddec94fd0e7f184903870c135",
+  "generated_at": "2026-12-26T16:59:10.062277+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

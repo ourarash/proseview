@@ -1,0 +1,608 @@
+{
+  "overall_scene_summary": "Alice sits down uninvited at the crowded tea table of the March Hare, the Hatter and the sleeping Dormouse, and trades rudeness with her hosts until the Hatter's unanswerable riddle sends the conversation into wordplay. His broken, buttered watch then reveals that time itself seems stuck at this party.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Unwelcome Arrival",
+      "summary": "Alice finds the trio crowded at one corner of a huge table, and when they cry that there is no room she indignantly sits down anyway.",
+      "start_paragraph": 0,
+      "end_paragraph": 1,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": null,
+          "text": "The March Hare and the Hatter lean on the sleeping Dormouse like a cushion.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "the other two were using it as a cushion",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice pities the Dormouse but reasons that it doesn't mind while asleep.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Very uncomfortable for the Dormouse",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "March Hare and Hatter",
+          "text": "The hosts try to turn Alice away, claiming there is no room.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "No room! No room!",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice ignores them and takes a large arm-chair at the end of the table.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "she sat down in a large arm-chair at one end of the table",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Civility Skirmish",
+      "summary": "The March Hare's offer of nonexistent wine starts an exchange of accusations about manners, which the Hatter sharpens with a personal remark about Alice's hair.",
+      "start_paragraph": 2,
+      "end_paragraph": 9,
+      "estimated_tension": 48,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "The March Hare encouragingly offers Alice wine.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Have some wine",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice looks around and sees only tea on the table.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "there was nothing on it but tea",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice angrily calls the offer of wine that isn't there uncivil.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "wasn’t very civil of you to offer it",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "The March Hare answers that it was uncivil of her to sit down uninvited.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "sit down without being invited",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter speaks for the first time, telling Alice her hair needs cutting.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Your hair wants cutting",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice severely rebukes him for making personal remarks.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "You should learn not to make personal remarks",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Riddle Posed",
+      "summary": "The Hatter sidesteps the rebuke with a riddle, and Alice's eager claim that she can guess it leaves her open to the March Hare's attack on her logic.",
+      "start_paragraph": 10,
+      "end_paragraph": 15,
+      "estimated_tension": 42,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 11,
+          "type": "silent_reaction",
+          "speaker": "Hatter",
+          "text": "The Hatter widens his eyes at Alice's reproach.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "opened his eyes very wide",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "Instead of answering her, the Hatter poses a riddle.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "Why is a raven like a writing-desk?",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice cheers up, expecting a game of riddles she can win.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "I’m glad they’ve begun asking riddles",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "The March Hare picks at her phrasing and demands she say what she means.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "Then you should say what you mean",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice hastily insists that meaning what she says is the same thing.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "I mean what I say",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Chorus of Inversions",
+      "summary": "All three hosts, the sleeping Dormouse included, take Alice's logic apart with reversed sayings, and the table falls silent while she fails to work out the riddle.",
+      "start_paragraph": 16,
+      "end_paragraph": 19,
+      "estimated_tension": 38,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter flatly denies that the two phrases mean the same thing.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "Not the same thing a bit!",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "The March Hare adds his own reversed phrase.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "I like what I get",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Dormouse",
+          "text": "The Dormouse joins in, apparently talking in his sleep.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "I breathe when I sleep",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter remarks that for the Dormouse the two really are the same.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "the same thing with you",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "The party goes quiet while Alice tries to recall what she knows about ravens and writing-desks.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "the party sat silent for a minute",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Buttered Watch",
+      "summary": "The Hatter breaks the silence to check the date, finds his watch two days wrong, and blames the March Hare for greasing it with butter.",
+      "start_paragraph": 20,
+      "end_paragraph": 25,
+      "estimated_tension": 36,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter abruptly asks Alice the date.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "What day of the month is it?",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "action",
+          "speaker": "Hatter",
+          "text": "He shakes his watch anxiously and holds it to his ear.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "looking at it uneasily, shaking it every now and then",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice thinks for a moment and gives the date.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "The fourth.",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter sighs that the watch is two days off and angrily blames the butter.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "Two days wrong!",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "March Hare",
+          "text": "The March Hare meekly says it was the best butter.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "the March Hare meekly replied",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "action",
+          "speaker": "March Hare",
+          "text": "The March Hare gloomily dunks the watch in his tea, then repeats his excuse.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "he dipped it into his cup of tea",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "Stopped Time",
+      "summary": "Alice marvels that the watch shows the day but not the hour, and the Hatter turns her own explanation around to suggest that time stands still for them.",
+      "start_paragraph": 26,
+      "end_paragraph": 29,
+      "estimated_tension": 44,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice is struck that the watch tells the date but not the time of day.",
+          "source_ref": {
+            "paragraph": 26,
+            "exact_quote": "What a funny watch!",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter mutters a challenge back at her.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "Why should it?",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice explains that a watch needn't show the year because the year changes so slowly.",
+          "source_ref": {
+            "paragraph": 28,
+            "exact_quote": "it stays the same year for such a long time together",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        },
+        {
+          "order": 30,
+          "type": "dialogue",
+          "speaker": "Hatter",
+          "text": "The Hatter says the same holds for his watch, hinting that the hour never changes for them.",
+          "source_ref": {
+            "paragraph": 29,
+            "exact_quote": "Which is just the case with",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Alice versus etiquette",
+      "beats": [
+        1,
+        2,
+        3
+      ],
+      "summary": "Alice keeps trying to enforce ordinary manners on hosts who turn every rule back against her.",
+      "notes": {
+        "1": "She sits despite being refused",
+        "2": "Accusations of incivility go both ways",
+        "3": "Her rebuke is dodged with a riddle"
+      }
+    },
+    {
+      "name": "The unanswered riddle",
+      "beats": [
+        3,
+        4
+      ],
+      "summary": "The raven and writing-desk riddle hangs over the table without an answer, sending the conversation into wordplay.",
+      "notes": {
+        "3": "The Hatter poses it",
+        "4": "Alice ponders it in vain"
+      }
+    },
+    {
+      "name": "Broken time",
+      "beats": [
+        5,
+        6
+      ],
+      "summary": "The Hatter's faulty watch reveals that time at this party is out of joint.",
+      "notes": {
+        "5": "The watch runs two days wrong",
+        "6": "The hour seems frozen"
+      }
+    },
+    {
+      "name": "The sleeping Dormouse",
+      "beats": [
+        1,
+        4
+      ],
+      "summary": "The Dormouse dozes through the scene as furniture and still contributes to the talk.",
+      "notes": {
+        "1": "Used as an elbow cushion",
+        "4": "Speaks in his sleep"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 2,
+      "label": "uninvited seat",
+      "reason": "Alice's defiant sitting down is what the March Hare later throws back at her as incivility.",
+      "from_moment": 4,
+      "to_moment": 8
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "sleeping Dormouse",
+      "reason": "The Dormouse, first treated as an unconscious cushion, joins the wordplay without waking.",
+      "kind": "echo",
+      "from_moment": 1,
+      "to_moment": 18
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "riddle stalls",
+      "reason": "The riddle Alice was eager to solve ends in a silence where she can recall almost nothing useful.",
+      "from_moment": 12,
+      "to_moment": 20
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "same thing",
+      "reason": "Alice's claim that the two phrases are the same is immediately turned into a game of reversals that denies it.",
+      "kind": "echo",
+      "from_moment": 15,
+      "to_moment": 16
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "odd watch",
+      "reason": "The Hatter's question about the date shows a watch that tells days, which Alice then notices cannot tell hours.",
+      "from_moment": 21,
+      "to_moment": 27
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "label": "sameness reversed",
+      "reason": "Just as the Hatter said the Dormouse's reversal really was the same, he now claims Alice's reasoning about the year applies to his watch too.",
+      "kind": "echo",
+      "from_moment": 19,
+      "to_moment": 30
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "time out of joint",
+      "reason": "A watch two days wrong points ahead to the Hatter's hint that time does not move normally for him.",
+      "from_moment": 24,
+      "to_moment": 30
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 3,
+      "label": "riddle's answer",
+      "moment": 12,
+      "note": "No one gives an answer to why a raven is like a writing-desk."
+    },
+    {
+      "beat": 6,
+      "label": "frozen hour",
+      "moment": 30,
+      "note": "The Hatter hints that time stands still for him without explaining why."
+    },
+    {
+      "beat": 1,
+      "label": "crowded corner",
+      "moment": 3,
+      "note": "Why the trio crowd one corner of a table set for many remains unexplained."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_fb90ff80d5e0",
+  "scene_path": "ch07/01-a-mad-tea-party.md",
+  "analyzed_revision_hash": "sha256:71d1a9a193597dccdc98fddc9af1b529b75f001fab2aac58f740fcc77a9e355c",
+  "generated_at": "2026-12-26T16:56:28.121928+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

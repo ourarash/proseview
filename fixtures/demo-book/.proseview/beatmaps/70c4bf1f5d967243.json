@@ -1,0 +1,614 @@
+{
+  "overall_scene_summary": "Alice silences the Queen's death sentence with a single 'Nonsense!', then quietly saves three condemned gardeners by hiding them in a flower-pot before being swept into the royal croquet game. Along the way the White Rabbit whispers that the Duchess is under sentence of execution, and the scene ends in a chaotic game where the Queen screams for beheadings about once a minute.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Alice Defies Queen",
+      "summary": "The Queen orders Alice beheaded, and Alice's loud 'Nonsense!' silences her while the King timidly pleads that she is only a child.",
+      "start_paragraph": 0,
+      "end_paragraph": 2,
+      "estimated_tension": 72,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen, crimson with fury, screams for Alice's beheading.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Off with her head!",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice dismisses the sentence loudly and decisively.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "said Alice, very loudly and decidedly",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "silent_reaction",
+          "speaker": "Queen",
+          "text": "The Queen is struck silent.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "and the Queen was silent",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King timidly intercedes on Alice's behalf.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Consider, my dear: she is only a child!",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Gardeners Condemned",
+      "summary": "Thwarted with Alice, the Queen turns on the gardeners, cuts off their excuses, sees the roses, and sentences them all to death.",
+      "start_paragraph": 3,
+      "end_paragraph": 8,
+      "estimated_tension": 66,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen turns from the King and orders the Knave to flip the prostrate gardeners.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Turn them over!",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "action",
+          "speaker": "Knave",
+          "text": "The Knave turns them over gingerly with his foot.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "very carefully, with one foot",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "action",
+          "speaker": null,
+          "text": "The gardeners leap up and bow frantically to everyone.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "the three gardeners instantly jumped up",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen silences their bowing and demands to know what they have been doing.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "You make me giddy.",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Two",
+          "text": "Two humbly kneels and begins to explain.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "we were trying",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen examines the roses, cuts Two off, and condemns the gardeners.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Off with their heads!",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Flower-Pot Rescue",
+      "summary": "Alice hides the gardeners in a flower-pot, the soldiers give up searching, and they falsely report to the Queen that the heads are gone.",
+      "start_paragraph": 9,
+      "end_paragraph": 11,
+      "estimated_tension": 60,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice promises the gardeners they will not be executed.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "be beheaded!",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice hides the gardeners in a large flower-pot.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "she put them into a large flower-pot",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": null,
+          "text": "The soldiers search briefly, then give up and leave.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "quietly marched off after the others",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen shouts to confirm the executions.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "Are their heads off?",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Soldiers",
+          "text": "The soldiers give an evasive answer that is technically true.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "Their heads are gone, if it please your Majesty!",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Croquet Summons",
+      "summary": "Satisfied, the Queen abruptly asks Alice whether she can play croquet, and Alice agrees and joins the procession uneasily.",
+      "start_paragraph": 12,
+      "end_paragraph": 15,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen turns without pause from executions to croquet.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "Can you play croquet?",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "silent_reaction",
+          "speaker": "Soldiers",
+          "text": "The soldiers silently look at Alice, the question's real target.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "looked at Alice, as the question was evidently meant for her",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice shouts her acceptance.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "Yes!",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice joins the procession, unsure what will happen next.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "wondering very much what would happen next",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Rabbit's Whispered Secret",
+      "summary": "The nervous White Rabbit tells Alice the Duchess is under sentence of execution for boxing the Queen's ears, and Alice's laughter frightens him.",
+      "start_paragraph": 16,
+      "end_paragraph": 22,
+      "estimated_tension": 46,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The anxious Rabbit makes small talk at Alice's side.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "a very fine day!",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice asks bluntly where the Duchess is.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "the Duchess?",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "After glancing over his shoulder, the Rabbit whispers that the Duchess has been condemned.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "under sentence of execution",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit mishears Alice's question as sympathy.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "What a pity!",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The Rabbit reveals that the Duchess's crime was boxing the Queen's ears.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "She boxed the Queen",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice laughs, and the Rabbit begs her to hush before the Queen hears.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "Alice gave a little scream of laughter",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "Chaotic Croquet",
+      "summary": "The Queen's command cuts off the Rabbit's story and starts a game with living equipment, which turns into a brawl as the Queen calls for beheadings every minute.",
+      "start_paragraph": 23,
+      "end_paragraph": 25,
+      "estimated_tension": 56,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen's thunderous order interrupts the Rabbit and scatters everyone.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "Get to your places!",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "action",
+          "speaker": null,
+          "text": "The croquet equipment turns out to be alive.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "the balls were live hedgehogs, the mallets live flamingoes",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "The flamingo twists round to look at Alice, and she bursts out laughing.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "with such a puzzled expression that she could not help bursting out laughing",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice decides the game is nearly impossible.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "Alice soon came to the conclusion that it was a very difficult game indeed",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        },
+        {
+          "order": 30,
+          "type": "action",
+          "speaker": null,
+          "text": "The players play all at once, quarrelling and fighting over the hedgehogs.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "quarrelling all the while, and fighting for the hedgehogs",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        },
+        {
+          "order": 31,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The furious Queen stamps about calling for beheadings about once a minute.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "Off with his head!",
+            "valid_anchor": true
+          },
+          "id": "m-31",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Execution decrees",
+      "beats": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "summary": "The Queen's constant death sentences are the court's main threat, and Alice and others keep finding ways around them.",
+      "notes": {
+        "1": "Alice's sentence is shouted down",
+        "2": "The gardeners are condemned",
+        "3": "Their sentence is faked",
+        "5": "The Duchess is revealed as condemned",
+        "6": "The sentences become a routine refrain"
+      }
+    },
+    {
+      "name": "Croquet game",
+      "beats": [
+        4,
+        6
+      ],
+      "summary": "The Queen's croquet invitation pulls Alice from the procession into the scene's absurd final set piece.",
+      "notes": {
+        "4": "Alice is summoned to play",
+        "6": "The game begins and falls into chaos"
+      }
+    },
+    {
+      "name": "Alice's quiet defiance",
+      "beats": [
+        1,
+        3,
+        5
+      ],
+      "summary": "Alice keeps refusing the Queen's authority, first openly and then in secret.",
+      "notes": {
+        "1": "She openly calls the Queen's sentence nonsense",
+        "3": "She secretly saves the gardeners",
+        "5": "She laughs at the Queen's humiliation"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 6,
+      "label": "execution refrain",
+      "reason": "The death sentence that felt like a real threat against Alice returns as a meaningless once-a-minute habit.",
+      "kind": "echo",
+      "from_moment": 1,
+      "to_moment": 31
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "sentence thwarted",
+      "reason": "The Queen condemns the gardeners, and Alice quietly undoes the sentence by hiding them.",
+      "from_moment": 10,
+      "to_moment": 12
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "label": "croquet invitation",
+      "reason": "The Queen's sudden croquet question pays off when she orders everyone to their places and the game begins.",
+      "from_moment": 16,
+      "to_moment": 26
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "Alice's laughter",
+      "reason": "Alice's laugh at the Duchess's offense, which frightened the Rabbit, comes back as helpless laughter at her puzzled flamingo.",
+      "kind": "echo",
+      "from_moment": 25,
+      "to_moment": 28
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "whispered vs shouted",
+      "reason": "The Duchess's sentence, so dangerous the Rabbit dares only whisper it, is matched by the Queen shouting sentences openly and constantly.",
+      "kind": "echo",
+      "from_moment": 22,
+      "to_moment": 31
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "Alice shouts back",
+      "reason": "Alice's loud 'Nonsense!' to the Queen is mirrored by her loud 'Yes!', the same boldness now used to go along with her.",
+      "kind": "echo",
+      "from_moment": 2,
+      "to_moment": 18
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 5,
+      "label": "Duchess's fate",
+      "moment": 22,
+      "note": "The Duchess is under sentence of execution, and the scene never says whether it will be carried out."
+    },
+    {
+      "beat": 5,
+      "label": "interrupted story",
+      "moment": 24,
+      "note": "The Rabbit's account of why the Duchess boxed the Queen's ears is cut off by the Queen's command."
+    },
+    {
+      "beat": 3,
+      "label": "hidden gardeners",
+      "moment": 12,
+      "note": "The gardeners are left in the flower-pot, and the scene never says whether the lie is discovered."
+    },
+    {
+      "beat": 1,
+      "label": "King's leniency",
+      "moment": 4,
+      "note": "The King's timid push for mercy is brushed aside, and his influence on the Queen remains unclear."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_0cd1e1f4334e",
+  "scene_path": "ch08/02-off-with-her-head.md",
+  "analyzed_revision_hash": "sha256:68bca99bb8e4cfe06432fc121c47335510f3bdc39673733ce424db7061c9306b",
+  "generated_at": "2026-12-26T16:57:37.789577+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

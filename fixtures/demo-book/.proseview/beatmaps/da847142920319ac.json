@@ -1,0 +1,567 @@
+{
+  "overall_scene_summary": "The soaked birds and animals gather on the bank. The Mouse tries to dry them by reciting a 'dry' history lesson while the Lory and Duck keep interrupting. When Alice says she is still wet, the Dodo proposes a Caucus-race, which dries everyone but leaves them asking who has won.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Dripping Party Assembles",
+      "summary": "The bedraggled creatures gather to discuss getting dry, and Alice becomes familiar enough with them to argue with the Lory until it sulkily stops talking.",
+      "start_paragraph": 0,
+      "end_paragraph": 1,
+      "estimated_tension": 22,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": null,
+          "text": "The party assembles on the bank, soaked, cross and uncomfortable.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "all dripping wet, cross, and uncomfortable",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice finds it natural to chat with the creatures as if she had always known them.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "it seemed quite natural to Alice to find herself talking familiarly with them",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Lory",
+          "text": "The sulky Lory claims superior wisdom because of its age.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "I am older than you, and must know better;",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "action",
+          "speaker": "Lory",
+          "text": "The Lory refuses to reveal its age, which ends the argument.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "the Lory positively refused to tell its age",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "The Driest Lecture",
+      "summary": "The Mouse takes charge, seats everyone in a ring and begins a dry history recitation, and it stamps out the Lory's shivering protest with icy politeness.",
+      "start_paragraph": 2,
+      "end_paragraph": 6,
+      "estimated_tension": 33,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse asserts its authority and orders everyone to sit and listen.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Sit down, all of you, and listen to me!",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice watches the Mouse anxiously, afraid she will catch cold if she stays wet.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "she felt sure she would catch a bad cold if she did not get dry very soon",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse presents its history lesson as the remedy, meaning 'dry' literally.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "This is the driest thing I know.",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "silent_reaction",
+          "speaker": "Lory",
+          "text": "The Lory shivers and lets out an 'Ugh!' at the lecture.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "said the Lory, with a shiver",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse frowns and politely challenges the interruption.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Did you speak?",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Lory",
+          "text": "The Lory hastily denies speaking and backs down.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "Not I!",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "The Duck's Quibble",
+      "summary": "The Mouse resumes, but the Duck derails it with a literal-minded question about 'it'. The flustered Mouse pushes on, then asks Alice, who admits the lecture has not dried her at all.",
+      "start_paragraph": 7,
+      "end_paragraph": 12,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Duck",
+          "text": "The Duck interrupts and demands to know what was found.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Found *what*?",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse snaps that everyone knows what 'it' means.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "the Mouse replied rather crossly",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Duck",
+          "text": "The Duck says that when it finds something it is a frog or a worm, and presses on what the archbishop found.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "The question is, what did the archbishop find?",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "action",
+          "speaker": "Mouse",
+          "text": "The Mouse ignores the question and hurries on with the recitation.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "The Mouse did not notice this question, but hurriedly went on",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Mouse",
+          "text": "The Mouse breaks off to ask Alice whether the lecture is working.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "How are you getting on now, my dear?",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice gloomily reports that she is as wet as ever.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "As wet as ever",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Dodo Takes Over",
+      "summary": "Once the Mouse's remedy has failed, the Dodo seizes the floor with pompous parliamentary language. The Eaglet mocks it, and the offended Dodo then proposes a Caucus-race, which it insists can only be explained by doing it.",
+      "start_paragraph": 13,
+      "end_paragraph": 17,
+      "estimated_tension": 45,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Dodo",
+          "text": "The Dodo rises and moves to adjourn in favour of 'more energetic remedies'.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "I move that the meeting adjourn, for the immediate adoption of more energetic remedies",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Eaglet",
+          "text": "The Eaglet demands plain English and accuses the Dodo of not understanding its own words.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "I don’t believe you do either!",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "silent_reaction",
+          "speaker": "Eaglet",
+          "text": "The Eaglet hides a smile while the other birds titter.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "the Eaglet bent down its head to hide a smile",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Dodo",
+          "text": "The offended Dodo proposes a Caucus-race as the best way to get dry.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "the best thing to get us dry would be a Caucus-race",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice dutifully asks what a Caucus-race is, only to fill the Dodo's expectant pause.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "What *is* a Caucus-race?",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Dodo",
+          "text": "The Dodo declares that the race can only be explained by running it.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "the best way to explain it is to do it.",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "The Caucus-Race",
+      "summary": "The Dodo stages a shapeless race with no start or finish, which dries everyone off, but when it abruptly calls the race over the panting party demands to know who has won.",
+      "start_paragraph": 18,
+      "end_paragraph": 18,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 23,
+          "type": "action",
+          "speaker": "Dodo",
+          "text": "The Dodo marks out a roughly circular course, insisting that its shape doesn't matter.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "First it marked out a race-course, in a sort of circle",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "action",
+          "speaker": null,
+          "text": "With no starting signal, everyone runs and stops whenever they like.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "they began running when they liked, and left off when they liked",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "action",
+          "speaker": null,
+          "text": "After about half an hour, the runners are finally dry.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "were quite dry again",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Dodo",
+          "text": "The Dodo suddenly declares the race over.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "The race is over!",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "The party",
+          "text": "The panting creatures crowd round the Dodo, demanding to know the winner.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "But who has won?",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Getting Dry",
+      "beats": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "summary": "The party's goal of drying off drives every attempted remedy in the scene, from debate to lecture to race.",
+      "notes": {
+        "1": "Consultation on how to dry",
+        "2": "Mouse offers a 'dry' lecture",
+        "3": "Alice reports she is still wet",
+        "4": "Dodo proposes the Caucus-race",
+        "5": "The race finally dries them"
+      }
+    },
+    {
+      "name": "Contest for Authority",
+      "beats": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "summary": "Leadership of the group passes from the self-important Mouse to the pompous Dodo, and each faces challenges from the others.",
+      "notes": {
+        "2": "Mouse commands the ring",
+        "3": "Duck undermines the Mouse",
+        "4": "Dodo seizes the floor, Eaglet mocks",
+        "5": "Dodo runs and ends the race"
+      }
+    },
+    {
+      "name": "Quarrels Over Words",
+      "beats": [
+        1,
+        3,
+        4
+      ],
+      "summary": "Characters keep stalling on the meaning of words, turning each attempt at order into a pedantic dispute.",
+      "notes": {
+        "1": "Lory's argument about age and knowing",
+        "3": "Duck quibbles over 'it'",
+        "4": "Eaglet demands plain English"
+      }
+    },
+    {
+      "name": "Lory's Grievance",
+      "beats": [
+        1,
+        2
+      ],
+      "summary": "The Lory's sulky defeat in the argument carries into its grumbling at the lecture, where it is cowed again.",
+      "notes": {
+        "1": "Sulks after the argument with Alice",
+        "2": "Shivers, then hastily retreats"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 2,
+      "to": 3,
+      "label": "dry lecture fails",
+      "reason": "The Mouse promises its 'driest' story will dry them, and Alice's 'As wet as ever' exposes the pun as a failed remedy.",
+      "from_moment": 7,
+      "to_moment": 16
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "dry at last",
+      "reason": "Alice's fear of catching cold sets the stakes, and the race finally leaves everyone dry.",
+      "from_moment": 6,
+      "to_moment": 25
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "race delivered",
+      "reason": "The Dodo's proposed Caucus-race is carried out and ended on its own arbitrary word.",
+      "from_moment": 20,
+      "to_moment": 26
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "claimed knowing",
+      "reason": "The Lory's claim to know better is mirrored when the Eaglet accuses the Dodo of not knowing its own words, both pretensions to authority being punctured.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 18
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "what is it",
+      "reason": "The Duck's emphatic 'Found *what*?' returns as Alice's 'What *is* a Caucus-race?', another demand for the meaning of a speaker's words.",
+      "kind": "echo",
+      "from_moment": 11,
+      "to_moment": 21
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "the circle",
+      "reason": "The Mouse seats the party in a ring around itself, and the Dodo later sets them on a circular course before they crowd round it.",
+      "kind": "echo",
+      "from_moment": 5,
+      "to_moment": 23
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "opening for rival",
+      "reason": "The Mouse's check on Alice draws out the admission that its lecture failed, which gives the Dodo its opening to call for 'more energetic remedies'.",
+      "from_moment": 15,
+      "to_moment": 17
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 5,
+      "label": "who has won",
+      "moment": 27,
+      "note": "The party demands to know who won the shapeless race, and the scene ends without an answer."
+    },
+    {
+      "beat": 3,
+      "label": "archbishop's find",
+      "moment": 13,
+      "note": "The Duck's question about what the archbishop found is brushed aside and never answered."
+    },
+    {
+      "beat": 1,
+      "label": "Lory's age",
+      "moment": 4,
+      "note": "The Lory never reveals its age, so its claim to know better goes untested."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_2927aea75a94",
+  "scene_path": "ch03/01-a-queer-looking-party.md",
+  "analyzed_revision_hash": "sha256:4edce2bf57a82d98c9498b0836236e486177e8c1c1759446bf5c1b8d7e1fed8c",
+  "generated_at": "2026-12-26T16:52:41.105544+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

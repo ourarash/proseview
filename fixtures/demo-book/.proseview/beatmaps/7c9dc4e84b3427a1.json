@@ -1,0 +1,529 @@
+{
+  "overall_scene_summary": "Alice drinks from the unmarked bottle and shrinks to ten inches, then finds she has left the golden key out of reach on the table and breaks down in tears. She scolds herself out of it, finds an \"EAT ME\" cake, and eats it all on the logic that any change in size will get her into the garden.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Tasting the Bottle",
+      "summary": "Because the bottle is not marked poison, Alice tastes it, likes the strange mix of flavours, and drinks it all, which brings on the transformation marked by the asterisk break.",
+      "start_paragraph": 0,
+      "end_paragraph": 3,
+      "estimated_tension": 28,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice decides it is safe to taste the bottle because it lacks a poison label.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "this bottle was *not* marked “poison,” so Alice ventured to taste it",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She finds the drink delicious, a strange mixture of many flavours.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "a sort of mixed flavour of cherry-tart, custard, pine-apple, roast turkey, toffee, and hot buttered toast",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She drinks the whole bottle.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "she very soon finished it off",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Shutting Up Like Telescope",
+      "summary": "Alice shrinks to ten inches and is delighted that she can now fit through the garden door, but she waits nervously in case she keeps shrinking until she disappears.",
+      "start_paragraph": 4,
+      "end_paragraph": 5,
+      "estimated_tension": 42,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice remarks on the strange feeling as the change begins.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "What a curious feeling!",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She guesses that she is shrinking.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "I must be shutting up like a telescope.",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "action",
+          "speaker": null,
+          "text": "The narrator confirms that she has shrunk to ten inches high.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "she was now only ten inches high",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She brightens, realising she is now small enough for the little door.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "her face brightened up at the thought that she was now the right size for going through the little door",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She waits, nervous that she might keep shrinking.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "she felt a little nervous about this",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She worries she could go out altogether like a candle and wonders what that would be like.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "in my going out altogether, like a candle. I wonder what I should be like then?",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "The Forgotten Key",
+      "summary": "When Alice reaches the door, she realises she has left the golden key on the table, now far above her, and after failing to climb the slippery table leg she sits down and cries.",
+      "start_paragraph": 6,
+      "end_paragraph": 6,
+      "estimated_tension": 62,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Once the shrinking stops, she sets off for the garden.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "she decided on going into the garden at once",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "At the door she discovers she has forgotten the golden key.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "she found she had forgotten the little golden key",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She can see the key clearly through the glass tabletop but cannot reach it.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "she could see it quite plainly through the glass",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She tries to climb the table leg, but it is too slippery.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "she tried her best to climb up one of the legs of the table, but it was too slippery",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Worn out, she sits down and cries.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "the poor little thing sat down and cried",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Scolding Herself",
+      "summary": "Alice sharply tells herself to stop crying, and the narrator explains her habit of pretending to be two people, a game she admits she is now too small to play.",
+      "start_paragraph": 7,
+      "end_paragraph": 7,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice sharply orders herself to stop crying.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "Come, there’s no use in crying like that!",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "interiority",
+          "speaker": null,
+          "text": "The narrator notes that she gives herself good advice but rarely follows it.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "She generally gave herself very good advice, (though she very seldom followed it)",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She remembers trying to box her own ears for cheating herself at croquet.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "trying to box her own ears for having cheated herself in a game of croquet",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "interiority",
+          "speaker": null,
+          "text": "The narrator reveals her fondness for pretending to be two people.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "this curious child was very fond of pretending to be two people",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She ruefully thinks there is hardly enough of her left to make one respectable person.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "there’s hardly enough of me left to make *one* respectable person!",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Eat Me Cake",
+      "summary": "Alice finds a cake labelled \"EAT ME\" and reasons that either growing or shrinking will get her into the garden, but a first bite does nothing, so she eats the whole cake and the scene breaks off before the result.",
+      "start_paragraph": 8,
+      "end_paragraph": 13,
+      "estimated_tension": 50,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 20,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She spots a little glass box under the table.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "her eye fell on a little glass box that was lying under the table",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Inside the box is a small cake with \"EAT ME\" spelled out in currants.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "on which the words “EAT ME” were beautifully marked in currants",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She reasons that growing will let her reach the key and shrinking will let her creep under the door, so either way she gets into the garden.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "so either way I’ll get into the garden, and I don’t care which happens!",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "After one bite she anxiously checks which way she is changing, holding her hand on her head.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "Which way? Which way?",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She is surprised, and a little disappointed, to stay the same size.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "she was quite surprised to find that she remained the same size",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She eats the rest of the cake, and the scene ends on a break with the outcome unknown.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "very soon finished off the cake",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Reaching the garden",
+      "beats": [
+        2,
+        3,
+        5
+      ],
+      "summary": "Alice's goal of getting through the little door into the lovely garden drives every choice she makes in the scene.",
+      "notes": {
+        "2": "Shrinking makes the door finally passable",
+        "3": "The forgotten key blocks her way",
+        "5": "The cake promises entry whatever happens"
+      }
+    },
+    {
+      "name": "The golden key",
+      "beats": [
+        3,
+        5
+      ],
+      "summary": "The key she needs to open the garden door sits visible on the table but out of her reach.",
+      "notes": {
+        "3": "Left on the table, too high to reach",
+        "5": "Growing larger could let her reach it"
+      }
+    },
+    {
+      "name": "Alice's divided self",
+      "beats": [
+        2,
+        4,
+        5
+      ],
+      "summary": "Alice keeps talking to, scolding and advising herself as if she were two people, which turns her inner life into dialogue.",
+      "notes": {
+        "2": "Talks herself through her fear",
+        "4": "Scolds herself and recalls the two-people game",
+        "5": "Asks herself anxiously which way she is changing"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 5,
+      "label": "finished it off",
+      "reason": "She finishes the bottle quickly and, without learning caution, finishes the cake just as quickly.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 25
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "labels",
+      "reason": "She drinks the bottle because of what its label lacks, and she eats the cake because of what its label commands.",
+      "kind": "echo",
+      "from_moment": 1,
+      "to_moment": 21
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "hope reversed",
+      "reason": "Her joy at being the right size for the door turns to dismay when she realises the key is now out of reach.",
+      "from_moment": 7,
+      "to_moment": 11
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "key problem",
+      "reason": "The unreachable key is exactly the problem she hopes the cake will solve if it makes her grow.",
+      "from_moment": 11,
+      "to_moment": 22
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "vanishing self",
+      "reason": "Her fear of going out like a candle comes back as a joke that there is hardly enough of her left to make one person.",
+      "kind": "echo",
+      "from_moment": 9,
+      "to_moment": 19
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "crying",
+      "reason": "Her tears are answered at once by her own sharp order to stop crying.",
+      "kind": "echo",
+      "from_moment": 14,
+      "to_moment": 15
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "which way",
+      "reason": "Her calm guess that she is shrinking like a telescope becomes an anxious \"Which way?\" now that she cannot tell how she will change.",
+      "kind": "echo",
+      "from_moment": 5,
+      "to_moment": 23
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 5,
+      "label": "cake's effect",
+      "moment": 25,
+      "note": "She eats the whole cake and the scene ends on a break before revealing whether she grows or shrinks."
+    },
+    {
+      "beat": 3,
+      "label": "the key",
+      "moment": 12,
+      "note": "The golden key is still out of reach on the table when the scene ends."
+    },
+    {
+      "beat": 2,
+      "label": "candle flame",
+      "moment": 9,
+      "note": "Her question about what she would be like if she went out like a candle is never answered."
+    },
+    {
+      "beat": 4,
+      "label": "two people",
+      "moment": 18,
+      "note": "Her habit of pretending to be two people is introduced as a trait but not used further in this scene."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_35e6104cee5d",
+  "scene_path": "ch01/03-drink-me.md",
+  "analyzed_revision_hash": "sha256:5061967851a0f4a5e6f79a7c3da3e9dc12f53e9b1b0763f94b40c336f22704d4",
+  "generated_at": "2026-12-26T16:51:15.819619+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

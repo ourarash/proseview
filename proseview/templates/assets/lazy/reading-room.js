@@ -3033,9 +3033,9 @@
                         _rrStopPoll();
                     }
                 } else {
-                    _rrWasBuilding = false;
-                    _rrPendingRefresh = false;
-                    if (_rrLastData) _rrRenderState(mount, _rrLastData);
+                    // An error answer is a failure too: without a last issue
+                    // the skeleton would otherwise stay up for good.
+                    throw new Error((data && data.error) || '');
                 }
             })
             .catch(function() {

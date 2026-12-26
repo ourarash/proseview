@@ -1,0 +1,667 @@
+{
+  "overall_scene_summary": "At the Knave's trial, the King treats an unsigned letter as proof of guilt, and Alice objects that no one knows what it says. The White Rabbit reads out a nonsense poem, Alice declares it meaningless, and the King forces it into evidence line by line until his pun falls flat and he calls once more for a verdict.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "The Unsigned Letter",
+      "summary": "When the White Rabbit admits the letter isn't in the Knave's handwriting, the King twists every absence of evidence into proof, and the court and the Queen eagerly accept his logic.",
+      "start_paragraph": 0,
+      "end_paragraph": 5,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit reports that the letter isn't in the Knave's handwriting, and the jury is puzzled.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "and that’s the queerest thing about it",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King says the Knave must have copied someone else's hand, and the jury cheers up.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "He must have imitated somebody else’s hand",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Knave",
+          "text": "The Knave denies writing it and points out that it carries no signature.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "I didn’t write it, and they can’t prove I did",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King argues that the missing signature only proves the Knave meant mischief.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "that only makes the matter worse",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "action",
+          "speaker": null,
+          "text": "The court applauds what it takes for the King's first clever remark of the day.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "it was the first really clever thing the King had said that day",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen declares the Knave's guilt proven.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "That *proves* his guilt",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Alice Objects",
+      "summary": "Alice openly contradicts the Queen, which forces the King to have the verses actually read aloud.",
+      "start_paragraph": 6,
+      "end_paragraph": 9,
+      "estimated_tension": 55,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice insists nothing has been proved, since no one even knows what the verses say.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "It proves nothing of the sort!",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King orders the verses read.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "Read them",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit puts on his spectacles and asks where to begin.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "The White Rabbit put on his spectacles.",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King gravely tells him to begin at the beginning, go on to the end, and then stop.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "Begin at the beginning",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "The Verses Read",
+      "summary": "The White Rabbit reads out a poem full of unnamed pronouns and shifting exchanges that seems to accuse no one, which sets up the fight over what it means.",
+      "start_paragraph": 10,
+      "end_paragraph": 16,
+      "estimated_tension": 35,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 11,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The White Rabbit begins reading the evidence.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "These were the verses the White Rabbit read",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The poem mentions someone who could not swim.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "But said I could not swim.",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The verses count out unnamed items passed between unnamed people.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "I gave her one, they gave him two",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The items are said to have returned to their original owner.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "They all returned from him to you",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The poem refers to a woman having a fit.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Before she had this fit",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The poem ends by swearing its reader to secrecy.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "A secret, kept from all the rest",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "The Sixpence Challenge",
+      "summary": "As the King hurries toward a verdict, Alice, who has grown large and bold, interrupts to dare anyone to explain the poem, and the jury cannot.",
+      "start_paragraph": 17,
+      "end_paragraph": 19,
+      "estimated_tension": 62,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King hails the poem as the key evidence and starts to send the case to the jury.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "so now let the jury",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice has grown so large that she is no longer afraid to interrupt the King.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "she had grown so large in the last few minutes that she wasn’t a bit afraid of interrupting him",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice offers sixpence to any juror who can explain the poem.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "I’ll give him sixpence",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice declares the poem completely meaningless.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "don’t believe there’s an atom of meaning in it",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "action",
+          "speaker": null,
+          "text": "The jurors copy her words onto their slates, but none of them tries to explain the paper.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "none of them attempted to explain the paper",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "King Finds Meaning",
+      "summary": "The King first welcomes Alice's claim that the poem means nothing, then reads it line by line as evidence against the Knave, waving away Alice's counterpoint.",
+      "start_paragraph": 20,
+      "end_paragraph": 24,
+      "estimated_tension": 55,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "After welcoming the idea that the poem is meaningless, the King decides he sees meaning in it after all.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "I seem to see some meaning in them, after all.",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "silent_reaction",
+          "speaker": "Knave",
+          "text": "The Knave sadly admits he can't swim, being made of cardboard.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "being made entirely of cardboard",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King reads the counting verse as an account of what the Knave did with the tarts.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "why, that must be what he did with the tarts",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice points out that the poem says the items were all returned.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "they all returned from him to you",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King triumphantly points to the tarts on the table as proof.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "Why, there they are!",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King asks the Queen whether she has ever had fits.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "you never had fits, my dear, I think?",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "The Pun Falls Flat",
+      "summary": "The Queen furiously denies having fits while hurling an inkstand, the King's pun meets dead silence until he demands laughter, and he calls for a verdict yet again.",
+      "start_paragraph": 25,
+      "end_paragraph": 27,
+      "estimated_tension": 50,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 28,
+          "type": "action",
+          "speaker": "Queen",
+          "text": "The Queen shouts that she has never had fits while throwing an inkstand at Bill the Lizard.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "throwing an inkstand at the Lizard as she spoke",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "action",
+          "speaker": "Bill",
+          "text": "Bill uses the ink running down his face to start writing on his slate again.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "using the ink, that was trickling down his face, as long as it lasted",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        },
+        {
+          "order": 30,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King smiles and makes a pun: the words don't 'fit' the Queen.",
+          "source_ref": {
+            "paragraph": 26,
+            "exact_quote": "Then the words don’t *fit* you",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        },
+        {
+          "order": 31,
+          "type": "silent_reaction",
+          "speaker": null,
+          "text": "The court meets the joke with dead silence.",
+          "source_ref": {
+            "paragraph": 26,
+            "exact_quote": "There was a dead silence.",
+            "valid_anchor": true
+          },
+          "id": "m-31",
+          "valid_anchor": true
+        },
+        {
+          "order": 32,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The offended King explains that it was a pun, and everyone laughs on cue.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "It’s a pun!",
+            "valid_anchor": true
+          },
+          "id": "m-32",
+          "valid_anchor": true
+        },
+        {
+          "order": 33,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King orders the jury to consider its verdict for about the twentieth time.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "for about the twentieth time that day",
+            "valid_anchor": true
+          },
+          "id": "m-33",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The Knave's Prosecution",
+      "beats": [
+        1,
+        4,
+        5,
+        6
+      ],
+      "summary": "The court's determination to convict the Knave over the tarts drives every step, whatever the evidence actually shows.",
+      "notes": {
+        "1": "The missing signature becomes proof of guilt",
+        "4": "The King moves to send the case to the jury",
+        "5": "The poem is twisted into a tart confession",
+        "6": "The verdict is demanded yet again"
+      }
+    },
+    {
+      "name": "Alice's Growing Defiance",
+      "beats": [
+        2,
+        4,
+        5
+      ],
+      "summary": "Alice grows physically and morally bolder, challenging the court's logic more and more openly.",
+      "notes": {
+        "2": "She contradicts the Queen",
+        "4": "Grown large, she interrupts the King with a dare",
+        "5": "She quotes the poem back against the King"
+      }
+    },
+    {
+      "name": "The Hapless Jury",
+      "beats": [
+        1,
+        4,
+        6
+      ],
+      "summary": "The jury reacts on cue and records everything without understanding any of it, which shows the trial is a farce.",
+      "notes": {
+        "1": "Puzzled, then brightened on command",
+        "4": "Copies Alice's words but explains nothing",
+        "6": "Bill writes with the ink dripping down his face"
+      }
+    },
+    {
+      "name": "The Queen's Temper",
+      "beats": [
+        1,
+        6
+      ],
+      "summary": "The Queen's eagerness to condemn and her violent temper hang over the court.",
+      "notes": {
+        "1": "Declares guilt proven",
+        "6": "Hurls an inkstand while denying fits"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 3,
+      "to": 6,
+      "label": "fit pun",
+      "reason": "The poem's line about a woman's 'fit' becomes the King's pun that the words don't 'fit' the Queen.",
+      "from_moment": 15,
+      "to_moment": 30
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "could not swim",
+      "reason": "The poem's non-swimmer becomes 'evidence' against the Knave, who obviously can't swim because he is made of cardboard.",
+      "from_moment": 12,
+      "to_moment": 23
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "counted gifts",
+      "reason": "The poem's abstract counting of items becomes, in the King's reading, the fate of the stolen tarts.",
+      "from_moment": 13,
+      "to_moment": 24
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "all returned",
+      "reason": "Alice turns the poem's line about everything being returned against the King, though he takes it as further proof.",
+      "from_moment": 14,
+      "to_moment": 25
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "label": "proves",
+      "reason": "The Queen's 'That proves his guilt' is thrown straight back by Alice's 'It proves nothing of the sort!'",
+      "kind": "echo",
+      "from_moment": 6,
+      "to_moment": 7
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "no meaning",
+      "reason": "Alice's claim that the poem has no meaning is first welcomed by the King, then reversed when he starts finding meaning everywhere.",
+      "from_moment": 20,
+      "to_moment": 22
+    },
+    {
+      "from": 1,
+      "to": 6,
+      "label": "applause reversed",
+      "reason": "The court that applauded the King's first 'clever' remark meets his pun with dead silence.",
+      "kind": "echo",
+      "from_moment": 5,
+      "to_moment": 31
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "label": "let the jury",
+      "reason": "The King's interrupted 'so now let the jury' comes back as his twentieth call for a verdict, which shows how often he has tried.",
+      "kind": "echo",
+      "from_moment": 17,
+      "to_moment": 33
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 6,
+      "label": "pending verdict",
+      "moment": 33,
+      "note": "The jury is told to consider its verdict again, but no verdict is reached in this scene."
+    },
+    {
+      "beat": 4,
+      "label": "Alice's growth",
+      "moment": 18,
+      "note": "Alice keeps growing larger in the courtroom, and where that leads is left unresolved."
+    },
+    {
+      "beat": 3,
+      "label": "the secret",
+      "moment": 16,
+      "note": "The poem's closing secret is never identified or explained."
+    },
+    {
+      "beat": 4,
+      "label": "sixpence wager",
+      "moment": 19,
+      "note": "Alice's sixpence offer stays open, since no juror ever takes up the challenge."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_30a194535e37",
+  "scene_path": "ch12/02-rule-forty-two.md",
+  "analyzed_revision_hash": "sha256:cdecbf3129bc00c5670bace933cb84c60bb38b98fa9296c30defe6ac18d16884",
+  "generated_at": "2026-12-26T17:01:24.783531+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

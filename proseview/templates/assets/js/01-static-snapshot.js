@@ -5,8 +5,14 @@
         // answers that the copy is read-only rather than failing on the
         // network. Every call site names a route from the origin root, which a
         // copy hosted under a project path would miss, so they all come here.
+        //
+        // The online demo runs the real server in the browser instead
+        // (site/write/, ?book=demo), which cannot make PDFs. It sets
+        // PROSEVIEW_PREBUILT_EXPORTS, and only Export is answered here, from
+        // the same ready-made books.
         (function installStaticSnapshot() {
-            if (!window.PROSEVIEW_STATIC) return;
+            const prebuiltOnly = !window.PROSEVIEW_STATIC && !!window.PROSEVIEW_PREBUILT_EXPORTS;
+            if (!window.PROSEVIEW_STATIC && !prebuiltOnly) return;
             const realFetch = window.fetch.bind(window);
             let lexicalByScene = null;
 
@@ -88,6 +94,15 @@
                     });
                 }
                 return Promise.resolve(jsonResponse({ok: false, error: notInDemo}, 400));
+            }
+
+            if (prebuiltOnly) {
+                window.fetch = function(input, init) {
+                    const url = new URL(typeof input === 'string' ? input : input.url, window.location.origin);
+                    if (url.origin === window.location.origin && url.pathname.indexOf('/api/export/') === 0) return demoExport(url, init);
+                    return realFetch(input, init);
+                };
+                return;
             }
 
             window.fetch = function(input, init) {

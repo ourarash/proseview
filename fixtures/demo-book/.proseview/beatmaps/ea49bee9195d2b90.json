@@ -1,0 +1,569 @@
+{
+  "overall_scene_summary": "Trapped and oversized inside the Rabbit's house, Alice kicks Bill the Lizard back up the chimney, faces down threats of burning and a barrage of pebbles, then eats the pebble-cakes to shrink and escape into the wood. There, newly tiny and making plans to regain her size and reach the garden, she meets an enormous puppy and nervously plays with it until it finally tires.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Kicking Bill Out",
+      "summary": "Alice guesses the animals will send Bill down the chimney, so she kicks him out, and the crowd outside revives the startled Lizard and hears his confused account.",
+      "start_paragraph": 0,
+      "end_paragraph": 4,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice pities Bill but resolves to defend herself with a kick.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "I *think* I can kick a little!",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "action",
+          "speaker": null,
+          "text": "A small unseen creature scrambles down the chimney toward Alice's waiting foot.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "scratching and scrambling about in the chimney close above her",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice delivers one sharp kick up the chimney.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "she gave one sharp kick",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "The crowd",
+          "text": "The animals outside cry out as Bill flies from the chimney.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "There goes Bill!",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Bill",
+          "text": "Bill feebly describes being launched like a sky-rocket.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "up I goes like a sky-rocket!",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "The others",
+          "text": "The animals sympathetically agree with Bill.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "So you did, old fellow!",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Siege of Threats",
+      "summary": "The Rabbit escalates to threats of burning the house, Alice counters with Dinah, and the animals switch to pelting her with pebbles until she shouts them into silence.",
+      "start_paragraph": 5,
+      "end_paragraph": 7,
+      "estimated_tension": 65,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "The Rabbit",
+          "text": "The Rabbit proposes burning the house down with Alice in it.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "We must burn the house down!",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice threatens to set her cat Dinah on them.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "set Dinah at you!",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "silent_reaction",
+          "speaker": "The crowd",
+          "text": "The animals fall into an instant, frightened silence.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "There was a dead silence instantly",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "The Rabbit",
+          "text": "The Rabbit orders a mysterious barrowful as the next tactic.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "A barrowful will do, to begin with.",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "action",
+          "speaker": null,
+          "text": "A shower of pebbles rattles through the window and strikes Alice's face.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "a shower of little pebbles came rattling in at the window",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice shouts a warning that silences the attackers once more.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "which produced another dead silence",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Shrinking Escape",
+      "summary": "Noticing the pebbles turning to cakes, Alice reasons one will shrink her, eats it, and dashes past the waiting crowd into the safety of a thick wood.",
+      "start_paragraph": 8,
+      "end_paragraph": 9,
+      "estimated_tension": 60,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 13,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice notices the pebbles transforming into little cakes.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "the pebbles were all turning into little cakes",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice reasons that a cake can only make her smaller.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "it must make me smaller, I suppose",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice swallows a cake and delightedly begins to shrink.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "she began shrinking directly",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "action",
+          "speaker": null,
+          "text": "Outside, Bill is being revived by two guinea-pigs amid the crowd.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "The poor little Lizard, Bill, was in the middle, being held up by two guinea-pigs",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "action",
+          "speaker": "The crowd",
+          "text": "The animals rush at Alice as soon as she emerges.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "They all made a rush at Alice the moment she appeared",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice outruns them and reaches safety in a thick wood.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "soon found herself safe in a thick wood",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Plan in Wood",
+      "summary": "Safe in the wood, Alice lays out a tidy two-step plan but realizes she has no idea how to carry it out, just as a sharp bark startles her.",
+      "start_paragraph": 10,
+      "end_paragraph": 11,
+      "estimated_tension": 25,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice decides her first task is regaining her proper size.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "is to grow to my right size again",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice names her second goal: reaching the lovely garden.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "the second thing is to find my way into that lovely garden",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "The narrator undercuts the plan: Alice has no idea how to execute it.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "she had not the smallest idea how to set about it",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "action",
+          "speaker": null,
+          "text": "A sharp bark overhead makes Alice look up in alarm.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "a little sharp bark just over her head",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "The Enormous Puppy",
+      "summary": "Now tiny, Alice faces a giant puppy she fears may eat her, distracts it with a stick, and dodges its rampaging play until it finally sits down exhausted.",
+      "start_paragraph": 12,
+      "end_paragraph": 13,
+      "estimated_tension": 62,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 23,
+          "type": "action",
+          "speaker": "The puppy",
+          "text": "A huge puppy peers down and reaches a paw toward Alice.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "An enormous puppy was looking down at her with large round eyes",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice coaxes the puppy in a soothing tone.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "Poor little thing!",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is terrified the puppy might be hungry enough to eat her.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "it would be very likely to eat her up",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Barely thinking, Alice holds out a stick to distract the puppy.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "she picked up a little bit of stick",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Dodging behind a thistle, Alice likens the game to playing with a cart-horse.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "very like having a game of play with a cart-horse",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "action",
+          "speaker": "The puppy",
+          "text": "The puppy finally tires and sits down panting at a distance.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "sat down a good way off, panting",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Alice's changing size",
+      "beats": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "summary": "Alice's size dictates every danger and escape, from being trapped too big in the house to being too small before the puppy.",
+      "notes": {
+        "1": "Too big, she kicks from the fireplace",
+        "3": "Cakes shrink her for escape",
+        "4": "Plans to regain her right size",
+        "5": "Tiny size makes the puppy a threat"
+      }
+    },
+    {
+      "name": "Siege of the house",
+      "beats": [
+        1,
+        2,
+        3
+      ],
+      "summary": "The Rabbit's crowd keeps escalating attempts to dislodge the giant girl from the house.",
+      "notes": {
+        "1": "Bill sent down the chimney",
+        "2": "Fire threat and pebble barrage",
+        "3": "Crowd rushes her as she flees"
+      }
+    },
+    {
+      "name": "Bill's ordeal",
+      "beats": [
+        1,
+        3
+      ],
+      "summary": "Bill the Lizard is the hapless victim of Alice's defense, and his recovery runs in the background of the siege.",
+      "notes": {
+        "1": "Kicked out and revived",
+        "3": "Still being tended by guinea-pigs"
+      }
+    },
+    {
+      "name": "The lovely garden",
+      "beats": [
+        4
+      ],
+      "summary": "Alice's longer quest to enter the garden resurfaces as her stated goal once she is free.",
+      "notes": {
+        "4": "Named as her second goal"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 3,
+      "label": "kick's aftermath",
+      "reason": "Alice's kick launches Bill, and outside she finally sees him still being held up and dosed by guinea-pigs.",
+      "from_moment": 3,
+      "to_moment": 16
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "pebbles to cakes",
+      "reason": "The pebbles thrown to attack her become the cakes that let her escape.",
+      "from_moment": 11,
+      "to_moment": 13
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "size reversal",
+      "reason": "Shrinking solves her escape but creates the new problem of growing back to her right size.",
+      "from_moment": 15,
+      "to_moment": 19
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "predator reversed",
+      "reason": "Alice threatens the small animals with her cat, then becomes the small creature fearing a large animal will eat her.",
+      "kind": "echo",
+      "from_moment": 8,
+      "to_moment": 25
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "poor little",
+      "reason": "The narrator's pity for the 'poor little Lizard' returns as Alice's coaxing 'Poor little thing!' to a creature far bigger than she is.",
+      "kind": "echo",
+      "from_moment": 16,
+      "to_moment": 24
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "sharp bark",
+      "reason": "The sudden bark overhead is revealed as the enormous puppy.",
+      "from_moment": 22,
+      "to_moment": 23
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "right size",
+      "moment": 19,
+      "note": "Alice has no means yet of growing back to her proper size."
+    },
+    {
+      "beat": 4,
+      "label": "the garden",
+      "moment": 20,
+      "note": "Her goal of reaching the lovely garden remains unaddressed."
+    },
+    {
+      "beat": 5,
+      "label": "resting puppy",
+      "moment": 28,
+      "note": "The puppy only pauses, and whether Alice gets away from it is left unresolved."
+    },
+    {
+      "beat": 3,
+      "label": "the pursuers",
+      "moment": 17,
+      "note": "The Rabbit's crowd chases her but is never seen again in the scene."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_74b3a2026695",
+  "scene_path": "ch04/03-bill-down-the-chimney.md",
+  "analyzed_revision_hash": "sha256:0eb301058e2b460ec395d7952684cb5f51ffe9da2265e1fd0b5d012a1c51509a",
+  "generated_at": "2026-12-26T16:54:00.199057+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

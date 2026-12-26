@@ -1,0 +1,560 @@
+{
+  "overall_scene_summary": "Alice grows so tall that she can no longer reach the garden, weeps a pool of tears, and frightens off the returning White Rabbit. Holding his fan and gloves, she begins to doubt who she is, and every test she tries on her own memory goes wrong.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Telescoping Feet",
+      "summary": "Alice shoots up so fast that her feet seem far away, which leads her into an absurd plan to mail them presents until she catches herself talking nonsense.",
+      "start_paragraph": 0,
+      "end_paragraph": 3,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice cries out in surprise as she begins to grow, and her grammar slips.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Curiouser and curiouser!",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "action",
+          "speaker": null,
+          "text": "Her feet recede so far below her that they are nearly out of sight.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "they seemed to be almost out of sight",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She decides to keep her feet loyal with a yearly Christmas gift.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "I’ll give them a new pair of boots every Christmas.",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She works out how the presents would be delivered.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "They must go by the carrier",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She imagines the ridiculous address on the parcel to her own foot.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Alice’s Right Foot, Esq., Hearthrug, near the Fender",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "She stops and scolds herself for the nonsense.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Oh dear, what nonsense I’m talking!",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Too Big, Trapped",
+      "summary": "Her head hits the roof, and although she now has the key, she is far too large to fit through the garden door, so she breaks down crying until she has wept a pool of tears.",
+      "start_paragraph": 4,
+      "end_paragraph": 6,
+      "estimated_tension": 58,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 7,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice's growth ends when her head strikes the ceiling at over nine feet.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "her head struck against the roof of the hall",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "action",
+          "speaker": null,
+          "text": "She grabs the golden key and rushes to the garden door.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "took up the little golden key and hurried off to the garden door",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "action",
+          "speaker": null,
+          "text": "Lying on her side, she can only peer through with one eye, and getting in is hopeless.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "to get through was more hopeless than ever",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Defeated, she sits down and cries again.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "she sat down and began to cry again",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She sternly tells herself to stop crying.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "You ought to be ashamed of yourself",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "action",
+          "speaker": null,
+          "text": "She keeps crying anyway until a deep pool spreads halfway down the hall.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "there was a large pool all round her, about four inches deep",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Rabbit Bolts Away",
+      "summary": "The White Rabbit hurries back, fretting about the Duchess, and when the desperate Alice timidly asks him for help, he panics, drops his fan and gloves, and runs off.",
+      "start_paragraph": 7,
+      "end_paragraph": 7,
+      "estimated_tension": 50,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": null,
+          "text": "Footsteps approach, and Alice hurriedly dries her eyes.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "a little pattering of feet in the distance",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "White Rabbit",
+          "text": "The finely dressed Rabbit mutters anxiously about keeping the Duchess waiting.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "Oh! the Duchess, the Duchess!",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is desperate enough to ask anyone for help.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "Alice felt so desperate that she was ready to ask help of any one",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She timidly begins to address the Rabbit.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "If you please, sir—",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "action",
+          "speaker": "White Rabbit",
+          "text": "The startled Rabbit drops his gloves and fan and runs off into the dark.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "The Rabbit started violently, dropped the white kid gloves and the fan",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Who Am I?",
+      "summary": "Fanning herself with the Rabbit's fan, Alice wonders whether she was changed overnight and arrives at the real puzzle: who she is now.",
+      "start_paragraph": 8,
+      "end_paragraph": 8,
+      "estimated_tension": 55,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 18,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice picks up the fan and gloves and keeps fanning herself as she talks.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "she kept fanning herself all the time she went on talking",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She marvels at how strange today is compared with yesterday.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "How queer everything is to-day!",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She wonders whether she was changed during the night.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "I wonder if I’ve been changed in the night?",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She reaches the central question of who she is.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Who in the world am I?",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She goes through the children her age to see whether she has become one of them.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "thinking over all the children she knew",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Failing Self-Tests",
+      "summary": "Alice rules out Ada, but her multiplication, geography and a familiar poem all come out wrong, so she concludes in growing alarm that she must have become Mabel.",
+      "start_paragraph": 9,
+      "end_paragraph": 9,
+      "estimated_tension": 65,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She rules out Ada because their hair is different.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "I’m sure I’m not Ada",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She tests her multiplication tables and gets them wrong.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "four times five is twelve",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She tries geography, and that comes out scrambled too.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "London is the capital of Paris",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She concludes with dismay that she has turned into Mabel.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "I must have been changed for Mabel!",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "When she recites a lesson poem, her voice is hoarse and the words come out wrong.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "her voice sounded hoarse and strange",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Body and identity",
+      "beats": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "summary": "Alice's physical transformations gradually unsettle her sense of who she is, turning a comic growth spurt into an identity crisis.",
+      "notes": {
+        "1": "She grows so tall her feet seem like strangers",
+        "2": "Her size traps her outside the garden",
+        "4": "She suspects she was changed overnight",
+        "5": "She decides she has become Mabel"
+      }
+    },
+    {
+      "name": "Rabbit's Duchess errand",
+      "beats": [
+        3,
+        4
+      ],
+      "summary": "The White Rabbit's anxious hurry to the Duchess passes through the hall and leaves his belongings in Alice's hands.",
+      "notes": {
+        "3": "He rushes past fretting about the Duchess and drops his things",
+        "4": "Alice keeps his fan and gloves"
+      }
+    },
+    {
+      "name": "Alice scolds herself",
+      "beats": [
+        1,
+        2,
+        5
+      ],
+      "summary": "Alice keeps stepping outside herself to correct or reprimand herself, a habit that weakens as her certainty about who she is breaks down.",
+      "notes": {
+        "1": "She calls her own talk nonsense",
+        "2": "She orders herself to stop crying, without effect",
+        "5": "Her corrections can no longer fix the errors"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 2,
+      "label": "growth overshoots",
+      "reason": "The growth spurt she exclaims about at first ends with her head against the ceiling and her too large for the door.",
+      "from_moment": 1,
+      "to_moment": 7
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "label": "self-scolding",
+      "reason": "She brushes off her own nonsense playfully, then scolds herself in earnest when the scolding fails to stop her tears.",
+      "kind": "echo",
+      "from_moment": 6,
+      "to_moment": 11
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "dropped fan",
+      "reason": "The fan the Rabbit drops in his panic becomes the object Alice keeps fanning herself with.",
+      "from_moment": 17,
+      "to_moment": 18
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "changed overnight",
+      "reason": "Her guess that she was changed in the night turns into the alarmed conclusion that she has become Mabel.",
+      "from_moment": 20,
+      "to_moment": 26
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "classmate check",
+      "reason": "Her plan to compare herself with other children is carried out when she rules out Ada.",
+      "from_moment": 22,
+      "to_moment": 23
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "identity tests",
+      "reason": "The question of who she is leads her to quiz herself on things she knows, and the answers only make things worse.",
+      "from_moment": 21,
+      "to_moment": 24
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "language slips",
+      "reason": "Her funny lapse in proper English at the start returns as a frightening failure of familiar words and of her own voice.",
+      "kind": "echo",
+      "from_moment": 1,
+      "to_moment": 27
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 2,
+      "label": "pool of tears",
+      "moment": 12,
+      "note": "The pool of tears spreading through the hall is left unaddressed."
+    },
+    {
+      "beat": 4,
+      "label": "the fan",
+      "moment": 18,
+      "note": "Alice keeps fanning herself with the Rabbit's fan, and the scene never shows what effect it might have."
+    },
+    {
+      "beat": 2,
+      "label": "the garden",
+      "moment": 8,
+      "note": "She has the golden key but the garden stays out of reach."
+    },
+    {
+      "beat": 3,
+      "label": "the Duchess",
+      "moment": 14,
+      "note": "The Duchess the Rabbit dreads is named but never appears."
+    },
+    {
+      "beat": 5,
+      "label": "unfinished poem",
+      "moment": 27,
+      "note": "The scene ends just as her recitation begins to go wrong, before the poem itself is heard."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_cf72173480ae",
+  "scene_path": "ch02/01-curiouser-and-curiouser.md",
+  "analyzed_revision_hash": "sha256:0e14dff544e9906400afcf5261b4a208a5a011bf0056f7a07ee20021e6679035",
+  "generated_at": "2026-12-26T16:51:27.314359+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

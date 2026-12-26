@@ -1,0 +1,375 @@
+{
+  "overall_scene_summary": "Alice wishes aloud for her cat Dinah and, when the Lory asks, praises Dinah's skill at catching mice and birds. The birds flee on flimsy excuses, leaving Alice alone to regret mentioning Dinah and to cry, until distant footsteps make her hope the Mouse is coming back.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Praising Dinah",
+      "summary": "Alice's wish for Dinah prompts the Lory's question, and her eager answer boasts that Dinah hunts mice and eats birds, without noticing who is listening.",
+      "start_paragraph": 0,
+      "end_paragraph": 2,
+      "estimated_tension": 32,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice wishes aloud, to nobody in particular, that Dinah were here.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "I wish I had our Dinah here, I know I do!",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She claims Dinah would quickly fetch the departed Mouse back.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "She’d soon fetch it back!",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Lory",
+          "text": "The Lory politely asks who Dinah is.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "And who is Dinah, if I might venture to ask the question?",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is eager to answer because she loves talking about her pet.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "for she was always ready to talk about her pet",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "She brags about Dinah's skill at catching mice.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "she’s such a capital one for catching mice you can’t think!",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Speaking to a crowd of birds, she adds that Dinah will eat a little bird on sight.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "Why, she’ll eat a little bird as soon as look at it!",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "The Birds Scatter",
+      "summary": "Alarmed by the boast, the birds invent polite excuses and leave one by one until Alice is alone.",
+      "start_paragraph": 3,
+      "end_paragraph": 3,
+      "estimated_tension": 55,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 7,
+          "type": "silent_reaction",
+          "speaker": null,
+          "text": "Alice's speech causes a stir among the gathered animals.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "This speech caused a remarkable sensation among the party.",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "action",
+          "speaker": null,
+          "text": "Some birds leave immediately.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Some of the birds hurried off at once",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Magpie",
+          "text": "An old Magpie wraps itself up and says the night air is bad for its throat.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "I really must be getting home; the night-air doesn’t suit my throat!",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Canary",
+          "text": "A trembling Canary calls its children away to bed.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Come away, my dears! It’s high time you were all in bed!",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "action",
+          "speaker": null,
+          "text": "Everyone leaves on some pretext, and Alice is left alone.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "On various pretexts they all moved off, and Alice was soon left alone.",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Alone and Hoping",
+      "summary": "Alone, Alice regrets mentioning Dinah, misses her, and cries, then perks up at distant footsteps that might mean the Mouse is returning.",
+      "start_paragraph": 4,
+      "end_paragraph": 4,
+      "estimated_tension": 45,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice regrets bringing up Dinah at all.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "I wish I hadn’t mentioned Dinah!",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She is hurt that nobody here likes Dinah and still insists she is the best cat in the world.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Nobody seems to like her, down here, and I’m sure she’s the best cat in the world!",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Her longing becomes fear that she may never see Dinah again.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Oh, my dear Dinah! I wonder if I shall ever see you any more!",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Lonely and low-spirited, Alice starts crying again.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "And here poor Alice began to cry again, for she felt very lonely and low-spirited.",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "action",
+          "speaker": null,
+          "text": "She hears small footsteps in the distance and looks up eagerly.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "she again heard a little pattering of footsteps in the distance",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "She half hopes the Mouse has changed his mind and is coming back to finish his story.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "half hoping that the Mouse had changed his mind, and was coming back to finish his story",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The Departed Mouse",
+      "beats": [
+        1,
+        3
+      ],
+      "summary": "The Mouse has already walked off offstage, and wanting him back frames the whole scene: Alice starts by wishing Dinah could fetch him and ends hoping he will return.",
+      "notes": {
+        "1": "Alice wants Dinah to fetch him back",
+        "3": "Alice hopes the footsteps are his"
+      }
+    },
+    {
+      "name": "Dinah's Reputation",
+      "beats": [
+        1,
+        2,
+        3
+      ],
+      "summary": "To Alice, Dinah is a beloved pet, but to the animals around her she is a predator, and that gap drives the scene's comedy and Alice's isolation.",
+      "notes": {
+        "1": "Alice proudly praises her hunting",
+        "2": "The birds flee in fear of her",
+        "3": "Alice defends her as the best cat"
+      }
+    },
+    {
+      "name": "Alice's Homesickness",
+      "beats": [
+        1,
+        3
+      ],
+      "summary": "Alice's longing for her home world runs through the scene and turns into real grief once she is left alone.",
+      "notes": {
+        "1": "A passing wish for her cat",
+        "3": "Fear of never seeing Dinah again"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 2,
+      "label": "bird-eating boast",
+      "reason": "Alice boasts to a crowd of birds that Dinah eats birds, and the birds immediately start to flee.",
+      "from_moment": 6,
+      "to_moment": 8
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "I wish",
+      "reason": "Her opening wish to have Dinah here turns into a wish that she had never mentioned Dinah.",
+      "kind": "echo",
+      "from_moment": 1,
+      "to_moment": 12
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "label": "coming back",
+      "reason": "Alice first wants Dinah to fetch the Mouse back as prey and ends hoping he will come back on his own as company.",
+      "kind": "echo",
+      "from_moment": 2,
+      "to_moment": 17
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "left alone",
+      "reason": "The birds' departure leaves Alice alone, and that isolation is what makes her cry.",
+      "from_moment": 11,
+      "to_moment": 15
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "going home",
+      "reason": "The Magpie's excuse about getting home contrasts with Alice, who wonders whether she will ever get home to Dinah.",
+      "kind": "echo",
+      "from_moment": 9,
+      "to_moment": 14
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 3,
+      "label": "pattering footsteps",
+      "moment": 16,
+      "note": "The scene ends before we learn who is approaching."
+    },
+    {
+      "beat": 3,
+      "label": "unfinished story",
+      "moment": 17,
+      "note": "The Mouse's story is still unfinished, and whether he returns to finish it is left open."
+    },
+    {
+      "beat": 3,
+      "label": "seeing Dinah",
+      "moment": 14,
+      "note": "Alice's fear that she will never see Dinah again is not resolved."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_5919a7887d88",
+  "scene_path": "ch03/03-everyone-remembers-dinah.md",
+  "analyzed_revision_hash": "sha256:8d29e39892e5572576258b9bcae579e97d7f97df0e294fc4bab8b8bb6edb7a46",
+  "generated_at": "2026-12-26T16:52:54.600243+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

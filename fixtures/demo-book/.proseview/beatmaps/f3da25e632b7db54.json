@@ -1,0 +1,645 @@
+{
+  "overall_scene_summary": "The Duchess's needling of Alice ends abruptly when the furious Queen drives her off with a threat of beheading and turns the croquet game into a series of death sentences. The Queen then sends Alice off with a Gryphon to meet the Mock Turtle, and the Gryphon dismisses both the Queen's executions and the Turtle's grief as mere 'fancy.'",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Duchess's Needling",
+      "summary": "Alice keeps her scorn for the Duchess's morals to herself, but the Duchess keeps prodding her until Alice snaps back and the Duchess starts another moral.",
+      "start_paragraph": 0,
+      "end_paragraph": 3,
+      "estimated_tension": 35,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice privately mocks the Duchess's 'present' but doesn't dare say so.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "A cheap sort of present!",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess jabs Alice with her chin and teases her for thinking.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "Thinking again?",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice, growing worried, sharply defends her right to think.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "I’ve a right to think",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess compares that right to pigs flying and begins another moral.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "as pigs have to fly; and the m",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Queen's Ultimatum",
+      "summary": "The Queen appears, and her demand that the Duchess lose either herself or her head silences the Duchess and drives her away at once.",
+      "start_paragraph": 4,
+      "end_paragraph": 7,
+      "estimated_tension": 72,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 5,
+          "type": "action",
+          "speaker": "Duchess",
+          "text": "The Duchess's voice fails in the middle of the word 'moral.'",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "the Duchess’s voice died away",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "silent_reaction",
+          "speaker": "Duchess",
+          "text": "Alice feels the Duchess's arm tremble against hers.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "the arm that was linked into hers began to tremble",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "action",
+          "speaker": "Queen",
+          "text": "The Queen stands in front of them, arms folded and furious.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "there stood the Queen in front of them, with her arms folded, frowning like a thunderstorm",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess offers a weak, nervous pleasantry.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "A fine day, your Majesty!",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen stamps and orders the Duchess to leave or lose her head.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "either you or your head must be off, and that in about half no time!",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": "Duchess",
+          "text": "The Duchess chooses to leave and is gone instantly.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "The Duchess took her choice, and was gone in a moment.",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Croquet of Executions",
+      "summary": "A frightened Alice follows the Queen back to the game, where the Queen sentences every player but the King and Alice until no arches are left.",
+      "start_paragraph": 8,
+      "end_paragraph": 10,
+      "estimated_tension": 62,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen orders Alice back to the game.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Let’s go on with the game",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice is too frightened to speak and follows in silence.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Alice was too much frightened to say a word",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": "Queen",
+          "text": "The resting guests rush back to play under threat of death.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "a moment’s delay would cost them their lives",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen shouts death sentences at the players without stopping.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "Off with his head!",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": null,
+          "text": "The soldiers stop being arches to arrest people, until the game is left with no arches.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "there were no arches left",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "The Mock Turtle Errand",
+      "summary": "The Queen, out of breath, offers to have Alice meet the Mock Turtle, and as they leave, the King's quiet pardon eases Alice's distress.",
+      "start_paragraph": 11,
+      "end_paragraph": 16,
+      "estimated_tension": 35,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen abruptly asks whether Alice has seen the Mock Turtle.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "Have you seen the Mock Turtle yet?",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice says she doesn't even know what a Mock Turtle is.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "I don’t even know what a Mock Turtle is.",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen explains it as the source of Mock Turtle Soup.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "It’s the thing Mock Turtle Soup is made from",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen tells Alice to come along and hear the Mock Turtle's history.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Come on, then",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "King",
+          "text": "The King quietly pardons everyone the Queen sentenced.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "You are all pardoned.",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is relieved, having been upset by all the executions.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "she had felt quite unhappy at the number of executions the Queen had ordered",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Left with the Gryphon",
+      "summary": "The Queen leaves Alice with a sleepy Gryphon, who laughs once she is gone and tells Alice the executions never really happen.",
+      "start_paragraph": 17,
+      "end_paragraph": 21,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen wakes the Gryphon and orders it to escort Alice.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "Up, lazy thing!",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "action",
+          "speaker": "Queen",
+          "text": "The Queen leaves to oversee the executions she ordered.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "I must go back and see after some executions I have ordered",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice weighs the risks and decides the Gryphon is safer than the Queen.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "it would be quite as safe to stay with it as to go after that savage Queen",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon watches the Queen leave and chuckles at the joke.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "What fun!",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon tells Alice the executions are just the Queen's fancy and never take place.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "It’s all her fancy, that: they never executes nobody, you know.",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice silently complains about being ordered about by everyone here.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "Everybody says ‘come on!’ here",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "The Sorrowful Turtle",
+      "summary": "Alice pities the grieving Mock Turtle, but the Gryphon dismisses his sorrow in the same words it used for the executions.",
+      "start_paragraph": 22,
+      "end_paragraph": 22,
+      "estimated_tension": 22,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 28,
+          "type": "action",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle comes into view, alone on a rock and sighing heavily.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "sitting sad and lonely on a little ledge of rock",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice is moved to deep pity.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "She pitied him deeply.",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        },
+        {
+          "order": 30,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice asks the Gryphon why he is so sad.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "What is his sorrow?",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        },
+        {
+          "order": 31,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon calls the sorrow imaginary and hurries her along again.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "It’s all his fancy, that: he hasn’t got no sorrow, you know. Come on!",
+            "valid_anchor": true
+          },
+          "id": "m-31",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Empty death sentences",
+      "beats": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "summary": "The Queen's constant beheading threats drive the scene's fear until the King's pardons and the Gryphon's laughter show they mean nothing.",
+      "notes": {
+        "2": "Ultimatum drives the Duchess off",
+        "3": "Nearly every player sentenced",
+        "4": "King quietly pardons everyone",
+        "5": "Gryphon says nobody is ever executed"
+      }
+    },
+    {
+      "name": "The Mock Turtle quest",
+      "beats": [
+        4,
+        5,
+        6
+      ],
+      "summary": "The Queen's offhand suggestion becomes Alice's errand and moves her toward the next encounter.",
+      "notes": {
+        "4": "Queen proposes hearing his history",
+        "5": "Gryphon is assigned to guide her",
+        "6": "The Mock Turtle is found grieving"
+      }
+    },
+    {
+      "name": "Ordered about",
+      "beats": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "summary": "Alice is pushed from one bossy figure to the next, and her resentment builds through repeated orders to 'come on.'",
+      "notes": {
+        "3": "Marched back to the game",
+        "4": "Queen says 'Come on, then'",
+        "5": "Gryphon's 'Come on!' sets off her complaint",
+        "6": "Gryphon says 'Come on!' yet again"
+      }
+    },
+    {
+      "name": "Alice's unspoken thoughts",
+      "beats": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "summary": "Alice keeps most of her real reactions to herself and only says a few of them out loud.",
+      "notes": {
+        "1": "Holds back her scorn",
+        "3": "Too frightened to speak",
+        "4": "Relief at the pardon kept private",
+        "5": "Grumbles privately about orders"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 3,
+      "to": 5,
+      "label": "hollow sentences",
+      "reason": "The Queen's endless death sentences are revealed by the Gryphon to be fancies that are never carried out.",
+      "from_moment": 14,
+      "to_moment": 26
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "quiet pardon",
+      "reason": "The King's whispered pardon explains how the Gryphon can say nobody is ever executed.",
+      "from_moment": 20,
+      "to_moment": 26
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "all fancy",
+      "reason": "The Gryphon uses almost the same words to dismiss the Turtle's grief that it used to dismiss the Queen's executions.",
+      "kind": "echo",
+      "from_moment": 26,
+      "to_moment": 31
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "label": "Mock Turtle found",
+      "reason": "The Queen's promise to show Alice the Mock Turtle is fulfilled when he appears on his rock.",
+      "from_moment": 19,
+      "to_moment": 28
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "come on",
+      "reason": "The Queen's 'Come on' is one of the repeated orders Alice finally complains about.",
+      "kind": "echo",
+      "from_moment": 19,
+      "to_moment": 27
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "ordered again",
+      "reason": "Right after Alice grumbles about everyone saying 'come on,' the Gryphon says it to her again.",
+      "kind": "echo",
+      "from_moment": 27,
+      "to_moment": 31
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "empty ultimatum",
+      "reason": "The threat that frightened the Duchess away turns out, according to the Gryphon, to have had no real force.",
+      "from_moment": 9,
+      "to_moment": 26
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "untold history",
+      "moment": 19,
+      "note": "The Mock Turtle is supposed to tell Alice his history, but the scene ends before he says anything."
+    },
+    {
+      "beat": 6,
+      "label": "true sorrow",
+      "moment": 30,
+      "note": "The Gryphon denies the Turtle's sorrow, but the scene ends before it is clear whether his grief is real."
+    },
+    {
+      "beat": 1,
+      "label": "unfinished moral",
+      "moment": 4,
+      "note": "The Duchess's moral is cut off in the middle of a word and never completed."
+    },
+    {
+      "beat": 2,
+      "label": "Duchess's fate",
+      "moment": 10,
+      "note": "The Duchess disappears, and the scene never says where she went or whether she is in danger."
+    },
+    {
+      "beat": 5,
+      "label": "Queen's executions",
+      "moment": 23,
+      "note": "The Queen goes off to oversee executions, and the scene never shows what she finds after the King's pardon."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_a8268d5aaa74",
+  "scene_path": "ch09/02-everything-s-got-a-moral.md",
+  "analyzed_revision_hash": "sha256:8f1f62a1ff3ec64cabd1430e8d1a22dad76eec61f930b8c97db0714954d5f2eb",
+  "generated_at": "2026-12-26T16:58:49.934246+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

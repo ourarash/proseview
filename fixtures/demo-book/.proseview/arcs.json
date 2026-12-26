@@ -1,0 +1,578 @@
+{
+ "schema_version": 1,
+ "arcs": [
+  {
+   "id": "de4c628e0e",
+   "a": "Alice",
+   "b": "",
+   "measure": "want",
+   "label": "Nearness to what they want",
+   "lo": "far from it",
+   "hi": "has it",
+   "shape": "one",
+   "created": "2026-12-26T16:47:22+00:00",
+   "scenes": {
+    "ch02/01-curiouser-and-curiouser.md": {
+     "hash": "sha256:0e14dff544e9906400afcf5261b4a208a5a011bf0056f7a07ee20021e6679035",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 15,
+     "confidence": 85,
+     "moment": "In the hall, giant Alice weeps at the garden door",
+     "reason": "Alice grows nine feet tall and has the key, but she can't fit through the garden door, so she cries. The Rabbit runs away when she asks for help.",
+     "quote": "to get through was more hopeless than ever: she sat down and began to cry again.",
+     "source": "agent"
+    },
+    "ch01/02-down-down-down.md": {
+     "hash": "sha256:c4aeb29967503a1bf593aa31df3727090c3cab43a8698bace7f5ebdd02804b63",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 30,
+     "confidence": 80,
+     "moment": "In the locked hall, Alice glimpses the garden through a tiny door",
+     "reason": "Alice loses the White Rabbit, finds a golden key that opens a tiny door onto a lovely garden, but she is too big to get through.",
+     "quote": "How she longed to get out of that dark hall, and wander about among those beds of bright flowers and those cool fountains",
+     "source": "agent"
+    },
+    "ch01/03-drink-me.md": {
+     "hash": "sha256:5061967851a0f4a5e6f79a7c3da3e9dc12f53e9b1b0763f94b40c336f22704d4",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 25,
+     "confidence": 85,
+     "moment": "In the hall, Alice shrinks but can't reach the key",
+     "reason": "Alice shrinks small enough for the garden door but has left the golden key on the table above her. She cries, then eats the cake hoping it helps.",
+     "quote": "when she got to the door, she found she had forgotten the little golden key",
+     "source": "agent"
+    },
+    "ch01/01-down-the-rabbit-hole.md": {
+     "hash": "sha256:89b7fceae4056e57849e8c5a2039d29ce5e9d7871bcc92f8e4e77bafe0605d37",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 40,
+     "confidence": 55,
+     "moment": "On the riverbank, Alice chases the White Rabbit underground",
+     "reason": "Bored beside her sister, Alice sees a White Rabbit with a watch, chases it down the hole and falls, wondering where she'll land.",
+     "quote": "burning with curiosity, she ran across the field after it, and fortunately was just in time to see it pop down",
+     "source": "agent"
+    },
+    "ch02/02-the-pool-of-tears.md": {
+     "hash": "sha256:9b0251479e2648a0e213ad1e8bbbb708e1fa6ccc4d03318f2f846ee37d92c04a",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 15,
+     "confidence": 80,
+     "moment": "Alice shrinks, finds the door locked, falls into her tears",
+     "reason": "Alice is finally small enough for the garden, but the door is shut and the key is out of reach. She then slips into her own pool of tears.",
+     "quote": "but, alas! the little door was shut again, and the little golden key was lying on the glass table as before",
+     "source": "agent"
+    },
+    "ch02/03-a-french-mouse.md": {
+     "hash": "sha256:aa8cf1c58c917e5400dc5a26e3ce78d49a01ff465150060d168f219f294e9f10",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 22,
+     "confidence": 45,
+     "moment": "In the pool of tears, Alice keeps offending the Mouse",
+     "reason": "Alice, stuck swimming in her own tears and far from the garden, keeps scaring off the Mouse by talking about Dinah, then coaxes it back and leads everyone ashore.",
+     "quote": "“Let us get to the shore, and then I’ll tell you my history, and you’ll understand why it is I hate cats and dogs.”",
+     "source": "agent"
+    },
+    "ch03/02-the-caucus-race.md": {
+     "hash": "sha256:1a46ea9cd2de700face2527dec37ca5146d0d40b4353259a0d170bc7716ae5bc",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 22,
+     "confidence": 55,
+     "moment": "At the Caucus-race, Alice hands out prizes; the Mouse storms off",
+     "reason": "Alice gets through the Dodo's absurd prize-giving, then drives off the Mouse by mishearing its tale, so the history she asked for goes untold.",
+     "quote": "“Please come back and finish your story!” Alice called after it",
+     "source": "agent"
+    },
+    "ch03/01-a-queer-looking-party.md": {
+     "hash": "sha256:4edce2bf57a82d98c9498b0836236e486177e8c1c1759446bf5c1b8d7e1fed8c",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 25,
+     "confidence": 45,
+     "moment": "On the bank, the soaked party runs a pointless race",
+     "reason": "Alice, still soaked, gets nothing from the Mouse's dry history lesson; the Dodo's Caucus-race finally dries her, but the garden she really wants stays far off.",
+     "quote": "“As wet as ever,” said Alice in a melancholy tone: “it doesn’t seem to dry me at all.”",
+     "source": "agent"
+    },
+    "ch04/01-the-rabbit-sends-in-a-little-bill.md": {
+     "hash": "sha256:fed9e3a5b5555ebc6b3fda13efaf3fa7adab9e3b7b78c09b44160a8f3068b9bf",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 18,
+     "confidence": 72,
+     "moment": "In the Rabbit's house, Alice drinks and gets stuck",
+     "reason": "The White Rabbit mistakes Alice for his maid and sends her on an errand. She drinks from a bottle hoping to grow, and ends up jammed inside his house.",
+     "quote": "as there seemed to be no sort of chance of her ever getting out of the room again, no wonder she felt unhappy.",
+     "source": "agent"
+    },
+    "ch03/03-everyone-remembers-dinah.md": {
+     "hash": "sha256:8d29e39892e5572576258b9bcae579e97d7f97df0e294fc4bab8b8bb6edb7a46",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 15,
+     "confidence": 80,
+     "moment": "At the shore, Alice's cat talk scatters the birds",
+     "reason": "Alice boasts about Dinah, the frightened birds leave, and she ends up crying alone, wondering if she'll ever see her cat or home again.",
+     "quote": "Oh, my dear Dinah! I wonder if I shall ever see you any more!” And here poor Alice began to cry again",
+     "source": "agent"
+    },
+    "ch04/02-filling-the-whole-house.md": {
+     "hash": "sha256:b99841fb580c32dce1ac5e51e58faf7f60199c5e112fc0ee5f6a00ff0ff8e58e",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 15,
+     "confidence": 80,
+     "moment": "Stuck inside the Rabbit's house, Alice swats at the Rabbit and Pat",
+     "reason": "Alice is too big and stuck in the Rabbit's house, wishing she were home. She grabs at the Rabbit and Pat while they plan to send Bill down the chimney.",
+     "quote": "As for pulling me out of the window, I only wish they *could!* I’m sure *I* don’t want to stay in here any longer!",
+     "source": "agent"
+    },
+    "ch04/03-bill-down-the-chimney.md": {
+     "hash": "sha256:0eb301058e2b460ec395d7952684cb5f51ffe9da2265e1fd0b5d012a1c51509a",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 25,
+     "confidence": 70,
+     "moment": "Alice kicks Bill out the chimney, shrinks, and dodges a puppy",
+     "reason": "Alice drives off the Rabbit's crew and escapes the house by shrinking, but she is lost in the wood and has no idea how to reach the garden.",
+     "quote": "the only difficulty was, that she had not the smallest idea how to set about it",
+     "source": "agent"
+    },
+    "ch04/04-the-puppy-and-the-mushroom.md": {
+     "hash": "sha256:7675f317eb493383f2c8fac7a9c954893e3b3a9984805557e8dcdc52ab57c083",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 25,
+     "confidence": 80,
+     "moment": "Tiny Alice escapes the puppy and finds the caterpillar's mushroom",
+     "reason": "Alice escapes the puppy, still tiny, and has no idea how to grow back until she peers over a mushroom and meets the caterpillar.",
+     "quote": "I suppose I ought to eat or drink something or other; but the great question is, what?",
+     "source": "agent"
+    },
+    "ch05/01-advice-from-a-caterpillar.md": {
+     "hash": "sha256:c81346639f9bca7164c5ab67863dc9222e0d6821d38147241179e9405ee5aee0",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 22,
+     "confidence": 70,
+     "moment": "On the mushroom, the Caterpillar quizzes a confused Alice",
+     "reason": "Alice tells the curt Caterpillar she no longer knows who she is, keeps changing size, and can't remember her verses; she waits in hope of useful advice.",
+     "quote": "I can't remember things as I used—and I don't keep the same size for ten minutes together!",
+     "source": "agent"
+    },
+    "ch05/03-serpent.md": {
+     "hash": "sha256:61612b927a0df8355640a49dc6248bcbeb70aee69fc78c2c94297549daa92da8",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 50,
+     "confidence": 75,
+     "moment": "In the treetops, the Pigeon calls Alice a serpent",
+     "reason": "After the Pigeon accuses her of being a serpent, Alice nibbles the mushroom back to her usual height but still can't work out how to reach the garden.",
+     "quote": "However, I’ve got back to my right size: the next thing is, to get into that beautiful garden—how *is* that to be done, I wonder?",
+     "source": "agent"
+    },
+    "ch05/02-you-are-old-father-william.md": {
+     "hash": "sha256:019fbe4b474b9b6cfb4aa8dfa3fa31911896fc2444529dd53b315aa526562f59",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 35,
+     "confidence": 65,
+     "moment": "On the mushroom, the Caterpillar reveals its two sides",
+     "reason": "The Caterpillar tells Alice how the mushroom changes her size, but her first try sends her neck shooting up above the trees, where a pigeon attacks her.",
+     "quote": "“Come, my head’s free at last!” said Alice in a tone of delight, which changed into alarm in another moment",
+     "source": "agent"
+    },
+    "ch06/01-pig-and-pepper.md": {
+     "hash": "sha256:dd868377ac46ed83932dfd757a09d1df036458e7d3c641391bfaf518906af22f",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 25,
+     "confidence": 55,
+     "moment": "At the Duchess's door, Alice gives up on the Footman and enters",
+     "reason": "Alice can't get a straight answer from the Frog-Footman, so she lets herself into the Duchess's smoky kitchen, which is no nearer the garden she wants.",
+     "quote": "“But what am *I* to do?” said Alice. “Anything you like,” said the Footman, and began whistling.",
+     "source": "agent"
+    },
+    "ch06/02-the-duchess-s-kitchen.md": {
+     "hash": "sha256:5c765e9a902d3f302b66a110a05159ced7515f09050eb57970ba86a9704a3b69",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 25,
+     "confidence": 55,
+     "moment": "In the Duchess's kitchen, Alice is mocked, then handed the baby",
+     "reason": "Alice wants polite, sensible conversation, but the Duchess mocks and threatens her among flying pans; she leaves outdoors holding the abandoned baby.",
+     "quote": "“You don’t know much,” said the Duchess; “and that’s a fact.”",
+     "source": "agent"
+    },
+    "ch06/03-the-baby-that-was-a-pig.md": {
+     "hash": "sha256:71a8e18bc379996100112db1a0a5abdf48f25be2bc056316cf197cbf78c3a64d",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 25,
+     "confidence": 55,
+     "moment": "In the wood, Alice asks the Cheshire Cat for directions",
+     "reason": "Alice lets the pig-baby go and asks the Cheshire Cat which way to go, but she gets only riddles and the news that everyone here is mad.",
+     "quote": "“Would you tell me, please, which way I ought to go from here?”",
+     "source": "agent"
+    },
+    "ch06/04-the-cheshire-cat.md": {
+     "hash": "sha256:e5eee96c5c125e3b6fe2911ec476372c47581767c5b4142331b79cd32449257c",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 25,
+     "confidence": 35,
+     "moment": "In the wood, the Cat fades and Alice nears the Hare's house",
+     "reason": "Alice drifts on from the vanishing Cheshire Cat toward the March Hare's house, shrinking herself and going timidly, with no clear way forward.",
+     "quote": "“Suppose it should be raving mad after all! I almost wish I’d gone to see the Hatter instead!”",
+     "source": "agent"
+    },
+    "ch07/01-a-mad-tea-party.md": {
+     "hash": "sha256:71d1a9a193597dccdc98fddc9af1b529b75f001fab2aac58f740fcc77a9e355c",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 25,
+     "confidence": 40,
+     "moment": "At the Hare's tea table, Alice is turned away and baffled",
+     "reason": "Alice pushes in at the March Hare and Hatter's table, but they snub her and twist her words, so she gets no sense or welcome.",
+     "quote": "“No room! No room!” they cried out when they saw Alice coming. “There’s *plenty* of room!” said Alice indignantly",
+     "source": "agent"
+    },
+    "ch08/01-painting-the-roses-red.md": {
+     "hash": "sha256:2519e2de920343b558908e80be83c48b053ae8b79792f589c15a223b8f3042f8",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 65,
+     "confidence": 55,
+     "moment": "In the rose garden, Alice faces down the Queen",
+     "reason": "Alice is finally inside the lovely garden, but the gardeners' fear of beheading and the Queen's harsh questions spoil it, though Alice stands her ground.",
+     "quote": "“Why, they’re only a pack of cards, after all. I needn’t be afraid of them!”",
+     "source": "agent"
+    },
+    "ch07/02-a-raven-and-a-writing-desk.md": {
+     "hash": "sha256:1a4b8c5ec957002028d2e79ff2616ff0c47ea1699e41e5d9a580c91cbabf7370",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 20,
+     "confidence": 45,
+     "moment": "At the tea table, the Hatter's riddle has no answer",
+     "reason": "Alice gets stuck at the Hatter's endless tea party with riddles that have no answers and talk that goes in circles, no nearer to anything she wants.",
+     "quote": "“I think you might do something better with the time,” she said, “than waste it in asking riddles that have no answers.”",
+     "source": "agent"
+    },
+    "ch07/03-the-treacle-well.md": {
+     "hash": "sha256:f3f7cd99b697f8406d17d8d74bca4b989bb25dfce82ac5de9492191f3bd8d33e",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 88,
+     "confidence": 85,
+     "moment": "Leaving the tea-party, Alice finally enters the beautiful garden",
+     "reason": "The Hatter's rudeness drives Alice from the tea-party, but a tree door returns her to the hall, and with key and mushroom she reaches the garden.",
+     "quote": "and *then*—she found herself at last in the beautiful garden, among the bright flower-beds and the cool fountains.",
+     "source": "agent"
+    },
+    "ch08/02-off-with-her-head.md": {
+     "hash": "sha256:68bca99bb8e4cfe06432fc121c47335510f3bdc39673733ce424db7061c9306b",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 45,
+     "confidence": 55,
+     "moment": "In the garden, Alice hides gardeners, then plays chaotic croquet",
+     "reason": "Alice has finally reached the garden. She faces down the Queen and saves the gardeners, but the place turns out to be dangerous and chaotic.",
+     "quote": "Alice soon came to the conclusion that it was a very difficult game indeed.",
+     "source": "agent"
+    },
+    "ch08/03-the-queen-s-croquet-ground.md": {
+     "hash": "sha256:b6ef5c10b2b89a33e4248846065cf2315a508ba54589bac4265a1bb1d4daab6f",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 35,
+     "confidence": 60,
+     "moment": "At croquet, Alice confides in the Cat while the Queen threatens",
+     "reason": "Alice is uneasy and looking for a way out of the Queen's game. The Cheshire Cat gives her someone to talk to, but the King and Queen's threats keep her stuck.",
+     "quote": "She was looking about for some way of escape, and wondering whether she could get away without being seen",
+     "source": "agent"
+    },
+    "ch08/04-a-head-to-cut-off.md": {
+     "hash": "sha256:978f197f5583b869df2f2afb85a810986a8b9690151b60270c4953e4808d9220",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 28,
+     "confidence": 45,
+     "moment": "At the croquet ground, Alice is dragged into the beheading dispute",
+     "reason": "The King, Queen and executioner pull Alice into their quarrel over the Cat's head, and she can only point them to the Duchess before the game resumes.",
+     "quote": "Alice could think of nothing else to say but “It belongs to the Duchess: you’d better ask *her* about it.”",
+     "source": "agent"
+    },
+    "ch09/01-the-duchess-finds-a-moral.md": {
+     "hash": "sha256:6f00c19449e9f4f77cc3501d2d03c6f19ff6a1a2017530c1f298a310b11519cd",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 45,
+     "confidence": 40,
+     "moment": "At the croquet ground, the Duchess clings and moralizes at Alice",
+     "reason": "Alice is finally inside the garden, but the clinging, moralizing Duchess holds her back, and Alice puts up with her out of politeness.",
+     "quote": "However, she did not like to be rude, so she bore it as well as she could.",
+     "source": "agent"
+    },
+    "ch09/02-everything-s-got-a-moral.md": {
+     "hash": "sha256:8f1f62a1ff3ec64cabd1430e8d1a22dad76eec61f930b8c97db0714954d5f2eb",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 30,
+     "confidence": 55,
+     "moment": "On the croquet-ground, the Queen hands Alice to the Gryphon",
+     "reason": "The Queen scares off the Duchess and drags a frightened Alice around, then passes her to the Gryphon, leaving Alice feeling bossed about and far from her own way.",
+     "quote": "“Everybody says ‘come on!’ here,” thought Alice, as she went slowly after it: “I never was so ordered about in all my life, never!”",
+     "source": "agent"
+    },
+    "ch10/01-the-lobster-quadrille.md": {
+     "hash": "sha256:f0a86aef7707e0007c5890fb7e23a36cb34d0ae1b03a3156cda190235341f371",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 30,
+     "confidence": 35,
+     "moment": "On the seashore, Alice politely sits through a mournful dance",
+     "reason": "Alice humors the Mock Turtle and Gryphon through their dance, has her toes trodden on, is glad it ends, and stays stuck going nowhere.",
+     "quote": "“Thank you, it’s a very interesting dance to watch,” said Alice, feeling very glad that it was over at last",
+     "source": "agent"
+    },
+    "ch09/03-the-mock-turtle-s-story.md": {
+     "hash": "sha256:b980dd5075766d56bbc167a7432fc76d372a6ddddec94fd0e7f184903870c135",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 25,
+     "confidence": 35,
+     "moment": "By the sea, Alice sits through the Mock Turtle's school tale",
+     "reason": "Alice wants sense and respect, but the Mock Turtle and Gryphon call her dull and a simpleton, so she ends up quiet and sidetracked.",
+     "quote": "“You ought to be ashamed of yourself for asking such a simple question,” added the Gryphon",
+     "source": "agent"
+    },
+    "ch10/02-whiting-and-why.md": {
+     "hash": "sha256:fe002a92b58a2a6fc64037ba3ee26e5ec09ea73837bc1a1aa3577d9ec356655b",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 30,
+     "confidence": 45,
+     "moment": "By the sea, Gryphon and Mock Turtle make Alice recite lessons",
+     "reason": "Alice humors the Gryphon and Mock Turtle with whiting puns, then gets ordered to recite, and the verse comes out wrong, leaving her stuck and bossed about.",
+     "quote": "How the creatures order one about, and make one repeat lessons!” thought Alice; “I might as well be at school at once.",
+     "source": "agent"
+    },
+    "ch10/03-voice-of-the-lobster.md": {
+     "hash": "sha256:dc256c1274e813be65b9f56a6627173af27c2242c1cfed93df3ef957f577dd00",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 20,
+     "confidence": 60,
+     "moment": "By the sea, Alice recites wrong verses, then gets hurried away",
+     "reason": "Alice is made to recite for the Gryphon and Mock Turtle, and her verses come out as nonsense. She longs for things to make sense, then gets rushed off to a trial.",
+     "quote": "she had sat down with her face in her hands, wondering if anything would *ever* happen in a natural way again.",
+     "source": "agent"
+    },
+    "ch11/01-who-stole-the-tarts.md": {
+     "hash": "sha256:79cf0aeb295c2a690f85efca942c0abe7ec85c3998e3c4d0d48016b9b9a5b897",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 40,
+     "confidence": 45,
+     "moment": "At the trial, Alice eyes the tarts and snatches Bill's pencil",
+     "reason": "Alice is stuck watching the King's muddled trial, hungry for the tarts. She feels clever for knowing the court's names and takes Bill's squeaky pencil.",
+     "quote": "“I wish they’d get the trial done,” she thought, “and hand round the refreshments!” But there seemed to be no chance of this",
+     "source": "agent"
+    },
+    "ch11/03-suppressing-the-guinea-pigs.md": {
+     "hash": "sha256:bee7144fc8b81fe1e2f748d0d431f1426b329550404f314735684853b381da52",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 35,
+     "confidence": 40,
+     "moment": "At the trial, Alice watches witnesses until her name is called",
+     "reason": "Alice watches from the sidelines as the King and Queen botch the trial and the Hatter and cook slip away, until the White Rabbit suddenly calls her as a witness.",
+     "quote": "Imagine her surprise, when the White Rabbit read out, at the top of his shrill little voice, the name “Alice!”",
+     "source": "agent"
+    },
+    "ch11/02-the-hatter-s-evidence.md": {
+     "hash": "sha256:9027576f4e15ac6e6944d4d49782845aa35a804ce7404a74f57a491ff377a183",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 55,
+     "confidence": 40,
+     "moment": "In court, Alice grows and talks back to the Dormouse",
+     "reason": "Alice mostly watches the King bully the Hatter, but she starts growing back to her own size and stands up to the Dormouse more boldly.",
+     "quote": "“Don’t talk nonsense,” said Alice more boldly: “you know you’re growing too.”",
+     "source": "agent"
+    },
+    "ch12/01-alice-s-evidence.md": {
+     "hash": "sha256:3a779ab231c20e2c7c2952fd43ae98016d3504cfdd17eac44d8c92bfe1995b27",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 60,
+     "confidence": 45,
+     "moment": "In court, Alice towers over everyone and defies the King",
+     "reason": "Alice has grown huge and, no longer shaken by her size, calls out the King's made-up rule and refuses to leave the court.",
+     "quote": "“Well, I shan’t go, at any rate,” said Alice: “besides, that’s not a regular rule: you invented it just now.”",
+     "source": "agent"
+    },
+    "ch12/03-sentence-first-verdict-afterwards.md": {
+     "hash": "sha256:ea6a4d7e28f933a2133587c0eddb515ba94987b320540a8296a2084d41a1409d",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 85,
+     "confidence": 70,
+     "moment": "At the trial, Alice defies the Queen, then wakes",
+     "reason": "Alice grows to full size, stands up to the Queen and calls the court mere cards, then wakes safe in her sister's lap and runs home to tea.",
+     "quote": "“Who cares for you?” said Alice, (she had grown to her full size by this time.) “You’re nothing but a pack of cards!”",
+     "source": "agent"
+    },
+    "ch12/02-rule-forty-two.md": {
+     "hash": "sha256:cdecbf3129bc00c5670bace933cb84c60bb38b98fa9296c30defe6ac18d16884",
+     "sig": "Alice||want|Nearness to what they want|far from it|has it|one",
+     "value": 60,
+     "confidence": 55,
+     "moment": "At the trial, Alice openly mocks the King's verses",
+     "reason": "Alice has grown large and stops being afraid. She interrupts the King and calls the Knave's verses meaningless, but the court keeps going with its nonsense.",
+     "quote": "she had grown so large in the last few minutes that she wasn't a bit afraid of interrupting him,",
+     "source": "agent"
+    }
+   },
+   "updated_at": "2026-12-26T16:48:26+00:00"
+  },
+  {
+   "id": "cafa9fd501",
+   "a": "Alice",
+   "b": "Queen",
+   "measure": "power",
+   "label": "Power",
+   "lo": "Queen has the upper hand",
+   "hi": "Alice has the upper hand",
+   "shape": "one",
+   "created": "2026-12-26T16:48:42+00:00",
+   "scenes": {
+    "ch06/02-the-duchess-s-kitchen.md": {
+     "hash": "sha256:5c765e9a902d3f302b66a110a05159ced7515f09050eb57970ba86a9704a3b69",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 45,
+     "confidence": 10,
+     "moment": "In the Duchess's kitchen, the Queen is only mentioned",
+     "reason": "The Queen never appears; the Duchess bullies Alice and then hurries off to the Queen's croquet game, leaving Alice holding the baby.",
+     "quote": "I must go and get ready to play croquet with the Queen,",
+     "source": "agent"
+    },
+    "ch07/02-a-raven-and-a-writing-desk.md": {
+     "hash": "sha256:1a4b8c5ec957002028d2e79ff2616ff0c47ea1699e41e5d9a580c91cbabf7370",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 35,
+     "confidence": 15,
+     "moment": "At the tea party, the Hatter recounts the Queen's death sentence",
+     "reason": "The Queen never appears; Alice only hears from the Hatter how the Queen sentenced him at her concert, and calls her savage from a safe distance.",
+     "quote": "“when the Queen jumped up and bawled out, ‘He’s murdering the time! Off with his head!’”",
+     "source": "agent"
+    },
+    "ch06/01-pig-and-pepper.md": {
+     "hash": "sha256:dd868377ac46ed83932dfd757a09d1df036458e7d3c641391bfaf518906af22f",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 45,
+     "confidence": 10,
+     "moment": "At the Duchess's door, Alice laughs at the Queen's invitation",
+     "reason": "The Queen never appears; Alice only watches footmen deliver her solemn croquet invitation and laughs at their bowing before pushing her way inside.",
+     "quote": "“For the Duchess. An invitation from the Queen to play croquet.”",
+     "source": "agent"
+    },
+    "ch06/03-the-baby-that-was-a-pig.md": {
+     "hash": "sha256:71a8e18bc379996100112db1a0a5abdf48f25be2bc056316cf197cbf78c3a64d",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 42,
+     "confidence": 15,
+     "moment": "In the wood, the Cat mentions the Queen's croquet game",
+     "reason": "The Queen never appears. Alice only learns of her croquet game from the Cheshire Cat and admits she hasn't been invited, so the Queen controls who gets in.",
+     "quote": "“I should like it very much,” said Alice, “but I haven’t been invited yet.”",
+     "source": "agent"
+    },
+    "ch08/03-the-queen-s-croquet-ground.md": {
+     "hash": "sha256:b6ef5c10b2b89a33e4248846065cf2315a508ba54589bac4265a1bb1d4daab6f",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 20,
+     "confidence": 75,
+     "moment": "At croquet, Alice catches herself insulting the Queen and flatters her.",
+     "reason": "Alice fears beheading and hunts for escape, and when the Queen overhears her, she turns her criticism into flattery; the Queen orders executions at will.",
+     "quote": "“she’s so extremely—” Just then she noticed that the Queen was close behind her, listening: so she went on, “—likely to win,",
+     "source": "agent"
+    },
+    "ch08/02-off-with-her-head.md": {
+     "hash": "sha256:68bca99bb8e4cfe06432fc121c47335510f3bdc39673733ce424db7061c9306b",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 63,
+     "confidence": 78,
+     "moment": "In the rose garden, Alice silences the Queen and hides gardeners",
+     "reason": "Alice shuts the Queen up with one word and saves the gardeners, but the Queen still gives the orders and pulls Alice into croquet.",
+     "quote": "“Nonsense!” said Alice, very loudly and decidedly, and the Queen was silent.",
+     "source": "agent"
+    },
+    "ch08/01-painting-the-roses-red.md": {
+     "hash": "sha256:2519e2de920343b558908e80be83c48b053ae8b79792f589c15a223b8f3042f8",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 45,
+     "confidence": 70,
+     "moment": "In the rose garden, Alice won't bow and talks back",
+     "reason": "Everyone lies flat in fear of the Queen and she questions Alice harshly, but Alice stays standing, decides the cards are harmless and snaps back at her.",
+     "quote": "“How should *I* know?” said Alice, surprised at her own courage. “It’s no business of *mine*.”",
+     "source": "agent"
+    },
+    "ch08/04-a-head-to-cut-off.md": {
+     "hash": "sha256:978f197f5583b869df2f2afb85a810986a8b9690151b60270c4953e4808d9220",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 45,
+     "confidence": 55,
+     "moment": "At the croquet ground, Alice settles the Cat's beheading dispute",
+     "reason": "The Queen threatens to execute everyone, but the arguing party turns to Alice to decide, and the Queen follows Alice's suggestion to fetch the Duchess.",
+     "quote": "The moment Alice appeared, she was appealed to by all three to settle the question",
+     "source": "agent"
+    },
+    "ch09/02-everything-s-got-a-moral.md": {
+     "hash": "sha256:8f1f62a1ff3ec64cabd1430e8d1a22dad76eec61f930b8c97db0714954d5f2eb",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 12,
+     "confidence": 85,
+     "moment": "At the croquet-ground, the Queen orders Alice along",
+     "reason": "The Queen frightens off the Duchess, sentences nearly every player, and sends Alice off with the Gryphon. Alice is too scared to speak and does as she's told.",
+     "quote": "“Let’s go on with the game,” the Queen said to Alice; and Alice was too much frightened to say a word",
+     "source": "agent"
+    },
+    "ch11/01-who-stole-the-tarts.md": {
+     "hash": "sha256:79cf0aeb295c2a690f85efca942c0abe7ec85c3998e3c4d0d48016b9b9a5b897",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 35,
+     "confidence": 25,
+     "moment": "At the tarts trial, Alice watches the Queen's court",
+     "reason": "The Queen sits enthroned over a court she controls while Alice, a silent spectator, only gets away with small mischief like taking Bill's pencil.",
+     "quote": "The King and Queen of Hearts were seated on their throne when they arrived, with a great crowd assembled about them",
+     "source": "agent"
+    },
+    "ch11/02-the-hatter-s-evidence.md": {
+     "hash": "sha256:9027576f4e15ac6e6944d4d49782845aa35a804ce7404a74f57a491ff377a183",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 35,
+     "confidence": 30,
+     "moment": "In court, Alice grows while the Queen terrifies the Hatter",
+     "reason": "The Queen scares the Hatter into trembling just by staring at him, while Alice quietly grows bigger and talks back to the Dormouse, but she never faces the Queen.",
+     "quote": "“Don’t talk nonsense,” said Alice more boldly: “you know you’re growing too.”",
+     "source": "agent"
+    },
+    "ch11/03-suppressing-the-guinea-pigs.md": {
+     "hash": "sha256:bee7144fc8b81fe1e2f748d0d431f1426b329550404f314735684853b381da52",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 25,
+     "confidence": 40,
+     "moment": "At the trial, Alice watches the Queen terrorize witnesses",
+     "reason": "The Queen orders beheadings and scares the Hatter out of court while Alice just watches quietly, until the Rabbit suddenly calls her as a witness.",
+     "quote": "“Collar that Dormouse,” the Queen shrieked out. “Behead that Dormouse! Turn that Dormouse out of court!",
+     "source": "agent"
+    },
+    "ch12/02-rule-forty-two.md": {
+     "hash": "sha256:cdecbf3129bc00c5670bace933cb84c60bb38b98fa9296c30defe6ac18d16884",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 68,
+     "confidence": 60,
+     "moment": "At the trial, Alice openly contradicts the Queen's verdict",
+     "reason": "The Queen declares the Knave guilty, but Alice is growing larger and no longer afraid, so she flatly contradicts her and mocks the evidence in front of the court.",
+     "quote": "“That *proves* his guilt,” said the Queen. “It proves nothing of the sort!” said Alice.",
+     "source": "agent"
+    },
+    "ch12/01-alice-s-evidence.md": {
+     "hash": "sha256:3a779ab231c20e2c7c2952fd43ae98016d3504cfdd17eac44d8c92bfe1995b27",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 68,
+     "confidence": 45,
+     "moment": "In court, Alice refuses to leave under Rule Forty-two",
+     "reason": "The Queen backs the King's made-up rule to expel her, but the now-giant Alice refuses to leave and shows the rule is invented.",
+     "quote": "“Well, I shan’t go, at any rate,” said Alice: “besides, that’s not a regular rule: you invented it just now.”",
+     "source": "agent"
+    },
+    "ch12/03-sentence-first-verdict-afterwards.md": {
+     "hash": "sha256:ea6a4d7e28f933a2133587c0eddb515ba94987b320540a8296a2084d41a1409d",
+     "sig": "Alice|Queen|power|Power|Queen has the upper hand|Alice has the upper hand|one",
+     "value": 88,
+     "confidence": 85,
+     "moment": "At the trial, Alice defies the Queen's death sentence",
+     "reason": "Alice refuses to be silenced, the Queen's execution order goes unobeyed, and full-sized Alice dismisses the court as mere cards before waking.",
+     "quote": "“Who cares for you?” said Alice, (she had grown to her full size by this time.) “You’re nothing but a pack of cards!”",
+     "source": "agent"
+    }
+   },
+   "updated_at": "2026-12-26T16:49:06+00:00"
+  }
+ ],
+ "using": {
+  "agent": "claude",
+  "model": "",
+  "effort": ""
+ }
+}

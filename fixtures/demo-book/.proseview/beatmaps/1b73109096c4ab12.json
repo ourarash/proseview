@@ -1,0 +1,673 @@
+{
+  "overall_scene_summary": "Walking arm in arm with Alice, a newly affectionate Duchess presses uncomfortably close and draws a moral from everything Alice says. Each moral is more absurd than the last, ending in a tangled maxim that Alice politely declines to hear again, and the Duchess offers her everything she has said so far as a present.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Warm Reunion",
+      "summary": "The Duchess's surprising affection prompts Alice to blame her earlier savagery on pepper, and Alice happily invents a theory that condiments shape people's tempers.",
+      "start_paragraph": 0,
+      "end_paragraph": 2,
+      "estimated_tension": 15,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess greets Alice with effusive affection.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "You can’t think how glad I am to see you again, you dear old thing!",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "action",
+          "speaker": "Duchess",
+          "text": "The Duchess links arms with Alice as they walk off together.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "tucked her arm affectionately into Alice’s",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice decides the pepper caused the Duchess's earlier temper in the kitchen.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "perhaps it was only the pepper that had made her so savage",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice imagines her own future kitchen as a Duchess, with no pepper in it.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "I won’t have any pepper in my kitchen *at all*",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is pleased with herself for discovering a new rule about condiments and temper.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "very much pleased at having found out a new kind of rule",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Everything's Got Morals",
+      "summary": "The Duchess interrupts Alice's daydream to insist that everything has a moral, and presses so close that Alice must quietly put up with her sharp chin.",
+      "start_paragraph": 3,
+      "end_paragraph": 6,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 6,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice is startled to hear the Duchess's voice right at her ear.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "was a little startled when she heard her voice close to her ear",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess promises to remember the moral of Alice's silence shortly.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "I can’t tell you just now what the moral of that is, but I shall remember it in a bit.",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice tentatively suggests there may be no moral at all.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Perhaps it hasn’t one,",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess declares that everything has a moral.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Everything’s got a moral, if only you can find it.",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": "Duchess",
+          "text": "The Duchess squeezes in closer to Alice.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "she squeezed herself up closer to Alice’s side",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice silently puts up with the Duchess's sharp chin resting on her shoulder.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "it was an uncomfortably sharp chin",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Morals Multiply",
+      "summary": "Alice's attempt at small talk sets off a run of morals from the Duchess, who digs her chin in harder while Alice privately marvels at her habit.",
+      "start_paragraph": 7,
+      "end_paragraph": 11,
+      "estimated_tension": 35,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice makes polite conversation about the croquet game.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "The game’s going on rather better now,",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess answers with the moral that love makes the world go round.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "’tis love, ’tis love, that makes the world go round!",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice whispers that someone credited the world turning to people minding their own business.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "it’s done by everybody minding their own business!",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": "Duchess",
+          "text": "The Duchess digs her chin into Alice's shoulder.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "digging her sharp little chin into Alice’s shoulder",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess offers another moral, about sense and sounds.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "Take care of the sense, and the sounds will take care of themselves.",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice privately notes how fond the Duchess is of finding morals.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "How fond she is of finding morals in things!",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Flamingo Experiment",
+      "summary": "The Duchess proposes testing the flamingo's temper so she can hug Alice closer, and when Alice deflects, the bird talk slides into a nonsensical moral about mustard.",
+      "start_paragraph": 12,
+      "end_paragraph": 16,
+      "estimated_tension": 38,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess offers to try putting her arm around Alice's waist despite the flamingo.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "I’m doubtful about the temper of your flamingo. Shall I try the experiment?",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice cautiously warns that the flamingo might bite.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "He might bite,",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess claims flamingoes and mustard both bite.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "flamingoes and mustard both bite",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess concludes that birds of a feather flock together.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "Birds of a feather flock together.",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice points out that mustard isn't a bird.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "Only mustard isn’t a bird,",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess flatters Alice for putting things so clearly.",
+          "source_ref": {
+            "paragraph": 16,
+            "exact_quote": "what a clear way you have of putting things!",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Mustard Mine Maxims",
+      "summary": "The Duchess agrees with each of Alice's changing guesses about what mustard is, and her morals escalate until she produces a wildly tangled maxim as the supposedly simpler version.",
+      "start_paragraph": 17,
+      "end_paragraph": 20,
+      "estimated_tension": 42,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice guesses that mustard is a mineral.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "It’s a mineral, I *think*,",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess agrees and invents a nearby mustard mine.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "there’s a large mustard-mine near here",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess spins a moral out of a pun on 'mine'.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "The more there is of mine, the less there is of yours.",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice, who wasn't listening, changes her answer and says mustard is a vegetable.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "it’s a vegetable. It doesn’t look like one, but it is.",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess agrees again and offers the moral 'Be what you would seem to be'.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "Be what you would seem to be",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess restates it 'more simply' as an impenetrable tangle of negatives.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "Never imagine yourself not to be otherwise than what it might appear to others",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "Polite Retreat",
+      "summary": "Alice politely admits she can't follow the maxim and asks the Duchess not to go on, and the pleased Duchess makes her a present of everything she has said.",
+      "start_paragraph": 21,
+      "end_paragraph": 24,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 30,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice politely says she would understand the maxim better if it were written down.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "I think I should understand that better,",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        },
+        {
+          "order": 31,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess boasts that she could say far more if she chose.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "That’s nothing to what I could say if I chose,",
+            "valid_anchor": true
+          },
+          "id": "m-31",
+          "valid_anchor": true
+        },
+        {
+          "order": 32,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice begs her not to trouble herself to say any more.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "Pray don’t trouble yourself to say it any longer than that,",
+            "valid_anchor": true
+          },
+          "id": "m-32",
+          "valid_anchor": true
+        },
+        {
+          "order": 33,
+          "type": "dialogue",
+          "speaker": "Duchess",
+          "text": "The Duchess grandly makes Alice a present of everything she has said so far.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "I make you a present of everything I’ve said as yet.",
+            "valid_anchor": true
+          },
+          "id": "m-33",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The Duchess's morals",
+      "beats": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "summary": "The Duchess's compulsion to draw a moral from every remark drives the conversation and keeps getting more absurd.",
+      "notes": {
+        "2": "She declares that everything has a moral",
+        "3": "Morals start coming one after another",
+        "4": "Mustard turns into a bird proverb",
+        "5": "Peaks in a tangled maxim",
+        "6": "She offers all her morals as a gift"
+      }
+    },
+    {
+      "name": "Unwanted closeness",
+      "beats": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary": "The Duchess's physical affection becomes more and more uncomfortable for Alice, which strains her patience under the friendly surface.",
+      "notes": {
+        "1": "Arm tucked into Alice's",
+        "2": "She squeezes close; the sharp chin",
+        "3": "She digs the chin into Alice's shoulder",
+        "4": "She proposes an arm around the waist"
+      }
+    },
+    {
+      "name": "Alice's politeness",
+      "beats": [
+        2,
+        3,
+        4,
+        6
+      ],
+      "summary": "Alice hides her discomfort and confusion behind careful courtesy, which shapes how she resists the Duchess.",
+      "notes": {
+        "2": "She bears the chin so as not to be rude",
+        "3": "She keeps the conversation going",
+        "4": "She cautiously heads off the hug",
+        "6": "She politely declines to hear more"
+      }
+    },
+    {
+      "name": "What mustard is",
+      "beats": [
+        4,
+        5
+      ],
+      "summary": "A small argument over whether mustard is a bird, a mineral or a vegetable shows that the Duchess will agree with anything Alice says.",
+      "notes": {
+        "4": "Mustard bites like a flamingo",
+        "5": "Mineral, then vegetable, both agreed to"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 2,
+      "to": 3,
+      "label": "promised moral",
+      "reason": "The Duchess promises to remember a moral shortly, and from then on she produces morals at every turn.",
+      "from_moment": 7,
+      "to_moment": 13
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "label": "rule-making",
+      "reason": "Alice's delight at inventing a rule is mirrored in the Duchess's insistence that everything has a moral.",
+      "kind": "echo",
+      "from_moment": 5,
+      "to_moment": 9
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "biting condiments",
+      "reason": "Alice's private theory that pepper causes bad temper comes back when the Duchess says mustard bites.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 20
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "arm escalation",
+      "reason": "The friendly linked arm grows into a proposal to put an arm around Alice's waist.",
+      "kind": "echo",
+      "from_moment": 2,
+      "to_moment": 18
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "label": "sharp chin",
+      "reason": "The chin Alice silently puts up with returns as the Duchess digs it into her shoulder.",
+      "kind": "echo",
+      "from_moment": 11,
+      "to_moment": 15
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "clear putting",
+      "reason": "The Duchess praises Alice for putting things clearly, then 'simplifies' her own moral into total confusion.",
+      "kind": "echo",
+      "from_moment": 23,
+      "to_moment": 29
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "label": "tangled maxim",
+      "reason": "The baffling maxim leads directly to Alice's polite admission that she can't follow it.",
+      "from_moment": 29,
+      "to_moment": 30
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "flamingo experiment",
+      "moment": 18,
+      "note": "The Duchess's proposed test of the flamingo's temper is never carried out."
+    },
+    {
+      "beat": 6,
+      "label": "unsaid morals",
+      "moment": 31,
+      "note": "The Duchess hints she could say much more, which leaves the threat of further morals hanging."
+    },
+    {
+      "beat": 1,
+      "label": "kitchen savagery",
+      "moment": 3,
+      "note": "Alice's explanation for the Duchess's earlier temper is never confirmed."
+    },
+    {
+      "beat": 3,
+      "label": "croquet game",
+      "moment": 12,
+      "note": "The croquet game continues offstage while the two of them talk."
+    },
+    {
+      "beat": 1,
+      "label": "Alice as Duchess",
+      "moment": 4,
+      "note": "Alice's half-hopeful daydream of becoming a Duchess is raised and dropped."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_be8be303a12f",
+  "scene_path": "ch09/01-the-duchess-finds-a-moral.md",
+  "analyzed_revision_hash": "sha256:6f00c19449e9f4f77cc3501d2d03c6f19ff6a1a2017530c1f298a310b11519cd",
+  "generated_at": "2026-12-26T16:58:38.549481+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

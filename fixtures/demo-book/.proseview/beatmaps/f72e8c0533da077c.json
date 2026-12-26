@@ -1,0 +1,617 @@
+{
+  "overall_scene_summary": "Alice defies the Queen's absurd demand of sentence before verdict, collapses the court by calling it a pack of cards, and wakes on the riverbank beside her sister. Her sister then half-dreams Wonderland herself, knows it will dissolve into ordinary farmyard sounds, and pictures Alice grown up, passing such tales on to children of her own.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Sentence Before Verdict",
+      "summary": "The Queen's demand to sentence before the verdict provokes Alice into open defiance, and their exchange escalates to a direct refusal.",
+      "start_paragraph": 0,
+      "end_paragraph": 3,
+      "estimated_tension": 62,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen insists the sentence must come before the verdict.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "Sentence first—verdict afterwards.",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice loudly dismisses the idea as nonsense.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "Stuff and nonsense!",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen, turning purple with rage, orders Alice to be silent.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "turning purple",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice flatly refuses to obey.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "I won’t!",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Pack of Cards",
+      "summary": "When the Queen's death sentence goes unheeded, a full-sized Alice names the court for what it is, the cards attack, and the dream breaks into waking.",
+      "start_paragraph": 4,
+      "end_paragraph": 6,
+      "estimated_tension": 88,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Queen",
+          "text": "The Queen screams for Alice's execution.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Off with her head!",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "silent_reaction",
+          "speaker": null,
+          "text": "No one in the court obeys; the Queen's authority has gone hollow.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "Nobody moved.",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "interiority",
+          "speaker": null,
+          "text": "Alice has grown back to her full size, and with it her confidence.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "she had grown to her full size by this time.",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice declares the whole court nothing but playing cards.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "nothing but a pack of cards!",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "action",
+          "speaker": null,
+          "text": "The cards rise up and fly down on Alice as she fights them off.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "the whole pack rose up into the air",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "action",
+          "speaker": null,
+          "text": "Alice suddenly finds herself on the bank, her head in her sister's lap.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "found herself lying on the bank, with her head in the lap of her sister",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Telling the Dream",
+      "summary": "Her sister wakes Alice, listens to the dream, and sends her off to tea, and Alice runs away still marvelling at it.",
+      "start_paragraph": 7,
+      "end_paragraph": 8,
+      "estimated_tension": 14,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Alice's sister",
+          "text": "Her sister gently wakes Alice from her long sleep.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "Wake up, Alice dear!",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        },
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice exclaims over her curious dream and recounts her adventures.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "such a curious dream!",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "action",
+          "speaker": "Alice's sister",
+          "text": "Her sister kisses her when the tale is finished.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "her sister kissed her",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Alice's sister",
+          "text": "Her sister sends Alice in to tea because it is getting late.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "but now run in to your tea",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice runs off, still thinking about the wonderful dream.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "So Alice got up and ran off",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Sister's Waking Dream",
+      "summary": "Left alone at sunset, the sister drifts into her own dream, first of Alice and then of the Wonderland creatures coming alive around her.",
+      "start_paragraph": 9,
+      "end_paragraph": 11,
+      "estimated_tension": 22,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 16,
+          "type": "action",
+          "speaker": "Alice's sister",
+          "text": "The sister stays behind, watching the sun set.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "leaning her head on her hand, watching the setting sun",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "She begins dreaming in her own way.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "she too began dreaming after a fashion",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        },
+        {
+          "order": 18,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "She dreams of little Alice's hands clasped upon her knee.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "the tiny hands were clasped upon her knee",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "The place around her comes alive with the dream's creatures.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "the whole place around her became alive with the strange creatures",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "She hears the White Rabbit rush through the grass.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "the White Rabbit hurried by",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "The Queen's voice still sends guests off to execution.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "the shrill voice of the Queen ordering off her unfortunate guests to execution",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Dull Reality Waits",
+      "summary": "With her eyes closed, the sister half-believes in Wonderland while knowing that each sound will turn back into an ordinary farmyard noise once she opens them.",
+      "start_paragraph": 12,
+      "end_paragraph": 12,
+      "estimated_tension": 28,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 22,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "She half-believes she is in Wonderland herself.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "half believed herself in Wonderland",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "She knows that opening her eyes would end the dream.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "all would change to dull reality",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "The Queen's cries would become a shepherd boy's voice.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "shrill cries to the voice of the shepherd boy",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "The Mock Turtle's sobs would become cattle lowing in the distance.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "the lowing of the cattle in the distance",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    },
+    {
+      "order": 6,
+      "title": "Alice Grown Up",
+      "summary": "The sister imagines Alice as a grown woman who keeps her childlike heart and passes on strange tales, perhaps even this dream, to children of her own.",
+      "start_paragraph": 13,
+      "end_paragraph": 14,
+      "estimated_tension": 16,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 26,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "She pictures Alice grown into a woman.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "be herself a grown woman",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "She hopes Alice will keep her childhood heart through the years.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "the simple and loving heart of her childhood",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "She imagines Alice telling strange tales to children of her own.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "eyes bright and eager with many a strange tale",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "interiority",
+          "speaker": "Alice's sister",
+          "text": "She imagines Alice remembering her own happy summer childhood.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "remembering her own child-life, and the happy summer days.",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        },
+        {
+          "order": 30,
+          "type": "action",
+          "speaker": null,
+          "text": "The story closes.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "THE END",
+            "valid_anchor": true
+          },
+          "id": "m-30",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-6"
+    }
+  ],
+  "threads": [
+    {
+      "name": "The Queen's Authority",
+      "beats": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "summary": "The Queen's power to condemn drives the opening confrontation, then survives only as a sound in the sister's memory that is ready to dissolve.",
+      "notes": {
+        "1": "She demands the sentence first",
+        "2": "Her execution order is ignored",
+        "4": "Her voice echoes in the sister's dream",
+        "5": "Her cries become a shepherd boy's voice"
+      }
+    },
+    {
+      "name": "Dream Versus Reality",
+      "beats": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "summary": "The line between Wonderland and the real world dissolves, comes back, and is softly held open from the court to the closing reverie.",
+      "notes": {
+        "2": "The cards turn to falling leaves",
+        "3": "Alice names it a dream",
+        "4": "The sister enters the dream",
+        "5": "Dull reality waits behind closed eyes",
+        "6": "The dream lives on as a tale"
+      }
+    },
+    {
+      "name": "The Sister's View",
+      "beats": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "summary": "Alice's sister moves from a gentle presence at Alice's waking to the scene's narrating mind, carrying its last tender meaning.",
+      "notes": {
+        "2": "Brushes leaves from Alice's face",
+        "3": "Listens and sends her to tea",
+        "4": "Begins dreaming herself",
+        "5": "Holds the dream with closed eyes",
+        "6": "Imagines Alice's future"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 2,
+      "label": "sentence demanded",
+      "reason": "The Queen's insistence on sentence first pays off in her execution order, which nobody obeys.",
+      "from_moment": 1,
+      "to_moment": 5
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "execution cries",
+      "reason": "The Queen's terrifying shout comes back in the sister's dream as distant, harmless background noise.",
+      "kind": "echo",
+      "from_moment": 5,
+      "to_moment": 21
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "Queen to shepherd",
+      "reason": "The Queen's shrill voice, still vivid in the dream, is imagined turning into an ordinary shepherd boy's call.",
+      "kind": "echo",
+      "from_moment": 21,
+      "to_moment": 24
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "in her lap",
+      "reason": "Alice waking with her head in her sister's lap is mirrored by the dreamed image of her hands clasped on that same knee.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 18
+    },
+    {
+      "from": 2,
+      "to": 6,
+      "label": "growing up",
+      "reason": "Alice's sudden return to full size in the court becomes the sister's vision of her truly grown into a woman.",
+      "kind": "echo",
+      "from_moment": 7,
+      "to_moment": 26
+    },
+    {
+      "from": 3,
+      "to": 6,
+      "label": "tale retold",
+      "reason": "Alice telling her curious dream to her sister foreshadows her retelling it someday to children of her own.",
+      "from_moment": 12,
+      "to_moment": 28
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "dream dissolving",
+      "reason": "The creatures that spring to life around the sister are the very things she knows will fade into dull reality.",
+      "from_moment": 19,
+      "to_moment": 23
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 1,
+      "label": "missing verdict",
+      "moment": 1,
+      "note": "The verdict the Queen postpones is never delivered, so the trial ends with no ruling."
+    },
+    {
+      "beat": 5,
+      "label": "unopened eyes",
+      "moment": 23,
+      "note": "The sister knows that opening her eyes will end the dream, but the scene never shows her doing it."
+    },
+    {
+      "beat": 6,
+      "label": "Alice's future",
+      "moment": 26,
+      "note": "Alice's grown-up life and the children she tells tales to remain only imagined."
+    },
+    {
+      "beat": 3,
+      "label": "tea time",
+      "moment": 14,
+      "note": "Alice runs in to tea, and the scene never follows her there."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_fd6713031464",
+  "scene_path": "ch12/03-sentence-first-verdict-afterwards.md",
+  "analyzed_revision_hash": "sha256:ea6a4d7e28f933a2133587c0eddb515ba94987b320540a8296a2084d41a1409d",
+  "generated_at": "2026-12-26T17:01:41.207544+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

@@ -1,0 +1,593 @@
+{
+  "overall_scene_summary": "The Mock Turtle and Gryphon lecture Alice on whitings, shoe-polish puns and porpoises, then demand her adventures; when her story of verses 'coming different' intrigues them, they order her to recite, and the lesson comes out as a garbled poem about a Lobster.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Whiting Tails Explained",
+      "summary": "Alice's guess that whitings are covered in crumbs is corrected, and the Mock Turtle hands off to the Gryphon, who explains that their tails are stuck in their mouths because of the lobster dance.",
+      "start_paragraph": 0,
+      "end_paragraph": 4,
+      "estimated_tension": 18,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle presses Alice to describe whitings, since she claims to have seen them so often.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "if you’ve seen them so often, of course you know what they’re like.",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice describes whitings with tails in their mouths and covered in crumbs.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "They have their tails in their mouths—and they’re all over crumbs.",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "action",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle corrects her about the crumbs, then yawns, shuts his eyes and passes the explanation to the Gryphon.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "here the Mock Turtle yawned and shut his eyes.",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon explains that the whitings went to the lobster dance, were thrown out to sea, and got their tails stuck in their mouths.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "So they got thrown out to sea.",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice politely thanks them for this new knowledge about whitings.",
+          "source_ref": {
+            "paragraph": 4,
+            "exact_quote": "I never knew so much about a whiting before.",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Boots and Shoes",
+      "summary": "The Gryphon offers a further lesson on why the whiting is so named, leading Alice through a punning logic of shoe polish and fish-made shoes until his patience wears thin.",
+      "start_paragraph": 5,
+      "end_paragraph": 13,
+      "estimated_tension": 22,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon offers to teach more and asks why the whiting is called a whiting.",
+          "source_ref": {
+            "paragraph": 5,
+            "exact_quote": "Do you know why it’s called a whiting?",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        },
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon solemnly declares that the whiting does the boots and shoes.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "the Gryphon replied very solemnly.",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice is thoroughly puzzled and repeats the phrase in wonder.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "Alice was thoroughly puzzled.",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Prompted to inspect her own shoes, Alice answers that they are done with blacking.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "They’re done with blacking, I believe.",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon concludes in a deep voice that undersea shoes are done with a whiting, as if closing a lesson.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "are done with a whiting. Now you know.",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "When Alice asks what the shoes are made of, the Gryphon impatiently says soles and eels, which any shrimp would know.",
+          "source_ref": {
+            "paragraph": 13,
+            "exact_quote": "any shrimp could have told you that.",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Porpoise or Purpose",
+      "summary": "Alice's comment on the song draws the Mock Turtle into a porpoise/purpose pun; her correction offends him, and the Gryphon changes the subject by demanding her adventures.",
+      "start_paragraph": 14,
+      "end_paragraph": 19,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 12,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Still thinking about the song, Alice says she would have told the porpoise to keep back.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "whose thoughts were still running on the song",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle insists that no wise fish travels without a porpoise.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "no wise fish would go anywhere without a porpoise.",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle says he would ask any travelling fish 'With what porpoise?'",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "With what porpoise?",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice corrects him, suggesting he means 'purpose'.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "Don’t you mean ‘purpose’?",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle takes offence and insists he means what he says.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "the Mock Turtle replied in an offended tone.",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon smooths over the friction by demanding to hear Alice's adventures.",
+          "source_ref": {
+            "paragraph": 19,
+            "exact_quote": "Come, let’s hear some of",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Alice Tells Adventures",
+      "summary": "Alice hints that she has become a different person, but the Gryphon dismisses explanations, so she nervously recounts her adventures until the Mock Turtle seizes on the verses that came out wrong.",
+      "start_paragraph": 20,
+      "end_paragraph": 24,
+      "estimated_tension": 38,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 18,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice timidly says she can only tell adventures from this morning, because yesterday she was a different person.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "because I was a different person then.",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle demands an explanation of her claim.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "Explain all that",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon impatiently overrides him, insisting on adventures before explanations.",
+          "source_ref": {
+            "paragraph": 22,
+            "exact_quote": "explanations take such a dreadful time.",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice is unnerved as the two creatures crowd close on either side and stare wide-eyed, but she gains courage as she goes on.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "the two creatures got so close to her, one on each side",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "silent_reaction",
+          "speaker": "Mock Turtle",
+          "text": "When Alice describes 'Father William' coming out different, the Mock Turtle breaks his silence with a long breath and calls it curious.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "and the words all coming different",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        },
+        {
+          "order": 23,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon agrees that it is all as curious as it can be.",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "It’s all about as curious as it can be,",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Ordered to Recite",
+      "summary": "Intrigued, the Mock Turtle has the Gryphon command Alice to recite a lesson, and although she resents being schooled, she complies, and her head is so full of the Quadrille that the verse turns into nonsense about a Lobster.",
+      "start_paragraph": 25,
+      "end_paragraph": 28,
+      "estimated_tension": 48,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle wants to test whether Alice's recitations really come out different.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "I should like to hear her try and repeat something now.",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "action",
+          "speaker": "Mock Turtle",
+          "text": "The Mock Turtle defers to the Gryphon, treating it as having authority over Alice.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "as if he thought it had some kind of authority over Alice.",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Gryphon",
+          "text": "The Gryphon orders Alice to stand and recite ''Tis the voice of the sluggard'.",
+          "source_ref": {
+            "paragraph": 26,
+            "exact_quote": "Stand up and repeat",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice privately bristles at being ordered about like a schoolgirl.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "I might as well be at school at once.",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "She stands and begins anyway, but the Lobster Quadrille fills her head and the words come out very queer.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "her head was so full of the Lobster Quadrille, that she hardly knew what she was saying",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        },
+        {
+          "order": 29,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "The recitation comes out as a nonsense verse about a vain, over-baked Lobster.",
+          "source_ref": {
+            "paragraph": 28,
+            "exact_quote": "the voice of the Lobster; I heard him declare",
+            "valid_anchor": true
+          },
+          "id": "m-29",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Creatures' authority",
+      "beats": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "summary": "The Mock Turtle and Gryphon take turns lecturing, correcting and commanding Alice, steadily reducing her to a pupil who must perform on demand.",
+      "notes": {
+        "1": "Mock Turtle corrects her and delegates to the Gryphon",
+        "2": "Gryphon lectures and grows impatient",
+        "3": "Mock Turtle takes offence at her correction",
+        "4": "Gryphon overrules explanations; creatures crowd her",
+        "5": "Gryphon orders her to recite"
+      }
+    },
+    {
+      "name": "Lobster Quadrille",
+      "beats": [
+        1,
+        3,
+        5
+      ],
+      "summary": "The song and dance from just before this scene keep running through the conversation and finally take over Alice's recitation.",
+      "notes": {
+        "1": "Whitings' tails explained by the lobster dance",
+        "3": "Alice's thoughts still run on the song",
+        "5": "The Quadrille floods her head and warps the verse"
+      }
+    },
+    {
+      "name": "Words come different",
+      "beats": [
+        4,
+        5
+      ],
+      "summary": "Alice's unstable identity shows up in recitations that warp, which is what the creatures most want to see.",
+      "notes": {
+        "4": "She was a different person; Father William came out wrong",
+        "5": "Her new recitation comes out queer"
+      }
+    },
+    {
+      "name": "Sea-creature wordplay",
+      "beats": [
+        2,
+        3,
+        5
+      ],
+      "summary": "The creatures' undersea logic runs on puns that Alice tries to correct with dry-land sense.",
+      "notes": {
+        "2": "Whiting, blacking, soles and eels",
+        "3": "Porpoise versus purpose",
+        "5": "Sluggard turned into Lobster"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 4,
+      "to": 5,
+      "label": "words come different",
+      "reason": "Alice's account of verses coming out different makes the creatures demand a test, and her recitation proves it by coming out very queer.",
+      "from_moment": 22,
+      "to_moment": 28
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "adventures demanded",
+      "reason": "The Gryphon's demand for Alice's adventures is answered when she nervously begins telling them.",
+      "from_moment": 17,
+      "to_moment": 21
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "lobster dance",
+      "reason": "The lobster dance that explained the whitings' tails comes back as the Lobster who takes over Alice's poem.",
+      "kind": "echo",
+      "from_moment": 4,
+      "to_moment": 29
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "label": "song in her head",
+      "reason": "Alice's thoughts 'still running on the song' grow until the Quadrille crowds out the lesson she is trying to recite.",
+      "kind": "echo",
+      "from_moment": 12,
+      "to_moment": 28
+    },
+    {
+      "from": 1,
+      "to": 5,
+      "label": "deferring to Gryphon",
+      "reason": "The Mock Turtle's lazy handoff to the Gryphon returns as treating the Gryphon as Alice's figure of authority.",
+      "kind": "echo",
+      "from_moment": 3,
+      "to_moment": 25
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "label": "schoolroom lessons",
+      "reason": "The Gryphon's lecturing 'Now you know' becomes, in Alice's resentful thought, the feeling of being back at school.",
+      "kind": "echo",
+      "from_moment": 10,
+      "to_moment": 27
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "label": "Gryphon's impatience",
+      "reason": "The Gryphon's impatience with Alice's questions returns when he dismisses explanations as taking a dreadful time.",
+      "kind": "echo",
+      "from_moment": 11,
+      "to_moment": 20
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 4,
+      "label": "a different person",
+      "moment": 18,
+      "note": "Alice's claim that she was a different person yesterday is never explained, because the Gryphon waves off explanations."
+    },
+    {
+      "beat": 5,
+      "label": "creatures' verdict",
+      "moment": 29,
+      "note": "The scene ends mid-recitation, so how the creatures react to the garbled Lobster verse is left unresolved."
+    },
+    {
+      "beat": 1,
+      "label": "where Dinn is",
+      "moment": 1,
+      "note": "The Mock Turtle's puzzlement over where 'Dinn' may be, a misreading of Alice's 'dinner', is never cleared up."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_4f98645cfabb",
+  "scene_path": "ch10/02-whiting-and-why.md",
+  "analyzed_revision_hash": "sha256:fe002a92b58a2a6fc64037ba3ee26e5ec09ea73837bc1a1aa3577d9ec356655b",
+  "generated_at": "2026-12-26T16:59:54.005984+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

@@ -1,0 +1,571 @@
+{
+  "overall_scene_summary": "Alice and the Caterpillar fall into a terse, circular exchange about who she is, and she nearly leaves in irritation before the Caterpillar calls her back. It then probes her sense of being changed and has her recite \"You are old, Father William\" to test her failing memory, and the scene ends partway through the poem.",
+  "beats": [
+    {
+      "order": 1,
+      "title": "Who Are You?",
+      "summary": "After a long silent stare, the Caterpillar demands Alice's identity, and her admission that she has been changed too often to know leads it to demand an explanation she cannot give.",
+      "start_paragraph": 0,
+      "end_paragraph": 6,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 1,
+          "type": "action",
+          "speaker": "Caterpillar",
+          "text": "After a long silent mutual stare, the Caterpillar removes its hookah to speak.",
+          "source_ref": {
+            "paragraph": 0,
+            "exact_quote": "at last the Caterpillar took the hookah out of its mouth",
+            "valid_anchor": true
+          },
+          "id": "m-01",
+          "valid_anchor": true
+        },
+        {
+          "order": 2,
+          "type": "dialogue",
+          "speaker": "Caterpillar",
+          "text": "The Caterpillar opens bluntly by asking who Alice is.",
+          "source_ref": {
+            "paragraph": 1,
+            "exact_quote": "Who are *you?*",
+            "valid_anchor": true
+          },
+          "id": "m-02",
+          "valid_anchor": true
+        },
+        {
+          "order": 3,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice finds the question an unpromising start to a conversation.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "This was not an encouraging opening for a conversation.",
+            "valid_anchor": true
+          },
+          "id": "m-03",
+          "valid_anchor": true
+        },
+        {
+          "order": 4,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice shyly admits she has been changed several times since the morning.",
+          "source_ref": {
+            "paragraph": 2,
+            "exact_quote": "I think I must have been changed several times since then",
+            "valid_anchor": true
+          },
+          "id": "m-04",
+          "valid_anchor": true
+        },
+        {
+          "order": 5,
+          "type": "dialogue",
+          "speaker": "Caterpillar",
+          "text": "The Caterpillar sternly demands that she explain herself.",
+          "source_ref": {
+            "paragraph": 3,
+            "exact_quote": "Explain yourself!",
+            "valid_anchor": true
+          },
+          "id": "m-05",
+          "valid_anchor": true
+        },
+        {
+          "order": 6,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice politely says that changing sizes so often is confusing.",
+          "source_ref": {
+            "paragraph": 6,
+            "exact_quote": "being so many different sizes in a day is very confusing",
+            "valid_anchor": true
+          },
+          "id": "m-06",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-1"
+    },
+    {
+      "order": 2,
+      "title": "Metamorphosis Dispute",
+      "summary": "The Caterpillar flatly contradicts each attempt Alice makes to have her bewilderment understood, even her appeal to its own future transformation, and contemptuously loops back to its opening question.",
+      "start_paragraph": 7,
+      "end_paragraph": 11,
+      "estimated_tension": 38,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 7,
+          "type": "dialogue",
+          "speaker": "Caterpillar",
+          "text": "The Caterpillar denies that changing size is confusing.",
+          "source_ref": {
+            "paragraph": 7,
+            "exact_quote": "It isn’t",
+            "valid_anchor": true
+          },
+          "id": "m-07",
+          "valid_anchor": true
+        },
+        {
+          "order": 8,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice points out that it will one day become a chrysalis and then a butterfly.",
+          "source_ref": {
+            "paragraph": 8,
+            "exact_quote": "when you have to turn into a chrysalis",
+            "valid_anchor": true
+          },
+          "id": "m-08",
+          "valid_anchor": true
+        },
+        {
+          "order": 9,
+          "type": "dialogue",
+          "speaker": "Caterpillar",
+          "text": "The Caterpillar insists it would not feel strange at all.",
+          "source_ref": {
+            "paragraph": 9,
+            "exact_quote": "Not a bit",
+            "valid_anchor": true
+          },
+          "id": "m-09",
+          "valid_anchor": true
+        },
+        {
+          "order": 10,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice falls back on her own feelings: to her it would feel very queer.",
+          "source_ref": {
+            "paragraph": 10,
+            "exact_quote": "it would feel very queer to *me*",
+            "valid_anchor": true
+          },
+          "id": "m-10",
+          "valid_anchor": true
+        },
+        {
+          "order": 11,
+          "type": "dialogue",
+          "speaker": "Caterpillar",
+          "text": "The Caterpillar scornfully repeats its opening question.",
+          "source_ref": {
+            "paragraph": 11,
+            "exact_quote": "said the Caterpillar contemptuously",
+            "valid_anchor": true
+          },
+          "id": "m-11",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-2"
+    },
+    {
+      "order": 3,
+      "title": "Alice Walks Away",
+      "summary": "Irritated by the circular conversation, Alice demands the Caterpillar's identity in return, gets nowhere and walks away, then is called back only to be told to keep her temper.",
+      "start_paragraph": 12,
+      "end_paragraph": 19,
+      "estimated_tension": 52,
+      "is_turning_point": true,
+      "moments": [
+        {
+          "order": 12,
+          "type": "interiority",
+          "speaker": "Alice",
+          "text": "Alice grows irritated at the Caterpillar's curt replies.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "Alice felt a little irritated at the Caterpillar’s making such *very* short remarks",
+            "valid_anchor": true
+          },
+          "id": "m-12",
+          "valid_anchor": true
+        },
+        {
+          "order": 13,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice draws herself up and demands that the Caterpillar say who it is first.",
+          "source_ref": {
+            "paragraph": 12,
+            "exact_quote": "I think, you ought to tell me who *you* are, first.",
+            "valid_anchor": true
+          },
+          "id": "m-13",
+          "valid_anchor": true
+        },
+        {
+          "order": 14,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Stumped by \"Why?\" and put off by the Caterpillar's mood, Alice leaves.",
+          "source_ref": {
+            "paragraph": 14,
+            "exact_quote": "she turned away",
+            "valid_anchor": true
+          },
+          "id": "m-14",
+          "valid_anchor": true
+        },
+        {
+          "order": 15,
+          "type": "dialogue",
+          "speaker": "Caterpillar",
+          "text": "The Caterpillar calls her back with the promise of something important.",
+          "source_ref": {
+            "paragraph": 15,
+            "exact_quote": "I’ve something important to say!",
+            "valid_anchor": true
+          },
+          "id": "m-15",
+          "valid_anchor": true
+        },
+        {
+          "order": 16,
+          "type": "dialogue",
+          "speaker": "Caterpillar",
+          "text": "The \"important\" message turns out to be a reprimand.",
+          "source_ref": {
+            "paragraph": 17,
+            "exact_quote": "Keep your temper",
+            "valid_anchor": true
+          },
+          "id": "m-16",
+          "valid_anchor": true
+        },
+        {
+          "order": 17,
+          "type": "silent_reaction",
+          "speaker": "Alice",
+          "text": "Alice suppresses her anger and asks whether that is all.",
+          "source_ref": {
+            "paragraph": 18,
+            "exact_quote": "swallowing down her anger as well as she could",
+            "valid_anchor": true
+          },
+          "id": "m-17",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-3"
+    },
+    {
+      "order": 4,
+      "title": "Confessing the Change",
+      "summary": "After a long pause, the Caterpillar finally takes up Alice's claim to have changed, and her confession that her memory and size are failing leads it to set her a recitation test.",
+      "start_paragraph": 20,
+      "end_paragraph": 24,
+      "estimated_tension": 40,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 18,
+          "type": "action",
+          "speaker": "Caterpillar",
+          "text": "After minutes of silent puffing, the Caterpillar again removes its hookah to speak.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "took the hookah out of its mouth again",
+            "valid_anchor": true
+          },
+          "id": "m-18",
+          "valid_anchor": true
+        },
+        {
+          "order": 19,
+          "type": "dialogue",
+          "speaker": "Caterpillar",
+          "text": "The Caterpillar finally addresses Alice's claim that she has changed.",
+          "source_ref": {
+            "paragraph": 20,
+            "exact_quote": "So you think you’re changed, do you?",
+            "valid_anchor": true
+          },
+          "id": "m-19",
+          "valid_anchor": true
+        },
+        {
+          "order": 20,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice confesses that her memory is failing and her size keeps changing.",
+          "source_ref": {
+            "paragraph": 21,
+            "exact_quote": "I don’t keep the same size for ten minutes together!",
+            "valid_anchor": true
+          },
+          "id": "m-20",
+          "valid_anchor": true
+        },
+        {
+          "order": 21,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Alice sadly reports that her attempt at \"How doth the little busy bee\" came out wrong.",
+          "source_ref": {
+            "paragraph": 23,
+            "exact_quote": "but it all came different!",
+            "valid_anchor": true
+          },
+          "id": "m-21",
+          "valid_anchor": true
+        },
+        {
+          "order": 22,
+          "type": "dialogue",
+          "speaker": "Caterpillar",
+          "text": "The Caterpillar orders her to recite \"You are old, Father William.\"",
+          "source_ref": {
+            "paragraph": 24,
+            "exact_quote": "Repeat, ‘*You are old, Father William*,’",
+            "valid_anchor": true
+          },
+          "id": "m-22",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-4"
+    },
+    {
+      "order": 5,
+      "title": "Father William Recited",
+      "summary": "Alice dutifully recites the poem, which comes out as an absurd exchange between a questioning youth and an eccentric old man, and the scene ends mid-recitation.",
+      "start_paragraph": 25,
+      "end_paragraph": 32,
+      "estimated_tension": 30,
+      "is_turning_point": false,
+      "moments": [
+        {
+          "order": 23,
+          "type": "action",
+          "speaker": "Alice",
+          "text": "Alice folds her hands like a schoolgirl and begins to recite.",
+          "source_ref": {
+            "paragraph": 25,
+            "exact_quote": "Alice folded her hands, and began",
+            "valid_anchor": true
+          },
+          "id": "m-23",
+          "valid_anchor": true
+        },
+        {
+          "order": 24,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "In the poem, the youth asks why old Father William keeps standing on his head.",
+          "source_ref": {
+            "paragraph": 26,
+            "exact_quote": "And yet you incessantly stand on your head",
+            "valid_anchor": true
+          },
+          "id": "m-24",
+          "valid_anchor": true
+        },
+        {
+          "order": 25,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Father William replies that he is now sure he has no brain left to injure.",
+          "source_ref": {
+            "paragraph": 27,
+            "exact_quote": "now that I’m perfectly sure I have none",
+            "valid_anchor": true
+          },
+          "id": "m-25",
+          "valid_anchor": true
+        },
+        {
+          "order": 26,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "The sage explains his suppleness and then tries to sell the youth his ointment.",
+          "source_ref": {
+            "paragraph": 29,
+            "exact_quote": "Allow me to sell you a couple?",
+            "valid_anchor": true
+          },
+          "id": "m-26",
+          "valid_anchor": true
+        },
+        {
+          "order": 27,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "Father William credits his strong jaw to years of arguing legal cases with his wife.",
+          "source_ref": {
+            "paragraph": 31,
+            "exact_quote": "argued each case with my wife",
+            "valid_anchor": true
+          },
+          "id": "m-27",
+          "valid_anchor": true
+        },
+        {
+          "order": 28,
+          "type": "dialogue",
+          "speaker": "Alice",
+          "text": "The youth asks how the old man balanced an eel on his nose, and the scene ends on the question.",
+          "source_ref": {
+            "paragraph": 32,
+            "exact_quote": "What made you so awfully clever?",
+            "valid_anchor": true
+          },
+          "id": "m-28",
+          "valid_anchor": true
+        }
+      ],
+      "id": "beat-5"
+    }
+  ],
+  "threads": [
+    {
+      "name": "Alice's unstable identity",
+      "beats": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary": "The question of who Alice is after so many changes drives the whole conversation and is never resolved.",
+      "notes": {
+        "1": "She cannot say who she is",
+        "2": "The question loops back contemptuously",
+        "3": "She turns the question on the Caterpillar",
+        "4": "The Caterpillar finally probes her change"
+      }
+    },
+    {
+      "name": "Shifting sizes",
+      "beats": [
+        1,
+        2,
+        4
+      ],
+      "summary": "Alice's constant changes in size are her concrete evidence that she is no longer herself.",
+      "notes": {
+        "1": "She calls the size changes confusing",
+        "2": "The Caterpillar denies they are confusing",
+        "4": "She cannot keep one size for ten minutes"
+      }
+    },
+    {
+      "name": "Failing memory test",
+      "beats": [
+        4,
+        5
+      ],
+      "summary": "Alice's garbled recitations serve as a test of whether she is still herself.",
+      "notes": {
+        "4": "The busy-bee poem came out wrong",
+        "5": "The Father William recitation is under way"
+      }
+    },
+    {
+      "name": "Alice's temper",
+      "beats": [
+        2,
+        3
+      ],
+      "summary": "Alice's patience wears thin against the Caterpillar's rudeness, which tests her composure.",
+      "notes": {
+        "2": "Her polite explanations are rebuffed",
+        "3": "She walks off, then swallows her anger"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": 1,
+      "to": 2,
+      "label": "Who are you?",
+      "reason": "The Caterpillar's opening question returns word for word, now contemptuous, and drags the conversation back to the start.",
+      "kind": "echo",
+      "from_moment": 2,
+      "to_moment": 11
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "changed",
+      "reason": "Alice's early claim that she has been changed is ignored at first and is only taken up seriously when the Caterpillar asks about it.",
+      "from_moment": 4,
+      "to_moment": 19
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "size confusion",
+      "reason": "Her complaint about changing sizes, which the Caterpillar dismissed, returns as part of her confession.",
+      "from_moment": 6,
+      "to_moment": 20
+    },
+    {
+      "from": 1,
+      "to": 4,
+      "label": "hookah removed",
+      "reason": "The Caterpillar removes its hookah before speaking at both openings, which marks the second attempt at real conversation.",
+      "kind": "echo",
+      "from_moment": 1,
+      "to_moment": 18
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "label": "something important",
+      "reason": "The promised important message at first seems to be only a reprimand, but the Caterpillar's \"No\" leads to its real question about her change.",
+      "from_moment": 15,
+      "to_moment": 19
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "label": "verses gone wrong",
+      "reason": "Her admission that her poems come out different prepares the reader for the absurd Father William verses she produces.",
+      "from_moment": 21,
+      "to_moment": 24
+    }
+  ],
+  "open_setups": [
+    {
+      "beat": 5,
+      "label": "unfinished recitation",
+      "moment": 28,
+      "note": "The scene ends mid-poem, before the Caterpillar judges whether Alice recited it correctly."
+    },
+    {
+      "beat": 1,
+      "label": "Alice's identity",
+      "moment": 2,
+      "note": "The Caterpillar's question of who Alice is never gets an answer."
+    },
+    {
+      "beat": 3,
+      "label": "Caterpillar's identity",
+      "moment": 13,
+      "note": "Alice's demand to know who the Caterpillar is goes unanswered."
+    },
+    {
+      "beat": 2,
+      "label": "coming metamorphosis",
+      "moment": 8,
+      "note": "The Caterpillar's future change into a butterfly is raised and dismissed, so it remains an unresolved irony."
+    }
+  ],
+  "schema_version": 1,
+  "map_version": "bm_4e90b765a2ab",
+  "scene_path": "ch05/01-advice-from-a-caterpillar.md",
+  "analyzed_revision_hash": "sha256:c81346639f9bca7164c5ab67863dc9222e0d6821d38147241179e9405ee5aee0",
+  "generated_at": "2026-12-26T16:54:47.318639+00:00",
+  "agent_used": "claude",
+  "model_used": "claude-cli",
+  "stale": false
+}

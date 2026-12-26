@@ -3182,6 +3182,28 @@ class DiscussManager:
         })
         return conversation.snapshot()
 
+    @staticmethod
+    def _keep_context_receipts(previous: list[dict[str, Any]], restored: list[dict[str, Any]]) -> None:
+        """Carry each question's record of what was sent over a history reload.
+
+        The agent's history holds the question but not Proseview's receipt of
+        the context that went with it, so reopening an idle conversation would
+        otherwise drop "Context sent" from every earlier question.
+        """
+        earlier = [m for m in previous if m.get("role") == "user" and m.get("context_sent")]
+        if not earlier:
+            return
+        index = 0
+        for message in restored:
+            if message.get("role") != "user" or message.get("context_sent"):
+                continue
+            text = str(message.get("text") or "").strip()
+            for at in range(index, len(earlier)):
+                if str(earlier[at].get("text") or "").strip() == text:
+                    message["context_sent"] = earlier[at]["context_sent"]
+                    index = at + 1
+                    break
+
     def _restore_thread(
         self,
         conversation: _Conversation,
@@ -3415,6 +3437,7 @@ class DiscussManager:
                 for idx, msg in enumerate(restored):
                     if "created_at" not in msg:
                         msg["created_at"] = c_start if n <= 1 or c_end <= c_start else c_start + (c_end - c_start) * (idx / (n - 1))
+        self._keep_context_receipts(conversation.messages, restored)
         conversation.messages = restored
         restored_thread_usage: dict[str, Any] = {}
         for msg in restored:

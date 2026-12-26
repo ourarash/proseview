@@ -388,3 +388,26 @@ def test_scene_frontmatter_notes_includes_frontmatter_updated():
     assert "- goal: Buy a quiet hour" in notes
     assert "- frontmatter_updated: 2026-08-10" in notes
     assert "ignored" not in notes
+
+
+def test_reloading_history_keeps_what_each_question_sent():
+    from proseview.discuss import DiscussManager
+
+    receipt = {"view": "On the Outline view, not in a scene."}
+    previous = [
+        {"role": "user", "text": "First?", "context_sent": {"view": "first"}},
+        {"role": "assistant", "text": "One."},
+        {"role": "user", "text": "What stands out here?\n", "context_sent": receipt},
+        {"role": "assistant", "text": "Two."},
+    ]
+    restored = [
+        {"role": "user", "text": "First?", "restored": True},
+        {"role": "assistant", "text": "One.", "restored": True},
+        {"role": "user", "text": "Asked elsewhere", "restored": True},
+        {"role": "user", "text": "What stands out here?", "restored": True},
+        {"role": "assistant", "text": "Two.", "restored": True},
+    ]
+    DiscussManager._keep_context_receipts(previous, restored)
+    assert [m.get("context_sent") for m in restored if m["role"] == "user"] == [
+        {"view": "first"}, None, receipt,
+    ]

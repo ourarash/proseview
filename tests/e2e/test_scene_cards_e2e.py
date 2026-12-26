@@ -38,7 +38,8 @@ SCENE_A = "ch01/01-down-the-rabbit-hole.md"
 @pytest.fixture
 def cards_server(tmp_path: Path, agent_bin: Path, fake_home: Path) -> Iterator[ProseviewServer]:
     root = tmp_path / "alice"
-    shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("exports", ".proseview"))
+    # Without the sample plans, so the one made here is the scene's only plan.
+    shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("exports", ".proseview", "PL-*.md"))
     create_plan(root, {"title": "Set up the key", "scenes": [SCENE_A]})
     server = _start_server(root, agent_bin, fake_home)
     try:

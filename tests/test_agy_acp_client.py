@@ -681,3 +681,34 @@ def test_unsolicited_cancelled_stop_reason_reports_failed_not_interrupted(tmp_pa
         assert any(m.get("method") == "session/error" for m in received)
     finally:
         client.close()
+
+
+def test_reannounced_tool_call_does_not_cut_the_start_of_the_reply(tmp_path: Path):
+    from proseview.agy_acp_client import _Session
+
+    client = AgyAcpClient(executable="agy", cwd=tmp_path)
+    session = _Session("s1")
+    session.turn_id = "t1"
+    client._sessions["s1"] = session
+
+    def update(**fields):
+        client._handle_inbound({"method": "session/update", "params": {"sessionId": "s1", "update": fields}})
+
+    def chunk(text):
+        update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": text})
+
+    chunk("Let me edit the plan.")
+    update(sessionUpdate="tool_call", toolCallId="edit-1", status="in_progress")
+    update(sessionUpdate="tool_call_update", toolCallId="edit-1", status="completed")
+    chunk("Added your sketch in [PL-1013.md](plans/PL-10")
+    # Agy announced the same edit again after the reply had begun.
+    update(sessionUpdate="tool_call", toolCallId="edit-1", status="completed")
+    chunk("13.md#L142-L143).")
+
+    notes = []
+    while not client._outbound.empty():
+        msg = client._outbound.get_nowait()
+        if msg.get("method") == "session/assistant_message":
+            notes.append(msg["params"]["text"])
+    assert notes == ["Let me edit the plan."]
+    assert "".join(session.text_parts) == "Added your sketch in [PL-1013.md](plans/PL-1013.md#L142-L143)."

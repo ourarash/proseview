@@ -355,6 +355,10 @@ class _Session:
         self.auto_approve_tools: set[str] = set()
         self.text_parts: list[str] = []
         self.had_tool_since_text: bool = False
+        # Tool calls already announced this turn. Agy can announce one again
+        # after the reply has begun (parallel edits confirmed together); only
+        # a new call ends a stretch of text.
+        self.tool_call_ids: set[str] = set()
         self.expects_structured: bool = False
         self.item_seq: int = 0
 
@@ -708,7 +712,11 @@ class AgyAcpClient:
                             session.text_parts.append(chunk)
                         suppress_chunk = session.expects_structured
                     elif ut == "tool_call":
-                        session.had_tool_since_text = True
+                        call_id = str(update.get("toolCallId") or "")
+                        if not call_id or call_id not in session.tool_call_ids:
+                            session.had_tool_since_text = True
+                        if call_id:
+                            session.tool_call_ids.add(call_id)
             if suppress_chunk:
                 return
             enriched_params = {**params, "threadId": session_id, "turnId": turn_id}
@@ -1061,6 +1069,7 @@ class AgyAcpClient:
             session.cancel_requested = False
             session.text_parts = []
             session.had_tool_since_text = False
+            session.tool_call_ids = set()
             session.expects_structured = expects_structured
 
         self._emit("session/prompt/started", {

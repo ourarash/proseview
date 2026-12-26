@@ -215,7 +215,7 @@ def is_git_repo(root: Path) -> bool:
         return False
 
 
-def _warn_no_git_once(message: str = "not a git repo; skipping Goals panel") -> None:
+def _warn_no_git_once(message: str = "not a git repo; writing history covers only the days Proseview has seen") -> None:
     global _GIT_WARNED
     if _GIT_WARNED:
         return

@@ -155,7 +155,17 @@ def test_without_a_manuscript_folder_the_folder_opens_as_markdown(page: Page, vi
     setup = page.get_by_role("region", name="This folder is open as Markdown files")
     expect(setup).to_be_visible()
     # The book features wait; nothing pretends there is a book.
-    expect(page.locator("#activityBar .activity-book-views")).to_be_hidden()
+    expect(page.locator('#activityBar .activity-btn[data-tab="outline"]')).to_be_hidden()
+    expect(page.locator('#activityBar .activity-btn[data-tab="links"]')).to_be_hidden()
+    # What needs no manuscript stays: Plans, Tasks, Settings.
+    expect(page.locator('#activityBar .activity-btn[data-tab="plans"]')).to_be_visible()
+    expect(page.locator('#activityBar .activity-btn[data-tab="tasks"]')).to_be_visible()
+    expect(page.locator("#activitySettingsBtn")).to_be_visible()
+    page.locator('#activityBar .activity-btn[data-tab="plans"]').click()
+    expect(page.locator("#tab-plans")).to_be_visible()
+    expect(setup).to_be_hidden()
+    page.locator('#activityBar .activity-btn[data-tab="overview"]').click()
+    expect(setup).to_be_visible()
     expect(page.locator("#exportOpenBtn")).to_be_hidden()
     expect(page.locator("#bookOpenBtn")).to_be_hidden()
     # A link to the book view lands on the folder instead of an empty book.
@@ -180,7 +190,7 @@ def test_without_a_manuscript_folder_the_folder_opens_as_markdown(page: Page, vi
     expect(chooser.locator("label", has_text="Characters/")).to_contain_text("No chapter folders: 1 note")
     expect(chooser.get_by_label("Book/")).to_be_checked()
     chooser.get_by_role("button", name="Use this folder").click()
-    expect(page.locator("#activityBar .activity-book-views")).to_be_visible()
+    expect(page.locator('#activityBar .activity-btn[data-tab="outline"]')).to_be_visible()
     expect(page.locator("#bookOpenBtn")).to_be_visible()
     expect(setup).to_have_count(0)
     assert "manuscript_path: Book/" in (viewer_server.root / ".proseview.yaml").read_text(encoding="utf-8")

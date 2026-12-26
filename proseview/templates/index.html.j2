@@ -193,7 +193,7 @@
             </tbody>
         </table></div>
     </dialog>
-    {% if static_snapshot %}<p class="static-snapshot-note" role="note">{% if static_snapshot == "demo" %}Demo: edits stay in this tab and are never uploaded. {% else %}Read-only snapshot. {% endif %}Made with <a href="https://github.com/ourarash/proseview" target="_blank" rel="noopener">Proseview</a></p>{% endif %}
+    {% if static_snapshot %}<p class="static-snapshot-note" role="note">{% if static_snapshot == "demo" %}Demo: edits stay in this tab and are never uploaded. This short version leaves out Plans, Links, Arcs and chat. {% else %}Read-only snapshot. Plans, Links, Arcs and chats aren't included. {% endif %}Made with <a href="https://github.com/ourarash/proseview" target="_blank" rel="noopener">Proseview</a></p>{% endif %}
     {#- The activity bar: every view of the book, and the lists the writer
         works from, one click away from anywhere, as in VS Code. Files opens
         and closes the file browser; the rest open their #/tab/ view in the
@@ -518,7 +518,7 @@
     {% if manuscript_missing %}
     <section id="manuscriptSetup" class="manuscript-setup" aria-labelledby="manuscriptSetupTitle">
         <h2 id="manuscriptSetupTitle">This folder is open as Markdown files</h2>
-        <p>Read, edit and search any file here{% if ai %}, and ask Codex, Claude, or Agy about it{% endif %}. The book features (scene counts, Analysis, Timeline, Goals and Export) need to know where the book is: a manuscript folder of chapter folders, one Markdown file per scene.</p>
+        <p>Read, edit and search any file here{% if ai %}, and ask Codex, Claude, or Agy about it{% endif %}. Plans, Tasks, Inspiration and Settings work as usual. The book features (scene counts, Outline, Analysis, Timeline, Links, Arcs, Goals and Export) need to know where the book is: a manuscript folder of chapter folders, one Markdown file per scene.</p>
         <pre class="manuscript-setup-layout">manuscript/
   ch01/
     01-opening.md
@@ -998,6 +998,8 @@
             {% if not config_exists %}
             <p id="settingsEmptyBanner" class="settings-note">Proseview is using its default settings. Saving creates a <code>.proseview.yaml</code> file in your book's folder.</p>
             {% endif %}
+            {#- Shown on the phone only (html.pv-phone): what it leaves to the computer. #}
+            <p id="settingsPhoneNote" class="settings-note settings-phone-note">On the phone you can read, leave notes and make quick edits{% if ai %}, and ask your agent{% endif %}. {% if ai %}Export, full editing, Find &amp; Replace, Group, Beat Map and Scene Image{% else %}Export, full editing and Find &amp; Replace{% endif %} are on your computer.</p>
 
             {% if not static_snapshot %}
             {#- No-AI mode: app-wide, saved beside the privacy settings (80-settings.js). #}

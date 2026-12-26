@@ -138,9 +138,10 @@ def _discuss_manager() -> DiscussManager:
     return DiscussManager(ROOT)
 
 
-def _demo_refusal(method: str, path: str) -> str:
-    """What the demo answers, instead of its handler, to a request for
-    work that needs an agent or the web."""
+def _browser_refusal(method: str, path: str) -> str:
+    """What the page answers, instead of its handler, to a request for work
+    that needs an agent or the web: a browser can start neither, in the demo
+    or in a book of the visitor's own."""
     from .demo_chat import AGENT_RUNS, FEED_RUNS, NO_AGENT, NO_FEEDS
 
     if method != "POST":
@@ -187,7 +188,7 @@ def book_zip(root: Path | None = None) -> bytes:
 def request(method: str, path: str, body: bytes = b"", headers: dict[str, str] | None = None) -> dict[str, Any]:
     """Answer one request from the page: status, headers, body and the
     live-reload events it caused."""
-    refused = _demo_refusal(method, path.split("?")[0]) if _demo else ""
+    refused = _browser_refusal(method, path.split("?")[0])
     if refused:
         response = {"status": 400, "headers": {"Content-Type": "application/json"},
                     "body": json.dumps({"ok": False, "error": refused}).encode("utf-8")}

@@ -6066,13 +6066,14 @@
         }
 
         /* No manuscript folder: the dashboard is a Markdown viewer, and the
-           book features wait for the writer to say where the book is. */
-        html[data-manuscript="missing"] .tab-nav,
-        html[data-manuscript="missing"] .tab-panel,
+           book features wait for the writer to say where the book is. Plans,
+           Tasks, Inspiration and Settings need no manuscript, so they stay. */
+        html[data-manuscript="missing"] .tab-nav button:not([data-tab="overview"], [data-tab="tasks"], [data-tab="plans"], [data-tab="reading-room"]),
+        html[data-manuscript="missing"] .tab-panel:not(#tab-tasks, #tab-plans, #tab-plan, #tab-reading-room),
         html[data-manuscript="missing"] #exportOpenBtn,
         html[data-manuscript="missing"] #bookOpenBtn,
         html[data-manuscript="missing"] #modalReadBookBtn,
-        html[data-manuscript="missing"] #settingsOpenBtn {
+        html[data-manuscript="missing"]:has(:is(#tab-tasks, #tab-plans, #tab-plan, #tab-reading-room).active) #manuscriptSetup {
             display: none !important;
         }
 
@@ -20141,6 +20142,9 @@
             font-size: 13px;
         }
 
+        .settings-phone-note { display: none; }
+        html.pv-phone .settings-phone-note { display: block; }
+
         .settings-section {
             margin: 26px 0 6px;
             font-size: 14px;
@@ -28167,10 +28171,9 @@ li.task-list-item > p:first-of-type { display: inline; }
             }
         }
 
-        /* No manuscript folder: only Files in the bar, as the dashboard is a
-           Markdown viewer then and Settings is about the book. */
-        html[data-manuscript="missing"] .activity-group,
-        html[data-manuscript="missing"] #activitySettingsBtn,
+        /* No manuscript folder: the story views wait for one; Overview
+           stays as the way back to choosing it. */
+        html[data-manuscript="missing"] .activity-book-views .activity-btn:not([data-tab="overview"]),
         html[data-static-snapshot] #activitySettingsBtn {
             display: none !important;
         }

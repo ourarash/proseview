@@ -21,8 +21,8 @@ from .scenes import split_frontmatter
 INSTALL_URL = "https://ourarash.github.io/proseview/#get-started"
 
 #: What every agent request in the demo answers.
-NO_AGENT = ("This online demo has no agent, so nothing was sent anywhere. In the installed app, Codex, Claude "
-            "or Agy does this on your computer, with your own login. Install Proseview to try it on your own book.")
+NO_AGENT = ("Proseview in the browser has no agent, so nothing was sent anywhere. In the installed app, Codex, "
+            "Claude or Agy does this on your computer, with your own login. Install Proseview to try it on your own book.")
 
 #: Requests that start an agent's work in the background. The demo answers
 #: them before they reach a handler, since a browser has no threads to run them.
@@ -35,7 +35,7 @@ AGENT_RUNS = frozenset({
 
 #: Inspiration's issue comes from literary feeds on the web, which a page on
 #: this site cannot fetch.
-NO_FEEDS = ("This online demo can't fetch today's essays from the web. In the installed app, Inspiration "
+NO_FEEDS = ("Proseview in the browser can't fetch today's essays from the web. In the installed app, Inspiration "
             "gathers a short daily issue from literary magazines, and Refresh builds a new one.")
 FEED_RUNS = frozenset({"/api/reading-room/refresh", "/api/reading-room/forums"})
 

@@ -161,7 +161,18 @@ def test_the_demo_says_plainly_what_needs_an_agent_or_the_web(demo: Path):
     for path in ("/api/setup-links/run", "/api/scene/beatmap/generate", "/api/arcs/run"):
         reply = _post(path, {})
         assert reply["status"] == 400
-        assert "online demo has no agent" in json.loads(reply["body"])["error"]
+        assert "in the browser has no agent" in json.loads(reply["body"])["error"]
+    feeds = _post("/api/reading-room/refresh", {})
+    assert "from the web" in json.loads(feeds["body"])["error"]
+
+
+def test_a_new_book_in_the_browser_says_plainly_what_needs_an_agent_or_the_web(book: Path):
+    # Start a new book (site/write/) has no agent or web either: a plain
+    # note, not a Python error the page cannot read.
+    for path in ("/api/setup-links/run", "/api/arcs/run"):
+        reply = _post(path, {})
+        assert reply["status"] == 400
+        assert "in the browser has no agent" in json.loads(reply["body"])["error"]
     feeds = _post("/api/reading-room/refresh", {})
     assert "from the web" in json.loads(feeds["body"])["error"]
 

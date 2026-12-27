@@ -2,7 +2,7 @@
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from playwright.sync_api import expect
+from playwright.sync_api import Error as PlaywrightError, expect
 
 from .test_browser_e2e import open_scene
 
@@ -34,6 +34,14 @@ def test_a_sign_in_notice_leaves_the_dock_usable(page, server, width):
 
 def _unsigned(route):
     """The server's answer, as it is when Codex refuses to start for sign-in."""
+    try:
+        _answer_unsigned(route)
+    except PlaywrightError:
+        # A request still in flight as the test's page closes has nowhere to go.
+        pass
+
+
+def _answer_unsigned(route):
     # The event stream never ends: fetching it here would hold the page open
     # past the test, so it goes through untouched.
     if "/events" in route.request.url:

@@ -77,7 +77,8 @@ def test_queued_scene_context_survives_navigation_and_reload(page, server):
         pane.locator(".is-user").first.wait_for()
     _group_idle(page)
     assert page.evaluate("_groupActiveSession.id") == first_id
-    assert pane.locator(".is-user").count() == 2
+    # The pane draws the reloaded thread after its state arrives.
+    expect(pane.locator(".is-user")).to_have_count(2)
     assert page.evaluate("_groupActiveSession.runtime.steps.map(s=>s.scene)") == [SCENE_REL, SECOND]
 
 

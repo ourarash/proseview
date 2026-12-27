@@ -134,11 +134,17 @@ def _write_runtime_file(root: Path, port: int, session_token: str = "") -> None:
         # read this file, which is what keeps a hostile page out.
         "session_token": session_token,
     }
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    # Written whole and private, then moved into place: the CLI reading it
+    # mid-write found an empty file, and the token was briefly readable.
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        path.chmod(0o600)
-    except OSError:
-        pass
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, indent=2) + "\n")
+        os.replace(temporary, path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def _remove_runtime_file(root: Path, port: int) -> None:

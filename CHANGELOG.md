@@ -3,10 +3,28 @@
 Notable changes in each Proseview release. When a version is tagged, its
 section here becomes the release notes on GitHub.
 
-## Unreleased
+## 0.7.0 — 2026-12-27
 
 ### Added
 
+- **Plans.** Track the work you mean to do on the book as plans: Markdown
+  files in the book's `plans/` folder, each with a number, a priority, linked
+  scenes and chapters, and comments. Agent replies and whole conversations
+  can be kept with a plan, and a plan can be pinned beside the chat.
+- **Links.** A new view of what one scene sets up and another pays off, and
+  of lines and images that echo. An agent reads the scenes and checks each
+  match against both of them. Links show in two columns with a reason and a
+  confidence, open both scenes side by side, and can be filtered by scene,
+  kind and confidence. Chats can read the links and propose changes.
+- **Arcs.** Follow two characters, or one, across the scenes they share as a
+  line chart of closeness, fear or desire, with the turns marked and what
+  leads up to them. What-if cards from a chat can be added to a plan, and an
+  arc can be copied to a new plan.
+- **Outline.** The scene list is its own view, with Board and Grid beside
+  Table and Cards. Plan new scenes from the cards and insert them between
+  existing files without renaming anything.
+- **Activity bar.** Above 700px every view, Files and Settings sit in a
+  narrow bar on the left. Phones and zoomed pages keep the tab strip.
 - **Ideas in Plans.** Every plan now has a type: **Idea**, **Revision** or
   **Research**. Plans from before read as revisions. An idea needs no
   priority. Jot one in the box at the top of Plans and press Enter. Ideas get
@@ -22,24 +40,34 @@ section here becomes the release notes on GitHub.
   Links, Arcs, Catch me up and the rest disappear, and Proseview refuses to
   start any agent. Your files, chats, beat maps and links stay on disk, and
   switching back on brings them back.
-- **Reading Room.** A new tab with one small literary issue a day: a lead
+- **Inspiration.** A new view with one small literary issue a day: a lead
   story and picks from literary magazines and book news, a craft technique of
   the day with flat and working examples and passages from famous books, a
   writer and quote of the day, and On this day in literature. Articles open in
   a reader, can be saved, and can be discussed with an agent that never sees
   the manuscript. A connected agent curates the issue and explains its picks;
   without one, simple rules pick it. Follow literary agents on Bluesky and
-  public writing forums (off by default) under **Settings → Reading Room**.
+  public writing forums (off by default) under **Settings → Inspiration**.
   `proseview reading-room build` builds an issue from the command line.
 - **Pick up where you left off.** After a break, Overview opens on the last
   scene you worked on, with its closing lines, your latest TODO or NOTE, and
-  its goal and conflict. **Continue writing** opens it in edit mode, and
+  its goal and conflict. **Continue writing** opens it at those lines, and
   **Catch me up** asks your agent for a brief and ideas for the next beat.
 - **Writing rhythm.** Daily words, streaks, a chapter heatmap, and words added
   and cut, from Proseview's daily record and your Git history.
 - **Find and replace across the book** (`Cmd/Ctrl+Shift+H`), with each match
   listed to keep or skip, backups, and one-click undo.
-- **Read aloud and typewriter scrolling.**
+- **Read aloud** from any paragraph, with the browser's voices, macOS voices
+  or installed Kokoro voices, and pause and resume.
+- **Typewriter scrolling** keeps the line you are writing in place.
+- **Bookmarks** in each scene, with margin pins, a list to jump between them
+  and keyboard shortcuts.
+- **Edit a paragraph's Markdown** directly, and rewrap paragraphs or whole
+  scenes with a preview and Undo.
+- **Copy a file's path** from the scene and file toolbars.
+- **Restart Proseview** from Settings.
+- **Chat follow-ups.** Claude and Codex suggest a next message, which Tab
+  accepts.
 - **Scene story fields** can be edited from Overview's Cards view.
 - **Word variety** can be inspected scene by scene.
 - **Native app window.** The installed desktop app has back and reload
@@ -99,6 +127,12 @@ section here becomes the release notes on GitHub.
   short opening line and a few bullets. A button's tooltip waits a moment
   before showing, stays away while you click, and opens on a side where it
   covers no other control.
+- **Scene frontmatter** shows as readable properties.
+- **Saving keeps Windows line endings**, so a file checked out on Windows is
+  no longer rewritten line by line, and renaming a file only by its case
+  works on Windows.
+- **Choosing the book folder in the app** takes effect in chats at once.
+  Before, a chat about a scene failed until Proseview was restarted.
 - **`proseview` no longer opens your browser.** It prints the link to open
   instead. Pass `--open` to have it open the browser as before.
 

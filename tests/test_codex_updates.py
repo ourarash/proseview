@@ -110,7 +110,8 @@ for line in sys.stdin:
 '''
 
 
-def _wait_for(predicate, timeout=5):
+def _wait_for(predicate, timeout=15):
+    # A restart runs Codex twice (schema, then server); a busy runner needs time.
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if predicate():

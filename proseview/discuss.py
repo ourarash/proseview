@@ -40,6 +40,7 @@ from .config import (
     SUGGESTION_PROMPT_MAX,
     GROUP_DISPLAY_NAME_MAX,
     Config,
+    ConfigError,
     DiscussConfig,
     GroupConfig,
     SuggestionsConfig,
@@ -888,13 +889,39 @@ class ContextBuilder:
         allow_partial: bool = False,
     ) -> None:
         self.root = root.resolve()
-        self.cfg = Config.load(self.root)
+        self._cfg = Config.load(self.root)
+        self._cfg_stamp = self._config_stamp()
         self.max_question_bytes = max_question_bytes
         self.max_file_bytes = max_file_bytes
         self.max_files = max_files
         self.max_total_bytes = max_total_bytes
         self.max_prompt_chars = max_prompt_chars
         self.allow_partial = allow_partial
+
+    def _config_stamp(self) -> tuple[int, int] | None:
+        try:
+            st = (self.root / ".proseview.yaml").stat()
+        except OSError:
+            return None
+        return (st.st_mtime_ns, st.st_size)
+
+    @property
+    def cfg(self) -> Config:
+        """The book's settings, read again when ``.proseview.yaml`` changes.
+
+        Choosing the manuscript folder in the app writes that file while the
+        server runs, and a scene path is relative to that folder, so a copy
+        read at startup would send chats to the wrong file until a restart.
+        """
+        stamp = self._config_stamp()
+        if stamp != self._cfg_stamp:
+            try:
+                self._cfg = Config.load(self.root)
+            except (ConfigError, OSError, UnicodeDecodeError):
+                # A half-written or invalid file keeps the last good settings.
+                return self._cfg
+            self._cfg_stamp = stamp
+        return self._cfg
 
     def _relative_target(self, value: str) -> Path:
         try:

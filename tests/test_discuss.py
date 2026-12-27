@@ -53,6 +53,25 @@ def test_context_builder_includes_document_selection_and_sorted_attachments(tmp_
     assert "def validate" in bundle.prompt
 
 
+def test_context_builder_follows_a_manuscript_folder_chosen_while_running(tmp_path: Path):
+    # An Obsidian-style vault: no manuscript/ folder until the writer picks one
+    # in the app, which writes .proseview.yaml while the server keeps running.
+    root = tmp_path / "vault"
+    (root / "Novel" / "Part One").mkdir(parents=True)
+    (root / "Novel" / "Part One" / "The Pier.md").write_text("The fog came in.\n", encoding="utf-8")
+    builder = ContextBuilder(root)
+
+    (root / ".proseview.yaml").write_text("manuscript_path: Novel/\n", encoding="utf-8")
+    bundle = builder.build({"kind": "scene", "path": "Part One/The Pier.md"}, "What happens?")
+
+    assert [item.path for item in bundle.items] == ["Novel/Part One/The Pier.md"]
+    assert builder.cfg.manuscript_subdir == "Novel"
+
+    # A broken edit keeps the settings that last loaded.
+    (root / ".proseview.yaml").write_text("manuscript_path: [\n", encoding="utf-8")
+    assert builder.cfg.manuscript_subdir == "Novel"
+
+
 def test_context_builder_can_omit_default_document_and_attach_it_explicitly(tmp_path: Path):
     root = _repo(tmp_path)
     builder = ContextBuilder(root)

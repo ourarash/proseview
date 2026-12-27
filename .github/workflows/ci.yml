@@ -16,6 +16,8 @@ jobs:
   test:
     name: pytest (${{ matrix.os }}, Python ${{ matrix.python-version }}${{ matrix.shard && format(', part {0}', matrix.shard) || '' }})
     runs-on: ${{ matrix.os }}
+    # A hung test once held a macOS machine for four hours.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -44,10 +46,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      # pytest-timeout only here: a test stuck for 5 minutes fails with the
+      # stack of every thread, so a hang names itself.
       - name: Install proseview
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev]" "pytest-timeout>=2.3"
       - name: Run pytest
-        run: pytest -q
+        run: pytest -q --timeout 300 --timeout-method thread
 
   epubcheck:
     # The EPUB tests run EPUBCheck, the validator the stores use, when it is
@@ -83,6 +87,7 @@ jobs:
     # running several browsers on one machine, which makes timing tests flaky.
     name: browser end-to-end (part ${{ matrix.shard }})
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

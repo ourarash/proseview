@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Proseview</title>
+<script>
+// Without a service worker, the page (index.html) answers the book itself and
+// the dashboard is written into this frame. It is written from here, so the
+// frame keeps its own address (and its #hash) and a reload comes back here.
+if (parent !== window && parent.__proseviewPage) {
+  parent.__proseviewPage().then(function (html) {
+    document.open();
+    document.write(html);
+    document.close();
+  });
+}
+</script>

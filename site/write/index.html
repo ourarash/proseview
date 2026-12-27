@@ -15,12 +15,18 @@
   .boot p { margin: 0; }
   .boot small { display: block; margin-top: 8px; color: var(--muted); font-size: 14px; }
   .boot a { color: inherit; }
+  .boot-spinner { display: block; width: 28px; height: 28px; margin: 0 auto 18px; border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--muted) 35%, transparent); border-top-color: var(--ink);
+    animation: boot-spin 0.9s linear infinite; }
+  .boot-spinner[hidden] { display: none; }
+  @keyframes boot-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .boot-spinner { animation-duration: 2.4s; } }
   #book { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; }
   #book.open { visibility: visible; }
 </style>
 </head>
 <body>
-<div class="boot" id="boot" role="status"><div><p id="bootTitle">Preparing your book…</p><small id="bootNote">The first visit downloads the writing studio, about 7 MB.</small></div></div>
+<div class="boot" id="boot" role="status"><div><span class="boot-spinner" id="bootSpinner" aria-hidden="true"></span><p id="bootTitle">Preparing your book…</p><small id="bootNote">This takes a few moments.</small></div></div>
 <iframe id="book" title="Your book"></iframe>
 <script>
 // The page keeps Proseview running in a worker and shows the dashboard in a
@@ -34,25 +40,31 @@
   var DEMO = document.querySelector('meta[name="proseview-book"]').content === 'demo';
   if (DEMO) {
     document.getElementById('bootTitle').textContent = 'Opening Alice in Wonderland…';
-    document.getElementById('bootNote').textContent = 'The first visit downloads the writing studio, about 7 MB.';
   }
 
   function fail(message) {
     if (DEMO) {
       // A browser that cannot run the app still gets the book, read-only.
-      location.replace('static/' + location.hash);
+      location.replace('static/?fallback' + location.hash);
       return;
     }
     document.getElementById('boot').hidden = false;
+    document.getElementById('bootSpinner').hidden = true;
     frame.classList.remove('open');
     document.getElementById('bootTitle').textContent = 'Proseview could not start in this browser.';
     document.getElementById('bootNote').innerHTML = message
       + ' You can still <a href="../demo/#/scene/ch01%2F01-down-the-rabbit-hole.md">try the sample book</a> or <a href="../#get-started">install Proseview</a>.';
   }
-  if (!('serviceWorker' in navigator) || !window.indexedDB) {
+  // A new book is kept in IndexedDB; the demo keeps nothing.
+  if (!DEMO && !window.indexedDB) {
     fail('It needs a browser that can keep files for this site (not a private window).');
     return;
   }
+  // Without a service worker (some embedded browsers, such as an app's own
+  // browser pane, refuse one) the page writes the dashboard into its frame
+  // itself, and the frame sends its requests here (see routeRequests).
+  var NO_SW = false;
+  var SHELL_FILES = ['', 'index.html', 'frame.html', 'worker.js', 'sw.js', 'app.zip', 'pyodide', 'vendor', 'book.zip', 'export', 'static'];
 
   var worker = new Worker(DEMO ? 'worker.js?book=demo&shared=../write/' : 'worker.js', { type: 'module' });
   var pending = new Map();
@@ -84,6 +96,98 @@
   // Runs first in the dashboard: live reload comes from the worker here.
   function inFrame() {
     var hub = window.parent.__proseviewEvents;
+    if (window.__PV_NO_SW) routeRequests();
+    // What sw.js does, done in the frame: a request for the app's own address
+    // goes to the worker, and the site's files are fetched as they are.
+    function routeRequests() {
+      var ask = window.parent.__proseviewAsk;
+      var shellFiles = window.parent.__proseviewShellFiles;
+      var base = new URL('./', location.href).pathname;
+      var shared = new URL('../write/', location.href).pathname;
+      function appPath(raw) {
+        var url;
+        try { url = new URL(raw, location.href); } catch (e) { return null; }
+        if (url.origin !== location.origin) return null;
+        var path = url.pathname;
+        if (shared !== base && path.indexOf(shared) === 0) return null;
+        if (path.indexOf(base) === 0) {
+          var rest = path.slice(base.length);
+          if (shellFiles.indexOf(rest.split('/')[0]) >= 0) return null;
+          path = '/' + rest;
+        }
+        return path + url.search;
+      }
+      function header(reply, name) {
+        var found = '';
+        Object.keys(reply.headers || {}).forEach(function (key) { if (key.toLowerCase() === name) found = reply.headers[key]; });
+        return found;
+      }
+      var realFetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        var request;
+        try { request = new Request(input, init); } catch (e) { return realFetch(input, init); }
+        var path = appPath(request.url);
+        if (path === null) return realFetch(input, init);
+        var method = request.method;
+        var body = method === 'GET' || method === 'HEAD'
+          ? Promise.resolve(null)
+          : request.arrayBuffer().then(function (buffer) { return new Uint8Array(buffer); });
+        return body.then(function (bytes) {
+          var headers = {};
+          request.headers.forEach(function (value, key) { headers[key] = value; });
+          return ask(method, path, bytes, headers);
+        }).then(function (reply) {
+          var empty = reply.status === 204 || reply.status === 304;
+          return new Response(empty ? null : reply.body, { status: reply.status, headers: reply.headers });
+        });
+      };
+      // Scripts, styles, pictures and sound named by the app's address are
+      // fetched the same way and given to the element as a blob.
+      var ATTR = { SCRIPT: 'src', LINK: 'href', IMG: 'src', SOURCE: 'src', AUDIO: 'src', VIDEO: 'src' };
+      function load(el, raw, set) {
+        var path = appPath(raw);
+        if (path === null) return false;
+        ask('GET', path, null, {}).then(function (reply) {
+          if (reply.status !== 200) { el.dispatchEvent(new Event('error')); return; }
+          set(URL.createObjectURL(new Blob([reply.body], { type: header(reply, 'content-type') })));
+        });
+        return true;
+      }
+      [[HTMLScriptElement, 'src'], [HTMLLinkElement, 'href'], [HTMLImageElement, 'src'],
+       [HTMLSourceElement, 'src'], [HTMLMediaElement, 'src']].forEach(function (pair) {
+        var own = Object.getOwnPropertyDescriptor(pair[0].prototype, pair[1]);
+        Object.defineProperty(pair[0].prototype, pair[1], {
+          configurable: true, enumerable: own.enumerable, get: own.get,
+          set: function (value) {
+            var el = this;
+            if (!load(el, String(value), function (url) { own.set.call(el, url); })) own.set.call(el, value);
+          },
+        });
+      });
+      var setAttribute = Element.prototype.setAttribute;
+      Element.prototype.setAttribute = function (name, value) {
+        var el = this;
+        if (ATTR[el.tagName] === String(name).toLowerCase()
+            && load(el, String(value), function (url) { setAttribute.call(el, name, url); })) return;
+        return setAttribute.apply(el, arguments);
+      };
+      // Markup set as HTML names its pictures in attributes.
+      function fix(el) {
+        var attr = ATTR[el.tagName];
+        var raw = attr && el.getAttribute(attr);
+        if (!raw || /^(blob|data):/.test(raw)) return;
+        load(el, raw, function (url) { setAttribute.call(el, attr, url); });
+      }
+      new MutationObserver(function (records) {
+        records.forEach(function (record) {
+          record.addedNodes.forEach(function (node) {
+            if (node.nodeType !== 1) return;
+            fix(node);
+            node.querySelectorAll('img[src], source[src], audio[src], video[src]').forEach(fix);
+          });
+        });
+      }).observe(document, { childList: true, subtree: true });
+    }
     // One conversation's events in the demo arrive as
     // {"proseview_discuss": id, "event": type, "data": ...} (proseview/browser.py).
     var DISCUSS_EVENT = '{"proseview_discuss":';
@@ -194,13 +298,14 @@
   function dressed(html) {
     return html
       .replace(/<head([^>]*)>/i, function (tag) {
-        return tag + '<script>' + (DEMO ? 'window.PROSEVIEW_SITE_DEMO = true; window.PROSEVIEW_PREBUILT_EXPORTS = true;' : '') + '(' + inFrame.toString() + ')();<\/script>';
+        return tag + '<script>' + (DEMO ? 'window.PROSEVIEW_SITE_DEMO = true; window.PROSEVIEW_PREBUILT_EXPORTS = true;' : '')
+          + (NO_SW ? 'window.__PV_NO_SW = true;' : '') + '(' + inFrame.toString() + ')();<\/script>';
       })
       .replace(/<\/head>/i, (DEMO ? DEMO_STYLE : BROWSER_STYLE) + '</head>')
       .replace(/<body([^>]*)>/i, function (tag) { return tag + (DEMO ? DEMO_NOTE : NOTE); });
   }
 
-  navigator.serviceWorker.addEventListener('message', function (event) {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (event) {
     var data = event.data;
     if (!data || data.type !== 'proseview-request') return;
     ask(data.method, data.path, data.body, data.headers).then(function (reply) {
@@ -211,8 +316,19 @@
   });
 
   var firstLoad = true;
+  // Without a service worker, frame.html asks for the dashboard here, and is
+  // loaded again whenever the dashboard reloads itself.
+  function page() {
+    return ask('GET', '/', null, {}).then(function (reply) {
+      return dressed(new TextDecoder().decode(reply.body));
+    });
+  }
+
   frame.addEventListener('load', function () {
     var inner = frame.contentWindow;
+    // frame.html before the dashboard is written into it.
+    if (NO_SW && !inner.document.getElementById('repoSidebar') && /\/frame\.html$/.test(inner.location.pathname)
+        && !inner.document.body.childElementCount) return;
     if (!inner.document.getElementById('repoSidebar')) {
       fail('Something went wrong while opening the book.');
       return;
@@ -247,19 +363,30 @@
     }
   });
 
-  navigator.serviceWorker.register('sw.js').then(function () {
-    if (navigator.serviceWorker.controller) return;
-    return new Promise(function (resolve) {
-      navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
-    });
-  }).then(function () {
-    var initialHash = (location.hash && location.hash !== '#') ? location.hash
-      : (DEMO ? '' : '#/scene/ch01%2F01-first-scene.md');
-    frame.src = 'book' + initialHash;
-  }).catch(function (err) {
-    console.error(err);
-    fail('Something went wrong while opening the book.');
-  });
+  var initialHash = (location.hash && location.hash !== '#') ? location.hash
+    : (DEMO ? '' : '#/scene/ch01%2F01-first-scene.md');
+  function openWithoutServiceWorker(err) {
+    if (err) console.warn('Proseview: no service worker here, so the page answers the book itself.', err);
+    NO_SW = true;
+    window.__proseviewAsk = ask;
+    window.__proseviewPage = page;
+    window.__proseviewShellFiles = SHELL_FILES;
+    frame.src = 'frame.html' + initialHash;
+  }
+  if (!('serviceWorker' in navigator)) {
+    openWithoutServiceWorker();
+  } else {
+    navigator.serviceWorker.register('sw.js').then(function () {
+      if (navigator.serviceWorker.controller) return;
+      return new Promise(function (resolve, reject) {
+        navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+        // A browser can accept the service worker and never let it answer.
+        setTimeout(function () { reject(new Error('the service worker never took over')); }, 8000);
+      });
+    }).then(function () {
+      frame.src = 'book' + initialHash;
+    }, openWithoutServiceWorker);
+  }
 })();
 </script>
 </body>

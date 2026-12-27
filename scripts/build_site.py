@@ -117,7 +117,7 @@ def build_app_zip(out: Path) -> None:
 
 def build_write(out: Path, pyodide: Path) -> None:
     out.mkdir(parents=True)
-    for name in ("index.html", "worker.js", "sw.js"):
+    for name in ("index.html", "worker.js", "sw.js", "frame.html"):
         shutil.copyfile(SITE / "write" / name, out / name)
     (out / "pyodide").mkdir()
     for name in PYODIDE_FILES:
@@ -149,6 +149,10 @@ def _committed_at(path: Path) -> float:
     return float(stamp) if stamp else path.stat().st_mtime
 
 
+FALLBACK_ONLY = ("<script>if (!/[?&]fallback\\b/.test(location.search))"
+                 " location.replace('../' + location.hash);</script>")
+
+
 def build_demo(out: Path, write: Path) -> None:
     """The Alice book on the app at *write*, around the static copy in out/static."""
     static = out / "static"
@@ -157,6 +161,13 @@ def build_demo(out: Path, write: Path) -> None:
     for child in out.iterdir():
         if child != static:
             shutil.rmtree(child) if child.is_dir() else child.unlink()
+    # The static copy is for a browser the app could not start in (the page
+    # sends it there with ?fallback). An old link or bookmark to it opens the
+    # real demo instead.
+    copy = (static / "index.html").read_text(encoding="utf-8")
+    if FALLBACK_ONLY not in copy:
+        copy = re.sub(r"<head([^>]*)>", lambda m: m.group(0) + FALLBACK_ONLY, copy, count=1)
+        (static / "index.html").write_text(copy, encoding="utf-8")
     page = (SITE / "write" / "index.html").read_text(encoding="utf-8")
     page = page.replace('<meta name="proseview-book" content="write">', '<meta name="proseview-book" content="demo">', 1)
     page = re.sub(r"<title>.*?</title>", f"<title>{html.escape(DEMO_TITLE)}</title>", page, count=1)
@@ -169,7 +180,7 @@ def build_demo(out: Path, write: Path) -> None:
                          (static / "index.html").read_text(encoding="utf-8"))
     page = page.replace("</head>", "".join(tag.replace("/demo/static/", "/demo/") for tag in preview) + "\n</head>", 1)
     (out / "index.html").write_text(page, encoding="utf-8")
-    for name in ("worker.js", "sw.js"):
+    for name in ("worker.js", "sw.js", "frame.html"):
         shutil.copyfile(SITE / "write" / name, out / name)
     # The dashboard asks for vendor/ under its own address; pdf.js shows the
     # ready-made PDFs.

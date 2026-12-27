@@ -6,7 +6,7 @@ const BASE = new URL('./', self.location).pathname;
 // The app's own files, served from the site as they are. The demo adds the
 // Alice book (book.zip), its ready-made exports, and a static copy for
 // browsers that cannot run the app.
-const SHELL = new Set(['', 'index.html', 'worker.js', 'sw.js', 'app.zip', 'pyodide', 'vendor',
+const SHELL = new Set(['', 'index.html', 'frame.html', 'worker.js', 'sw.js', 'app.zip', 'pyodide', 'vendor',
   'book.zip', 'export', 'static']);
 
 // The demo's worker loads Pyodide and the app from write/; those are files too.

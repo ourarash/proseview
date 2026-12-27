@@ -838,6 +838,9 @@
                 return;
             }
             var openBody = {kind: doc.kind, path: doc.path, agent: _discussAgent};
+            // The key names the document only. A reply for the agent the
+            // writer has just switched away from must not take over the dock.
+            var openAgent = _discussAgent;
             _discussOpeningKey = key;
             if (typeof syncDiscussGroupFork === 'function') syncDiscussGroupFork();
             discussApi('/api/discuss/conversations/open', openBody).then(function(data) {
@@ -847,7 +850,7 @@
                     data.snapshot = restored.snapshot; return data;
                 });
             }).then(function(data) {
-                if (_discussDocumentKey !== key) return;
+                if (_discussDocumentKey !== key || _discussAgent !== openAgent) return;
                 if (_discussOpeningKey === key) _discussOpeningKey = '';
                 _discussConversationId = data.conversation_id;
                 _discussSnapshot = data.snapshot;
@@ -881,6 +884,7 @@
                 // Not while the writer is already in the presets menu.
                 else if (!document.activeElement || !document.activeElement.closest('.discuss-presets-more')) focusChatInput(input);
             }).catch(function(error) {
+                if (_discussDocumentKey !== key || _discussAgent !== openAgent) return;
                 if (_discussOpeningKey === key) _discussOpeningKey = '';
                 if (typeof syncDiscussGroupFork === 'function') syncDiscussGroupFork();
                 _discussOpenFailed = true;

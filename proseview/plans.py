@@ -267,7 +267,8 @@ def _read(root: Path, number: str) -> tuple[dict[str, Any], str, list[dict[str, 
         raw = raw_bytes.decode("utf-8")
     except UnicodeDecodeError:
         raise PlanError("This plan file is not UTF-8 text") from None
-    meta, description, comments = _parse(raw)
+    # A plan edited by hand on Windows has \r\n line endings.
+    meta, description, comments = _parse(raw.replace("\r\n", "\n"))
     return _normalized_meta(meta, number), description, comments, _digest(raw_bytes)
 
 

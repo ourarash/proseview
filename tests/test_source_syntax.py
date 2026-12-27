@@ -45,7 +45,7 @@ def tokenize(text, *probes):
     if not node:
         pytest.skip('Node is not installed')
     result = subprocess.run([node, '--input-type=module', '-e', SCRIPT],
-        input=json.dumps({'text':text,'probes':probes}), text=True, capture_output=True, check=False)
+        input=json.dumps({'text':text,'probes':probes}), text=True, encoding='utf-8', capture_output=True, check=False)
     assert result.returncode == 0, result.stderr
     data = json.loads(result.stdout)
     assert data['reconstructed'] == text

@@ -131,14 +131,32 @@ def require_utf8_file(path: Path) -> None:
         )
 
 
+def _uses_crlf(path: Path) -> bool:
+    r"""Whether the file at *path* ends its first line with ``\r\n``."""
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(65536)
+    except OSError:
+        return False
+    newline = head.find(b"\n")
+    return newline > 0 and head[newline - 1:newline] == b"\r"
+
+
 def atomic_write_text(path: Path, text: str) -> None:
-    """Replace *path*'s contents with *text* atomically.
+    r"""Replace *path*'s contents with *text* atomically.
 
     Every writer that touches a manuscript file goes through here. A partial
     write would truncate someone's prose, so the new content lands in a
     temporary file alongside the target and is moved into place with
     ``os.replace``, which is atomic on the same filesystem.
+
+    Text that carries no ``\r`` was read through :func:`read_repo_text`,
+    which turns ``\r\n`` into ``\n``; it goes back in the file's own line
+    endings, so saving a Windows file does not rewrite every line. Text that
+    already has ``\r`` is written exactly as given.
     """
+    if "\r" not in text and _uses_crlf(path):
+        text = text.replace("\n", "\r\n")
     tmp_path = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -327,8 +345,11 @@ def rename_repository_entry(
     kind = "file" if source.is_file() else "folder"
     entry_name = _entry_name_for_kind(new_name, kind, source)
     destination_rel = (source.relative_to(resolved_root).parent / entry_name).as_posix()
-    destination = resolve_visible_repository_path(resolved_root, destination_rel)
-    if destination == source:
+    checked = resolve_visible_repository_path(resolved_root, destination_rel)
+    # Windows resolves a path to the case already on disk, so a change of case
+    # alone would look like no change at all. Rename to the name as typed.
+    destination = checked.parent / entry_name
+    if str(destination) == str(source):
         return destination_rel
     # On a case-insensitive disk (macOS, Windows) "notes.md" -> "Notes.md"
     # finds the file itself at the destination; that is a rename, not a clash.

@@ -16,7 +16,7 @@ def test_create_assigns_increasing_numbers(tmp_path):
 def test_file_is_readable_markdown(tmp_path):
     plans.create_plan(tmp_path, {"title": "Chapter 3 pacing", "description": "Tighten the middle.",
                                  "scenes": ["manuscript/03/02.md", "../escape.md", "manuscript/03/02.md"]})
-    raw = (tmp_path / "plans" / "PL-1001.md").read_text()
+    raw = (tmp_path / "plans" / "PL-1001.md").read_text(encoding="utf-8")
     assert raw.startswith("---\nnumber: PL-1001\ntitle: Chapter 3 pacing\n")
     assert "\n# Chapter 3 pacing\n\nTighten the middle.\n\n## Progress\n" in raw
     plan = plans.get_plan(tmp_path, "pl-1001")
@@ -36,7 +36,7 @@ def test_comments_round_trip_with_headings_in_agent_text(tmp_path):
     assert second["author"] == "agent" and second["agent"] == "claude" and second["model"] == "m1 (fast)" and second["source"] == "thread 1"
     assert second["body"].startswith("## Suggestion\n\n### Move the glance")
     assert "plan-comment" not in second["body"]
-    raw = (tmp_path / "plans" / "PL-1001.md").read_text()
+    raw = (tmp_path / "plans" / "PL-1001.md").read_text(encoding="utf-8")
     assert "### 2 · Claude · " in raw
     assert "\n[//]: # (plan-comment n=2 author=agent created=" in raw
 
@@ -64,7 +64,7 @@ def test_save_refuses_stale_hash_and_validates(tmp_path):
     saved = plans.save_plan(tmp_path, {"number": "PL-1001", "hash": plan["hash"], "status": "closed",
                                        "priority": "P2", "resolution": "Done.", "title": "Pacing pass"})
     assert saved["status"] == "closed" and saved["priority"] == "P2" and saved["resolution"] == "Done."
-    assert "\n# Pacing pass\n" in (tmp_path / "plans" / "PL-1001.md").read_text()
+    assert "\n# Pacing pass\n" in (tmp_path / "plans" / "PL-1001.md").read_text(encoding="utf-8")
     with pytest.raises(PlanError, match="changed"):
         plans.save_plan(tmp_path, {"number": "PL-1001", "hash": plan["hash"], "title": "x"})
     with pytest.raises(PlanError):
@@ -75,7 +75,7 @@ def test_hand_edits_survive(tmp_path):
     plans.create_plan(tmp_path, {"title": "Pacing"})
     plans.add_comment(tmp_path, {"number": "PL-1001", "text": "note"})
     path = tmp_path / "plans" / "PL-1001.md"
-    path.write_text(path.read_text().replace("## Progress", "More context, written by hand.\n\n## Progress"))
+    path.write_text(path.read_text(encoding="utf-8").replace("## Progress", "More context, written by hand.\n\n## Progress"), encoding="utf-8")
     plan = plans.add_comment(tmp_path, {"number": "PL-1001", "text": "next"})
     assert plan["description"] == "More context, written by hand."
     assert [c["body"] for c in plan["comments"]] == ["note", "next"]
@@ -85,8 +85,8 @@ def test_list_sorts_by_update_and_reports_broken_files(tmp_path):
     plans.create_plan(tmp_path, {"title": "Old"})
     plans.create_plan(tmp_path, {"title": "New"})
     plans.add_comment(tmp_path, {"number": "PL-1001", "text": "bump keyword"})
-    (tmp_path / "plans" / "PL-1003.md").write_text("no frontmatter")
-    (tmp_path / "plans" / "notes.md").write_text("ignored")
+    (tmp_path / "plans" / "PL-1003.md").write_text("no frontmatter", encoding="utf-8")
+    (tmp_path / "plans" / "notes.md").write_text("ignored", encoding="utf-8")
     result = plans.list_plans(tmp_path)
     numbers = [c["number"] for c in result["plans"]]
     assert set(numbers) == {"PL-1001", "PL-1002"}
@@ -175,7 +175,7 @@ def test_comment_edit_and_delete_refuse_a_comment_changed_since_opened(tmp_path)
 def test_cases_deleted_before_the_rename_keep_their_numbers(tmp_path):
     old = tmp_path / ".proseview" / "trash" / "20261222T000000Z-x" / "cases"
     old.mkdir(parents=True)
-    (old / "CS-1001.md").write_text("---\nnumber: CS-1001\n---\n")
+    (old / "CS-1001.md").write_text("---\nnumber: CS-1001\n---\n", encoding="utf-8")
     assert plans.create_plan(tmp_path, {"title": "Next"})["number"] == "PL-1002"
 
 
@@ -183,7 +183,7 @@ def test_old_case_comment_markers_still_read(tmp_path):
     plan = plans.create_plan(tmp_path, {"title": "Pacing"})
     plans.add_comment(tmp_path, {"number": plan["number"], "text": "First"})
     path = tmp_path / "plans" / "PL-1001.md"
-    path.write_text(path.read_text().replace("(plan-comment", "(case-comment"))
+    path.write_text(path.read_text(encoding="utf-8").replace("(plan-comment", "(case-comment"), encoding="utf-8")
     assert [c["body"] for c in plans.get_plan(tmp_path, "PL-1001")["comments"]] == ["First"]
 
 
@@ -191,27 +191,27 @@ def _case(root, number, title):
     folder = root / "cases"
     folder.mkdir(exist_ok=True)
     (folder / f"CS-{number}.md").write_text(
-        f"---\nnumber: CS-{number}\ntitle: {title}\nstatus: open\n---\n\n# {title}\n\nWhy it matters.\n")
+        f"---\nnumber: CS-{number}\ntitle: {title}\nstatus: open\n---\n\n# {title}\n\nWhy it matters.\n", encoding="utf-8")
 
 
 def test_cases_from_before_the_rename_become_plans(tmp_path):
     _case(tmp_path, 1001, "Pacing")
     _case(tmp_path, 1002, "Ending")
     (tmp_path / "plans").mkdir()
-    (tmp_path / "plans" / "PL-1001.md").write_text("---\nnumber: PL-1001\ntitle: Kept\n---\n")
-    (tmp_path / "plans" / "outline.md").write_text("my own notes")
+    (tmp_path / "plans" / "PL-1001.md").write_text("---\nnumber: PL-1001\ntitle: Kept\n---\n", encoding="utf-8")
+    (tmp_path / "plans" / "outline.md").write_text("my own notes", encoding="utf-8")
     found = {p["number"]: (p["title"], p["description"]) for p in plans.list_plans(tmp_path)["plans"]}
     # A number a plan already has is not taken over.
     assert found == {"PL-1001": ("Kept", ""), "PL-1002": ("Ending", "Why it matters."), "PL-1003": ("Pacing", "Why it matters.")}
-    assert "number: PL-1003" in (tmp_path / "plans" / "PL-1003.md").read_text()
+    assert "number: PL-1003" in (tmp_path / "plans" / "PL-1003.md").read_text(encoding="utf-8")
     assert not (tmp_path / "cases").exists()
-    assert (tmp_path / "plans" / "outline.md").read_text() == "my own notes"
+    assert (tmp_path / "plans" / "outline.md").read_text(encoding="utf-8") == "my own notes"
 
 
 def test_a_cases_folder_of_the_writers_own_is_left_alone(tmp_path):
     _case(tmp_path, 1001, "Pacing")
-    (tmp_path / "cases" / "murder.md").write_text("notes")
-    (tmp_path / "cases" / "CS-1002.md").write_text("no frontmatter")
+    (tmp_path / "cases" / "murder.md").write_text("notes", encoding="utf-8")
+    (tmp_path / "cases" / "CS-1002.md").write_text("no frontmatter", encoding="utf-8")
     assert plans.create_plan(tmp_path, {"title": "Next"})["number"] == "PL-1002"
     assert sorted(p.name for p in (tmp_path / "cases").iterdir()) == ["CS-1002.md", "murder.md"]
 
@@ -221,7 +221,7 @@ def test_plan_types_default_to_revision_and_ideas_have_no_priority(tmp_path):
     idea = plans.create_plan(tmp_path, {"title": "The Hatter met the Queen before", "type": "Idea", "priority": "P0"})
     assert plain["type"] == "revision" and plain["type_label"] == "Revision"
     assert idea["type"] == "idea"
-    raw = (tmp_path / "plans" / f"{idea['number']}.md").read_text()
+    raw = (tmp_path / "plans" / f"{idea['number']}.md").read_text(encoding="utf-8")
     assert "type: idea\n" in raw and "priority:" not in raw
     with pytest.raises(PlanError):
         plans.create_plan(tmp_path, {"title": "x", "type": "bug"})
@@ -230,7 +230,7 @@ def test_plan_types_default_to_revision_and_ideas_have_no_priority(tmp_path):
 def test_a_plan_file_with_no_type_reads_as_a_revision(tmp_path):
     folder = tmp_path / "plans"
     folder.mkdir()
-    (folder / "PL-1001.md").write_text("---\nnumber: PL-1001\ntitle: Old plan\nstatus: open\npriority: P2\n---\n# Old plan\n")
+    (folder / "PL-1001.md").write_text("---\nnumber: PL-1001\ntitle: Old plan\nstatus: open\npriority: P2\n---\n# Old plan\n", encoding="utf-8")
     plan = plans.get_plan(tmp_path, "PL-1001")
     assert plan["type"] == "revision" and plan["priority"] == "P2"
     assert plans.list_plans(tmp_path)["plans"][0]["type"] == "revision"
@@ -240,7 +240,20 @@ def test_an_idea_becomes_a_revision_with_a_priority(tmp_path):
     idea = plans.create_plan(tmp_path, {"title": "Pay off the key", "type": "idea"})
     done = plans.save_plan(tmp_path, {"number": idea["number"], "hash": idea["hash"], "type": "revision", "priority": "P0"})
     assert done["type"] == "revision" and done["priority"] == "P0"
-    raw = (tmp_path / "plans" / f"{idea['number']}.md").read_text()
+    raw = (tmp_path / "plans" / f"{idea['number']}.md").read_text(encoding="utf-8")
     assert "type: revision\n" in raw and "priority: P0\n" in raw
     with pytest.raises(PlanError):
         plans.save_plan(tmp_path, {"number": done["number"], "hash": done["hash"], "type": "nope"})
+
+
+def test_a_plan_edited_with_windows_line_endings_keeps_its_comments(tmp_path):
+    plans.create_plan(tmp_path, {"title": "Pacing"})
+    plans.add_comment(tmp_path, {"number": "PL-1001", "text": "First"})
+    path = tmp_path / "plans" / "PL-1001.md"
+    edited = path.read_bytes().replace(b"## Progress", b"Written by hand.\n\n## Progress")
+    path.write_bytes(edited.replace(b"\n", b"\r\n"))
+    plan = plans.add_comment(tmp_path, {"number": "PL-1001", "text": "Second"})
+    assert plan["description"] == "Written by hand."
+    assert [c["body"] for c in plan["comments"]] == ["First", "Second"]
+    raw = path.read_bytes()
+    assert b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b"")

@@ -649,3 +649,21 @@ def test_sidebar_file_changes_follow_a_moved_scene(tmp_path: Path):
         "manuscript/ch05/09-day-83.md": {"path": "manuscript/ch06/09-day-83.md", "scene_path": "ch06/09-day-83.md"},
     }
     assert sidebar_file_changes(before, before) == {"added": [], "removed": [], "moved": {}}
+
+
+def test_atomic_write_keeps_a_files_windows_line_endings(tmp_path: Path):
+    from proseview.repo import atomic_write_text, read_repo_text
+
+    crlf = tmp_path / "crlf.md"
+    crlf.write_bytes(b"# Title\r\n\r\nText.\r\n")
+    atomic_write_text(crlf, read_repo_text(crlf).replace("Text.", "New text."))
+    assert crlf.read_bytes() == b"# Title\r\n\r\nNew text.\r\n"
+
+    lf = tmp_path / "lf.md"
+    lf.write_bytes(b"# Title\n")
+    atomic_write_text(lf, "# Title\n\nMore.\n")
+    assert lf.read_bytes() == b"# Title\n\nMore.\n"
+
+    # Text that already carries its own line endings is written as given.
+    atomic_write_text(crlf, "a\nb\r\n")
+    assert crlf.read_bytes() == b"a\nb\r\n"

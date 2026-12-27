@@ -178,7 +178,10 @@ class CodexAppServer:
                     self._startup_messages.clear()
             self._installation = signature
             self._update_candidate = None
-            if self._watcher is None or not self._watcher.is_alive() or self._watch_stop.is_set():
+            # A restart from the watcher itself keeps that watcher, even when
+            # close() has just asked it to stop.
+            if threading.current_thread() is not self._watcher and (
+                    self._watcher is None or not self._watcher.is_alive() or self._watch_stop.is_set()):
                 self._watch_stop = threading.Event()
                 self._watcher = threading.Thread(
                     target=self._watch_installation, args=(self._watch_stop,),
@@ -214,8 +217,9 @@ class CodexAppServer:
         turn. Ephemeral threads cannot be resumed, so their first turn also
         counts as work in progress before turn/start has reached the server.
         """
+        stop = self._watch_stop
         with self._lifecycle_lock:
-            if (self._starting or not self.alive or self._in_flight or self._callbacks_in_flight
+            if (stop.is_set() or self._starting or not self.alive or self._in_flight or self._callbacks_in_flight
                     or self._active_threads or self._prepared_ephemeral_threads or self._server_requests):
                 return False
             deadline = time.monotonic() + self.UPDATE_SETTLE_TIMEOUT
@@ -247,6 +251,10 @@ class CodexAppServer:
                 if now >= deadline:
                     raise CodexUnavailableError("Codex is still being updated; try again when installation finishes")
                 time.sleep(min(0.1, self.UPDATE_POLL_INTERVAL))
+            # close() may have run while the new installation was inspected.
+            # Restarting then would leave Codex, and a new watcher, running.
+            if stop.is_set():
+                return False
             self._stop_process(notify_failure=False)
             self.start()
             if not inspected.get("stable_discuss_protocol"):

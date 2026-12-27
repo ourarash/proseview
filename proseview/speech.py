@@ -303,7 +303,16 @@ class SpeechService:
                             raise SpeechError("Reading canceled.", 409)
                         if now > deadline:
                             raise queue.Empty
-                if line is None or not json.loads(line).get("ok"):
+                if line is None:
+                    # The worker quit. It may not have been reaped yet (on
+                    # Windows its pipe closes first), so forget it here, or
+                    # the next reading would write to a dead pipe.
+                    self._terminate(process)
+                    with self._lock:
+                        if self._kokoro_process is process:
+                            self._kokoro_process = None
+                    raise SpeechError("Kokoro could not create this audio. Use browser speech.")
+                if not json.loads(line).get("ok"):
                     raise SpeechError("Kokoro could not create this audio. Use browser speech.")
             except (OSError, ValueError, queue.Empty) as exc:
                 self._terminate(process)

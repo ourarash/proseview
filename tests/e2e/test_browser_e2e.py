@@ -7395,11 +7395,12 @@ def test_clear_shows_only_while_a_check_is_on_and_turns_them_all_off(page: Page,
         "() => document.querySelector('#scenePassList .scene-pass-group')"
         ".contains(document.getElementById('scenePassAllBtn'))"
     ), "Clear sits on the first group's line"
-    rows_top = page.locator("#scenePassList .scene-pass-row").first.bounding_box()["y"]
+    first_row_top = "() => document.querySelector('#scenePassList .scene-pass-row').getBoundingClientRect().top"
+    rows_top = page.evaluate(first_row_top)
     page.click("#pass-row-echoes")
     page.click("#pass-row-dialogue")
     assert clear.evaluate("el => getComputedStyle(el).visibility") == "visible"
-    assert page.locator("#scenePassList .scene-pass-row").first.bounding_box()["y"] == rows_top, "nothing moves"
+    assert page.evaluate(first_row_top) == rows_top, "nothing moves"
     clear.click()
     page.wait_for_function(
         "() => [...document.querySelectorAll('#scenePassList .scene-pass-row')]"

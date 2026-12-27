@@ -158,7 +158,13 @@ def test_copy_an_agent_reply_to_a_new_plan(page, server):
     picker.get_by_role('option', name='New plan: Pacing notes').click()
     expect(picker).to_have_count(0)
 
-    raw = (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+    # The picker closes as the plan is being written.
+    plan = server.root / 'plans' / 'PL-1001.md'
+    for _ in range(100):
+        if plan.exists() and 'Fake answer' in plan.read_text(encoding='utf-8'):
+            break
+        page.wait_for_timeout(50)
+    raw = plan.read_text(encoding='utf-8')
     assert 'title: Pacing notes' in raw
     assert 'author=agent' in raw and 'agent=codex' in raw and 'Fake answer' in raw
 

@@ -74,6 +74,9 @@ def test_the_book_is_every_scene_in_order_under_its_chapters(page: Page, book_se
     expect(page.locator("#bookBody")).not_to_contain_text("status: drafted")
 
     # The address follows the scene being read, so a reload reopens there.
+    # Scroll with the pointer over the text, as a reader does; the wheel
+    # scrolls whatever is under the pointer, wherever the last click left it.
+    page.locator("#bookBody").hover()
     page.mouse.wheel(0, 12000)
     page.wait_for_function(f"() => location.hash.startsWith('#/book/') && !location.hash.endsWith({FIRST.replace('/', '%2F')!r})")
     reading = page.evaluate("bookCurrentScene()")

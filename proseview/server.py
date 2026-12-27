@@ -1993,10 +1993,9 @@ class _Handler(BaseHTTPRequestHandler):
         with _active_image_lock:
             if any(job.get("active") for job in _active_image_jobs.values()):
                 return True
-        from .reading_room import _ACTIVE_BUILDS, _ACTIVE_BUILDS_GUARD, load_settings
+        from .reading_room import _ACTIVE_BUILDS, _ACTIVE_BUILDS_GUARD
         with _ACTIVE_BUILDS_GUARD:
-            building = any(t.is_alive() for t in _ACTIVE_BUILDS.values())
-        return building and load_settings(saved=True).get("curator", "off") != "off"
+            return any(t.is_alive() and getattr(t, "uses_curator", False) for t in _ACTIVE_BUILDS.values())
 
     def _send_json(self, data: dict, status: int = 200, *, cache_control: str | None = None) -> None:
         if status >= 400 and isinstance(data.get("error"), str):

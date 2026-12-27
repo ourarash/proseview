@@ -227,6 +227,11 @@ function openSettings() {
     if (typeof syncLabelColorMode === 'function') syncLabelColorMode();
     if (typeof renderSettingsLabelColors === 'function') renderSettingsLabelColors();
     syncAiLocalAgents();
+    // A question or refusal left from last time starts over.
+    const aiConfirm = document.getElementById('aiFeaturesConfirm');
+    if (aiConfirm) aiConfirm.hidden = true;
+    const aiMsg = document.getElementById('aiFeaturesMsg');
+    if (aiMsg) aiMsg.textContent = '';
     dialog.showModal();
     // Start on the open section, not on the resize edge that comes first.
     const tab = dialog.querySelector('.settings-tab[aria-selected="true"]');
@@ -621,6 +626,8 @@ window.openAiFeaturesSetting = function openAiFeaturesSetting() {
 window.cancelAiFeaturesOff = function cancelAiFeaturesOff() {
     const box = document.getElementById('aiFeaturesConfirm');
     if (box) box.hidden = true;
+    const msg = document.getElementById('aiFeaturesMsg');
+    if (msg) msg.textContent = '';
     const input = document.getElementById('settingAiFeatures');
     if (input) input.focus();
 };
@@ -629,12 +636,10 @@ window.saveAiFeatures = async function saveAiFeatures(on) {
     const input = document.getElementById('settingAiFeatures');
     const msg = document.getElementById('aiFeaturesMsg');
     const off = document.getElementById('aiFeaturesOffBtn');
-    const say = (text) => {
-        if (msg) msg.textContent = text;
-        // A refusal while turning on has no confirm row to show it in.
-        const box = document.getElementById('aiFeaturesConfirm');
-        if (box && text) box.hidden = false;
-    };
+    // Its own line under the switch, so a refusal while turning on doesn't
+    // open the question about turning off.
+    const say = (text) => { if (msg) msg.textContent = text; };
+    say('');
     const probe = new Event('beforeunload', {cancelable: true});
     window.dispatchEvent(probe);
     if (probe.defaultPrevented) {

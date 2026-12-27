@@ -20630,9 +20630,18 @@
 
         /* Under the AI features switch, part of the same row: which AI
            Proseview works with, in the hint's quiet voice. */
-        #aiFeaturesRow:has(+ .settings-ai-local) {
+        #aiFeaturesRow:has(~ .settings-ai-local) {
             border-bottom: 0;
             padding-bottom: 4px;
+        }
+
+        .settings-ai-msg {
+            margin: 0 0 8px;
+            font-size: 12px;
+        }
+
+        .settings-ai-msg:empty {
+            margin: 0;
         }
 
         .settings-ai-local {
@@ -28165,7 +28174,9 @@ li.task-list-item > p:first-of-type { display: inline; }
 
         /* With the bar on screen, the strip and buttons it replaces go. The
            tab buttons stay in the page for showTab and the routes. */
-        @media (min-width: 701px) {
+        /* The exact complement of the bar's (max-width: 700px), so a
+           fractional width under zoom never shows both or neither. */
+        @media not all and (max-width: 700px) {
             html:not(.pv-phone):not(.pv-bar-retracted):not([data-css-zoom="true"]) :is(.tab-nav, #sidebarOpenBtn, #modalSidebarBtn, #fileSidebarBtn, #bookSidebarBtn, #settingsOpenBtn, #headerAiOffBtn, #sceneAiOffBtn) {
                 display: none !important;
             }
@@ -28185,7 +28196,7 @@ li.task-list-item > p:first-of-type { display: inline; }
         html[data-ai="off"] .hl-card.is-docked .hl-card-divider { display: none; }
         /* Its "AI off" icon: on the dashboard header everywhere; in the
            crowded phone scene toolbar it gives way, as secondary controls do. */
-        @media (max-width: 699px) {
+        @media (max-width: 700px) {
             #sceneAiOffBtn { display: none; }
         }
 

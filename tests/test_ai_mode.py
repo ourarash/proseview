@@ -340,6 +340,9 @@ def test_app_settings_route_flips_the_switch(server, monkeypatch):
 
 
 class _Alive:
+    def __init__(self, uses_curator: bool = True) -> None:
+        self.uses_curator = uses_curator
+
     def is_alive(self) -> bool:
         return True
 
@@ -382,8 +385,17 @@ def test_running_ai_jobs_keep_the_switch_on(server, monkeypatch, start):
 def test_a_rules_only_inspiration_build_does_not_keep_the_switch_on(server, monkeypatch):
     from proseview import reading_room
     reading_room.save_settings({"curator": "off"})
-    monkeypatch.setitem(reading_room._ACTIVE_BUILDS, Path("inspiration"), _Alive())
+    monkeypatch.setitem(reading_room._ACTIVE_BUILDS, Path("inspiration"), _Alive(uses_curator=False))
     assert server("/api/app-settings", "POST", {"ai": False})[0] == 200
+
+
+def test_a_curated_build_keeps_the_switch_on_after_the_curator_is_set_off(server, monkeypatch):
+    from proseview import reading_room
+    monkeypatch.setitem(reading_room._ACTIVE_BUILDS, Path("inspiration"), _Alive(uses_curator=True))
+    reading_room.save_settings({"curator": "off"})
+    status, body = server("/api/app-settings", "POST", {"ai": False})
+    assert status == 409 and body["busy"] is True
+    assert ai_mode.ai_enabled() is True
 
 
 def test_reading_room_curator_is_off_without_forgetting_the_choice(state_home):

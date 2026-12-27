@@ -5254,6 +5254,9 @@ def start_background_build(
                         _ACTIVE_BUILD_PARTIAL.pop(key, None)
 
         thread = threading.Thread(target=_worker, name="proseview-reading-room-build", daemon=True)
+        # Fixed at the start, so changing the curator setting mid-build
+        # can't hide a running agent from the AI switch (server.py).
+        thread.uses_curator = bool(chosen)
         _ACTIVE_BUILDS[key] = thread
         thread.start()
         return True

@@ -338,3 +338,94 @@ def test_with_ai_off_a_plans_markdown_can_be_edited(page: Page, no_ai_server):
     root.get_by_role('button', name='Save').click()
     expect(root.locator('.plan-source-status')).to_have_text('Saved')
     assert 'Tighten the first page' in (no_ai_server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+
+
+# The switch's refusals, in both directions. fetch is stubbed in the page, so
+# nothing is saved; the reason shows on its own line under the switch.
+_REFUSE_SAVE = """() => {
+    window._aiMsgAtSave = [];
+    const real = window.fetch;
+    window.fetch = (url, opts) => {
+        if (String(url).includes('/api/app-settings')) {
+            window._aiMsgAtSave.push(document.getElementById('aiFeaturesMsg').textContent);
+            return Promise.resolve(new Response(JSON.stringify({ok: false, error: 'Could not save this.'}), {status: 500}));
+        }
+        return real(url, opts);
+    };
+}"""
+_HOLD_FOR_EDITS = "() => { window._holdEdits = (e) => e.preventDefault(); window.addEventListener('beforeunload', window._holdEdits); }"
+_LET_EDITS_GO = "() => window.removeEventListener('beforeunload', window._holdEdits)"
+
+
+def _ai_msg_is_under_the_switch(page: Page) -> bool:
+    return page.evaluate("""() => {
+        const msg = document.getElementById('aiFeaturesMsg');
+        return !document.getElementById('aiFeaturesConfirm').contains(msg)
+            && msg.previousElementSibling.id === 'aiFeaturesRow'
+            && msg.getAttribute('role') === 'status';
+    }""")
+
+
+def test_turning_ai_on_when_it_cannot_says_why_without_asking_to_turn_off(page: Page, no_ai_server):
+    page.goto(no_ai_server.base_url, wait_until="load")
+    page.evaluate("openAiFeaturesSetting()")
+    page.evaluate(_REFUSE_SAVE)
+    switch = page.locator("#settingAiFeatures")
+    msg = page.locator("#aiFeaturesMsg")
+    confirm = page.locator("#aiFeaturesConfirm")
+    assert _ai_msg_is_under_the_switch(page)
+
+    page.evaluate(_HOLD_FOR_EDITS)
+    page.click("#aiFeaturesRow .export-switch")
+    expect(msg).to_have_text("Save or discard your unsaved edits first.")
+    assert msg.is_visible() and confirm.is_hidden()
+    assert not switch.is_checked()
+    page.evaluate(_LET_EDITS_GO)
+
+    # A retry starts clean and shows the new reason.
+    page.click("#aiFeaturesRow .export-switch")
+    expect(msg).to_have_text("Could not save this.")
+    assert page.evaluate("window._aiMsgAtSave") == [""]
+    assert confirm.is_hidden()
+    assert not switch.is_checked() and switch.is_enabled()
+
+    # Reopening Settings clears it.
+    page.evaluate("closeSettings()")
+    page.evaluate("openAiFeaturesSetting()")
+    expect(msg).to_have_text("")
+
+
+def test_turning_ai_off_when_it_cannot_keeps_the_question_and_says_why(page: Page, server):
+    page.goto(server.base_url, wait_until="load")
+    page.evaluate("openAiFeaturesSetting()")
+    page.evaluate(_REFUSE_SAVE)
+    switch = page.locator("#settingAiFeatures")
+    msg = page.locator("#aiFeaturesMsg")
+    confirm = page.locator("#aiFeaturesConfirm")
+
+    page.click("#aiFeaturesRow .export-switch")
+    assert confirm.is_visible() and switch.is_checked()
+    page.click("#aiFeaturesOffBtn")
+    expect(msg).to_have_text("Could not save this.")
+    # Still on, still asking, so the writer can try again or cancel.
+    assert switch.is_checked() and confirm.is_visible()
+    assert page.locator("#aiFeaturesOffBtn").is_enabled()
+    page.click("#aiFeaturesConfirm button:has-text('Cancel')")
+    assert confirm.is_hidden()
+    expect(msg).to_have_text("")
+    assert page.evaluate("document.activeElement.id") == "settingAiFeatures"
+
+    page.click("#aiFeaturesRow .export-switch")
+    expect(msg).to_have_text("")
+    page.evaluate(_HOLD_FOR_EDITS)
+    page.click("#aiFeaturesOffBtn")
+    expect(msg).to_have_text("Save or discard your unsaved edits first.")
+    assert switch.is_checked() and confirm.is_visible()
+    page.evaluate(_LET_EDITS_GO)
+
+    # Reopening Settings starts over: no question, no reason.
+    page.evaluate("closeSettings()")
+    page.evaluate("openAiFeaturesSetting()")
+    assert confirm.is_hidden()
+    expect(msg).to_have_text("")
+    assert switch.is_checked()

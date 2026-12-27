@@ -1007,6 +1007,8 @@
                 <label for="settingAiFeatures">AI features<span class="settings-hint">Chat with Codex, Claude and Agy, suggestions, Beat map, Links, Arcs and more. Saved on this computer, not in your book.</span></label>
                 <span class="settings-field"><label class="export-switch"><input type="checkbox" id="settingAiFeatures" role="switch"{% if ai %} checked{% endif %} onchange="setAiFeatures(this)"><span class="export-switch-track" aria-hidden="true"></span></label></span>
             </div>
+            {#- Why the switch didn't change, in either direction. #}
+            <p id="aiFeaturesMsg" class="settings-unit settings-ai-msg" role="status"></p>
             {#- Which AI Proseview works with. Statuses come from the agent list the
                 dock already loads (80-settings.js); with AI off nothing is asked. #}
             <div class="settings-ai-local" id="aiLocalNote">
@@ -1020,7 +1022,6 @@
             <div id="aiFeaturesConfirm" class="settings-ai-confirm" role="group" aria-labelledby="aiFeaturesConfirmTitle" hidden>
                 <p class="settings-note"><strong id="aiFeaturesConfirmTitle">Turn off all AI features?</strong> They'll be hidden everywhere and no agent will run. Your files, chats, beat maps and links stay on disk.</p>
                 <span class="settings-field">
-                    <span id="aiFeaturesMsg" class="settings-unit" role="status"></span>
                     <button type="button" class="settings-plain-btn" onclick="cancelAiFeaturesOff()">Cancel</button>
                     <button type="button" id="aiFeaturesOffBtn" class="settings-plain-btn" onclick="saveAiFeatures(false)">Turn off AI</button>
                 </span>

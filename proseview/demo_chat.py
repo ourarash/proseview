@@ -29,7 +29,7 @@ NO_AGENT = ("Proseview in the browser has no agent, so nothing was sent anywhere
 AGENT_RUNS = frozenset({
     "/api/setup-links/run", "/api/arcs/run", "/api/arcs/ends",
     "/api/scene/beatmap/generate", "/api/scene/image/generate",
-    "/api/discuss/group-run", "/api/discuss/group-turn", "/api/discuss/group-moderator",
+    "/api/discuss/group-moderator",
     "/api/reading-room/craft-example",
 })
 
@@ -161,6 +161,22 @@ class DemoDiscussManager(DiscussManager):
     def __init__(self, root: Path, emit: Callable[[str, str, dict[str, Any]], None]) -> None:
         super().__init__(root)
         self._emit = emit
+        # A browser has no threads: each Group invitation runs as it is
+        # accepted, and its sample reply is in the state the page gets back.
+        runtime = self.group_runtime
+        runtime._start_worker = lambda key: runtime._work_loop(key)
+        _seed_sample_group(self)
+
+    def run_group_turn(self, *, seat: int = 1, participants: list[dict[str, Any]] | None = None,
+                       **_: Any) -> dict[str, Any]:
+        """A Group seat's answer in the demo: a note that no agent ran."""
+        people = participants or self.group_settings()["participants"]
+        person = people[max(0, min(seat, len(people)) - 1)]
+        agent = self.normalized_agent(person.get("agent") or "codex")
+        reply = (f"*Sample reply.* This online demo has no agent, so nothing was sent anywhere. In the installed app, "
+                 f"{person.get('name') or 'this seat'} ({agent.title()}) answers here, on your computer and with your own login, "
+                 f"after reading the scene and what the others said. [Install Proseview]({INSTALL_URL}) to try it on your own book.")
+        return {"agent": agent, "model": "", "reply": reply, "passed": False, "created_at": time.time(), "duration_ms": 400}
 
     def _client_for(self, agent: str) -> Any:
         from .claude_agent_client import ClaudeUnavailableError
@@ -211,3 +227,42 @@ class DemoDiscussManager(DiscussManager):
                  "duration_ms": 500})
         self._emit(conversation_id, "snapshot", conversation.snapshot())
         return {"accepted": True, "client_request_id": request_id, "status": "queued"}
+
+
+#: The Group tab's sample discussion: three editors on the first scene.
+_GROUP_QUESTION = "Does the opening take too long to get to the Rabbit?"
+_GROUP_REPLIES = (
+    "Not by much. Two paragraphs of boredom is the point: Alice wants *something* to happen, and the reader feels "
+    "the heat and the daisy-chain with her. I'd keep the first paragraph exactly as it is. If anything moves, "
+    "it's the line about the Rabbit's pink eyes, which could come one beat later so the watch lands harder.",
+    "Agree with keeping it. The voice carries the wait: \"*without pictures or conversations*\" is a joke and a want "
+    "at once. Where I'd tighten is after the Rabbit appears. \"There was nothing so *very* remarkable in that\" "
+    "and the line after it say the same thing twice.",
+    "Continuity check: she notices the waistcoat-pocket *and* the watch, then the rabbit-hole, then the hedge. "
+    "All consistent with the fall in the next scene. One small flag: \"burning with curiosity\" is the only cliché "
+    "on the page. Both suggestions above are safe to try; neither touches the plot.",
+)
+
+
+def _seed_sample_group(manager: DemoDiscussManager) -> None:
+    """Put a finished sample discussion in the book's Group history, once."""
+    from .suggestions import GroupHistoryStore
+
+    store = GroupHistoryStore(manager.root)
+    if store.list() or manager._scene_file(_FIRST_SCENE) is None:
+        return
+    people = manager.group_settings()["participants"]
+    start = time.time() - 600
+    turns: list[dict[str, Any]] = [
+        {"role": "invitation", "label": "Sample", "seat": 1, "text": SAMPLE_NOTICE.replace(
+            "Sample conversation.", "Sample discussion.").replace("Codex, Claude or Agy run", "the editors below are Codex, Claude and Agy running"),
+         "created_at": start},
+        {"role": "user", "label": "Me (Writer)", "text": _GROUP_QUESTION, "message_id": "demo-question", "created_at": start + 1},
+    ]
+    for seat, text in enumerate(_GROUP_REPLIES[:len(people)], start=1):
+        person = people[seat - 1]
+        agent = manager.normalized_agent(person.get("agent") or "codex")
+        turns.append({"role": "critic", "seat": seat, "agent": agent, "label": f"{person.get('name')} · {agent.title()}",
+                      "tag": "Reply", "text": text, "created_at": start + 30 * seat, "duration_ms": 18000 + 4000 * seat})
+    store.save({"id": "demo-sample", "scene": _FIRST_SCENE, "title": "Sample: is the opening too slow?",
+                "participants": people, "turns": turns, "created_at": start})

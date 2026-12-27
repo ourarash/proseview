@@ -197,3 +197,16 @@ def test_a_new_file_shows_in_the_sidebar_without_a_reload(demo: Path):
     assert "plans/PL-1004.md" in {c["path"] for c in plans["children"]}
     saved = _post("/api/plans/save", {"number": "PL-1004", "title": "Renamed"})
     assert not any('"files"' in e for e in saved["events"])
+
+
+def test_the_demo_group_opens_with_a_sample_and_answers_honestly(demo: Path):
+    listed = _post("/api/discuss/group-history", {"action": "list"})
+    rows = json.loads(listed["body"])["sessions"]
+    assert [row["id"] for row in rows] == ["demo-sample"]
+    # No threads in a browser: a message is answered by the time it is accepted.
+    sent = _post("/api/discuss/group-run", {"action": "submit", "group_id": "demo-sample", "request_id": "r1",
+                                            "message_id": "m1", "seats": [1, 2], "text": "And the marmalade?"})
+    group = json.loads(sent["body"])["group"]
+    assert group["status"] == "idle"
+    replies = [turn for turn in group["turns"] if turn["role"] == "critic"][-2:]
+    assert all("no agent" in turn["text"] for turn in replies)

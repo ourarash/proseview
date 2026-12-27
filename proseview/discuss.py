@@ -2711,6 +2711,8 @@ class _OneOff:
 
     def __init__(self) -> None:
         self.done = threading.Event()
+        #: Asked to stop before its turn had started, so before it could be.
+        self.stop_requested = False
         self.text = ""
         self.status = ""
         self.error = ""
@@ -8566,6 +8568,8 @@ class DiscussManager:
 
             one_off.interrupt = interrupt
             one_off.steer = steer
+            if one_off.stop_requested:
+                interrupt()
             if not one_off.done.wait(timeout=timeout):
                 interrupt()
                 raise ContextError(f"The {who} took too long to respond; try again.")
@@ -8686,9 +8690,15 @@ class DiscussManager:
     def stop_group_turn(self, run_id: str) -> bool:
         """Stop a Group turn in flight, so a stopped debate stops costing anything."""
         one_off = self._group_runs.get(str(run_id or ""))
+        if one_off is None:
+            return False
         interrupt = getattr(one_off, "interrupt", None)
         if interrupt is None:
-            return False
+            # Its turn is still starting: stop it as soon as it has an id.
+            one_off.stop_requested = True
+            interrupt = getattr(one_off, "interrupt", None)
+            if interrupt is None:
+                return True
         interrupt()
         return True
 

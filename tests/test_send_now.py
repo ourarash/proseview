@@ -331,7 +331,8 @@ def test_group_send_now_interrupts_codex_to_follow_mention_order_when_claude_tag
 
         codex = clients["codex"]
         assert codex.steers == []
-        assert len(codex.interrupts) == 1
+        # The turn may still be starting; it is stopped as soon as it has an id.
+        wait_for(lambda: len(codex.interrupts) == 1)
 
         done = wait_for(lambda: (s := _group_cmd(manager))["status"] == "idle" and any(t.get("message_id") == "m2" for t in s["turns"]) and s)
         critic_turns = [t for t in done["turns"] if t["role"] == "critic"]

@@ -2506,7 +2506,7 @@
                 var modelSuffix = issue.curator_model ? (' (' + issue.curator_model + ')') : '';
                 if (AI_ON) bylineBits.push('Curated by ' + agentName + modelSuffix);
             } else if (issue) {
-                if (issue.fallback_reason) {
+                if (issue.fallback_reason && AI_ON) {
                     var shortReason = String(issue.fallback_reason).split('(')[0].replace(/\.$/, '').trim();
                     if (shortReason.length > 52) shortReason = shortReason.slice(0, 49).trim() + '…';
                     bylineBits.push(shortReason + ' · picked by rules');

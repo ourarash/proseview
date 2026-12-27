@@ -1581,14 +1581,14 @@ def curator_client_capabilities(agent: str) -> tuple[bool, str]:
     """Report whether *agent* can enforce tools-off, no-project-context isolation."""
     name = (agent or "").strip().lower()
     if name == "claude":
-        return True, "ClaudeAgentClient supports tools=[], settingSources=[], mcpServers={}, and isolated cwd."
+        return True, "Claude curates with no access to your files, tools or projects."
     if name == "codex":
-        return False, "CodexAppServer exposes no option to disable built-in file and shell tools."
+        return False, "Only Claude can curate without access to your files (Codex can't turn off its file and shell tools)."
     if name == "agy":
-        return False, "AgyAcpClient exposes no option to disable built-in file and shell tools."
+        return False, "Only Claude can curate without access to your files (Agy can't turn off its file and shell tools)."
     if not name:
-        return False, "No curator agent specified."
-    return False, f"Unknown agent '{name}' has no verified tools-off capability."
+        return False, "No curator is chosen."
+    return False, f"Only Claude can curate without access to your files ({name} can't)."
 
 
 def resolve_curator_agent(
@@ -1601,7 +1601,7 @@ def resolve_curator_agent(
     if choice not in CURATOR_OPTIONS:
         choice = "auto"
     if choice == "off":
-        return "", "Curator disabled in Settings (rules mode)."
+        return "", "Curator is off in Settings."
 
     avail = {str(a).strip().lower() for a in available_agents if a} if available_agents is not None else None
     if choice == "auto":
@@ -1613,10 +1613,10 @@ def resolve_curator_agent(
             if capable:
                 return cand, ""
             reasons.append(why)
-        return "", reasons[0] if reasons else "No installed curator agent supports isolated tools-off mode."
+        return "", reasons[0] if reasons else "Claude isn't installed and signed in, and only Claude can curate without access to your files."
 
     if avail is not None and choice not in avail:
-        return "", f"Curator '{choice}' is not installed or unavailable."
+        return "", f"{choice.capitalize()} isn't installed and signed in."
     capable, why = curator_client_capabilities(choice)
     if capable:
         return choice, ""
@@ -3559,9 +3559,9 @@ def settings_payload(
         if opt == "auto":
             ok, why = (bool(resolved_agent), curator_note)
         elif opt == "off":
-            ok, why = (True, "Rules-only issue selection without LLM curation.")
+            ok, why = (True, "Simple rules pick the issue, with no agent.")
         elif avail is not None and opt not in avail:
-            ok, why = (False, f"{labels[opt]} is not installed or unavailable.")
+            ok, why = (False, f"{labels[opt]} isn't installed and signed in.")
         else:
             ok, why = curator_client_capabilities(opt)
         curator_options.append({

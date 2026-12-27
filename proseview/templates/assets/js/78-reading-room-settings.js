@@ -291,13 +291,13 @@
         if (modBtn) modBtn.disabled = !!off || curEl.value === 'off';
         if (curNote) {
             if (data.curator === 'off') {
-                curNote.textContent = 'Using deterministic rules only.';
+                curNote.textContent = 'Simple rules pick the issue, with no agent.';
             } else if (data.resolved_curator) {
                 var mLabel = data.curator_model ? (' [' + data.curator_model + ']') : '';
                 var prefix = (data.curator || 'auto') === 'auto' ? 'Order: Claude → Codex → Agy → Rules. ' : '';
-                curNote.textContent = prefix + 'Using ' + data.resolved_curator + mLabel + ' (isolated, tools off).';
+                curNote.textContent = prefix + 'Using ' + data.resolved_curator + mLabel + ', with no access to your files.';
             } else {
-                curNote.textContent = data.curator_reason || 'Order: Claude → Codex → Agy → Rules. Falling back to rules until a tools-off curator is available.';
+                curNote.textContent = data.curator_reason || 'Simple rules pick the issue until Claude is installed and signed in.';
             }
         }
         if (modEl && !modEl.dataset.rrEnterBound) {

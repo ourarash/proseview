@@ -9982,7 +9982,7 @@ function loadDiscussDiffMode(mode) {
                     ? String(_discussReadingRoomItem.title).slice(0, 64)
                     : doc.path;
                 var rrChip = elementWith('discuss-chip discuss-chip-current rr-discuss-scope-chip', 'Inspiration · No book access · ' + rrTitle);
-                rrChip.title = 'Isolated tools-off discussion with no access to your book or files';
+                rrChip.title = 'A discussion with no access to your book or files';
                 context.appendChild(rrChip);
                 return;
             }

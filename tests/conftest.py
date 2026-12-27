@@ -19,3 +19,27 @@ def _ai_switch_is_not_this_computers(monkeypatch: pytest.MonkeyPatch, tmp_path_f
     real = ai_mode.settings_path
     fake = tmp_path_factory.mktemp("ai-switch") / "app-settings.json"
     monkeypatch.setattr(ai_mode, "settings_path", lambda: real() if os.environ.get("XDG_STATE_HOME") else fake)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Run one share of the tests when PROSEVIEW_TEST_SHARD is "k/n".
+
+    CI spreads the slow suites over several machines this way. Tests are
+    dealt out in turn after markers have deselected theirs, so the shares
+    are even and together run every test exactly once.
+    """
+    shard = os.environ.get("PROSEVIEW_TEST_SHARD", "").strip()
+    if not shard:
+        return
+    try:
+        index, total = (int(part) for part in shard.split("/"))
+    except ValueError:
+        raise pytest.UsageError(f"PROSEVIEW_TEST_SHARD must look like 2/4, not {shard!r}") from None
+    if not 1 <= index <= total:
+        raise pytest.UsageError(f"PROSEVIEW_TEST_SHARD {shard!r} is out of range")
+    keep = [item for position, item in enumerate(items) if position % total == index - 1]
+    skipped = [item for position, item in enumerate(items) if position % total != index - 1]
+    if skipped:
+        config.hook.pytest_deselected(items=skipped)
+    items[:] = keep

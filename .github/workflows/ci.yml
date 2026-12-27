@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   test:
-    name: pytest (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    name: pytest (${{ matrix.os }}, Python ${{ matrix.python-version }}${{ matrix.shard && format(', part {0}', matrix.shard) || '' }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -25,10 +25,16 @@ jobs:
           # Windows has no pty/fcntl, so the terminal is unavailable there and
           # the rest of the app has to work without it. Neither maintainer runs
           # Windows, so without this leg the support silently rots.
-          - os: windows-latest
-            python-version: "3.12"
-          - os: macos-latest
-            python-version: "3.12"
+          # The hosted Windows and macOS machines are several times slower
+          # than Ubuntu, so their run is shared between machines (see
+          # PROSEVIEW_TEST_SHARD in tests/conftest.py).
+          - {os: windows-latest, python-version: "3.12", shard: 1/2}
+          - {os: windows-latest, python-version: "3.12", shard: 2/2}
+          - {os: macos-latest, python-version: "3.12", shard: 1/3}
+          - {os: macos-latest, python-version: "3.12", shard: 2/3}
+          - {os: macos-latest, python-version: "3.12", shard: 3/3}
+    env:
+      PROSEVIEW_TEST_SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -73,8 +79,16 @@ jobs:
         run: pytest -q -rs tests/test_epub.py tests/test_export_dashboard.py tests/test_matter.py tests/test_styles.py tests/test_raw_html.py
 
   browser-e2e:
-    name: browser end-to-end
+    # One machine took 30 to 45 minutes. Four share the tests, without
+    # running several browsers on one machine, which makes timing tests flaky.
+    name: browser end-to-end (part ${{ matrix.shard }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/4, 2/4, 3/4, 4/4]
+    env:
+      PROSEVIEW_TEST_SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

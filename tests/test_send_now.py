@@ -286,7 +286,8 @@ def test_group_send_now_steers_codex_and_queues_second_seat_while_cancelling_sta
     try:
         _group_cmd(manager, "submit", initial=_initial_group(manager), message_id="m1", text="Original both", seats=[1, 2])
         wait_for(lambda: "codex" in clients and clients["codex"].first_turn_started.is_set())
-        wait_for(lambda: bool(manager._group_runs))
+        # Its turn has started and can be steered or stopped.
+        wait_for(lambda: any(getattr(run, "steer", None) for run in list(manager._group_runs.values())))
 
         _group_cmd(manager, "submit", message_id="m2", text="Steer both now", seats=[1, 2], immediate=True)
 
@@ -318,7 +319,8 @@ def test_group_send_now_interrupts_codex_to_follow_mention_order_when_claude_tag
     try:
         _group_cmd(manager, "submit", initial=_initial_group(manager), message_id="m1", text="Codex working", seats=[1, 2])
         wait_for(lambda: "codex" in clients and clients["codex"].first_turn_started.is_set())
-        wait_for(lambda: bool(manager._group_runs))
+        # Its turn has started and can be steered or stopped.
+        wait_for(lambda: any(getattr(run, "steer", None) for run in list(manager._group_runs.values())))
 
         _group_cmd(
             manager,

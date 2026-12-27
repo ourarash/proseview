@@ -291,26 +291,28 @@ def test_settings_sets_changes_and_removes_the_password(page: Page, server: Pros
 def test_idle_timeout_covers_after_inactivity_and_resets_on_activity(page: Page, server: ProseviewServer):
     page.goto(server.base_url, wait_until="load")
     # Speed up the minute unit so real setTimeout and Date.now() run in sub-second time.
-    page.evaluate("PRIVACY_MINUTE_MS = 80; PRIVACY_ACTIVITY_SYNC_MS = 0;")
+    # A slow runner can miss a 400 ms window between checks, so a minute is
+    # 300 ms here and the timeout 1.5 s.
+    page.evaluate("PRIVACY_MINUTE_MS = 300; PRIVACY_ACTIVITY_SYNC_MS = 0;")
     page.evaluate("openSettings()")
     select = page.locator("#privacyIdleSelect")
     select.wait_for(state="visible")
     assert select.input_value() == "0"
 
     with page.expect_response("**/api/privacy/idle"):
-        select.select_option("5")  # 5 * 80ms = 400ms
+        select.select_option("5")  # 5 * 300ms = 1.5s
     page.evaluate("closeSettings()")
 
     # Activity before the timeout elapses resets the countdown.
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(800)
     assert page.evaluate(UNCOVERED)
     page.keyboard.press("ArrowDown")
-    page.wait_for_timeout(220)
+    page.wait_for_timeout(900)
     assert page.evaluate(UNCOVERED)
 
-    # Letting the full 400ms pass without activity covers the screen and persists the lock.
+    # Letting the full 1.5s pass without activity covers the screen and persists the lock.
     with page.expect_response("**/api/privacy/lock"):
-        page.wait_for_function(COVERED, timeout=3000)
+        page.wait_for_function(COVERED, timeout=8000)
     assert page.title() == "Budget"
 
     # Uncovering starts a fresh countdown and keeps the configured timeout.
@@ -318,7 +320,7 @@ def test_idle_timeout_covers_after_inactivity_and_resets_on_activity(page: Page,
         _double_tap_held(page)
     page.wait_for_function(UNCOVERED)
     with page.expect_response("**/api/privacy/lock"):
-        page.wait_for_function(COVERED, timeout=3000)
+        page.wait_for_function(COVERED, timeout=8000)
 
     # Uncover and verify the setting survives a full reload.
     with page.expect_response("**/api/privacy/unlock"):

@@ -14,10 +14,12 @@ REASON = "Codex is not authenticated; sign in with `codex login` and try again"
 @pytest.mark.parametrize("width", [1024, 1400, 375])
 def test_a_sign_in_notice_leaves_the_dock_usable(page, server, width):
     page.set_viewport_size({"width": width, "height": 800})
+    # The server's own answer says so: a state set from the page is put back
+    # to "Live" by the next update from the server.
+    page.route("**/api/discuss/conversations**", _unsigned)
     open_scene(page, server)
     page.evaluate("() => showDiscussAgentTab('codex')")
     page.wait_for_selector("#discussPanel:not([hidden])")
-    page.evaluate("reason => setDiscussConnection('Unavailable', reason)", REASON)
     note = page.locator("#discussConnectionNote")
     expect(note).to_be_visible()
     expect(note).to_have_text("Not signed in: " + REASON)

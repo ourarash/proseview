@@ -7,6 +7,8 @@ import time
 
 import pytest
 
+from .conftest import BOOT_TIMEOUT
+
 
 def test_ctrl_c_stops_foreground_server_with_an_open_stream(server):
     with server.sse() as stream:
@@ -24,7 +26,7 @@ def test_cli_restores_ctrl_c_when_the_launcher_ignored_sigint(repo,agent_bin,fak
     proc = subprocess.Popen([sys.executable,'-c',script],env=_server_env(agent_bin,fake_home),stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
     try:
         runtime = repo/'.proseview/server.json'
-        deadline = time.monotonic()+15
+        deadline = time.monotonic()+BOOT_TIMEOUT
         while not runtime.exists() and time.monotonic()<deadline:
             if proc.poll() is not None:
                 pytest.fail(proc.stderr.read().decode())
@@ -69,7 +71,7 @@ def test_terminal_ctrl_c_still_works_on_a_second_launch(repo,agent_bin,fake_home
         output = bytearray()
         try:
             runtime = repo/'.proseview/server.json'
-            deadline = time.monotonic()+15
+            deadline = time.monotonic()+BOOT_TIMEOUT
             while not runtime.exists() and time.monotonic()<deadline:
                 if select.select([master],[],[],.03)[0]:
                     output.extend(os.read(master,65536))

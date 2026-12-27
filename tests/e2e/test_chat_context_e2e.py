@@ -197,7 +197,10 @@ def test_a_chat_on_a_story_view_starts_with_that_view(page, server, tab, name):
     assert body["view"] == {"note": f"On the {name} view, not in a scene.", "has_document": False}
     # No scene's frontmatter, beat map or neighbours go along.
     assert not any(body["prompt_context"].values())
-    prompt = page.evaluate("() => (_discussSnapshot.messages.find(m => m.role === 'user') || {}).context_sent || null")
+    # The server is shared, so this scene's chat can hold earlier tests'
+    # questions. Read this question's own record.
+    prompt = page.evaluate("""() => (_discussSnapshot.messages.filter(m => m.role === 'user'
+        && m.text.trim() === 'What stands out here?').pop() || {}).context_sent || null""")
     full = json.dumps(prompt or {})
     assert f"Where the writer is: On the {name} view" in full and "Open file:" not in full
 

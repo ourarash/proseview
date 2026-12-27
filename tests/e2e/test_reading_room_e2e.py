@@ -691,11 +691,15 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
         assert abs(craft_ctrl_metrics["chipSize"] - craft_ctrl_metrics["freshSize"]) <= 0.5
     assert craft_ctrl_metrics["selH"] >= 39 and craft_ctrl_metrics["freshH"] >= 39
 
+    held_examples: list = []
+
     def _mock_fresh_example(route):
-        body = json.loads(route.request.post_data or "{}")
-        fresh_payloads.append(body)
-        # Hold briefly so the refreshing state is observable before completion.
-        page.wait_for_timeout(120)
+        # Held until the test has looked at the refreshing state.
+        fresh_payloads.append(json.loads(route.request.post_data or "{}"))
+        held_examples.append(route)
+
+    def _answer_fresh_example(route):
+        body = fresh_payloads[-1]
         route.fulfill(
             status=200,
             content_type="application/json",
@@ -725,6 +729,11 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     })""")
     assert during_gen["demoH"] >= craft_ctrl_metrics["demoH"] - 2
     assert abs(during_gen["controlsTop"] - craft_ctrl_metrics["controlsTop"]) <= 2
+    for _ in range(200):  # Playwright calls route handlers while it waits.
+        if held_examples:
+            break
+        page.wait_for_timeout(50)
+    _answer_fresh_example(held_examples.pop())
     page.wait_for_function("() => document.querySelector('.rr-craft-card')?.innerText.includes('brass paperweight')")
     assert page.locator(".rr-craft-card .rr-craft-live-demo.is-refreshing").count() == 0
     assert fresh_payloads and fresh_payloads[0]["style"] == "literary"

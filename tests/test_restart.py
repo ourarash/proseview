@@ -73,6 +73,10 @@ def test_restart_is_refused_while_an_agent_is_working(handler_server):
 
     pending.done.set()
     assert _post(base, "/api/restart", "token") == (200, {"ok": True})
+    # The reply goes out first, so the page hears back before the server stops.
+    deadline = time.monotonic() + 5
+    while not calls and time.monotonic() < deadline:
+        time.sleep(0.01)
     assert calls == [1]
 
 

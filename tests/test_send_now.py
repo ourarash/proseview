@@ -336,7 +336,8 @@ def test_group_send_now_interrupts_codex_to_follow_mention_order_when_claude_tag
         # The turn may still be starting; it is stopped as soon as it has an id.
         wait_for(lambda: len(codex.interrupts) == 1)
 
-        done = wait_for(lambda: (s := _group_cmd(manager))["status"] == "idle" and any(t.get("message_id") == "m2" for t in s["turns"]) and s)
+        done = wait_for(lambda: (s := _group_cmd(manager))["status"] == "idle"
+                        and len([t for t in s["turns"] if t["role"] == "critic"]) == 2 and s)
         critic_turns = [t for t in done["turns"] if t["role"] == "critic"]
         assert [t["seat"] for t in critic_turns] == [2, 1]
         assert done["error"] == ""
@@ -357,7 +358,10 @@ def test_group_send_now_interrupts_claude_active_turn_and_runs_both_tagged_seats
         claude = clients["claude"]
         assert len(claude.interrupts) == 1
 
-        done = wait_for(lambda: (s := _group_cmd(manager))["status"] == "idle" and any(t.get("message_id") == "m2" for t in s["turns"]) and s)
+        # The Group reads idle for a moment after the interrupted turn, before
+        # it takes up the queued message, so wait for both seats' replies.
+        done = wait_for(lambda: (s := _group_cmd(manager))["status"] == "idle"
+                        and len([t for t in s["turns"] if t["role"] == "critic"]) == 2 and s)
         critic_turns = [t for t in done["turns"] if t["role"] == "critic"]
         assert [t["seat"] for t in critic_turns] == [1, 2]
         assert done["error"] == ""

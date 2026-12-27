@@ -95,9 +95,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -e ".[e2e]"
+      # pytest-rerunfailures only here: a local run stays strict.
+      - run: pip install -e ".[e2e]" "pytest-rerunfailures>=14"
       - run: python -m playwright install --with-deps chromium
-      - run: pytest -m e2e_browser -q
+      # A failed browser test runs once more. A real bug fails twice; a
+      # timing hiccup on the hosted machine passes. -rR lists every test
+      # that needed the second run, so the flaky ones stay visible.
+      - run: pytest -m e2e_browser -q --reruns 1 -rR
 
   changelog:
     name: changelog

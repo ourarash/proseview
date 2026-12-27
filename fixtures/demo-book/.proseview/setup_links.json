@@ -15,7 +15,7 @@
     },
     {
      "item": "Fear of going out altogether like a candle",
-     "quote": "for it might end, you know,” said Alice to herself, “in my going out altogether, like a candle."
+     "quote": "for it might end, you know,\u201d said Alice to herself, \u201cin my going out altogether, like a candle."
     },
     {
      "item": "Golden key left on table, out of reach",
@@ -43,7 +43,7 @@
     },
     {
      "item": "Glass box with cake marked EAT ME",
-     "quote": "a very small cake, on which the words “EAT ME” were beautifully marked in currants."
+     "quote": "a very small cake, on which the words \u201cEAT ME\u201d were beautifully marked in currants."
     },
     {
      "item": "Plan: grow to reach key or shrink under door",
@@ -55,7 +55,7 @@
     },
     {
      "item": "Repeated anxious question \"Which way?\"",
-     "quote": "“Which way? Which way?”"
+     "quote": "\u201cWhich way? Which way?\u201d"
     },
     {
      "item": "Alice finishes the whole cake; effect still unknown",
@@ -65,7 +65,7 @@
    "from_earlier": [
     {
      "item": "Bottle not marked poison; earlier caution about labels",
-     "quote": "this bottle was *not* marked “poison,” so Alice ventured to taste it"
+     "quote": "this bottle was *not* marked \u201cpoison,\u201d so Alice ventured to taste it"
     },
     {
      "item": "Bottle's strange mixed flavour",
@@ -93,7 +93,7 @@
     },
     {
      "item": "Being too small for one respectable person",
-     "quote": "there’s hardly enough of me left to make *one* respectable person!"
+     "quote": "there\u2019s hardly enough of me left to make *one* respectable person!"
     }
    ],
    "hash": "sha256:5061967851a0f4a5e6f79a7c3da3e9dc12f53e9b1b0763f94b40c336f22704d4"
@@ -116,7 +116,7 @@
     },
     {
      "item": "DRINK ME bottle appears on glass table",
-     "quote": "a paper label, with the words “DRINK ME,” beautifully printed on it in large letters"
+     "quote": "a paper label, with the words \u201cDRINK ME,\u201d beautifully printed on it in large letters"
     },
     {
      "item": "Three-legged solid glass table",
@@ -128,23 +128,23 @@
     },
     {
      "item": "Dinah the cat, missed at home",
-     "quote": "“Dinah’ll miss me very much to-night, I should think!” (Dinah was the cat.)"
+     "quote": "\u201cDinah\u2019ll miss me very much to-night, I should think!\u201d (Dinah was the cat.)"
     },
     {
      "item": "Dinah's saucer of milk at tea-time",
-     "quote": "I hope they’ll remember her saucer of milk at tea-time."
+     "quote": "I hope they\u2019ll remember her saucer of milk at tea-time."
     },
     {
      "item": "Repeated riddle: do cats eat bats",
-     "quote": "“Do cats eat bats? Do cats eat bats?” and sometimes, “Do bats eat cats?”"
+     "quote": "\u201cDo cats eat bats? Do cats eat bats?\u201d and sometimes, \u201cDo bats eat cats?\u201d"
     },
     {
      "item": "Rabbit's catchphrase about ears and whiskers",
-     "quote": "“Oh my ears and whiskers, how late it’s getting!”"
+     "quote": "\u201cOh my ears and whiskers, how late it\u2019s getting!\u201d"
     },
     {
      "item": "Alice's rule: check for 'poison' label",
-     "quote": "see whether it’s marked ‘*poison*’ or not"
+     "quote": "see whether it\u2019s marked \u2018*poison*\u2019 or not"
     },
     {
      "item": "Belief few things are impossible",
@@ -156,7 +156,7 @@
     },
     {
      "item": "Things appearing that weren't there before",
-     "quote": "“which certainly was not here before,” said Alice,"
+     "quote": "\u201cwhich certainly was not here before,\u201d said Alice,"
     }
    ],
    "from_earlier": [
@@ -174,7 +174,7 @@
     },
     {
      "item": "Rabbit's worry about being late",
-     "quote": "how late it’s getting!"
+     "quote": "how late it\u2019s getting!"
     },
     {
      "item": "Many strange things have already happened",
@@ -330,7 +330,7 @@
     },
     {
      "item": "Empty orange marmalade jar left in a cupboard",
-     "quote": "it was labelled “ORANGE MARMALADE”, but to her great disappointment it was empty"
+     "quote": "it was labelled \u201cORANGE MARMALADE\u201d, but to her great disappointment it was empty"
     },
     {
      "item": "Well sides lined with cupboards, shelves, maps, pictures",
@@ -346,7 +346,7 @@
     },
     {
      "item": "Boast that she'll keep quiet about falls",
-     "quote": "I wouldn’t say anything about it, even if I fell off the top of the house!"
+     "quote": "I wouldn\u2019t say anything about it, even if I fell off the top of the house!"
     },
     {
      "item": "Habit of saying grand words she doesn't understand",
@@ -354,7 +354,7 @@
     },
     {
      "item": "Misspoken word \"Antipathies\" for people upside down",
-     "quote": "The Antipathies, I think—"
+     "quote": "The Antipathies, I think\u2014"
     },
     {
      "item": "Hopes to find the country's name written somewhere",
@@ -380,7 +380,7 @@
     },
     {
      "item": "Family at home who would judge her bravery",
-     "quote": "How brave they’ll all think me at home!"
+     "quote": "How brave they\u2019ll all think me at home!"
     },
     {
      "item": "Tumbling down stairs as a familiar fear",
@@ -400,15 +400,15 @@
     },
     {
      "item": "Distance to the earth's centre, learned at school",
-     "quote": "that would be four thousand miles down, I think—"
+     "quote": "that would be four thousand miles down, I think\u2014"
     },
     {
      "item": "Knows of New Zealand and Australia",
-     "quote": "Please, Ma’am, is this New Zealand or Australia?"
+     "quote": "Please, Ma\u2019am, is this New Zealand or Australia?"
     },
     {
      "item": "Manners and fear of looking ignorant",
-     "quote": "what an ignorant little girl she’ll think me for asking!"
+     "quote": "what an ignorant little girl she\u2019ll think me for asking!"
     },
     {
      "item": "Rehearsing lessons aloud as practice",
@@ -423,7 +423,7 @@
    "could_return": [
     {
      "item": "Unanswered question: who won the Caucus-race",
-     "quote": "they all crowded round it, panting, and asking, “But who has won?”"
+     "quote": "they all crowded round it, panting, and asking, \u201cBut who has won?\u201d"
     },
     {
      "item": "Lory refuses to tell its age",
@@ -431,7 +431,7 @@
     },
     {
      "item": "Lory's repeated claim of superiority by age",
-     "quote": "“I am older than you, and must know better;”"
+     "quote": "\u201cI am older than you, and must know better;\u201d"
     },
     {
      "item": "Mouse's history lesson as 'driest thing' pun",
@@ -451,11 +451,11 @@
     },
     {
      "item": "Eaglet's demand for plain speech",
-     "quote": "“Speak English!” said the Eaglet."
+     "quote": "\u201cSpeak English!\u201d said the Eaglet."
     },
     {
      "item": "Dodo's pompous long words",
-     "quote": "I move that the meeting adjourn, for the immediate adoption of more energetic remedies—"
+     "quote": "I move that the meeting adjourn, for the immediate adoption of more energetic remedies\u2014"
     },
     {
      "item": "Caucus-race rules: start and stop when you like",
@@ -467,11 +467,11 @@
     },
     {
      "item": "Duck's literal meaning of 'it': frog or worm",
-     "quote": "it’s generally a frog or a worm."
+     "quote": "it\u2019s generally a frog or a worm."
     },
     {
      "item": "Mouse's polite-but-cross manner when interrupted",
-     "quote": "“I beg your pardon!” said the Mouse, frowning, but very politely: “Did you speak?”"
+     "quote": "\u201cI beg your pardon!\u201d said the Mouse, frowning, but very politely: \u201cDid you speak?\u201d"
     },
     {
      "item": "Alice feels at home with the creatures",
@@ -493,11 +493,11 @@
     },
     {
      "item": "Lory, Duck, Dodo, Eaglet already present together",
-     "quote": "“Ugh!” said the Lory, with a shiver."
+     "quote": "\u201cUgh!\u201d said the Lory, with a shiver."
     },
     {
      "item": "Alice still wet like the animals",
-     "quote": "“As wet as ever,” said Alice in a melancholy tone"
+     "quote": "\u201cAs wet as ever,\u201d said Alice in a melancholy tone"
     },
     {
      "item": "Mouse addresses Alice familiarly, implying earlier acquaintance",
@@ -512,23 +512,23 @@
    "could_return": [
     {
      "item": "Mouse promises to tell its history explaining hatred of cats, dogs",
-     "quote": "then I’ll tell you my history, and you’ll understand why it is I hate cats and dogs."
+     "quote": "then I\u2019ll tell you my history, and you\u2019ll understand why it is I hate cats and dogs."
     },
     {
      "item": "Alice's pet cat Dinah, praised as a mouse-catcher",
-     "quote": "she’s such a capital one for catching mice"
+     "quote": "she\u2019s such a capital one for catching mice"
     },
     {
      "item": "Alice repeatedly offends by mentioning cats",
-     "quote": "oh, I beg your pardon!” cried Alice again"
+     "quote": "oh, I beg your pardon!\u201d cried Alice again"
     },
     {
      "item": "Mouse forbids the name of cats being spoken",
-     "quote": "Don’t let me hear the name again!"
+     "quote": "Don\u2019t let me hear the name again!"
     },
     {
      "item": "Alice promises not to talk about cats or dogs",
-     "quote": "we won’t talk about cats or dogs either, if you don’t like them!"
+     "quote": "we won\u2019t talk about cats or dogs either, if you don\u2019t like them!"
     },
     {
      "item": "Party of creatures introduced: Duck, Dodo, Lory, Eaglet",
@@ -540,15 +540,15 @@
     },
     {
      "item": "French lesson-book sentence about the cat",
-     "quote": "“Où est ma chatte?” which was the first sentence in her French lesson-book."
+     "quote": "\u201cO\u00f9 est ma chatte?\u201d which was the first sentence in her French lesson-book."
     },
     {
      "item": "Alice's muddled sense of history; William the Conqueror mentioned",
-     "quote": "I daresay it’s a French mouse, come over with William the Conqueror."
+     "quote": "I daresay it\u2019s a French mouse, come over with William the Conqueror."
     },
     {
      "item": "Farmer's rat-killing terrier worth a hundred pounds",
-     "quote": "he says it’s so useful, it’s worth a hundred pounds!"
+     "quote": "he says it\u2019s so useful, it\u2019s worth a hundred pounds!"
     },
     {
      "item": "Mouse's family always hated cats",
@@ -570,7 +570,7 @@
    "from_earlier": [
     {
      "item": "Mouse previously seemed not to understand Alice's English",
-     "quote": "“Perhaps it doesn’t understand English,” thought Alice"
+     "quote": "\u201cPerhaps it doesn\u2019t understand English,\u201d thought Alice"
     },
     {
      "item": "Alice is swimming in a pool (of her tears)",
@@ -609,7 +609,7 @@
    "could_return": [
     {
      "item": "Alice wearing one of the Rabbit's white kid gloves",
-     "quote": "she had put on one of the Rabbit’s little white kid gloves while she was talking"
+     "quote": "she had put on one of the Rabbit\u2019s little white kid gloves while she was talking"
     },
     {
      "item": "Fan causes shrinking; dropped hastily",
@@ -637,7 +637,7 @@
     },
     {
      "item": "Brother's Latin Grammar source of mouse declension",
-     "quote": "she remembered having seen in her brother’s Latin Grammar"
+     "quote": "she remembered having seen in her brother\u2019s Latin Grammar"
     },
     {
      "item": "Mouse winks but stays silent; can it talk?",
@@ -645,7 +645,7 @@
     },
     {
      "item": "Alice's vow: won't come up until told who she is",
-     "quote": "Who am I then? Tell me that first, and then, if I like being that person, I’ll come up"
+     "quote": "Who am I then? Tell me that first, and then, if I like being that person, I\u2019ll come up"
     },
     {
      "item": "Alice's loneliness; wishes someone would look down",
@@ -653,7 +653,7 @@
     },
     {
      "item": "Garbled crocodile poem; 'not the right words'",
-     "quote": "I’m sure those are not the right words"
+     "quote": "I\u2019m sure those are not the right words"
     },
     {
      "item": "Alice's seaside memory: bathing machines, railway station",
@@ -679,7 +679,7 @@
     },
     {
      "item": "The White Rabbit's gloves and fan dropped earlier",
-     "quote": "one of the Rabbit’s little white kid gloves"
+     "quote": "one of the Rabbit\u2019s little white kid gloves"
     },
     {
      "item": "Alice's size changes, measuring by the table",
@@ -703,7 +703,7 @@
     },
     {
      "item": "Being stuck down the rabbit hole, people above",
-     "quote": "It’ll be no use their putting their heads down and saying ‘Come up again, dear!’"
+     "quote": "It\u2019ll be no use their putting their heads down and saying \u2018Come up again, dear!\u2019"
     },
     {
      "item": "Earlier shrinking had a risk of vanishing entirely",
@@ -726,7 +726,7 @@
     },
     {
      "item": "The Mouse's history and why it hates C and D, never finished",
-     "quote": "why it is you hate—C and D,"
+     "quote": "why it is you hate\u2014C and D,"
     },
     {
      "item": "The Mouse walks off with its story unfinished",
@@ -734,23 +734,23 @@
     },
     {
      "item": "The tale and tail pun",
-     "quote": "“It *is* a long tail, certainly,” said Alice"
+     "quote": "\u201cIt *is* a long tail, certainly,\u201d said Alice"
     },
     {
      "item": "The Fury poem: one dog acting as judge and jury at a trial",
-     "quote": "‘I’ll be judge, I’ll be jury,’ Said cunning old Fury"
+     "quote": "\u2018I\u2019ll be judge, I\u2019ll be jury,\u2019 Said cunning old Fury"
     },
     {
      "item": "A death sentence with no fair trial",
-     "quote": "I’ll try the whole cause, and condemn you to death."
+     "quote": "I\u2019ll try the whole cause, and condemn you to death."
     },
     {
      "item": "The not and knot pun; Alice offers to undo it",
-     "quote": "“A knot!” said Alice, always ready to make herself useful"
+     "quote": "\u201cA knot!\u201d said Alice, always ready to make herself useful"
     },
     {
      "item": "The Mouse is easily offended",
-     "quote": "But you’re so easily offended, you know!"
+     "quote": "But you\u2019re so easily offended, you know!"
     },
     {
      "item": "The Dodo's ruling that everyone gets a prize",
@@ -766,7 +766,7 @@
     },
     {
      "item": "A striking line about an oyster's patience",
-     "quote": "You’re enough to try the patience of an oyster!"
+     "quote": "You\u2019re enough to try the patience of an oyster!"
     },
     {
      "item": "Alice can't laugh at grave nonsense, so she stays solemn",
@@ -792,7 +792,7 @@
     },
     {
      "item": "C and D hint at cats and dogs, the Mouse's fear",
-     "quote": "why it is you hate—C and D,"
+     "quote": "why it is you hate\u2014C and D,"
     },
     {
      "item": "The group gathered earlier: Dodo, Mouse, Lory, birds, Crab",
@@ -815,19 +815,19 @@
    "could_return": [
     {
      "item": "Dinah the cat, Alice's pet mouse-catcher",
-     "quote": "Dinah’s our cat. And she’s such a capital one for catching mice you can’t think!"
+     "quote": "Dinah\u2019s our cat. And she\u2019s such a capital one for catching mice you can\u2019t think!"
     },
     {
      "item": "Alice's habit of mentioning Dinah to animals who fear cats",
-     "quote": "“I wish I hadn’t mentioned Dinah!” she said to herself in a melancholy tone."
+     "quote": "\u201cI wish I hadn\u2019t mentioned Dinah!\u201d she said to herself in a melancholy tone."
     },
     {
      "item": "Dinah eats birds; animals now fear Alice",
-     "quote": "Why, she’ll eat a little bird as soon as look at it!"
+     "quote": "Why, she\u2019ll eat a little bird as soon as look at it!"
     },
     {
      "item": "Alice's wish that Dinah were with her",
-     "quote": "“I wish I had our Dinah here, I know I do!”"
+     "quote": "\u201cI wish I had our Dinah here, I know I do!\u201d"
     },
     {
      "item": "Question whether Alice will ever see Dinah again",
@@ -843,11 +843,11 @@
     },
     {
      "item": "Magpie's excuse about night-air and throat",
-     "quote": "the night-air doesn’t suit my throat!"
+     "quote": "the night-air doesn\u2019t suit my throat!"
     },
     {
      "item": "Canary sends its children to bed",
-     "quote": "Come away, my dears! It’s high time you were all in bed!"
+     "quote": "Come away, my dears! It\u2019s high time you were all in bed!"
     },
     {
      "item": "Alice left alone, crying again",
@@ -855,7 +855,7 @@
     },
     {
      "item": "Lory's formal question about Dinah",
-     "quote": "“And who is Dinah, if I might venture to ask the question?” said the Lory."
+     "quote": "\u201cAnd who is Dinah, if I might venture to ask the question?\u201d said the Lory."
     },
     {
      "item": "Alice talking aloud to nobody",
@@ -863,7 +863,7 @@
     },
     {
      "item": "Alice's view that nobody below likes Dinah",
-     "quote": "Nobody seems to like her, down here, and I’m sure she’s the best cat in the world!"
+     "quote": "Nobody seems to like her, down here, and I\u2019m sure she\u2019s the best cat in the world!"
     }
    ],
    "from_earlier": [
@@ -873,7 +873,7 @@
     },
     {
      "item": "Something has gone that Dinah could fetch back",
-     "quote": "She’d soon fetch it back!"
+     "quote": "She\u2019d soon fetch it back!"
     },
     {
      "item": "The Lory, already part of the party",
@@ -924,11 +924,11 @@
     },
     {
      "item": "Brass nameplate identifies the Rabbit's house",
-     "quote": "a bright brass plate with the name “W. RABBIT,” engraved upon it"
+     "quote": "a bright brass plate with the name \u201cW. RABBIT,\u201d engraved upon it"
     },
     {
      "item": "Rabbit fears the Duchess will have him executed",
-     "quote": "She’ll get me executed, as sure as ferrets are ferrets!"
+     "quote": "She\u2019ll get me executed, as sure as ferrets are ferrets!"
     },
     {
      "item": "Unlabelled bottle by the looking-glass, only half drunk",
@@ -944,7 +944,7 @@
     },
     {
      "item": "Alice is too big to get out the door",
-     "quote": "As it is, I can’t get out at the door"
+     "quote": "As it is, I can\u2019t get out at the door"
     },
     {
      "item": "Unanswered question: what will become of her",
@@ -960,7 +960,7 @@
     },
     {
      "item": "Alice still promises herself to bring the Rabbit his things",
-     "quote": "But I’d better take him his fan and gloves"
+     "quote": "But I\u2019d better take him his fan and gloves"
     }
    ],
    "from_earlier": [
@@ -978,19 +978,19 @@
     },
     {
      "item": "Earlier bottle labelled DRINK ME",
-     "quote": "There was no label this time with the words “DRINK ME,”"
+     "quote": "There was no label this time with the words \u201cDRINK ME,\u201d"
     },
     {
      "item": "Alice is currently tiny after earlier shrinking",
-     "quote": "I’m quite tired of being such a tiny little thing!"
+     "quote": "I\u2019m quite tired of being such a tiny little thing!"
     },
     {
      "item": "Alice wants to be large again, as she was before",
-     "quote": "I do hope it’ll make me grow large again"
+     "quote": "I do hope it\u2019ll make me grow large again"
     },
     {
      "item": "Dinah, Alice's cat at home",
-     "quote": "I suppose Dinah’ll be sending me on messages next!"
+     "quote": "I suppose Dinah\u2019ll be sending me on messages next!"
     },
     {
      "item": "The White Rabbit returns, still anxious and in a hurry",
@@ -1002,7 +1002,7 @@
     },
     {
      "item": "Alice's nurse at home",
-     "quote": "‘Coming in a minute, nurse!"
+     "quote": "\u2018Coming in a minute, nurse!"
     }
    ],
    "hash": "sha256:fed9e3a5b5555ebc6b3fda13efaf3fa7adab9e3b7b78c09b44160a8f3068b9bf"
@@ -1025,7 +1025,7 @@
     },
     {
      "item": "Alice's elbow jammed against the inward-opening door",
-     "quote": "Alice’s elbow was pressed hard against it"
+     "quote": "Alice\u2019s elbow was pressed hard against it"
     },
     {
      "item": "Broken cucumber-frames under the window",
@@ -1033,11 +1033,11 @@
     },
     {
      "item": "Pat, new servant, claims to be digging for apples",
-     "quote": "Sure then I’m here! Digging for apples, yer honour!"
+     "quote": "Sure then I\u2019m here! Digging for apples, yer honour!"
     },
     {
      "item": "Pat's pronunciation of arm",
-     "quote": "He pronounced it “arrum.”"
+     "quote": "He pronounced it \u201carrum.\u201d"
     },
     {
      "item": "Giant arm filling the whole window",
@@ -1045,19 +1045,19 @@
     },
     {
      "item": "Bill introduced, holding the second ladder",
-     "quote": "Bill’s got the other—Bill! fetch it here, lad!"
+     "quote": "Bill\u2019s got the other\u2014Bill! fetch it here, lad!"
     },
     {
      "item": "Ladders tied together, too short",
-     "quote": "No, tie ’em together first—they don’t reach half high enough yet"
+     "quote": "No, tie \u2019em together first\u2014they don\u2019t reach half high enough yet"
     },
     {
      "item": "Loose slate falls from roof, blamed on Bill",
-     "quote": "Mind that loose slate—Oh, it’s coming down! Heads below!"
+     "quote": "Mind that loose slate\u2014Oh, it\u2019s coming down! Heads below!"
     },
     {
      "item": "Bill ordered down the chimney",
-     "quote": "the master says you’re to go down the chimney!"
+     "quote": "the master says you\u2019re to go down the chimney!"
     },
     {
      "item": "Alice wishes to be pulled out",
@@ -1071,7 +1071,7 @@
    "from_earlier": [
     {
      "item": "Alice repeatedly growing larger and smaller",
-     "quote": "when one wasn’t always growing larger and smaller"
+     "quote": "when one wasn\u2019t always growing larger and smaller"
     },
     {
      "item": "Being ordered about by mice and rabbits",
@@ -1079,11 +1079,11 @@
     },
     {
      "item": "Going down the rabbit-hole",
-     "quote": "I almost wish I hadn’t gone down that rabbit-hole"
+     "quote": "I almost wish I hadn\u2019t gone down that rabbit-hole"
     },
     {
      "item": "Alice's 'curious' refrain",
-     "quote": "it’s rather curious, you know, this sort of life!"
+     "quote": "it\u2019s rather curious, you know, this sort of life!"
     },
     {
      "item": "Alice wondering what has happened to her identity",
@@ -1091,15 +1091,15 @@
     },
     {
      "item": "Alice's habit of talking to and scolding herself",
-     "quote": "“Oh, you foolish Alice!” she answered herself."
+     "quote": "\u201cOh, you foolish Alice!\u201d she answered herself."
     },
     {
      "item": "Lessons and schooling as earlier worry",
-     "quote": "always to have lessons to learn! Oh, I shouldn’t like *that!*"
+     "quote": "always to have lessons to learn! Oh, I shouldn\u2019t like *that!*"
     },
     {
      "item": "Rabbit mistook Alice for servant Mary Ann",
-     "quote": "“Mary Ann! Mary Ann!” said the voice."
+     "quote": "\u201cMary Ann! Mary Ann!\u201d said the voice."
     },
     {
      "item": "Rabbit searching for its lost gloves",
@@ -1107,7 +1107,7 @@
     },
     {
      "item": "Alice now huge, filling the Rabbit's house",
-     "quote": "there’s hardly room for *you*, and no room at all for any lesson-books!"
+     "quote": "there\u2019s hardly room for *you*, and no room at all for any lesson-books!"
     },
     {
      "item": "Rabbit's pattering feet, as when it hurried before",
@@ -1154,7 +1154,7 @@
     },
     {
      "item": "Alice's goal to grow back to right size",
-     "quote": "I’d nearly forgotten that I’ve got to grow up again!"
+     "quote": "I\u2019d nearly forgotten that I\u2019ve got to grow up again!"
     },
     {
      "item": "Wish to teach the puppy tricks",
@@ -1184,11 +1184,11 @@
     },
     {
      "item": "The puppy encountered before",
-     "quote": "till the puppy’s bark sounded quite faint in the distance"
+     "quote": "till the puppy\u2019s bark sounded quite faint in the distance"
     },
     {
      "item": "Alice has shrunk to a tiny size",
-     "quote": "if I’d only been the right size to do it!"
+     "quote": "if I\u2019d only been the right size to do it!"
     },
     {
      "item": "Size changes come from eating or drinking",
@@ -1196,7 +1196,7 @@
     },
     {
      "item": "Alice previously larger, needs to grow again",
-     "quote": "I’ve got to grow up again!"
+     "quote": "I\u2019ve got to grow up again!"
     },
     {
      "item": "Alice's habit of fanning herself",
@@ -1204,7 +1204,7 @@
     },
     {
      "item": "Alice talking aloud to herself",
-     "quote": "“And yet what a dear little puppy it was!” said Alice"
+     "quote": "\u201cAnd yet what a dear little puppy it was!\u201d said Alice"
     }
    ],
    "hash": "sha256:7675f317eb493383f2c8fac7a9c954893e3b3a9984805557e8dcdc52ab57c083"
@@ -1324,7 +1324,7 @@
     },
     {
      "item": "Repeated question \"Who are you?\"",
-     "quote": "“Who are *you?*” said the Caterpillar."
+     "quote": "\u201cWho are *you?*\u201d said the Caterpillar."
     },
     {
      "item": "Alice unsure of her identity since morning",
@@ -1332,47 +1332,47 @@
     },
     {
      "item": "Alice not herself, can't explain herself",
-     "quote": "I can’t explain *myself*, I’m afraid, sir"
+     "quote": "I can\u2019t explain *myself*, I\u2019m afraid, sir"
     },
     {
      "item": "Caterpillar's future change into chrysalis and butterfly",
-     "quote": "when you have to turn into a chrysalis—you will some day, you know"
+     "quote": "when you have to turn into a chrysalis\u2014you will some day, you know"
     },
     {
      "item": "Caterpillar promises to say something important",
-     "quote": "“Come back!” the Caterpillar called after her. “I’ve something important to say!”"
+     "quote": "\u201cCome back!\u201d the Caterpillar called after her. \u201cI\u2019ve something important to say!\u201d"
     },
     {
      "item": "Advice to keep her temper",
-     "quote": "“Keep your temper,” said the Caterpillar."
+     "quote": "\u201cKeep your temper,\u201d said the Caterpillar."
     },
     {
      "item": "Caterpillar implies it has more to tell",
-     "quote": "“Is that all?” said Alice, swallowing down her anger as well as she could. “No,”"
+     "quote": "\u201cIs that all?\u201d said Alice, swallowing down her anger as well as she could. \u201cNo,\u201d"
     },
     {
      "item": "Alice can't keep same size for ten minutes",
-     "quote": "I don’t keep the same size for ten minutes together!"
+     "quote": "I don\u2019t keep the same size for ten minutes together!"
     },
     {
      "item": "Caterpillar's terse, contradicting very short remarks",
-     "quote": "Alice felt a little irritated at the Caterpillar’s making such *very* short remarks"
+     "quote": "Alice felt a little irritated at the Caterpillar\u2019s making such *very* short remarks"
     },
     {
      "item": "Alice folds her hands to recite",
-     "quote": "Alice folded her hands, and began:—"
+     "quote": "Alice folded her hands, and began:\u2014"
     },
     {
      "item": "Father William recitation, likely to be judged wrong",
-     "quote": "“Repeat, ‘*You are old, Father William*,’” said the Caterpillar."
+     "quote": "\u201cRepeat, \u2018*You are old, Father William*,\u2019\u201d said the Caterpillar."
     },
     {
      "item": "Father William's ointment, one shilling the box",
-     "quote": "By the use of this ointment—one shilling the box—"
+     "quote": "By the use of this ointment\u2014one shilling the box\u2014"
     },
     {
      "item": "Eel balanced on the nose",
-     "quote": "Yet you balanced an eel on the end of your nose—"
+     "quote": "Yet you balanced an eel on the end of your nose\u2014"
     }
    ],
    "from_earlier": [
@@ -1386,11 +1386,11 @@
     },
     {
      "item": "Failed recitation of \"How doth the little busy bee\"",
-     "quote": "I’ve tried to say “How doth the little busy bee,” but it all came different!"
+     "quote": "I\u2019ve tried to say \u201cHow doth the little busy bee,\u201d but it all came different!"
     },
     {
      "item": "Alice's memory is failing",
-     "quote": "I can’t remember things as I used"
+     "quote": "I can\u2019t remember things as I used"
     },
     {
      "item": "Alice already facing the Caterpillar in silence",
@@ -1402,7 +1402,7 @@
     },
     {
      "item": "Alice believes she has changed",
-     "quote": "“So you think you’re changed, do you?”"
+     "quote": "\u201cSo you think you\u2019re changed, do you?\u201d"
     }
    ],
    "hash": "sha256:c81346639f9bca7164c5ab67863dc9222e0d6821d38147241179e9405ee5aee0"
@@ -1421,7 +1421,7 @@
     },
     {
      "item": "Unclear which side does which; Alice must test it",
-     "quote": "“And now which is which?” she said to herself"
+     "quote": "\u201cAnd now which is which?\u201d she said to herself"
     },
     {
      "item": "Right-hand bit makes her shrink",
@@ -1449,11 +1449,11 @@
     },
     {
      "item": "Alice's wish to stop changing size so often",
-     "quote": "only one doesn’t like changing so often, you know."
+     "quote": "only one doesn\u2019t like changing so often, you know."
     },
     {
      "item": "Creatures take offence easily; Alice must mind remarks about size",
-     "quote": "I wish the creatures wouldn’t be so easily offended!"
+     "quote": "I wish the creatures wouldn\u2019t be so easily offended!"
     },
     {
      "item": "Three inches is the Caterpillar's height, and it is touchy about it",
@@ -1471,7 +1471,7 @@
    "from_earlier": [
     {
      "item": "Alice's recitation of a poem ends with the father's threat",
-     "quote": "Be off, or I’ll kick you down stairs!"
+     "quote": "Be off, or I\u2019ll kick you down stairs!"
     },
     {
      "item": "Recited verses keep coming out wrong, words altered",
@@ -1487,11 +1487,11 @@
     },
     {
      "item": "Alice's repeated size changes earlier in the story",
-     "quote": "one doesn’t like changing so often, you know."
+     "quote": "one doesn\u2019t like changing so often, you know."
     },
     {
      "item": "Caterpillar's earlier curt questioning and contradiction of Alice",
-     "quote": "“I *don’t* know,” said the Caterpillar."
+     "quote": "\u201cI *don\u2019t* know,\u201d said the Caterpillar."
     },
     {
      "item": "Alice had been wandering under trees before reaching the mushroom",
@@ -1503,7 +1503,7 @@
     },
     {
      "item": "Alice previously offended creatures with careless remarks",
-     "quote": "I wish the creatures wouldn’t be so easily offended!"
+     "quote": "I wish the creatures wouldn\u2019t be so easily offended!"
     }
    ],
    "hash": "sha256:019fbe4b474b9b6cfb4aa8dfa3fa31911896fc2444529dd53b315aa526562f59"
@@ -1530,27 +1530,27 @@
     },
     {
      "item": "Goal: get into the beautiful garden, method unknown",
-     "quote": "the next thing is, to get into that beautiful garden—how is that to be done"
+     "quote": "the next thing is, to get into that beautiful garden\u2014how is that to be done"
     },
     {
      "item": "Alice unsure of her own identity",
-     "quote": "I—I’m a little girl,” said Alice, rather doubtfully"
+     "quote": "I\u2014I\u2019m a little girl,\u201d said Alice, rather doubtfully"
     },
     {
      "item": "Pigeon's logic: egg-eating girls are a kind of serpent",
-     "quote": "why then they’re a kind of serpent, that’s all I can say"
+     "quote": "why then they\u2019re a kind of serpent, that\u2019s all I can say"
     },
     {
      "item": "Pigeon guarding eggs, sleepless three weeks",
-     "quote": "I haven’t had a wink of sleep these three weeks!"
+     "quote": "I haven\u2019t had a wink of sleep these three weeks!"
     },
     {
      "item": "Pigeon's nest in the highest tree of the wood",
-     "quote": "just as I’d taken the highest tree in the wood"
+     "quote": "just as I\u2019d taken the highest tree in the wood"
     },
     {
      "item": "Alice dislikes raw eggs",
-     "quote": "I shouldn’t want yours: I don’t like them raw."
+     "quote": "I shouldn\u2019t want yours: I don\u2019t like them raw."
     },
     {
      "item": "Alice's habit of talking to herself",
@@ -1588,7 +1588,7 @@
     },
     {
      "item": "Alice's plan, half of which is done",
-     "quote": "Come, there’s half my plan done now!"
+     "quote": "Come, there\u2019s half my plan done now!"
     },
     {
      "item": "Neck rose up above the trees, mistaken as from sky",
@@ -1604,7 +1604,7 @@
     },
     {
      "item": "Recurring uncertainty about what she'll become",
-     "quote": "I’m never sure what I’m going to be, from one minute to another!"
+     "quote": "I\u2019m never sure what I\u2019m going to be, from one minute to another!"
     }
    ],
    "hash": "sha256:61612b927a0df8355640a49dc6248bcbeb70aee69fc78c2c94297549daa92da8"
@@ -1623,7 +1623,7 @@
     },
     {
      "item": "Duchess calls baby 'Pig'",
-     "quote": "“It’s a Cheshire cat,” said the Duchess, “and that’s why. Pig!”"
+     "quote": "\u201cIt\u2019s a Cheshire cat,\u201d said the Duchess, \u201cand that\u2019s why. Pig!\u201d"
     },
     {
      "item": "Baby grunts instead of sneezing",
@@ -1631,7 +1631,7 @@
     },
     {
      "item": "Alice takes the baby away with her",
-     "quote": "If I don’t take this child away with me,” thought Alice, “they’re sure to kill it"
+     "quote": "If I don\u2019t take this child away with me,\u201d thought Alice, \u201cthey\u2019re sure to kill it"
     },
     {
      "item": "Odd way of holding the baby: knot, right ear, left foot",
@@ -1643,7 +1643,7 @@
     },
     {
      "item": "Duchess's casual order to behead Alice",
-     "quote": "Talking of axes,” said the Duchess, “chop off her head!”"
+     "quote": "Talking of axes,\u201d said the Duchess, \u201cchop off her head!\u201d"
     },
     {
      "item": "Duchess's moral about minding one's own business",
@@ -1659,11 +1659,11 @@
     },
     {
      "item": "Baby shaped like a star-fish, snorting like a steam-engine",
-     "quote": "just like a star-fish,” thought Alice"
+     "quote": "just like a star-fish,\u201d thought Alice"
     },
     {
      "item": "Alice scolds the baby about proper expression",
-     "quote": "“Don’t grunt,” said Alice; “that’s not at all a proper way of expressing yourself.”"
+     "quote": "\u201cDon\u2019t grunt,\u201d said Alice; \u201cthat\u2019s not at all a proper way of expressing yourself.\u201d"
     },
     {
      "item": "Cook throws a frying-pan after the Duchess",
@@ -1724,7 +1724,7 @@
     },
     {
      "item": "Alice wonders how to change other children into pigs",
-     "quote": "if one only knew the right way to change them—"
+     "quote": "if one only knew the right way to change them\u2014"
     },
     {
      "item": "Cheshire Cat's ever-widening grin",
@@ -1744,11 +1744,11 @@
     },
     {
      "item": "Cat's claim that everyone here is mad",
-     "quote": "we’re all mad here. I’m mad. You’re mad."
+     "quote": "we\u2019re all mad here. I\u2019m mad. You\u2019re mad."
     },
     {
      "item": "Alice's madness proved by her coming here",
-     "quote": "You must be,” said the Cat, “or you wouldn’t have come here."
+     "quote": "You must be,\u201d said the Cat, \u201cor you wouldn\u2019t have come here."
     },
     {
      "item": "Croquet with the Queen today; Alice not yet invited",
@@ -1756,7 +1756,7 @@
     },
     {
      "item": "Cat promises to appear at the croquet game",
-     "quote": "“You’ll see me there,” said the Cat, and vanished."
+     "quote": "\u201cYou\u2019ll see me there,\u201d said the Cat, and vanished."
     },
     {
      "item": "Cat's habit of vanishing and reappearing",
@@ -1764,7 +1764,7 @@
     },
     {
      "item": "Alice wants to get somewhere, destination unknown",
-     "quote": "—so long as I get *somewhere*,"
+     "quote": "\u2014so long as I get *somewhere*,"
     },
     {
      "item": "Alice calls it purring; Cat says growling",
@@ -1833,7 +1833,7 @@
     },
     {
      "item": "Baby that never stops sneezing and howling",
-     "quote": "it was sneezing and howling alternately without a moment’s pause."
+     "quote": "it was sneezing and howling alternately without a moment\u2019s pause."
     },
     {
      "item": "Duchess on three-legged stool nursing a baby",
@@ -1841,7 +1841,7 @@
     },
     {
      "item": "Pepper-laden soup in the cook's cauldron",
-     "quote": "There’s certainly too much pepper in that soup!"
+     "quote": "There\u2019s certainly too much pepper in that soup!"
     },
     {
      "item": "Cook stirs cauldron, unaffected by pepper",
@@ -1849,11 +1849,11 @@
     },
     {
      "item": "Dishes thrown out of the house; crashing inside",
-     "quote": "a large plate came skimming out, straight at the Footman’s head"
+     "quote": "a large plate came skimming out, straight at the Footman\u2019s head"
     },
     {
      "item": "Frog-Footman vows to sit by the door for days",
-     "quote": "“I shall sit here,” he said, “on and off, for days and days.”"
+     "quote": "\u201cI shall sit here,\u201d he said, \u201con and off, for days and days.\u201d"
     },
     {
      "item": "Footmen's powdered curls get tangled together when bowing",
@@ -1861,7 +1861,7 @@
     },
     {
      "item": "Footman's question whether Alice should get in at all",
-     "quote": "“*Are* you to get in at all?” said the Footman."
+     "quote": "\u201c*Are* you to get in at all?\u201d said the Footman."
     },
     {
      "item": "Alice keeps repeating the same question",
@@ -1895,11 +1895,11 @@
     },
     {
      "item": "Alice's habit of talking to herself",
-     "quote": "“But perhaps he can’t help it,” she said to herself"
+     "quote": "\u201cBut perhaps he can\u2019t help it,\u201d she said to herself"
     },
     {
      "item": "Earlier creatures have argued with Alice",
-     "quote": "the way all the creatures argue. It’s enough to drive one crazy!"
+     "quote": "the way all the creatures argue. It\u2019s enough to drive one crazy!"
     },
     {
      "item": "Alice's curiosity driving her on",
@@ -1918,15 +1918,15 @@
     },
     {
      "item": "Alice asks Cat to stop appearing and vanishing suddenly",
-     "quote": "I wish you wouldn’t keep appearing and vanishing so suddenly: you make one quite giddy."
+     "quote": "I wish you wouldn\u2019t keep appearing and vanishing so suddenly: you make one quite giddy."
     },
     {
      "item": "Striking line: a grin without a cat",
-     "quote": "but a grin without a cat! It’s the most curious thing I ever saw"
+     "quote": "but a grin without a cat! It\u2019s the most curious thing I ever saw"
     },
     {
      "item": "Pig or fig question",
-     "quote": "“Did you say pig, or fig?” said the Cat."
+     "quote": "\u201cDid you say pig, or fig?\u201d said the Cat."
     },
     {
      "item": "Cat sits on a tree branch",
@@ -1950,19 +1950,19 @@
     },
     {
      "item": "Alice half wishes she'd visited the Hatter instead",
-     "quote": "I almost wish I’d gone to see the Hatter instead!"
+     "quote": "I almost wish I\u2019d gone to see the Hatter instead!"
     },
     {
      "item": "It's May, so Hare may be less mad",
-     "quote": "perhaps as this is May it won’t be raving mad"
+     "quote": "perhaps as this is May it won\u2019t be raving mad"
     },
     {
      "item": "Alice claims she's seen hatters before",
-     "quote": "“I’ve seen hatters before,” she said to herself"
+     "quote": "\u201cI\u2019ve seen hatters before,\u201d she said to herself"
     },
     {
      "item": "Cat says it expected the baby to become a pig",
-     "quote": "“I thought it would,” said the Cat, and vanished again."
+     "quote": "\u201cI thought it would,\u201d said the Cat, and vanished again."
     }
    ],
    "from_earlier": [
@@ -1972,7 +1972,7 @@
     },
     {
      "item": "The baby turned into a pig",
-     "quote": "“It turned into a pig,” Alice quietly said"
+     "quote": "\u201cIt turned into a pig,\u201d Alice quietly said"
     },
     {
      "item": "Cat can vanish and reappear",
@@ -1984,7 +1984,7 @@
     },
     {
      "item": "Hatter mentioned earlier as a choice to visit",
-     "quote": "I almost wish I’d gone to see the Hatter instead!"
+     "quote": "I almost wish I\u2019d gone to see the Hatter instead!"
     },
     {
      "item": "The size-changing mushroom; left side has a known effect",
@@ -2011,19 +2011,19 @@
    "could_return": [
     {
      "item": "Riddle with no answer, even the Hatter doesn't know it",
-     "quote": "“I haven’t the slightest idea,” said the Hatter."
+     "quote": "\u201cI haven\u2019t the slightest idea,\u201d said the Hatter."
     },
     {
      "item": "Time treated as a person who can be offended",
-     "quote": "you wouldn’t talk about wasting *it*. It’s *him*."
+     "quote": "you wouldn\u2019t talk about wasting *it*. It\u2019s *him*."
     },
     {
      "item": "Keeping on good terms with Time lets you control the clock",
-     "quote": "he’d do almost anything you liked with the clock."
+     "quote": "he\u2019d do almost anything you liked with the clock."
     },
     {
      "item": "Hatter quarrelled with Time last March",
-     "quote": "We quarrelled last March—just before *he* went mad, you know—"
+     "quote": "We quarrelled last March\u2014just before *he* went mad, you know\u2014"
     },
     {
      "item": "Queen of Hearts' great concert where the Hatter sang",
@@ -2031,11 +2031,11 @@
     },
     {
      "item": "Queen's death sentence on the Hatter, apparently never carried out",
-     "quote": "‘He’s murdering the time! Off with his head!’"
+     "quote": "\u2018He\u2019s murdering the time! Off with his head!\u2019"
     },
     {
      "item": "Parody song 'Twinkle, twinkle, little bat'",
-     "quote": "‘Twinkle, twinkle, little bat! How I wonder what you’re at!’"
+     "quote": "\u2018Twinkle, twinkle, little bat! How I wonder what you\u2019re at!\u2019"
     },
     {
      "item": "Tea-tray in the sky image",
@@ -2043,15 +2043,15 @@
     },
     {
      "item": "Always six o'clock, permanent tea-time",
-     "quote": "It’s always six o’clock now."
+     "quote": "It\u2019s always six o\u2019clock now."
     },
     {
      "item": "They move round the table as the tea-things get used up",
-     "quote": "we’ve no time to wash the things between whiles."
+     "quote": "we\u2019ve no time to wash the things between whiles."
     },
     {
      "item": "Unanswered: what happens when they come round to the beginning",
-     "quote": "“But what happens when you come to the beginning again?” Alice ventured to ask."
+     "quote": "\u201cBut what happens when you come to the beginning again?\u201d Alice ventured to ask."
     },
     {
      "item": "Dormouse pinched to wake it or stop its singing",
@@ -2059,33 +2059,33 @@
     },
     {
      "item": "Dormouse claims to hear everything while asleep",
-     "quote": "“I wasn’t asleep,” he said in a hoarse, feeble voice: “I heard every word you fellows were saying.”"
+     "quote": "\u201cI wasn\u2019t asleep,\u201d he said in a hoarse, feeble voice: \u201cI heard every word you fellows were saying.\u201d"
     },
     {
      "item": "Dormouse's unfinished story: three sisters living in a well",
-     "quote": "their names were Elsie, Lacie, and Tillie; and they lived at the bottom of a well—"
+     "quote": "their names were Elsie, Lacie, and Tillie; and they lived at the bottom of a well\u2014"
     }
    ],
    "from_earlier": [
     {
      "item": "The Hatter's earlier puzzling remark",
-     "quote": "The Hatter’s remark seemed to have no sort of meaning in it"
+     "quote": "The Hatter\u2019s remark seemed to have no sort of meaning in it"
     },
     {
      "item": "The Dormouse is falling asleep again",
-     "quote": "“The Dormouse is asleep again,” said the Hatter"
+     "quote": "\u201cThe Dormouse is asleep again,\u201d said the Hatter"
     },
     {
      "item": "A riddle the Hatter asked earlier",
-     "quote": "“Have you guessed the riddle yet?” the Hatter said, turning to Alice again."
+     "quote": "\u201cHave you guessed the riddle yet?\u201d the Hatter said, turning to Alice again."
     },
     {
      "item": "March Hare's madness, linked to the month of March",
-     "quote": "just before *he* went mad, you know—"
+     "quote": "just before *he* went mad, you know\u2014"
     },
     {
      "item": "Many tea-things laid out on the table",
-     "quote": "“Is that the reason so many tea-things are put out here?” she asked."
+     "quote": "\u201cIs that the reason so many tea-things are put out here?\u201d she asked."
     },
     {
      "item": "Alice's lessons, including music",
@@ -2093,7 +2093,7 @@
     },
     {
      "item": "Original 'Twinkle, twinkle, little star' Alice half-knows",
-     "quote": "“I’ve heard something like it,” said Alice."
+     "quote": "\u201cI\u2019ve heard something like it,\u201d said Alice."
     },
     {
      "item": "Queen of Hearts' habit of ordering beheadings",
@@ -2112,7 +2112,7 @@
    "could_return": [
     {
      "item": "Alice vows never to return to the tea-party",
-     "quote": "“At any rate I’ll never go *there* again!” said Alice"
+     "quote": "\u201cAt any rate I\u2019ll never go *there* again!\u201d said Alice"
     },
     {
      "item": "Dormouse being stuffed into the teapot",
@@ -2136,11 +2136,11 @@
     },
     {
      "item": "Alice breaks her promise not to interrupt",
-     "quote": "“What did they draw?” said Alice, quite forgetting her promise."
+     "quote": "\u201cWhat did they draw?\u201d said Alice, quite forgetting her promise."
     },
     {
      "item": "Hatter's 'move one place on' seat rotation",
-     "quote": "“I want a clean cup,” interrupted the Hatter: “let’s all move one place on.”"
+     "quote": "\u201cI want a clean cup,\u201d interrupted the Hatter: \u201clet\u2019s all move one place on.\u201d"
     },
     {
      "item": "Things beginning with M, including memory and muchness",
@@ -2148,11 +2148,11 @@
     },
     {
      "item": "Treacle-well and the three sisters living in it",
-     "quote": "“It was a treacle-well.”"
+     "quote": "\u201cIt was a treacle-well.\u201d"
     },
     {
      "item": "Pun on drawing and being 'well in'",
-     "quote": "“Of course they were,” said the Dormouse; “—well in.”"
+     "quote": "\u201cOf course they were,\u201d said the Dormouse; \u201c\u2014well in.\u201d"
     },
     {
      "item": "Alice hoped they would call after her",
@@ -2160,7 +2160,7 @@
     },
     {
      "item": "Taking more than nothing: Hatter's logic trap",
-     "quote": "“it’s very easy to take *more* than nothing.”"
+     "quote": "\u201cit\u2019s very easy to take *more* than nothing.\u201d"
     },
     {
      "item": "Hatter pinches the Dormouse awake",
@@ -2170,7 +2170,7 @@
    "from_earlier": [
     {
      "item": "Dormouse's ongoing story of three sisters in a well",
-     "quote": "“But why did they live at the bottom of a well?”"
+     "quote": "\u201cBut why did they live at the bottom of a well?\u201d"
     },
     {
      "item": "The long hall and little glass table",
@@ -2186,7 +2186,7 @@
     },
     {
      "item": "Earlier failed attempts to reach the garden",
-     "quote": "“Now, I’ll manage better this time,” she said to herself"
+     "quote": "\u201cNow, I\u2019ll manage better this time,\u201d she said to herself"
     },
     {
      "item": "The little passage leading to the garden",
@@ -2198,15 +2198,15 @@
     },
     {
      "item": "Earlier quarrel over personal remarks",
-     "quote": "“Who’s making personal remarks now?” the Hatter asked triumphantly."
+     "quote": "\u201cWho\u2019s making personal remarks now?\u201d the Hatter asked triumphantly."
     },
     {
      "item": "Alice's refrain that everything is curious",
-     "quote": "“That’s very curious!” she thought. “But everything’s curious today."
+     "quote": "\u201cThat\u2019s very curious!\u201d she thought. \u201cBut everything\u2019s curious today."
     },
     {
      "item": "Alice's offer of tea that never came",
-     "quote": "“I’ve had nothing yet,” Alice replied in an offended tone"
+     "quote": "\u201cI\u2019ve had nothing yet,\u201d Alice replied in an offended tone"
     },
     {
      "item": "Dormouse's habitual sleepiness",
@@ -2245,7 +2245,7 @@
     },
     {
      "item": "Knave of Hearts carrying the King's crown on cushion",
-     "quote": "the Knave of Hearts, carrying the King’s crown on a crimson velvet cushion"
+     "quote": "the Knave of Hearts, carrying the King\u2019s crown on a crimson velvet cushion"
     },
     {
      "item": "Knave only bows and smiles, says nothing",
@@ -2253,15 +2253,15 @@
     },
     {
      "item": "Queen calls Knave an idiot",
-     "quote": "“Idiot!” said the Queen, tossing her head impatiently"
+     "quote": "\u201cIdiot!\u201d said the Queen, tossing her head impatiently"
     },
     {
      "item": "Alice realizes they're only cards and loses fear",
-     "quote": "Why, they’re only a pack of cards, after all. I needn’t be afraid of them!"
+     "quote": "Why, they\u2019re only a pack of cards, after all. I needn\u2019t be afraid of them!"
     },
     {
      "item": "Alice defies the Queen, refusing to identify gardeners",
-     "quote": "“How should I know?” said Alice, surprised at her own courage. “It’s no business of mine.”"
+     "quote": "\u201cHow should I know?\u201d said Alice, surprised at her own courage. \u201cIt\u2019s no business of mine.\u201d"
     },
     {
      "item": "Card backs identical, Queen can't tell who is who",
@@ -2269,7 +2269,7 @@
     },
     {
      "item": "Alice refuses to lie down at the procession",
-     "quote": "what would be the use of a procession,” thought she, “if people had all to lie down"
+     "quote": "what would be the use of a procession,\u201d thought she, \u201cif people had all to lie down"
     },
     {
      "item": "Soldiers carry clubs, courtiers wear diamonds, children hearts",
@@ -2303,11 +2303,11 @@
     },
     {
      "item": "Alice's habit of talking to herself",
-     "quote": "she added, to herself, “Why, they’re only a pack of cards, after all."
+     "quote": "she added, to herself, \u201cWhy, they\u2019re only a pack of cards, after all."
     },
     {
      "item": "Alice's habitual politeness toward strange creatures",
-     "quote": "“My name is Alice, so please your Majesty,” said Alice very politely"
+     "quote": "\u201cMy name is Alice, so please your Majesty,\u201d said Alice very politely"
     }
    ],
    "hash": "sha256:2519e2de920343b558908e80be83c48b053ae8b79792f589c15a223b8f3042f8"
@@ -2326,23 +2326,23 @@
     },
     {
      "item": "Duchess under sentence of execution",
-     "quote": "She’s under sentence of execution."
+     "quote": "She\u2019s under sentence of execution."
     },
     {
      "item": "Duchess boxed the Queen's ears; the Rabbit's story is cut off",
-     "quote": "She boxed the Queen’s ears—"
+     "quote": "She boxed the Queen\u2019s ears\u2014"
     },
     {
      "item": "Unanswered: what the Queen said when the Duchess came late",
-     "quote": "You see, she came rather late, and the Queen said—"
+     "quote": "You see, she came rather late, and the Queen said\u2014"
     },
     {
      "item": "Queen's repeated catchphrase of beheading",
-     "quote": "“Off with his head!” or “Off with her head!” about once in a minute."
+     "quote": "\u201cOff with his head!\u201d or \u201cOff with her head!\u201d about once in a minute."
     },
     {
      "item": "Alice silences the Queen by shouting 'Nonsense!'",
-     "quote": "“Nonsense!” said Alice, very loudly and decidedly, and the Queen was silent."
+     "quote": "\u201cNonsense!\u201d said Alice, very loudly and decidedly, and the Queen was silent."
     },
     {
      "item": "King's timid restraining gesture and plea for Alice",
@@ -2362,11 +2362,11 @@
     },
     {
      "item": "Alice claims she can play croquet",
-     "quote": "“Yes!” shouted Alice."
+     "quote": "\u201cYes!\u201d shouted Alice."
     },
     {
      "item": "White Rabbit's anxious whispering to Alice, mishearing her",
-     "quote": "Did you say ‘What a pity!’?"
+     "quote": "Did you say \u2018What a pity!\u2019?"
     },
     {
      "item": "Alice joins the procession, wondering what happens next",
@@ -2384,7 +2384,7 @@
     },
     {
      "item": "The rose-tree the gardeners were working on",
-     "quote": "turning to the rose-tree, she went on, “What *have* you been doing here?”"
+     "quote": "turning to the rose-tree, she went on, \u201cWhat *have* you been doing here?\u201d"
     },
     {
      "item": "Queen's prior anger at Alice, already glaring",
@@ -2392,7 +2392,7 @@
     },
     {
      "item": "The Knave, already in the procession",
-     "quote": "said to the Knave “Turn them over!”"
+     "quote": "said to the Knave \u201cTurn them over!\u201d"
     },
     {
      "item": "The royal procession with royal children and soldiers",
@@ -2404,15 +2404,15 @@
     },
     {
      "item": "Duchess known to Alice from earlier encounter",
-     "quote": "“Very,” said Alice: “—where’s the Duchess?”"
+     "quote": "\u201cVery,\u201d said Alice: \u201c\u2014where\u2019s the Duchess?\u201d"
     },
     {
      "item": "Alice's dislike of the Duchess",
-     "quote": "I don’t think it’s at all a pity."
+     "quote": "I don\u2019t think it\u2019s at all a pity."
     },
     {
      "item": "Rabbit's habitual nervous, hurried manner",
-     "quote": "“Hush! Hush!” said the Rabbit in a low, hurried tone."
+     "quote": "\u201cHush! Hush!\u201d said the Rabbit in a low, hurried tone."
     }
    ],
    "hash": "sha256:68bca99bb8e4cfe06432fc121c47335510f3bdc39673733ce424db7061c9306b"
@@ -2427,7 +2427,7 @@
     },
     {
      "item": "Hatter's odd watch shows the day, not the hour",
-     "quote": "It tells the day of the month, and doesn’t tell what o’clock it is!"
+     "quote": "It tells the day of the month, and doesn\u2019t tell what o\u2019clock it is!"
     },
     {
      "item": "March Hare's repeated excuse about the butter",
@@ -2443,7 +2443,7 @@
     },
     {
      "item": "Table laid for many more guests than three",
-     "quote": "it’s laid for a great many more than three."
+     "quote": "it\u2019s laid for a great many more than three."
     },
     {
      "item": "Wine offered that does not exist",
@@ -2475,7 +2475,7 @@
     },
     {
      "item": "Butter put into the watch with the bread-knife, crumbs included",
-     "quote": "you shouldn’t have put it in with the bread-knife."
+     "quote": "you shouldn\u2019t have put it in with the bread-knife."
     }
    ],
    "from_earlier": [
@@ -2489,15 +2489,15 @@
     },
     {
      "item": "An earlier argument about putting butter in the watch",
-     "quote": "I told you butter wouldn’t suit the works!"
+     "quote": "I told you butter wouldn\u2019t suit the works!"
     },
     {
      "item": "Alice's fondness for riddles",
-     "quote": "I’m glad they’ve begun asking riddles."
+     "quote": "I\u2019m glad they\u2019ve begun asking riddles."
     },
     {
      "item": "Alice's patchy schoolroom knowledge",
-     "quote": "all she could remember about ravens and writing-desks, which wasn’t much."
+     "quote": "all she could remember about ravens and writing-desks, which wasn\u2019t much."
     },
     {
      "item": "Alice owns or knows ordinary watches",
@@ -2513,7 +2513,7 @@
     },
     {
      "item": "Alice's sense of manners and her habit of correcting others",
-     "quote": "it’s very rude."
+     "quote": "it\u2019s very rude."
     },
     {
      "item": "Alice's habit of claiming her place indignantly",
@@ -2528,7 +2528,7 @@
    "could_return": [
     {
      "item": "King goes to fetch the executioner for the Cat",
-     "quote": "“I’ll fetch the executioner myself,” said the King eagerly, and he hurried off."
+     "quote": "\u201cI\u2019ll fetch the executioner myself,\u201d said the King eagerly, and he hurried off."
     },
     {
      "item": "Only the Cat's head is visible, no body",
@@ -2536,11 +2536,11 @@
     },
     {
      "item": "Order to behead the Cat, which has no body",
-     "quote": "“Off with his head!” she said, without even looking round."
+     "quote": "\u201cOff with his head!\u201d she said, without even looking round."
     },
     {
      "item": "Alice's lie to the Queen about disliking her",
-     "quote": "“—likely to win, that it’s hardly worth while finishing the game.”"
+     "quote": "\u201c\u2014likely to win, that it\u2019s hardly worth while finishing the game.\u201d"
     },
     {
      "item": "Queen overheard Alice; does she suspect her?",
@@ -2556,7 +2556,7 @@
     },
     {
      "item": "Proverb Alice quotes from a book she can't recall",
-     "quote": "“A cat may look at a king,” said Alice."
+     "quote": "\u201cA cat may look at a king,\u201d said Alice."
     },
     {
      "item": "King hides behind Alice, afraid of the Cat",
@@ -2564,7 +2564,7 @@
     },
     {
      "item": "King offers his hand for the Cat to kiss",
-     "quote": "“however, it may kiss my hand if it likes.”"
+     "quote": "\u201chowever, it may kiss my hand if it likes.\u201d"
     },
     {
      "item": "Flamingo tucked under Alice's arm so it can't escape",
@@ -2576,17 +2576,17 @@
     },
     {
      "item": "Alice calls the Cat her friend",
-     "quote": "“It’s a friend of mine—a Cheshire Cat,” said Alice"
+     "quote": "\u201cIt\u2019s a friend of mine\u2014a Cheshire Cat,\u201d said Alice"
     },
     {
      "item": "Alice wonders how anyone is left alive",
-     "quote": "the great wonder is, that there’s any one left alive!”"
+     "quote": "the great wonder is, that there\u2019s any one left alive!\u201d"
     }
    ],
    "from_earlier": [
     {
      "item": "The Cheshire Cat, already known to Alice",
-     "quote": "“It’s the Cheshire Cat: now I shall have somebody to talk to.”"
+     "quote": "\u201cIt\u2019s the Cheshire Cat: now I shall have somebody to talk to.\u201d"
     },
     {
      "item": "Cat appears gradually, grin first",
@@ -2602,19 +2602,19 @@
     },
     {
      "item": "Hedgehogs used as croquet balls",
-     "quote": "I should have croqueted the Queen’s hedgehog just now, only it ran away"
+     "quote": "I should have croqueted the Queen\u2019s hedgehog just now, only it ran away"
     },
     {
      "item": "Arches are living things that walk around",
-     "quote": "there’s the arch I’ve got to go through next walking about at the other end"
+     "quote": "there\u2019s the arch I\u2019ve got to go through next walking about at the other end"
     },
     {
      "item": "Beheading is common in this place",
-     "quote": "They’re dreadfully fond of beheading people here"
+     "quote": "They\u2019re dreadfully fond of beheading people here"
     },
     {
      "item": "Game has no rules and players quarrel",
-     "quote": "they don’t seem to have any rules in particular"
+     "quote": "they don\u2019t seem to have any rules in particular"
     },
     {
      "item": "Alice hasn't fought with the Queen yet",
@@ -2726,19 +2726,19 @@
    "could_return": [
     {
      "item": "Duchess's habit of attaching a moral to everything",
-     "quote": "Everything’s got a moral, if only you can find it."
+     "quote": "Everything\u2019s got a moral, if only you can find it."
     },
     {
      "item": "Duchess's sharp chin digging into Alice's shoulder",
-     "quote": "digging her sharp little chin into Alice’s shoulder"
+     "quote": "digging her sharp little chin into Alice\u2019s shoulder"
     },
     {
      "item": "Alice's made-up rule linking foods and tempers",
-     "quote": "Maybe it’s always pepper that makes people hot-tempered"
+     "quote": "Maybe it\u2019s always pepper that makes people hot-tempered"
     },
     {
      "item": "Alice imagines being a Duchess with no pepper in her kitchen",
-     "quote": "“When *I’m* a Duchess,” she said to herself, (not in a very hopeful tone though)"
+     "quote": "\u201cWhen *I\u2019m* a Duchess,\u201d she said to herself, (not in a very hopeful tone though)"
     },
     {
      "item": "Barley-sugar makes children sweet-tempered",
@@ -2746,19 +2746,19 @@
     },
     {
      "item": "Mustard-mine said to be nearby",
-     "quote": "there’s a large mustard-mine near here."
+     "quote": "there\u2019s a large mustard-mine near here."
     },
     {
      "item": "Alice can't settle what mustard is: mineral or vegetable",
-     "quote": "It’s a mineral, I *think*,"
+     "quote": "It\u2019s a mineral, I *think*,"
     },
     {
      "item": "Duchess delays a moral, promising to remember it later",
-     "quote": "I can’t tell you just now what the moral of that is, but I shall remember it in a bit."
+     "quote": "I can\u2019t tell you just now what the moral of that is, but I shall remember it in a bit."
     },
     {
      "item": "Duchess suggests putting her arm round Alice's waist as an experiment",
-     "quote": "I’m doubtful about the temper of your flamingo. Shall I try the experiment?"
+     "quote": "I\u2019m doubtful about the temper of your flamingo. Shall I try the experiment?"
     },
     {
      "item": "Flamingo might bite; flamingoes and mustard both bite",
@@ -2766,19 +2766,19 @@
     },
     {
      "item": "Duchess's long, tangled moral about appearances",
-     "quote": "‘Be what you would seem to be’"
+     "quote": "\u2018Be what you would seem to be\u2019"
     },
     {
      "item": "Duchess gives her words as a present",
-     "quote": "I make you a present of everything I’ve said as yet."
+     "quote": "I make you a present of everything I\u2019ve said as yet."
     },
     {
      "item": "Duchess boasts she could say much more",
-     "quote": "That’s nothing to what I could say if I chose,"
+     "quote": "That\u2019s nothing to what I could say if I chose,"
     },
     {
      "item": "Love makes the world go round",
-     "quote": "‘Oh, ’tis love, ’tis love, that makes the world go round!’"
+     "quote": "\u2018Oh, \u2019tis love, \u2019tis love, that makes the world go round!\u2019"
     }
    ],
    "from_earlier": [
@@ -2788,31 +2788,31 @@
     },
     {
      "item": "Pepper filling the Duchess's kitchen",
-     "quote": "I won’t have any pepper in my kitchen *at all*."
+     "quote": "I won\u2019t have any pepper in my kitchen *at all*."
     },
     {
      "item": "Alice and Duchess have met before; now a friendly reunion",
-     "quote": "“You can’t think how glad I am to see you again, you dear old thing!”"
+     "quote": "\u201cYou can\u2019t think how glad I am to see you again, you dear old thing!\u201d"
     },
     {
      "item": "Ongoing croquet game",
-     "quote": "“The game’s going on rather better now,”"
+     "quote": "\u201cThe game\u2019s going on rather better now,\u201d"
     },
     {
      "item": "Alice carrying a flamingo as croquet mallet",
-     "quote": "I’m doubtful about the temper of your flamingo."
+     "quote": "I\u2019m doubtful about the temper of your flamingo."
     },
     {
      "item": "Someone earlier said everyone minding their own business makes the world go round",
-     "quote": "“Somebody said,” Alice whispered, “that it’s done by everybody minding their own business!”"
+     "quote": "\u201cSomebody said,\u201d Alice whispered, \u201cthat it\u2019s done by everybody minding their own business!\u201d"
     },
     {
      "item": "Soup from the earlier kitchen",
-     "quote": "Soup does very well without—"
+     "quote": "Soup does very well without\u2014"
     },
     {
      "item": "Alice's habit of talking to herself",
-     "quote": "“How fond she is of finding morals in things!” Alice thought to herself."
+     "quote": "\u201cHow fond she is of finding morals in things!\u201d Alice thought to herself."
     }
    ],
    "hash": "sha256:6f00c19449e9f4f77cc3501d2d03c6f19ff6a1a2017530c1f298a310b11519cd"
@@ -2823,11 +2823,11 @@
    "could_return": [
     {
      "item": "Mock Turtle will tell his history",
-     "quote": "“Come on, then,” said the Queen, “and he shall tell you his history.”"
+     "quote": "\u201cCome on, then,\u201d said the Queen, \u201cand he shall tell you his history.\u201d"
     },
     {
      "item": "King secretly pardons everyone sentenced",
-     "quote": "“You are all pardoned.”"
+     "quote": "\u201cYou are all pardoned.\u201d"
     },
     {
      "item": "Gryphon claims Queen's executions never happen",
@@ -2835,15 +2835,15 @@
     },
     {
      "item": "Gryphon's repeated phrase 'It's all his/her fancy'",
-     "quote": "“It’s all his fancy, that: he hasn’t got no sorrow, you know. Come on!”"
+     "quote": "\u201cIt\u2019s all his fancy, that: he hasn\u2019t got no sorrow, you know. Come on!\u201d"
     },
     {
      "item": "Everyone ordering Alice to 'come on'",
-     "quote": "“Everybody says ‘come on!’ here,” thought Alice"
+     "quote": "\u201cEverybody says \u2018come on!\u2019 here,\u201d thought Alice"
     },
     {
      "item": "Mock Turtle Soup origin of the Mock Turtle",
-     "quote": "“It’s the thing Mock Turtle Soup is made from,” said the Queen."
+     "quote": "\u201cIt\u2019s the thing Mock Turtle Soup is made from,\u201d said the Queen."
     },
     {
      "item": "Mock Turtle sighing on a rock ledge",
@@ -2851,11 +2851,11 @@
     },
     {
      "item": "Queen threatens Duchess: you or your head",
-     "quote": "“either you or your head must be off, and that in about half no time!"
+     "quote": "\u201ceither you or your head must be off, and that in about half no time!"
     },
     {
      "item": "Pigs flying comparison",
-     "quote": "“Just about as much right,” said the Duchess, “as pigs have to fly"
+     "quote": "\u201cJust about as much right,\u201d said the Duchess, \u201cas pigs have to fly"
     },
     {
      "item": "All players in custody, no arches left",
@@ -2871,7 +2871,7 @@
     },
     {
      "item": "Unanswered: what is the Mock Turtle's sorrow?",
-     "quote": "“What is his sorrow?” she asked the Gryphon"
+     "quote": "\u201cWhat is his sorrow?\u201d she asked the Gryphon"
     },
     {
      "item": "Alice's unspoken thoughts kept to herself",
@@ -2885,11 +2885,11 @@
     },
     {
      "item": "Duchess's love of morals",
-     "quote": "even in the middle of her favourite word ‘moral,’"
+     "quote": "even in the middle of her favourite word \u2018moral,\u2019"
     },
     {
      "item": "Duchess accusing Alice of thinking",
-     "quote": "“Thinking again?” the Duchess asked"
+     "quote": "\u201cThinking again?\u201d the Duchess asked"
     },
     {
      "item": "Duchess's arm linked into Alice's",
@@ -2897,7 +2897,7 @@
     },
     {
      "item": "A previous 'cheap' present remark by Duchess",
-     "quote": "“A cheap sort of present!” thought Alice."
+     "quote": "\u201cA cheap sort of present!\u201d thought Alice."
     },
     {
      "item": "The ongoing croquet game",
@@ -2909,11 +2909,11 @@
     },
     {
      "item": "Queen's catchphrase 'Off with his head!'",
-     "quote": "shouting “Off with his head!” or “Off with her head!”"
+     "quote": "shouting \u201cOff with his head!\u201d or \u201cOff with her head!\u201d"
     },
     {
      "item": "Queen's absence from the game",
-     "quote": "The other guests had taken advantage of the Queen’s absence"
+     "quote": "The other guests had taken advantage of the Queen\u2019s absence"
     },
     {
      "item": "Alice's fear of the Queen",
@@ -2932,15 +2932,15 @@
    "could_return": [
     {
      "item": "Alice hides that she has eaten lobster",
-     "quote": "Alice began to say “I once tasted—” but checked herself hastily, and said “No, never”"
+     "quote": "Alice began to say \u201cI once tasted\u2014\u201d but checked herself hastily, and said \u201cNo, never\u201d"
     },
     {
      "item": "Alice's half-finished slip about seeing whiting at dinner",
-     "quote": "“Yes,” said Alice, “I’ve often seen them at dinn—” she checked herself hastily."
+     "quote": "\u201cYes,\u201d said Alice, \u201cI\u2019ve often seen them at dinn\u2014\u201d she checked herself hastily."
     },
     {
      "item": "Unanswered question: what about the whiting?",
-     "quote": "“Oh, as to the whiting,” said the Mock Turtle, “they—you’ve seen them, of course?”"
+     "quote": "\u201cOh, as to the whiting,\u201d said the Mock Turtle, \u201cthey\u2014you\u2019ve seen them, of course?\u201d"
     },
     {
      "item": "Alice praises the whiting song, inviting more talk about it",
@@ -2948,11 +2948,11 @@
     },
     {
      "item": "The Gryphon claims to have forgotten the words",
-     "quote": "“Oh, *you* sing,” said the Gryphon. “I’ve forgotten the words.”"
+     "quote": "\u201cOh, *you* sing,\u201d said the Gryphon. \u201cI\u2019ve forgotten the words.\u201d"
     },
     {
      "item": "Refrain of the dance song",
-     "quote": "Will you, won’t you, will you, won’t you, will you join the dance?"
+     "quote": "Will you, won\u2019t you, will you, won\u2019t you, will you join the dance?"
     },
     {
      "item": "The snail's refusal refrain",
@@ -2960,15 +2960,15 @@
     },
     {
      "item": "Porpoise treading on the whiting's tail",
-     "quote": "“There’s a porpoise close behind us, and he’s treading on my tail."
+     "quote": "\u201cThere\u2019s a porpoise close behind us, and he\u2019s treading on my tail."
     },
     {
      "item": "Odd geography line about England and France",
-     "quote": "The further off from England the nearer is to France—"
+     "quote": "The further off from England the nearer is to France\u2014"
     },
     {
      "item": "Steps of the Lobster Quadrille's first figure",
-     "quote": "“Back to land again, and that’s all the first figure,”"
+     "quote": "\u201cBack to land again, and that\u2019s all the first figure,\u201d"
     },
     {
      "item": "Dancers tread on Alice's toes",
@@ -2994,15 +2994,15 @@
     },
     {
      "item": "The Gryphon as the Mock Turtle's companion",
-     "quote": "“Same as if he had a bone in his throat,” said the Gryphon"
+     "quote": "\u201cSame as if he had a bone in his throat,\u201d said the Gryphon"
     },
     {
      "item": "The Mock Turtle continuing an earlier story",
-     "quote": "with tears running down his cheeks, he went on again:—"
+     "quote": "with tears running down his cheeks, he went on again:\u2014"
     },
     {
      "item": "Alice is not a sea creature and is new here",
-     "quote": "“You may not have lived much under the sea—” (“I haven’t,” said Alice)"
+     "quote": "\u201cYou may not have lived much under the sea\u2014\u201d (\u201cI haven\u2019t,\u201d said Alice)"
     },
     {
      "item": "Alice's habit of catching herself before giving offense",
@@ -3010,11 +3010,11 @@
     },
     {
      "item": "Alice's polite, timid manner with odd creatures",
-     "quote": "“It must be a very pretty dance,” said Alice timidly."
+     "quote": "\u201cIt must be a very pretty dance,\u201d said Alice timidly."
     },
     {
      "item": "Alice links the sea to England, her home world",
-     "quote": "The further off from England the nearer is to France—"
+     "quote": "The further off from England the nearer is to France\u2014"
     }
    ],
    "hash": "sha256:f0a86aef7707e0007c5890fb7e23a36cb34d0ae1b03a3156cda190235341f371"
@@ -3025,11 +3025,11 @@
    "could_return": [
     {
      "item": "Mock Turtle claims he was once a real Turtle",
-     "quote": "“Once,” said the Mock Turtle at last, with a deep sigh, “I was a real Turtle.”"
+     "quote": "\u201cOnce,\u201d said the Mock Turtle at last, with a deep sigh, \u201cI was a real Turtle.\u201d"
     },
     {
      "item": "Gryphon's odd exclamation 'Hjckrrh!'",
-     "quote": "broken only by an occasional exclamation of “Hjckrrh!” from the Gryphon"
+     "quote": "broken only by an occasional exclamation of \u201cHjckrrh!\u201d from the Gryphon"
     },
     {
      "item": "Mock Turtle's constant heavy sobbing",
@@ -3037,19 +3037,19 @@
     },
     {
      "item": "Alice's unspoken sarcastic thanks for the story",
-     "quote": "“Thank you, sir, for your interesting story,”"
+     "quote": "\u201cThank you, sir, for your interesting story,\u201d"
     },
     {
      "item": "Pun: called him Tortoise because he taught us",
-     "quote": "“We called him Tortoise because he taught us,” said the Mock Turtle angrily"
+     "quote": "\u201cWe called him Tortoise because he taught us,\u201d said the Mock Turtle angrily"
     },
     {
      "item": "Washing as a school extra on the bill",
-     "quote": "‘French, music, *and washing*—extra.’"
+     "quote": "\u2018French, music, *and washing*\u2014extra.\u2019"
     },
     {
      "item": "Alice learned French and music at day-school",
-     "quote": "“Yes,” said Alice, “we learned French and music.”"
+     "quote": "\u201cYes,\u201d said Alice, \u201cwe learned French and music.\u201d"
     },
     {
      "item": "Pun curriculum: Reeling, Writhing, Ambition, Distraction, Uglification, Derision",
@@ -3061,7 +3061,7 @@
     },
     {
      "item": "Mock Turtle too stiff to demonstrate",
-     "quote": "“Well, I can’t show it you myself,” the Mock Turtle said: “I’m too stiff."
+     "quote": "\u201cWell, I can\u2019t show it you myself,\u201d the Mock Turtle said: \u201cI\u2019m too stiff."
     },
     {
      "item": "Old crab Classics master taught Laughing and Grief",
@@ -3069,15 +3069,15 @@
     },
     {
      "item": "Lessons lessen daily; eleventh day a holiday",
-     "quote": "“because they lessen from day to day.”"
+     "quote": "\u201cbecause they lessen from day to day.\u201d"
     },
     {
      "item": "Unanswered question: what happened on the twelfth day",
-     "quote": "“And how did you manage on the twelfth?” Alice went on eagerly."
+     "quote": "\u201cAnd how did you manage on the twelfth?\u201d Alice went on eagerly."
     },
     {
      "item": "Gryphon promises talk of the games next",
-     "quote": "“tell her something about the games now.”"
+     "quote": "\u201ctell her something about the games now.\u201d"
     }
    ],
    "from_earlier": [
@@ -3091,11 +3091,11 @@
     },
     {
      "item": "Alice wants to hear Mock Turtle's history",
-     "quote": "“she wants for to know your history, she do.”"
+     "quote": "\u201cshe wants for to know your history, she do.\u201d"
     },
     {
      "item": "Gryphon's ungrammatical dialect",
-     "quote": "“This here young lady,” said the Gryphon, “she wants for to know your history, she do.”"
+     "quote": "\u201cThis here young lady,\u201d said the Gryphon, \u201cshe wants for to know your history, she do.\u201d"
     },
     {
      "item": "Mock Turtle's deep, hollow voice",
@@ -3103,7 +3103,7 @@
     },
     {
      "item": "Creatures scolding Alice as dull or simple",
-     "quote": "“You ought to be ashamed of yourself for asking such a simple question,”"
+     "quote": "\u201cYou ought to be ashamed of yourself for asking such a simple question,\u201d"
     },
     {
      "item": "Alice wishing to sink into the earth",
@@ -3111,11 +3111,11 @@
     },
     {
      "item": "Alice boasting of her own schooling",
-     "quote": "“*I’ve* been to a day-school, too,” said Alice"
+     "quote": "\u201c*I\u2019ve* been to a day-school, too,\u201d said Alice"
     },
     {
      "item": "Alice's conflicting sense of what words mean",
-     "quote": "“it means—to—make—anything—prettier.”"
+     "quote": "\u201cit means\u2014to\u2014make\u2014anything\u2014prettier.\u201d"
     },
     {
      "item": "Mock Turtle's flappers",
@@ -3134,35 +3134,35 @@
    "could_return": [
     {
      "item": "Whitings have their tails fast in their mouths",
-     "quote": "So they got their tails fast in their mouths. So they couldn’t get them out again."
+     "quote": "So they got their tails fast in their mouths. So they couldn\u2019t get them out again."
     },
     {
      "item": "Whiting does boots and shoes under the sea",
-     "quote": "Boots and shoes under the sea,” the Gryphon went on in a deep voice, “are done with a whiting."
+     "quote": "Boots and shoes under the sea,\u201d the Gryphon went on in a deep voice, \u201care done with a whiting."
     },
     {
      "item": "Alice's shoes are done with blacking",
-     "quote": "“They’re done with blacking, I believe.”"
+     "quote": "\u201cThey\u2019re done with blacking, I believe.\u201d"
     },
     {
      "item": "Sea shoes made of soles and eels",
-     "quote": "“Soles and eels, of course,” the Gryphon replied rather impatiently"
+     "quote": "\u201cSoles and eels, of course,\u201d the Gryphon replied rather impatiently"
     },
     {
      "item": "Porpoise/purpose pun; no wise fish travels without one",
-     "quote": "“why, if a fish came to *me*, and told me he was going a journey, I should say ‘With what porpoise?’”"
+     "quote": "\u201cwhy, if a fish came to *me*, and told me he was going a journey, I should say \u2018With what porpoise?\u2019\u201d"
     },
     {
      "item": "Alice claims she was a different person yesterday",
-     "quote": "“it’s no use going back to yesterday, because I was a different person then.”"
+     "quote": "\u201cit\u2019s no use going back to yesterday, because I was a different person then.\u201d"
     },
     {
      "item": "Mock Turtle's unanswered demand to explain that",
-     "quote": "“Explain all that,” said the Mock Turtle."
+     "quote": "\u201cExplain all that,\u201d said the Mock Turtle."
     },
     {
      "item": "Gryphon's line about explanations taking time",
-     "quote": "“explanations take such a dreadful time.”"
+     "quote": "\u201cexplanations take such a dreadful time.\u201d"
     },
     {
      "item": "Mock Turtle assumes Gryphon has authority over Alice",
@@ -3170,11 +3170,11 @@
     },
     {
      "item": "Alice feels creatures order her to repeat lessons",
-     "quote": "“How the creatures order one about, and make one repeat lessons!” thought Alice"
+     "quote": "\u201cHow the creatures order one about, and make one repeat lessons!\u201d thought Alice"
     },
     {
      "item": "Garbled recitation: 'Tis the voice of the Lobster",
-     "quote": "“’Tis the voice of the Lobster; I heard him declare, “You have baked me too brown, I must sugar my hair.”"
+     "quote": "\u201c\u2019Tis the voice of the Lobster; I heard him declare, \u201cYou have baked me too brown, I must sugar my hair.\u201d"
     },
     {
      "item": "Lobster trims belt and buttons, turns out toes",
@@ -3182,17 +3182,17 @@
     },
     {
      "item": "Mock Turtle yawns, shuts eyes, delegates storytelling to Gryphon",
-     "quote": "here the Mock Turtle yawned and shut his eyes.—“Tell her about the reason and all that,”"
+     "quote": "here the Mock Turtle yawned and shut his eyes.\u2014\u201cTell her about the reason and all that,\u201d"
     },
     {
      "item": "Recurring phrase: words all coming different",
-     "quote": "“It all came different!” the Mock Turtle repeated thoughtfully."
+     "quote": "\u201cIt all came different!\u201d the Mock Turtle repeated thoughtfully."
     }
    ],
    "from_earlier": [
     {
      "item": "Alice has often seen whitings at 'Dinn' (dinner)",
-     "quote": "“I don’t know where Dinn may be,” said the Mock Turtle, “but if you’ve seen them so often"
+     "quote": "\u201cI don\u2019t know where Dinn may be,\u201d said the Mock Turtle, \u201cbut if you\u2019ve seen them so often"
     },
     {
      "item": "The whiting/porpoise song previously sung",
@@ -3212,7 +3212,7 @@
     },
     {
      "item": "Reciting 'You are old, Father William' to the Caterpillar",
-     "quote": "her repeating “*You are old, Father William*,” to the Caterpillar"
+     "quote": "her repeating \u201c*You are old, Father William*,\u201d to the Caterpillar"
     },
     {
      "item": "Recited words previously came out wrong",
@@ -3220,7 +3220,7 @@
     },
     {
      "item": "Alice's adventures began this morning",
-     "quote": "“I could tell you my adventures—beginning from this morning,”"
+     "quote": "\u201cI could tell you my adventures\u2014beginning from this morning,\u201d"
     },
     {
      "item": "Alice's changes of identity earlier in the day",
@@ -3228,7 +3228,7 @@
     },
     {
      "item": "Alice's school lessons and recitations",
-     "quote": "“I might as well be at school at once.”"
+     "quote": "\u201cI might as well be at school at once.\u201d"
     }
    ],
    "hash": "sha256:fe002a92b58a2a6fc64037ba3ee26e5ec09ea73837bc1a1aa3577d9ec356655b"
@@ -3239,11 +3239,11 @@
    "could_return": [
     {
      "item": "The trial is announced, which pulls Alice toward a courtroom",
-     "quote": "a cry of “The trial’s beginning!” was heard in the distance."
+     "quote": "a cry of \u201cThe trial\u2019s beginning!\u201d was heard in the distance."
     },
     {
      "item": "Alice asks what trial it is and gets no answer",
-     "quote": "“What trial is it?” Alice panted as she ran; but the Gryphon only answered “Come on!”"
+     "quote": "\u201cWhat trial is it?\u201d Alice panted as she ran; but the Gryphon only answered \u201cCome on!\u201d"
     },
     {
      "item": "The Gryphon takes Alice's hand and hurries her off",
@@ -3255,7 +3255,7 @@
     },
     {
      "item": "Refrain of 'Beautiful Soup' could come back",
-     "quote": "Soo—oop of the e—e—evening, Beautiful, beautiful Soup!"
+     "quote": "Soo\u2014oop of the e\u2014e\u2014evening, Beautiful, beautiful Soup!"
     },
     {
      "item": "Alice keeps reciting verses wrong and can't help it",
@@ -3271,7 +3271,7 @@
     },
     {
      "item": "The Panther's banquet ends ominously and is never finished",
-     "quote": "While the Panther received knife and fork with a growl, And concluded the banquet—"
+     "quote": "While the Panther received knife and fork with a growl, And concluded the banquet\u2014"
     },
     {
      "item": "Lobster in the poem is boastful on dry sand, timid among sharks",
@@ -3279,15 +3279,15 @@
     },
     {
      "item": "The Mock Turtle wants things explained, which Alice can't do",
-     "quote": "“I should like to have it explained,” said the Mock Turtle."
+     "quote": "\u201cI should like to have it explained,\u201d said the Mock Turtle."
     },
     {
      "item": "Turning out toes is 'the first position in dancing'",
-     "quote": "“It’s the first position in dancing.” Alice said"
+     "quote": "\u201cIt\u2019s the first position in dancing.\u201d Alice said"
     },
     {
      "item": "The Gryphon is offended that Alice prefers a song",
-     "quote": "said, in a rather offended tone, “Hm! No accounting for tastes!"
+     "quote": "said, in a rather offended tone, \u201cHm! No accounting for tastes!"
     },
     {
      "item": "Pennyworth of soup as a price for everything else",
@@ -3297,15 +3297,15 @@
    "from_earlier": [
     {
      "item": "The Lobster Quadrille dance was already performed",
-     "quote": "“Shall we try another figure of the Lobster Quadrille?” the Gryphon went on."
+     "quote": "\u201cShall we try another figure of the Lobster Quadrille?\u201d the Gryphon went on."
     },
     {
      "item": "Alice had been made to recite a lobster poem, with toes and nose",
-     "quote": "“But about his toes?” the Mock Turtle persisted. “How *could* he turn them out with his nose"
+     "quote": "\u201cBut about his toes?\u201d the Mock Turtle persisted. \u201cHow *could* he turn them out with his nose"
     },
     {
      "item": "The Gryphon knows a different version of the poem from childhood",
-     "quote": "“That’s different from what *I* used to say when I was a child,” said the Gryphon."
+     "quote": "\u201cThat\u2019s different from what *I* used to say when I was a child,\u201d said the Gryphon."
     },
     {
      "item": "Mock Turtle's habitual sorrow and sobbing",
@@ -3313,15 +3313,15 @@
     },
     {
      "item": "The Gryphon's impatient bossiness toward Alice and the Turtle",
-     "quote": "“Go on with the next verse,” the Gryphon repeated impatiently"
+     "quote": "\u201cGo on with the next verse,\u201d the Gryphon repeated impatiently"
     },
     {
      "item": "The Gryphon calls the Mock Turtle 'old fellow', showing they're companions",
-     "quote": "Sing her ‘*Turtle Soup*,’ will you, old fellow?”"
+     "quote": "Sing her \u2018*Turtle Soup*,\u2019 will you, old fellow?\u201d"
     },
     {
      "item": "Alice's recitations keep coming out wrong, a pattern from earlier",
-     "quote": "“Well, I never heard it before,” said the Mock Turtle; “but it sounds uncommon nonsense.”"
+     "quote": "\u201cWell, I never heard it before,\u201d said the Mock Turtle; \u201cbut it sounds uncommon nonsense.\u201d"
     },
     {
      "item": "The Mock Turtle is linked to turtle soup, its own namesake",
@@ -3461,11 +3461,11 @@
     },
     {
      "item": "King's repeated threat of execution",
-     "quote": "or I’ll have you executed on the spot."
+     "quote": "or I\u2019ll have you executed on the spot."
     },
     {
      "item": "Hatter's repeated plea of poverty",
-     "quote": "I’m a poor man, your Majesty,"
+     "quote": "I\u2019m a poor man, your Majesty,"
     },
     {
      "item": "Unanswered: what the Dormouse said",
@@ -3497,7 +3497,7 @@
     },
     {
      "item": "Twinkling of the tea, unexplained",
-     "quote": "and the twinkling of the tea—"
+     "quote": "and the twinkling of the tea\u2014"
     }
    ],
    "from_earlier": [
@@ -3547,7 +3547,7 @@
     },
     {
      "item": "Queen's executions as constant threat",
-     "quote": "I’ll have you executed, whether you’re nervous or not."
+     "quote": "I\u2019ll have you executed, whether you\u2019re nervous or not."
     }
    ],
    "hash": "sha256:9027576f4e15ac6e6944d4d49782845aa35a804ce7404a74f57a491ff377a183"
@@ -3558,7 +3558,7 @@
    "could_return": [
     {
      "item": "Alice called as the next witness",
-     "quote": "the White Rabbit read out, at the top of his shrill little voice, the name “Alice!”"
+     "quote": "the White Rabbit read out, at the top of his shrill little voice, the name \u201cAlice!\u201d"
     },
     {
      "item": "Hatter escapes the Queen's beheading order",
@@ -3574,19 +3574,19 @@
     },
     {
      "item": "Unanswered question: what tarts are made of",
-     "quote": "“What are tarts made of?”"
+     "quote": "\u201cWhat are tarts made of?\u201d"
     },
     {
      "item": "Dormouse thrown out of court",
-     "quote": "“Collar that Dormouse,” the Queen shrieked out. “Behead that Dormouse!"
+     "quote": "\u201cCollar that Dormouse,\u201d the Queen shrieked out. \u201cBehead that Dormouse!"
     },
     {
      "item": "King hands cross-examining to the Queen",
-     "quote": "“Really, my dear, *you* must cross-examine the next witness. It quite makes my forehead ache!”"
+     "quote": "\u201cReally, my dear, *you* must cross-examine the next witness. It quite makes my forehead ache!\u201d"
     },
     {
      "item": "Alice notes evidence is still thin",
-     "quote": "“—for they haven’t got much evidence *yet*,” she said to herself."
+     "quote": "\u201c\u2014for they haven\u2019t got much evidence *yet*,\u201d she said to herself."
     },
     {
      "item": "White Rabbit keeps the witness list and advises King",
@@ -3598,15 +3598,15 @@
     },
     {
      "item": "Alice's newspaper phrase about suppressed applause",
-     "quote": "“There was some attempts at applause, which was immediately suppressed by the officers of the court,”"
+     "quote": "\u201cThere was some attempts at applause, which was immediately suppressed by the officers of the court,\u201d"
     },
     {
      "item": "King's wordplay: stand down / sit down",
-     "quote": "“Then you may *sit* down,” the King replied."
+     "quote": "\u201cThen you may *sit* down,\u201d the King replied."
     },
     {
      "item": "Cook's blunt refusal",
-     "quote": "“Shan’t,” said the cook."
+     "quote": "\u201cShan\u2019t,\u201d said the cook."
     },
     {
      "item": "King frowning until eyes nearly vanish",
@@ -3620,11 +3620,11 @@
     },
     {
      "item": "Hatter's tea, continuing his tea habit",
-     "quote": "“I’d rather finish my tea,” said the Hatter"
+     "quote": "\u201cI\u2019d rather finish my tea,\u201d said the Hatter"
     },
     {
      "item": "Hatter already kneeling on the floor",
-     "quote": "“I’m on the floor, as it is.”"
+     "quote": "\u201cI\u2019m on the floor, as it is.\u201d"
     },
     {
      "item": "Hatter's fear of the Queen",
@@ -3640,27 +3640,27 @@
     },
     {
      "item": "Dormouse's sleepiness",
-     "quote": "“Treacle,” said a sleepy voice behind her."
+     "quote": "\u201cTreacle,\u201d said a sleepy voice behind her."
     },
     {
      "item": "Treacle, echoing the Dormouse's treacle-well story",
-     "quote": "“Treacle,” said a sleepy voice behind her."
+     "quote": "\u201cTreacle,\u201d said a sleepy voice behind her."
     },
     {
      "item": "Queen's habitual beheading orders",
-     "quote": "“—and just take his head off outside,” the Queen added"
+     "quote": "\u201c\u2014and just take his head off outside,\u201d the Queen added"
     },
     {
      "item": "The trial concerns the stolen tarts",
-     "quote": "“What are tarts made of?”"
+     "quote": "\u201cWhat are tarts made of?\u201d"
     },
     {
      "item": "White Rabbit as court herald",
-     "quote": "the White Rabbit, who said in a low voice, “Your Majesty must cross-examine *this* witness.”"
+     "quote": "the White Rabbit, who said in a low voice, \u201cYour Majesty must cross-examine *this* witness.\u201d"
     },
     {
      "item": "Hatter's earlier testimony now finished",
-     "quote": "“If that’s all you know about it, you may stand down,”"
+     "quote": "\u201cIf that\u2019s all you know about it, you may stand down,\u201d"
     }
    ],
    "hash": "sha256:bee7144fc8b81fe1e2f748d0d431f1426b329550404f314735684853b381da52"
@@ -3691,11 +3691,11 @@
     },
     {
      "item": "King tries out 'important' and 'unimportant' under his breath",
-     "quote": "important—unimportant—unimportant—important—"
+     "quote": "important\u2014unimportant\u2014unimportant\u2014important\u2014"
     },
     {
      "item": "Jury splits between recording 'important' and 'unimportant'",
-     "quote": "Some of the jury wrote it down “important,” and some “unimportant.”"
+     "quote": "Some of the jury wrote it down \u201cimportant,\u201d and some \u201cunimportant.\u201d"
     },
     {
      "item": "Rule Forty-two invented by King to expel Alice",
@@ -3703,15 +3703,15 @@
     },
     {
      "item": "Queen claims Alice is nearly two miles high",
-     "quote": "“Nearly two miles high,” added the Queen."
+     "quote": "\u201cNearly two miles high,\u201d added the Queen."
     },
     {
      "item": "Alice refuses to leave the court",
-     "quote": "“Well, I shan’t go, at any rate,” said Alice"
+     "quote": "\u201cWell, I shan\u2019t go, at any rate,\u201d said Alice"
     },
     {
      "item": "Alice exposes the rule: oldest should be Number One",
-     "quote": "“Then it ought to be Number One,” said Alice."
+     "quote": "\u201cThen it ought to be Number One,\u201d said Alice."
     },
     {
      "item": "King's note-book, shut hastily after being caught out",
@@ -3719,11 +3719,11 @@
     },
     {
      "item": "Newly found paper: unaddressed set of verses, new evidence",
-     "quote": "“It isn’t a letter, after all: it’s a set of verses.”"
+     "quote": "\u201cIt isn\u2019t a letter, after all: it\u2019s a set of verses.\u201d"
     },
     {
      "item": "Open question: are verses in the prisoner's handwriting?",
-     "quote": "“Are they in the prisoner’s handwriting?” asked another of the jurymen."
+     "quote": "\u201cAre they in the prisoner\u2019s handwriting?\u201d asked another of the jurymen."
     }
    ],
    "from_earlier": [
@@ -3733,7 +3733,7 @@
     },
     {
      "item": "Alice was called as a witness",
-     "quote": "“Here!” cried Alice"
+     "quote": "\u201cHere!\u201d cried Alice"
     },
     {
      "item": "Jury-box holding animal jurymen",
@@ -3749,27 +3749,27 @@
     },
     {
      "item": "King presides as judge over the trial",
-     "quote": "“The trial cannot proceed,” said the King in a very grave voice"
+     "quote": "\u201cThe trial cannot proceed,\u201d said the King in a very grave voice"
     },
     {
      "item": "White Rabbit acts as court official, corrects King",
-     "quote": "“*Un*important, your Majesty means, of course,” he said in a very respectful tone"
+     "quote": "\u201c*Un*important, your Majesty means, of course,\u201d he said in a very respectful tone"
     },
     {
      "item": "Queen is present at the trial",
-     "quote": "“Nearly two miles high,” added the Queen."
+     "quote": "\u201cNearly two miles high,\u201d added the Queen."
     },
     {
      "item": "A prisoner is on trial",
-     "quote": "it seems to be a letter, written by the prisoner to—to somebody."
+     "quote": "it seems to be a letter, written by the prisoner to\u2014to somebody."
     },
     {
      "item": "King's habit of rushing jury to a verdict",
-     "quote": "“Consider your verdict,” he said to the jury, in a low, trembling voice."
+     "quote": "\u201cConsider your verdict,\u201d he said to the jury, in a low, trembling voice."
     },
     {
      "item": "Alice's dismissive view of the court's usefulness",
-     "quote": "“but it doesn’t matter a bit,” she thought to herself."
+     "quote": "\u201cbut it doesn\u2019t matter a bit,\u201d she thought to herself."
     }
    ],
    "hash": "sha256:3a779ab231c20e2c7c2952fd43ae98016d3504cfdd17eac44d8c92bfe1995b27"
@@ -3780,27 +3780,27 @@
    "could_return": [
     {
      "item": "Unsigned verses used as evidence against the Knave",
-     "quote": "there’s no name signed at the end."
+     "quote": "there\u2019s no name signed at the end."
     },
     {
      "item": "King's logic: not signing proves mischief",
-     "quote": "You *must* have meant some mischief, or else you’d have signed your name like an honest man."
+     "quote": "You *must* have meant some mischief, or else you\u2019d have signed your name like an honest man."
     },
     {
      "item": "Queen declares guilt proven",
-     "quote": "“That *proves* his guilt,” said the Queen."
+     "quote": "\u201cThat *proves* his guilt,\u201d said the Queen."
     },
     {
      "item": "King's reading instruction: beginning, end, then stop",
-     "quote": "“Begin at the beginning,” the King said gravely, “and go on till you come to the end: then stop.”"
+     "quote": "\u201cBegin at the beginning,\u201d the King said gravely, \u201cand go on till you come to the end: then stop.\u201d"
     },
     {
      "item": "Alice has grown large and is no longer afraid",
-     "quote": "she had grown so large in the last few minutes that she wasn’t a bit afraid of interrupting him"
+     "quote": "she had grown so large in the last few minutes that she wasn\u2019t a bit afraid of interrupting him"
     },
     {
      "item": "Alice's claim that the verses mean nothing",
-     "quote": "*I* don’t believe there’s an atom of meaning in it."
+     "quote": "*I* don\u2019t believe there\u2019s an atom of meaning in it."
     },
     {
      "item": "Secret kept between 'yourself and me' in the poem",
@@ -3824,25 +3824,25 @@
     },
     {
      "item": "King's failed pun on 'fit'",
-     "quote": "“Then the words don’t *fit* you,” said the King"
+     "quote": "\u201cThen the words don\u2019t *fit* you,\u201d said the King"
     },
     {
      "item": "King keeps calling for the jury's verdict",
-     "quote": "“Let the jury consider their verdict,” the King said, for about the twentieth time that day."
+     "quote": "\u201cLet the jury consider their verdict,\u201d the King said, for about the twentieth time that day."
     }
    ],
    "from_earlier": [
     {
      "item": "The Knave is on trial over stolen tarts",
-     "quote": "why, that must be what he did with the tarts, you know—"
+     "quote": "why, that must be what he did with the tarts, you know\u2014"
     },
     {
      "item": "Handwriting on the paper isn't the Knave's",
-     "quote": "“No, they’re not,” said the White Rabbit, “and that’s the queerest thing about it.”"
+     "quote": "\u201cNo, they\u2019re not,\u201d said the White Rabbit, \u201cand that\u2019s the queerest thing about it.\u201d"
     },
     {
      "item": "King thinks the Knave imitated someone's handwriting",
-     "quote": "“He must have imitated somebody else’s hand,” said the King."
+     "quote": "\u201cHe must have imitated somebody else\u2019s hand,\u201d said the King."
     },
     {
      "item": "White Rabbit acts as herald and reader for the court",
@@ -3870,7 +3870,7 @@
     },
     {
      "item": "The Queen's violent temper",
-     "quote": "“Never!” said the Queen furiously"
+     "quote": "\u201cNever!\u201d said the Queen furiously"
     },
     {
      "item": "The King hasn't said anything clever before today",
@@ -3885,19 +3885,19 @@
    "could_return": [
     {
      "item": "Queen's backwards rule: sentence before verdict",
-     "quote": "Sentence first—verdict afterwards."
+     "quote": "Sentence first\u2014verdict afterwards."
     },
     {
      "item": "Alice refuses to hold her tongue",
-     "quote": "“I won’t!” said Alice."
+     "quote": "\u201cI won\u2019t!\u201d said Alice."
     },
     {
      "item": "Execution order ignored; nobody obeys the Queen",
-     "quote": "“Off with her head!” the Queen shouted at the top of her voice. Nobody moved."
+     "quote": "\u201cOff with her head!\u201d the Queen shouted at the top of her voice. Nobody moved."
     },
     {
      "item": "Alice exposes the court as mere cards",
-     "quote": "“You’re nothing but a pack of cards!”"
+     "quote": "\u201cYou\u2019re nothing but a pack of cards!\u201d"
     },
     {
      "item": "Cards fly up and attack Alice",
@@ -3913,11 +3913,11 @@
     },
     {
      "item": "Sister sends Alice in to tea; it's late",
-     "quote": "but now run in to your tea; it’s getting late."
+     "quote": "but now run in to your tea; it\u2019s getting late."
     },
     {
      "item": "Sister begins dreaming Wonderland herself",
-     "quote": "till she too began dreaming after a fashion, and this was her dream:—"
+     "quote": "till she too began dreaming after a fashion, and this was her dream:\u2014"
     },
     {
      "item": "Alice's habit of tossing back wandering hair",
@@ -3943,11 +3943,11 @@
    "from_earlier": [
     {
      "item": "The Knave's trial before the Queen",
-     "quote": "“No, no!” said the Queen. “Sentence first—verdict afterwards.”"
+     "quote": "\u201cNo, no!\u201d said the Queen. \u201cSentence first\u2014verdict afterwards.\u201d"
     },
     {
      "item": "Queen's catchphrase ordering beheadings",
-     "quote": "“Off with her head!”"
+     "quote": "\u201cOff with her head!\u201d"
     },
     {
      "item": "Alice's size changes; now back to full size",
@@ -3971,11 +3971,11 @@
     },
     {
      "item": "Duchess's sneezing pig-baby and flying crockery",
-     "quote": "once more the pig-baby was sneezing on the Duchess’s knee, while plates and dishes crashed"
+     "quote": "once more the pig-baby was sneezing on the Duchess\u2019s knee, while plates and dishes crashed"
     },
     {
      "item": "Lizard Bill's squeaking slate-pencil at the trial",
-     "quote": "the squeaking of the Lizard’s slate-pencil"
+     "quote": "the squeaking of the Lizard\u2019s slate-pencil"
     },
     {
      "item": "Guinea-pigs suppressed in court",
@@ -3999,7 +3999,7 @@
    "what": "Kitchen pepper blamed for Duchess's temper",
    "setup": {
     "path": "ch06/01-pig-and-pepper.md",
-    "quote": "“There’s certainly too much pepper in that soup!” Alice said to herself, as well as she could for sneezing."
+    "quote": "\u201cThere\u2019s certainly too much pepper in that soup!\u201d Alice said to herself, as well as she could for sneezing."
    },
    "payoff": {
     "path": "ch09/01-the-duchess-finds-a-moral.md",
@@ -4011,95 +4011,15 @@
    "reason": "The over-peppered soup in the Duchess's kitchen later becomes Alice's theory for why the Duchess was so savage, and her new rule about pepper and temper."
   },
   {
-   "id": "a6a070f726ad",
-   "what": "Sister's dream recalls sneezing baby, crashing dishes",
-   "setup": {
-    "path": "ch06/01-pig-and-pepper.md",
-    "quote": "a constant howling and sneezing, and every now and then a great crash"
-   },
-   "payoff": {
-    "path": "ch12/03-sentence-first-verdict-afterwards.md",
-    "quote": "once more the pig-baby was sneezing on the Duchess’s knee, while plates and dishes crashed around it"
-   },
-   "source": "agent",
-   "confidence": 55,
-   "kind": "echo",
-   "reason": "The howling, sneezing and crashing dishes in the Duchess's kitchen come back in the sister's daydream, ready to fade into farmyard sounds."
-  },
-  {
-   "id": "a791de516e2b",
-   "what": "Pepper makes everyone around sneeze",
-   "setup": {
-    "path": "ch06/01-pig-and-pepper.md",
-    "quote": "There was certainly too much of it in the air. Even the Duchess sneezed occasionally"
-   },
-   "payoff": {
-    "path": "ch11/03-suppressing-the-guinea-pigs.md",
-    "quote": "by the way the people near the door began sneezing all at once."
-   },
-   "source": "agent",
-   "confidence": 72,
-   "kind": "setup",
-   "reason": "The peppery kitchen sets everyone sneezing; in court, the sneezing near the door tells Alice the Duchess's cook has arrived before she even appears."
-  },
-  {
-   "id": "f9385211b102",
-   "what": "Croquet invitation; Duchess leaves to play",
-   "setup": {
-    "path": "ch06/01-pig-and-pepper.md",
-    "quote": "For the Duchess. An invitation from the Queen to play croquet."
-   },
-   "payoff": {
-    "path": "ch06/02-the-duchess-s-kitchen.md",
-    "quote": "I must go and get ready to play croquet with the Queen"
-   },
-   "source": "agent",
-   "confidence": 62,
-   "kind": "setup",
-   "reason": "The footmen deliver the Queen's croquet invitation to the Duchess, and the Duchess throws Alice the baby and leaves to get ready for croquet."
-  },
-  {
-   "id": "16f31b66d485",
-   "what": "Grinning cat noticed, then asked about",
-   "setup": {
-    "path": "ch06/01-pig-and-pepper.md",
-    "quote": "a large cat which was sitting on the hearth and grinning from ear to ear"
-   },
-   "payoff": {
-    "path": "ch06/02-the-duchess-s-kitchen.md",
-    "quote": "why your cat grins like that?"
-   },
-   "source": "agent",
-   "confidence": 55,
-   "kind": "setup",
-   "reason": "The grinning cat on the hearth is noticed without comment, then Alice asks about it, which brings in the Cheshire Cat."
-  },
-  {
-   "id": "9be9f9a16cd1",
-   "what": "Rabbit names Duchess; Alice later meets her",
-   "setup": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "Oh! the Duchess, the Duchess! Oh! won’t she be savage if I’ve kept her waiting!"
-   },
-   "payoff": {
-    "path": "ch06/01-pig-and-pepper.md",
-    "quote": "the Duchess was sitting on a three-legged stool in the middle, nursing a baby"
-   },
-   "source": "agent",
-   "confidence": 65,
-   "kind": "setup",
-   "reason": "The White Rabbit worries that the Duchess will be savage, and later Alice finds the Duchess herself, savage enough, in her kitchen."
-  },
-  {
    "id": "be3166f53676",
    "what": "Cat promises, then appears at croquet",
    "setup": {
     "path": "ch06/03-the-baby-that-was-a-pig.md",
-    "quote": "“You’ll see me there,” said the Cat, and vanished."
+    "quote": "\u201cYou\u2019ll see me there,\u201d said the Cat, and vanished."
    },
    "payoff": {
     "path": "ch08/03-the-queen-s-croquet-ground.md",
-    "quote": "she made it out to be a grin, and she said to herself “It’s the Cheshire Cat"
+    "quote": "she made it out to be a grin, and she said to herself \u201cIt\u2019s the Cheshire Cat"
    },
    "source": "agent",
    "confidence": 88,
@@ -4111,11 +4031,11 @@
    "what": "Alice repeats Duchess's minding-business maxim",
    "setup": {
     "path": "ch06/02-the-duchess-s-kitchen.md",
-    "quote": "“If everybody minded their own business,” the Duchess said in a hoarse growl, “the world would go round"
+    "quote": "\u201cIf everybody minded their own business,\u201d the Duchess said in a hoarse growl, \u201cthe world would go round"
    },
    "payoff": {
     "path": "ch09/01-the-duchess-finds-a-moral.md",
-    "quote": "“Somebody said,” Alice whispered, “that it’s done by everybody minding their own business!”"
+    "quote": "\u201cSomebody said,\u201d Alice whispered, \u201cthat it\u2019s done by everybody minding their own business!\u201d"
    },
    "source": "agent",
    "confidence": 88,
@@ -4127,7 +4047,7 @@
    "what": "Duchess calls baby Pig; it becomes one",
    "setup": {
     "path": "ch06/02-the-duchess-s-kitchen.md",
-    "quote": "“It’s a Cheshire cat,” said the Duchess, “and that’s why. Pig!”"
+    "quote": "\u201cIt\u2019s a Cheshire cat,\u201d said the Duchess, \u201cand that\u2019s why. Pig!\u201d"
    },
    "payoff": {
     "path": "ch06/03-the-baby-that-was-a-pig.md",
@@ -4137,102 +4057,6 @@
    "confidence": 90,
    "kind": "setup",
    "reason": "The Duchess shouts 'Pig!' at the baby as an insult, and the baby literally turns into a pig."
-  },
-  {
-   "id": "5870e8b1315c",
-   "what": "Cheshire Cat's grin seen again",
-   "setup": {
-    "path": "ch06/02-the-duchess-s-kitchen.md",
-    "quote": "why your cat grins like that?"
-   },
-   "payoff": {
-    "path": "ch06/03-the-baby-that-was-a-pig.md",
-    "quote": "The Cat only grinned when it saw Alice."
-   },
-   "source": "agent",
-   "confidence": 55,
-   "kind": "echo",
-   "reason": "Alice asks why the Duchess's cat grins, and the Cheshire Cat reappears in a tree, greeting her only with that grin."
-  },
-  {
-   "id": "9393ed89ba52",
-   "what": "Alice regrets not choosing the Hatter",
-   "setup": {
-    "path": "ch06/03-the-baby-that-was-a-pig.md",
-    "quote": "lives a Hatter: and in *that* direction,” waving the other paw, “lives a March Hare."
-   },
-   "payoff": {
-    "path": "ch06/04-the-cheshire-cat.md",
-    "quote": "I almost wish I’d gone to see the Hatter instead!"
-   },
-   "source": "agent",
-   "confidence": 62,
-   "kind": "setup",
-   "reason": "Alice chooses the March Hare over the Hatter and regrets it, which turns ironic when she finds both of them at the same tea-table."
-  },
-  {
-   "id": "30096470c3a3",
-   "what": "Cat keeps vanishing and reappearing",
-   "setup": {
-    "path": "ch06/03-the-baby-that-was-a-pig.md",
-    "quote": "While she was looking at the place where it had been, it suddenly appeared again."
-   },
-   "payoff": {
-    "path": "ch06/04-the-cheshire-cat.md",
-    "quote": "I wish you wouldn’t keep appearing and vanishing so suddenly: you make one quite giddy."
-   },
-   "source": "agent",
-   "confidence": 55,
-   "kind": "echo",
-   "reason": "The Cat's habit of vanishing and reappearing comes back as Alice's complaint, which leads to the slow vanishing that leaves only the grin."
-  },
-  {
-   "id": "d111791651de",
-   "what": "Left-hand mushroom bit makes Alice grow",
-   "setup": {
-    "path": "ch05/02-you-are-old-father-william.md",
-    "quote": "managed to swallow a morsel of the lefthand bit."
-   },
-   "payoff": {
-    "path": "ch06/04-the-cheshire-cat.md",
-    "quote": "nibbled some more of the lefthand bit of mushroom, and raised herself to about two feet high"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "setup",
-   "reason": "The left-hand bit of mushroom made Alice grow, and she uses it on purpose later to reach two feet before going to the March Hare's house."
-  },
-  {
-   "id": "6f30fb585516",
-   "what": "Hatter turns Alice's personal-remarks rebuke back",
-   "setup": {
-    "path": "ch07/01-a-mad-tea-party.md",
-    "quote": "“You should learn not to make personal remarks,” Alice said with some severity; “it’s very rude.”"
-   },
-   "payoff": {
-    "path": "ch07/03-the-treacle-well.md",
-    "quote": "“Who’s making personal remarks now?” the Hatter asked triumphantly."
-   },
-   "source": "agent",
-   "confidence": 87,
-   "kind": "echo",
-   "reason": "Alice scolds the Hatter for making personal remarks; later he triumphantly turns the same rebuke back on her."
-  },
-  {
-   "id": "43040e89aab9",
-   "what": "Cat's grin or head stays without body",
-   "setup": {
-    "path": "ch06/04-the-cheshire-cat.md",
-    "quote": "ending with the grin, which remained some time after the rest of it had gone."
-   },
-   "payoff": {
-    "path": "ch08/03-the-queen-s-croquet-ground.md",
-    "quote": "looking at the Cat’s head with great curiosity."
-   },
-   "source": "agent",
-   "confidence": 64,
-   "kind": "echo",
-   "reason": "The Cat's grin staying after its body vanishes returns as a floating head at croquet, which puzzles the King."
   },
   {
    "id": "35c40f2dfe3b",
@@ -4251,70 +4075,6 @@
    "reason": "The Cheshire Cat vanishes tail first and grin last; at the croquet ground it comes back the other way, grin first, then eyes, ears and head."
   },
   {
-   "id": "7cd8c72ffaca",
-   "what": "March Hare went mad last March",
-   "setup": {
-    "path": "ch06/04-the-cheshire-cat.md",
-    "quote": "it won’t be raving mad—at least not so mad as it was in March."
-   },
-   "payoff": {
-    "path": "ch07/02-a-raven-and-a-writing-desk.md",
-    "quote": "We quarrelled last March—just before *he* went mad, you know—"
-   },
-   "source": "agent",
-   "confidence": 70,
-   "kind": "setup",
-   "reason": "Alice guesses the March Hare was maddest in March; the Hatter later confirms it went mad last March, at the Queen's concert."
-  },
-  {
-   "id": "eb667a16cfae",
-   "what": "Endless tea-time; Hatter's tea still unfinished",
-   "setup": {
-    "path": "ch07/02-a-raven-and-a-writing-desk.md",
-    "quote": "it’s always tea-time, and we’ve no time to wash the things between whiles."
-   },
-   "payoff": {
-    "path": "ch11/01-who-stole-the-tarts.md",
-    "quote": "but I hadn’t quite finished my tea when I was sent for."
-   },
-   "source": "agent",
-   "confidence": 65,
-   "kind": "setup",
-   "reason": "At the Hatter's party it is always tea-time, so he shows up as a witness with his tea still unfinished."
-  },
-  {
-   "id": "106048c06f96",
-   "what": "Riddle asked, later has no answer",
-   "setup": {
-    "path": "ch07/01-a-mad-tea-party.md",
-    "quote": "Why is a raven like a writing-desk?"
-   },
-   "payoff": {
-    "path": "ch07/02-a-raven-and-a-writing-desk.md",
-    "quote": "than waste it in asking riddles that have no answers."
-   },
-   "source": "agent",
-   "confidence": 86,
-   "kind": "setup",
-   "reason": "The Hatter asks why a raven is like a writing-desk; when Alice gives up, it turns out he has no answer either."
-  },
-  {
-   "id": "aebdd2f5967f",
-   "what": "Table laid for many, explained",
-   "setup": {
-    "path": "ch07/01-a-mad-tea-party.md",
-    "quote": "it’s laid for a great many more than three."
-   },
-   "payoff": {
-    "path": "ch07/02-a-raven-and-a-writing-desk.md",
-    "quote": "Is that the reason so many tea-things are put out here?"
-   },
-   "source": "agent",
-   "confidence": 80,
-   "kind": "setup",
-   "reason": "Alice notices the table is laid for far more than three; the Hatter's quarrel with Time, which keeps it always six o'clock, explains why."
-  },
-  {
    "id": "9ce4ccb42673",
    "what": "Hatter sang at Queen's concert",
    "setup": {
@@ -4329,70 +4089,6 @@
    "confidence": 85,
    "kind": "setup",
    "reason": "The Hatter said he sang at the Queen's concert and offended her; in court the Queen calls for the singers list, and the Hatter trembles."
-  },
-  {
-   "id": "592c7098fbc2",
-   "what": "Twinkle song echoed in testimony",
-   "setup": {
-    "path": "ch07/02-a-raven-and-a-writing-desk.md",
-    "quote": "‘Twinkle, twinkle, little bat! How I wonder what you’re at!’"
-   },
-   "payoff": {
-    "path": "ch11/02-the-hatter-s-evidence.md",
-    "quote": "and the twinkling of the tea—"
-   },
-   "source": "agent",
-   "confidence": 62,
-   "kind": "echo",
-   "reason": "The Hatter's 'Twinkle, twinkle' song comes back in his nervous testimony as 'the twinkling of the tea'."
-  },
-  {
-   "id": "dd9e511f21bf",
-   "what": "Endless tea began in March",
-   "setup": {
-    "path": "ch07/02-a-raven-and-a-writing-desk.md",
-    "quote": "We quarrelled last March—just before *he* went mad, you know—"
-   },
-   "payoff": {
-    "path": "ch11/02-the-hatter-s-evidence.md",
-    "quote": "“Fourteenth of March, I *think* it was,” he said."
-   },
-   "source": "agent",
-   "confidence": 58,
-   "kind": "setup",
-   "reason": "The Hatter said the quarrel was last March; in court he dates his tea to the fourteenth of March, and the others argue over the day."
-  },
-  {
-   "id": "71e90c9cad57",
-   "what": "Dormouse keeps falling asleep",
-   "setup": {
-    "path": "ch07/02-a-raven-and-a-writing-desk.md",
-    "quote": "“The Dormouse is asleep again,” said the Hatter"
-   },
-   "payoff": {
-    "path": "ch11/02-the-hatter-s-evidence.md",
-    "quote": "but the Dormouse denied nothing, being fast asleep."
-   },
-   "source": "agent",
-   "confidence": 50,
-   "kind": "echo",
-   "reason": "The Dormouse's habit of falling asleep comes back in court, where it denies nothing because it is fast asleep."
-  },
-  {
-   "id": "3621bb4e5991",
-   "what": "Dormouse's stock answer 'Treacle' repeated",
-   "setup": {
-    "path": "ch07/03-the-treacle-well.md",
-    "quote": "“Treacle,” said the Dormouse, without considering at all this time."
-   },
-   "payoff": {
-    "path": "ch11/03-suppressing-the-guinea-pigs.md",
-    "quote": "“Treacle,” said a sleepy voice behind her."
-   },
-   "source": "agent",
-   "confidence": 72,
-   "kind": "echo",
-   "reason": "The Dormouse's automatic answer, 'Treacle', from his tea-party story pops up again in court and gets him thrown out."
   },
   {
    "id": "ead524c59a8d",
@@ -4411,31 +4107,15 @@
    "reason": "Alice once forgot the golden key and left it out of reach; back in the hall, she 'manages better' by taking the key first."
   },
   {
-   "id": "89af0c57d866",
-   "what": "Party keeps moving round the table",
-   "setup": {
-    "path": "ch07/02-a-raven-and-a-writing-desk.md",
-    "quote": "Then you keep moving round, I suppose?"
-   },
-   "payoff": {
-    "path": "ch07/03-the-treacle-well.md",
-    "quote": "let’s all move one place on."
-   },
-   "source": "agent",
-   "confidence": 58,
-   "kind": "setup",
-   "reason": "Alice guesses the party keeps moving round the table; later the Hatter does it, and Alice ends up with the spilled milk."
-  },
-  {
    "id": "09fc81f3eda1",
    "what": "Alice calls the court cards",
    "setup": {
     "path": "ch08/01-painting-the-roses-red.md",
-    "quote": "“Why, they’re only a pack of cards, after all. I needn’t be afraid of them!”"
+    "quote": "\u201cWhy, they\u2019re only a pack of cards, after all. I needn\u2019t be afraid of them!\u201d"
    },
    "payoff": {
     "path": "ch12/03-sentence-first-verdict-afterwards.md",
-    "quote": "“Who cares for you?” said Alice, (she had grown to her full size by this time.) “You’re nothing but a pack of cards!”"
+    "quote": "\u201cWho cares for you?\u201d said Alice, (she had grown to her full size by this time.) \u201cYou\u2019re nothing but a pack of cards!\u201d"
    },
    "source": "agent",
    "confidence": 88,
@@ -4459,86 +4139,6 @@
    "reason": "Alice glimpses the lovely garden through the tiny door but can't get in; at last she walks into it, among the flower-beds and fountains."
   },
   {
-   "id": "5e53723c6c60",
-   "what": "Footsteps heard turn out to be Rabbit",
-   "setup": {
-    "path": "ch03/03-everyone-remembers-dinah.md",
-    "quote": "she again heard a little pattering of footsteps in the distance, and she looked up eagerly"
-   },
-   "payoff": {
-    "path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
-    "quote": "It was the White Rabbit, trotting slowly back again, and looking anxiously about as it went"
-   },
-   "source": "agent",
-   "confidence": 55,
-   "kind": "setup",
-   "reason": "Alice hears pattering footsteps and hopes the Mouse is coming back, but it turns out to be the White Rabbit hunting for what he lost."
-  },
-  {
-   "id": "cc614e80a839",
-   "what": "Unfinished story Alice wants finished",
-   "setup": {
-    "path": "ch03/02-the-caucus-race.md",
-    "quote": "“Please come back and finish your story!” Alice called after it;"
-   },
-   "payoff": {
-    "path": "ch03/03-everyone-remembers-dinah.md",
-    "quote": "half hoping that the Mouse had changed his mind, and was coming back to finish his story."
-   },
-   "source": "agent",
-   "confidence": 62,
-   "kind": "setup",
-   "reason": "Alice begs the Mouse to come back and finish its story, and later, alone, hopes the footsteps mean it is returning to finish it."
-  },
-  {
-   "id": "20ff13ce74d8",
-   "what": "Dinah praised as mouse-catcher, repeated",
-   "setup": {
-    "path": "ch02/03-a-french-mouse.md",
-    "quote": "and she’s such a capital one for catching mice—oh, I beg your pardon!"
-   },
-   "payoff": {
-    "path": "ch03/03-everyone-remembers-dinah.md",
-    "quote": "And she’s such a capital one for catching mice you can’t think!"
-   },
-   "source": "agent",
-   "confidence": 66,
-   "kind": "echo",
-   "reason": "Alice brags that Dinah is 'a capital one for catching mice' to the Mouse, then repeats the same boast to the birds and drives them off too."
-  },
-  {
-   "id": "3b471a4bdc64",
-   "what": "Alice repeats wish for Dinah with her",
-   "setup": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "Dinah my dear! I wish you were down here with me!"
-   },
-   "payoff": {
-    "path": "ch03/03-everyone-remembers-dinah.md",
-    "quote": "“I wish I had our Dinah here, I know I do!” said Alice aloud"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "echo",
-   "reason": "Alice's lonely wish for Dinah while falling returns among the animals, where praising Dinah drives the birds away."
-  },
-  {
-   "id": "ff298c9e2178",
-   "what": "Alice's crying habit repeats",
-   "setup": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "she sat down and began to cry again."
-   },
-   "payoff": {
-    "path": "ch03/03-everyone-remembers-dinah.md",
-    "quote": "And here poor Alice began to cry again, for she felt very lonely and low-spirited."
-   },
-   "source": "agent",
-   "confidence": 50,
-   "kind": "echo",
-   "reason": "Alice cries again, this time alone and small, over Dinah, after the giant's flood of tears earlier; her crying shows up again as a habit."
-  },
-  {
    "id": "7ab73a5602be",
    "what": "Dinah's name scares animals; later used as threat",
    "setup": {
@@ -4547,44 +4147,12 @@
    },
    "payoff": {
     "path": "ch04/03-bill-down-the-chimney.md",
-    "quote": "If you do, I’ll set Dinah at you!"
+    "quote": "If you do, I\u2019ll set Dinah at you!"
    },
    "source": "agent",
    "confidence": 80,
    "kind": "setup",
    "reason": "Alice learns by accident that Dinah's name scares the creatures, and later threatens them on purpose with 'I'll set Dinah at you!'"
-  },
-  {
-   "id": "fbb39b9a1356",
-   "what": "Rabbit mistakes Alice for Mary Ann",
-   "setup": {
-    "path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
-    "quote": "“Why, Mary Ann, what *are* you doing out here?"
-   },
-   "payoff": {
-    "path": "ch04/02-filling-the-whole-house.md",
-    "quote": "“Mary Ann! Mary Ann!” said the voice."
-   },
-   "source": "agent",
-   "confidence": 55,
-   "kind": "echo",
-   "reason": "The Rabbit mistakes Alice for his housemaid Mary Ann, and his call of 'Mary Ann!' comes back when she is trapped and giant-sized in his house."
-  },
-  {
-   "id": "a0409f217fa3",
-   "what": "Arm in window seen outside",
-   "setup": {
-    "path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
-    "quote": "she put one arm out of the window, and one foot up the chimney"
-   },
-   "payoff": {
-    "path": "ch04/02-filling-the-whole-house.md",
-    "quote": "“Sure, it’s an arm, yer honour!”"
-   },
-   "source": "agent",
-   "confidence": 78,
-   "kind": "setup",
-   "reason": "Alice pushes her arm out of the window as a last resort, and Pat and the Rabbit outside puzzle over the giant 'arrum' filling the window."
   },
   {
    "id": "77c47bf96a3f",
@@ -4603,166 +4171,6 @@
    "reason": "The startled Rabbit drops his white kid gloves and fan, and later comes back searching for exactly those, which sends Alice to his house."
   },
   {
-   "id": "83713143e3b5",
-   "what": "Savage Duchess becomes execution threat",
-   "setup": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "Oh! won’t she be savage if I’ve kept her waiting!"
-   },
-   "payoff": {
-    "path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
-    "quote": "She’ll get me executed, as sure as ferrets are ferrets!"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "setup",
-   "reason": "The Rabbit's fear that the Duchess will be 'savage' if kept waiting grows into the fear that she will have him executed."
-  },
-  {
-   "id": "52b7001fe334",
-   "what": "Glass-table hall later vanishes",
-   "setup": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "Suddenly she came upon a little three-legged table, all made of solid glass"
-   },
-   "payoff": {
-    "path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
-    "quote": "the great hall, with the glass table and the little door, had vanished completely"
-   },
-   "source": "agent",
-   "confidence": 58,
-   "kind": "setup",
-   "reason": "The hall with the glass table and little door is set down as the place she is stuck in, then it is suddenly gone after the pool."
-  },
-  {
-   "id": "be7e41571ed9",
-   "what": "New bottle lacks DRINK ME label",
-   "setup": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "a paper label, with the words “DRINK ME,” beautifully printed on it in large letters"
-   },
-   "payoff": {
-    "path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
-    "quote": "There was no label this time with the words “DRINK ME,”"
-   },
-   "source": "agent",
-   "confidence": 75,
-   "kind": "echo",
-   "reason": "Careful Alice checks the 'DRINK ME' bottle for poison, but she drinks the Rabbit's unlabelled bottle at once, so her caution has flipped."
-  },
-  {
-   "id": "6555980ee502",
-   "what": "Rabbit repeats whiskers exclamation",
-   "setup": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "“Oh my ears and whiskers, how late it’s getting!”"
-   },
-   "payoff": {
-    "path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
-    "quote": "Oh my dear paws! Oh my fur and whiskers!"
-   },
-   "source": "agent",
-   "confidence": 58,
-   "kind": "echo",
-   "reason": "The White Rabbit's 'Oh my ears and whiskers' comes back swollen into 'Oh my dear paws! Oh my fur and whiskers!', a running verbal tic."
-  },
-  {
-   "id": "6544e002b3e5",
-   "what": "Foot in chimney used to kick Bill",
-   "setup": {
-    "path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
-    "quote": "she put one arm out of the window, and one foot up the chimney"
-   },
-   "payoff": {
-    "path": "ch04/03-bill-down-the-chimney.md",
-    "quote": "saying to herself “This is Bill,” she gave one sharp kick"
-   },
-   "source": "agent",
-   "confidence": 86,
-   "kind": "setup",
-   "reason": "Alice's foot, jammed up the chimney while she grows, is what she uses to kick Bill the Lizard out of the chimney like a sky-rocket."
-  },
-  {
-   "id": "3f4c499ebf52",
-   "what": "Too big to exit, shrinks through door",
-   "setup": {
-    "path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
-    "quote": "As it is, I can’t get out at the door"
-   },
-   "payoff": {
-    "path": "ch04/03-bill-down-the-chimney.md",
-    "quote": "As soon as she was small enough to get through the door, she ran out of the house"
-   },
-   "source": "agent",
-   "confidence": 65,
-   "kind": "setup",
-   "reason": "Grown too big, Alice says she can't get out at the door, and that is answered when a pebble-cake shrinks her enough to run out through it."
-  },
-  {
-   "id": "8b57ca726ff3",
-   "what": "Expects eating or drinking to change her",
-   "setup": {
-    "path": "ch04/01-the-rabbit-sends-in-a-little-bill.md",
-    "quote": "I know *something* interesting is sure to happen,” she said to herself, “whenever I eat or drink anything"
-   },
-   "payoff": {
-    "path": "ch04/03-bill-down-the-chimney.md",
-    "quote": "If I eat one of these cakes,” she thought, “it’s sure to make *some* change in my size"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "echo",
-   "reason": "Alice's rule that something always happens when she eats or drinks comes back as her reasoning that the pebble-cakes must shrink her."
-  },
-  {
-   "id": "bf69a7c6c65e",
-   "what": "Bill the Lizard returns as juror",
-   "setup": {
-    "path": "ch04/02-filling-the-whole-house.md",
-    "quote": "Here, Bill! the master says you’re to go down the chimney!"
-   },
-   "payoff": {
-    "path": "ch11/01-who-stole-the-tarts.md",
-    "quote": "the poor little juror (it was Bill, the Lizard)"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "setup",
-   "reason": "Bill the Lizard, who got sent down the chimney, comes back as the poor juror whose squeaky pencil Alice takes away."
-  },
-  {
-   "id": "0bf190651521",
-   "what": "Bill ordered down chimney, Alice kicks him",
-   "setup": {
-    "path": "ch04/02-filling-the-whole-house.md",
-    "quote": "Here, Bill! the master says you’re to go down the chimney!"
-   },
-   "payoff": {
-    "path": "ch04/03-bill-down-the-chimney.md",
-    "quote": "saying to herself “This is Bill,” she gave one sharp kick"
-   },
-   "source": "agent",
-   "confidence": 88,
-   "kind": "setup",
-   "reason": "The crew outside orders Bill down the chimney, and Alice, waiting in the fireplace, kicks him straight back out."
-  },
-  {
-   "id": "a8589595631b",
-   "what": "Rash jump down hole, later regretted",
-   "setup": {
-    "path": "ch01/01-down-the-rabbit-hole.md",
-    "quote": "down went Alice after it, never once considering how in the world she was to get out again"
-   },
-   "payoff": {
-    "path": "ch04/02-filling-the-whole-house.md",
-    "quote": "I almost wish I hadn’t gone down that rabbit-hole—and yet—and yet—it’s rather curious"
-   },
-   "source": "agent",
-   "confidence": 70,
-   "kind": "echo",
-   "reason": "Alice jumps down the rabbit-hole without thinking how to get out, and later half wishes she hadn't, though she still finds the life 'curious'."
-  },
-  {
    "id": "8d8eef019e57",
    "what": "Alice's size-then-garden plan, half done",
    "setup": {
@@ -4771,28 +4179,12 @@
    },
    "payoff": {
     "path": "ch05/03-serpent.md",
-    "quote": "Come, there’s half my plan done now!"
+    "quote": "Come, there\u2019s half my plan done now!"
    },
    "source": "agent",
    "confidence": 82,
    "kind": "setup",
    "reason": "Alice makes a two-step plan (right size, then the garden), and back at normal height she declares half of it done."
-  },
-  {
-   "id": "3f169a88396d",
-   "what": "Huge puppy later recalled as little",
-   "setup": {
-    "path": "ch04/03-bill-down-the-chimney.md",
-    "quote": "An enormous puppy was looking down at her with large round eyes"
-   },
-   "payoff": {
-    "path": "ch04/04-the-puppy-and-the-mushroom.md",
-    "quote": "“And yet what a dear little puppy it was!” said Alice"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "echo",
-   "reason": "Alice was scared of the enormous puppy, but once she is safely away she fondly calls it a dear little puppy."
   },
   {
    "id": "f99ae204816b",
@@ -4811,118 +4203,6 @@
    "reason": "Alice asks what she should eat or drink to grow, and the Caterpillar answers: the two sides of the mushroom."
   },
   {
-   "id": "4234f3e9db6f",
-   "what": "Serpent-like neck makes Pigeon cry serpent",
-   "setup": {
-    "path": "ch05/02-you-are-old-father-william.md",
-    "quote": "her neck would bend about easily in any direction, like a serpent"
-   },
-   "payoff": {
-    "path": "ch05/03-serpent.md",
-    "quote": "never *one* with such a neck as that! No, no! You’re a serpent"
-   },
-   "source": "agent",
-   "confidence": 82,
-   "kind": "setup",
-   "reason": "Alice is pleased that her neck bends like a serpent, and that very neck makes the Pigeon insist she is a serpent."
-  },
-  {
-   "id": "6d5094734d5d",
-   "what": "Failed 'How doth' recitation recalled",
-   "setup": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "her voice sounded hoarse and strange, and the words did not come the same as they used to do"
-   },
-   "payoff": {
-    "path": "ch05/01-advice-from-a-caterpillar.md",
-    "quote": "I’ve tried to say “How doth the little busy bee,” but it all came different!"
-   },
-   "source": "agent",
-   "confidence": 65,
-   "kind": "setup",
-   "reason": "Alice's garbled 'How doth the little' is her proof that she has changed, and she offers it to the Caterpillar, which sets up the Father William test."
-  },
-  {
-   "id": "0d6c69221a16",
-   "what": "Alice unsure who she is",
-   "setup": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "But if I’m not the same, the next question is, Who in the world am I?"
-   },
-   "payoff": {
-    "path": "ch05/01-advice-from-a-caterpillar.md",
-    "quote": "I—I hardly know, sir, just at present—at least I know who I *was* when I got up this morning"
-   },
-   "source": "agent",
-   "confidence": 85,
-   "kind": "echo",
-   "reason": "Alice privately wonders 'Who in the world am I?', and the Caterpillar's first words ask her exactly that, so her puzzle is now spoken aloud."
-  },
-  {
-   "id": "7f5cf90aba44",
-   "what": "Rabbit repeats its fear of lateness",
-   "setup": {
-    "path": "ch01/01-down-the-rabbit-hole.md",
-    "quote": "Oh dear! Oh dear! I shall be late!"
-   },
-   "payoff": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "Oh my ears and whiskers, how late it’s getting!"
-   },
-   "source": "agent",
-   "confidence": 55,
-   "kind": "echo",
-   "reason": "The White Rabbit's 'I shall be late' comes back as 'how late it's getting', a running habit that keeps Alice chasing it."
-  },
-  {
-   "id": "b0e3f6f1302c",
-   "what": "Ignored way out becomes her worry",
-   "setup": {
-    "path": "ch01/01-down-the-rabbit-hole.md",
-    "quote": "never once considering how in the world she was to get out again."
-   },
-   "payoff": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "wondering how she was ever to get out again."
-   },
-   "source": "agent",
-   "confidence": 72,
-   "kind": "echo",
-   "reason": "Alice jumps down the hole never thinking how to get out, and in the locked hall that is exactly what she ends up worrying about."
-  },
-  {
-   "id": "b34599e7cd8f",
-   "what": "Late Rabbit returns, dressed for the Duchess",
-   "setup": {
-    "path": "ch01/01-down-the-rabbit-hole.md",
-    "quote": "“Oh dear! Oh dear! I shall be late!”"
-   },
-   "payoff": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "It was the White Rabbit returning, splendidly dressed, with a pair of white kid gloves in one hand"
-   },
-   "source": "agent",
-   "confidence": 58,
-   "kind": "setup",
-   "reason": "The Rabbit's vague fear of being late comes back as a named appointment: he returns dressed up, afraid of keeping the Duchess waiting."
-  },
-  {
-   "id": "61c22861e695",
-   "what": "Alice's lesson-reciting habit goes wrong",
-   "setup": {
-    "path": "ch01/01-down-the-rabbit-hole.md",
-    "quote": "still it was good practice to say it over"
-   },
-   "payoff": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "London is the capital of Paris, and Paris is the capital of Rome, and Rome—no, *that’s* all wrong"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "echo",
-   "reason": "Alice likes to recite her lessons as practice, and when she tries it to test who she is, her geography comes out all wrong."
-  },
-  {
    "id": "0b3698e0bd13",
    "what": "Alice back on bank with sister",
    "setup": {
@@ -4937,22 +4217,6 @@
    "confidence": 88,
    "kind": "setup",
    "reason": "Alice, bored on the bank beside her sister, wakes up in the same spot with her head in her sister's lap, which closes the frame."
-  },
-  {
-   "id": "b8c4f36ea8a5",
-   "what": "Dinah the mouse-catching cat, raised again",
-   "setup": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "There are no mice in the air, I’m afraid, but you might catch a bat"
-   },
-   "payoff": {
-    "path": "ch02/03-a-french-mouse.md",
-    "quote": "she’s such a capital one for catching mice"
-   },
-   "source": "agent",
-   "confidence": 58,
-   "kind": "echo",
-   "reason": "Falling, Alice imagines Dinah catching mice; later she praises Dinah's mouse-catching to the Mouse and frightens it."
   },
   {
    "id": "8a4c66f15765",
@@ -4971,102 +4235,6 @@
    "reason": "Alice fears shrinking until she goes out like a candle, and the fan nearly makes her shrink away altogether."
   },
   {
-   "id": "acff0d158156",
-   "what": "Key left on table, now unreachable",
-   "setup": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "there was nothing on it except a tiny golden key"
-   },
-   "payoff": {
-    "path": "ch01/03-drink-me.md",
-    "quote": "she found she had forgotten the little golden key"
-   },
-   "source": "agent",
-   "confidence": 88,
-   "kind": "setup",
-   "reason": "The golden key sits alone on the glass table; once Alice has shrunk she has left it there and cannot reach it."
-  },
-  {
-   "id": "15ec07ed2341",
-   "what": "Telescope wish comes true",
-   "setup": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "Oh, how I wish I could shut up like a telescope!"
-   },
-   "payoff": {
-    "path": "ch01/03-drink-me.md",
-    "quote": "“What a curious feeling!” said Alice; “I must be shutting up like a telescope.”"
-   },
-   "source": "agent",
-   "confidence": 92,
-   "kind": "setup",
-   "reason": "Alice wishes she could shut up like a telescope, and after drinking from the bottle she says she is doing just that."
-  },
-  {
-   "id": "0d6f4fa7ebe4",
-   "what": "Poison check answered",
-   "setup": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "“No, I’ll look first,” she said, “and see whether it’s marked ‘*poison*’ or not”"
-   },
-   "payoff": {
-    "path": "ch01/03-drink-me.md",
-    "quote": "However, this bottle was *not* marked “poison,” so Alice ventured to taste it"
-   },
-   "source": "agent",
-   "confidence": 82,
-   "kind": "setup",
-   "reason": "Alice insists on checking whether the bottle is marked 'poison'; it isn't, so she tastes it and shrinks."
-  },
-  {
-   "id": "5deee4fe625d",
-   "what": "Out-of-the-way things become expected",
-   "setup": {
-    "path": "ch01/02-down-down-down.md",
-    "quote": "so many out-of-the-way things had happened lately"
-   },
-   "payoff": {
-    "path": "ch01/03-drink-me.md",
-    "quote": "expecting nothing but out-of-the-way things to happen"
-   },
-   "source": "agent",
-   "confidence": 62,
-   "kind": "echo",
-   "reason": "Out-of-the-way things that first made the impossible seem possible become what Alice expects, so ordinary cake now feels dull."
-  },
-  {
-   "id": "d523ac801dba",
-   "what": "Alice picks up gloves, later wears one",
-   "setup": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "Alice took up the fan and gloves"
-   },
-   "payoff": {
-    "path": "ch02/02-the-pool-of-tears.md",
-    "quote": "she had put on one of the Rabbit’s little white kid gloves while she was talking"
-   },
-   "source": "agent",
-   "confidence": 68,
-   "kind": "setup",
-   "reason": "Alice picks up the Rabbit's dropped gloves; later she finds she has put one on without noticing, the first sign she is shrinking."
-  },
-  {
-   "id": "821a88eb522f",
-   "what": "Fanning herself turns out to shrink her",
-   "setup": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "she kept fanning herself all the time she went on talking"
-   },
-   "payoff": {
-    "path": "ch02/02-the-pool-of-tears.md",
-    "quote": "she soon found out that the cause of this was the fan she was holding"
-   },
-   "source": "agent",
-   "confidence": 88,
-   "kind": "setup",
-   "reason": "Alice fans herself idly with the Rabbit's fan, and it turns out the fan is what is shrinking her."
-  },
-  {
    "id": "ecd7dc95fdd3",
    "what": "Giant Alice's tears become the pool",
    "setup": {
@@ -5083,31 +4251,15 @@
    "reason": "Giant Alice cries a pool four inches deep, and once she is small she is swimming up to her chin in it."
   },
   {
-   "id": "bbc383efc58c",
-   "what": "Alice changed since yesterday",
-   "setup": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "And yesterday things went on just as usual. I wonder if I’ve been changed in the night?"
-   },
-   "payoff": {
-    "path": "ch10/02-whiting-and-why.md",
-    "quote": "it’s no use going back to yesterday, because I was a different person then."
-   },
-   "source": "agent",
-   "confidence": 82,
-   "kind": "echo",
-   "reason": "Alice first wonders if she changed overnight; later she says it outright, that yesterday she was a different person."
-  },
-  {
    "id": "9996f4f569d8",
    "what": "EAT ME cake causes her growth",
    "setup": {
     "path": "ch01/03-drink-me.md",
-    "quote": "found in it a very small cake, on which the words “EAT ME” were beautifully marked in currants"
+    "quote": "found in it a very small cake, on which the words \u201cEAT ME\u201d were beautifully marked in currants"
    },
    "payoff": {
     "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "now I’m opening out like the largest telescope that ever was!"
+    "quote": "now I\u2019m opening out like the largest telescope that ever was!"
    },
    "source": "agent",
    "confidence": 85,
@@ -5115,427 +4267,11 @@
    "reason": "The EAT ME cake seems to do nothing at first, then makes Alice open out like the largest telescope."
   },
   {
-   "id": "ecb7db071f51",
-   "what": "Habit of ignored self-advice repeats",
-   "setup": {
-    "path": "ch01/03-drink-me.md",
-    "quote": "She generally gave herself very good advice, (though she very seldom followed it)"
-   },
-   "payoff": {
-    "path": "ch02/01-curiouser-and-curiouser.md",
-    "quote": "Stop this moment, I tell you!” But she went on all the same, shedding gallons of tears"
-   },
-   "source": "agent",
-   "confidence": 68,
-   "kind": "echo",
-   "reason": "Alice gives herself good advice but seldom follows it; she orders herself to stop crying and goes on shedding gallons of tears."
-  },
-  {
-   "id": "6114a67036da",
-   "what": "Race winner question answered: everybody won",
-   "setup": {
-    "path": "ch03/01-a-queer-looking-party.md",
-    "quote": "they all crowded round it, panting, and asking, “But who has won?”"
-   },
-   "payoff": {
-    "path": "ch03/02-the-caucus-race.md",
-    "quote": "At last the Dodo said, “*Everybody* has won, and all must have prizes.”"
-   },
-   "source": "agent",
-   "confidence": 55,
-   "kind": "setup",
-   "reason": "The animals ask who won the shapeless race, and the Dodo answers that everybody has won and all must have prizes."
-  },
-  {
-   "id": "adc3f2a270bd",
-   "what": "Mouse promises history, later starts telling it",
-   "setup": {
-    "path": "ch02/03-a-french-mouse.md",
-    "quote": "then I’ll tell you my history, and you’ll understand why it is I hate cats and dogs"
-   },
-   "payoff": {
-    "path": "ch03/02-the-caucus-race.md",
-    "quote": "You promised to tell me your history, you know,"
-   },
-   "source": "agent",
-   "confidence": 68,
-   "kind": "setup",
-   "reason": "The Mouse promises its history once they are ashore, and Alice holds it to that promise after the race."
-  },
-  {
-   "id": "853b41846e53",
-   "what": "Alice avoids naming cats and dogs",
-   "setup": {
-    "path": "ch02/03-a-french-mouse.md",
-    "quote": "we won’t talk about cats or dogs either, if you don’t like them!"
-   },
-   "payoff": {
-    "path": "ch03/02-the-caucus-race.md",
-    "quote": "why it is you hate—C and D"
-   },
-   "source": "agent",
-   "confidence": 62,
-   "kind": "echo",
-   "reason": "Alice promises not to talk about cats or dogs, and keeps her word by whispering 'C and D'."
-  },
-  {
-   "id": "a6170b81295f",
-   "what": "William the Conqueror reference recurs",
-   "setup": {
-    "path": "ch02/03-a-french-mouse.md",
-    "quote": "I daresay it’s a French mouse, come over with William the Conqueror."
-   },
-   "payoff": {
-    "path": "ch03/01-a-queer-looking-party.md",
-    "quote": "William the Conqueror, whose cause was favoured by the pope, was soon submitted to by the English"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "echo",
-   "reason": "Alice's muddled guess that the Mouse came over with William the Conqueror returns as the Mouse's dry history lesson about William."
-  },
-  {
-   "id": "61cc8bbf1491",
-   "what": "Duchess leaves for croquet, arrives late",
-   "setup": {
-    "path": "ch06/02-the-duchess-s-kitchen.md",
-    "quote": "I must go and get ready to play croquet with the Queen,"
-   },
-   "payoff": {
-    "path": "ch08/02-off-with-her-head.md",
-    "quote": "You see, she came rather late, and the Queen said—"
-   },
-   "source": "agent",
-   "confidence": 66,
-   "kind": "setup",
-   "reason": "The Duchess hurries off to get ready for croquet; the Rabbit later reports she arrived late, boxed the Queen's ears and was sentenced to execution."
-  },
-  {
-   "id": "ec833b731ce5",
-   "what": "Sentenced Duchess is held in prison",
-   "setup": {
-    "path": "ch08/02-off-with-her-head.md",
-    "quote": "whispered “She’s under sentence of execution.”"
-   },
-   "payoff": {
-    "path": "ch08/04-a-head-to-cut-off.md",
-    "quote": "“She’s in prison,” the Queen said to the executioner: “fetch her here.”"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "setup",
-   "reason": "The White Rabbit whispers that the Duchess is under sentence of execution, so when the Queen later says she's in prison, it explains why she was missing."
-  },
-  {
-   "id": "1a0925270f44",
-   "what": "Flamingo mallet keeps escaping Alice",
-   "setup": {
-    "path": "ch08/02-off-with-her-head.md",
-    "quote": "it *would* twist itself round and look up in her face"
-   },
-   "payoff": {
-    "path": "ch08/03-the-queen-s-croquet-ground.md",
-    "quote": "her flamingo was gone across to the other side of the garden"
-   },
-   "source": "agent",
-   "confidence": 50,
-   "kind": "echo",
-   "reason": "Alice's flamingo keeps twisting round in her arms, and later it has wandered off across the garden, so she has to tuck it away again."
-  },
-  {
-   "id": "f15a290a7a83",
-   "what": "Queen's death sentences never carried out",
-   "setup": {
-    "path": "ch08/02-off-with-her-head.md",
-    "quote": "“Their heads are gone, if it please your Majesty!” the soldiers shouted in reply."
-   },
-   "payoff": {
-    "path": "ch09/02-everything-s-got-a-moral.md",
-    "quote": "“It’s all her fancy, that: they never executes nobody, you know. Come on!”"
-   },
-   "source": "agent",
-   "confidence": 75,
-   "kind": "setup",
-   "reason": "The soldiers lie that the gardeners' heads are gone, and the Gryphon later confirms that the Queen's executions are all fancy and nobody is ever executed."
-  },
-  {
-   "id": "e7bca16a161d",
-   "what": "Gardeners face down, then turned over",
-   "setup": {
-    "path": "ch08/01-painting-the-roses-red.md",
-    "quote": "the three gardeners instantly threw themselves flat upon their faces."
-   },
-   "payoff": {
-    "path": "ch08/02-off-with-her-head.md",
-    "quote": "said to the Knave “Turn them over!”"
-   },
-   "source": "agent",
-   "confidence": 50,
-   "kind": "setup",
-   "reason": "The gardeners throw themselves face down when the Queen comes; she orders the Knave to turn them over."
-  },
-  {
-   "id": "6023242adec9",
-   "what": "Queen discovers the painted roses",
-   "setup": {
-    "path": "ch08/01-painting-the-roses-red.md",
-    "quote": "there were three gardeners at it, busily painting them red."
-   },
-   "payoff": {
-    "path": "ch08/02-off-with-her-head.md",
-    "quote": "“*I* see!” said the Queen, who had meanwhile been examining the roses. “Off with their heads!”"
-   },
-   "source": "agent",
-   "confidence": 82,
-   "kind": "setup",
-   "reason": "The gardeners paint the white roses red to hide their mistake; the Queen looks at the roses and orders their heads off."
-  },
-  {
-   "id": "d5af55b2649a",
-   "what": "Queen orders bodiless Cat beheaded",
-   "setup": {
-    "path": "ch08/03-the-queen-s-croquet-ground.md",
-    "quote": "“Off with his head!” she said, without even looking round."
-   },
-   "payoff": {
-    "path": "ch08/04-a-head-to-cut-off.md",
-    "quote": "you couldn’t cut off a head unless there was a body to cut it off from"
-   },
-   "source": "agent",
-   "confidence": 86,
-   "kind": "setup",
-   "reason": "The Queen orders 'Off with his head!' without looking, and it runs into a problem: the Cat is only a head, and the executioner says he can't behead it."
-  },
-  {
-   "id": "2b81a572b891",
-   "what": "Cat seen in Duchess's kitchen",
-   "setup": {
-    "path": "ch06/01-pig-and-pepper.md",
-    "quote": "a large cat which was sitting on the hearth and grinning from ear to ear"
-   },
-   "payoff": {
-    "path": "ch08/04-a-head-to-cut-off.md",
-    "quote": "“It belongs to the Duchess: you’d better ask *her* about it.”"
-   },
-   "source": "agent",
-   "confidence": 72,
-   "kind": "setup",
-   "reason": "The grinning cat on the Duchess's hearth lets Alice later say it belongs to the Duchess, which sends the executioner to fetch her from prison."
-  },
-  {
-   "id": "779ddfdde10b",
-   "what": "Cat's vanishing ability saves it from beheading",
-   "setup": {
-    "path": "ch06/03-the-baby-that-was-a-pig.md",
-    "quote": "“You’ll see me there,” said the Cat, and vanished."
-   },
-   "payoff": {
-    "path": "ch08/04-a-head-to-cut-off.md",
-    "quote": "The Cat’s head began fading away the moment he was gone"
-   },
-   "source": "agent",
-   "confidence": 66,
-   "kind": "setup",
-   "reason": "The Cat promises Alice she'll see it at croquet and shows it can vanish, which it later uses to escape being beheaded."
-  },
-  {
-   "id": "27652eb3778d",
-   "what": "Sentenced players are later pardoned by King",
-   "setup": {
-    "path": "ch08/03-the-queen-s-croquet-ground.md",
-    "quote": "She had already heard her sentence three of the players to be executed for having missed their turns"
-   },
-   "payoff": {
-    "path": "ch09/02-everything-s-got-a-moral.md",
-    "quote": "Alice heard the King say in a low voice, to the company generally, “You are all pardoned.”"
-   },
-   "source": "agent",
-   "confidence": 63,
-   "kind": "setup",
-   "reason": "The Queen keeps sentencing players to death, and the King quietly pardons everyone, which undoes her sentences."
-  },
-  {
-   "id": "a660174fc7b2",
-   "what": "Duchess's sharp chin digs again",
-   "setup": {
-    "path": "ch09/01-the-duchess-finds-a-moral.md",
-    "quote": "digging her sharp little chin into Alice’s shoulder"
-   },
-   "payoff": {
-    "path": "ch09/02-everything-s-got-a-moral.md",
-    "quote": "the Duchess asked, with another dig of her sharp little chin."
-   },
-   "source": "agent",
-   "confidence": 55,
-   "kind": "echo",
-   "reason": "The Duchess's sharp little chin digs into Alice's shoulder again, a physical habit that keeps returning."
-  },
-  {
-   "id": "ded83a4243ab",
-   "what": "Moral habit cut off mid-word",
-   "setup": {
-    "path": "ch09/01-the-duchess-finds-a-moral.md",
-    "quote": "Everything’s got a moral, if only you can find it."
-   },
-   "payoff": {
-    "path": "ch09/02-everything-s-got-a-moral.md",
-    "quote": "even in the middle of her favourite word ‘moral,’"
-   },
-   "source": "agent",
-   "confidence": 72,
-   "kind": "setup",
-   "reason": "The Duchess insists everything has a moral, and her favourite word 'moral' is cut off halfway when the Queen appears."
-  },
-  {
-   "id": "a3486ac9fea3",
-   "what": "Present of words called cheap",
-   "setup": {
-    "path": "ch09/01-the-duchess-finds-a-moral.md",
-    "quote": "I make you a present of everything I’ve said as yet."
-   },
-   "payoff": {
-    "path": "ch09/02-everything-s-got-a-moral.md",
-    "quote": "“A cheap sort of present!” thought Alice."
-   },
-   "source": "agent",
-   "confidence": 58,
-   "kind": "echo",
-   "reason": "The Duchess makes Alice a present of everything she has said, and Alice privately calls it a cheap sort of present."
-  },
-  {
-   "id": "1c3ab3910322",
-   "what": "Linked arm trembles at Queen",
-   "setup": {
-    "path": "ch09/01-the-duchess-finds-a-moral.md",
-    "quote": "she tucked her arm affectionately into Alice’s"
-   },
-   "payoff": {
-    "path": "ch09/02-everything-s-got-a-moral.md",
-    "quote": "the arm that was linked into hers began to tremble."
-   },
-   "source": "agent",
-   "confidence": 65,
-   "kind": "setup",
-   "reason": "The Duchess's arm, tucked fondly into Alice's, starts to tremble when the Queen appears, turning her friendliness into fear."
-  },
-  {
-   "id": "b555bdbe52fa",
-   "what": "Mock Turtle is soup; sings Turtle Soup",
-   "setup": {
-    "path": "ch09/02-everything-s-got-a-moral.md",
-    "quote": "It’s the thing Mock Turtle Soup is made from,” said the Queen."
-   },
-   "payoff": {
-    "path": "ch10/03-voice-of-the-lobster.md",
-    "quote": "Sing her ‘*Turtle Soup*,’ will you, old fellow?"
-   },
-   "source": "agent",
-   "confidence": 64,
-   "kind": "echo",
-   "reason": "The Queen says the Mock Turtle is what soup is made from; later he sobs his way through 'Turtle Soup', a song about his own fate."
-  },
-  {
-   "id": "6366326c8784",
-   "what": "Gryphon keeps ordering Alice 'Come on!'",
-   "setup": {
-    "path": "ch09/02-everything-s-got-a-moral.md",
-    "quote": "they never executes nobody, you know. Come on!"
-   },
-   "payoff": {
-    "path": "ch10/03-voice-of-the-lobster.md",
-    "quote": "but the Gryphon only answered “Come on!” and ran the faster"
-   },
-   "source": "agent",
-   "confidence": 58,
-   "kind": "echo",
-   "reason": "Alice notices that everyone orders her to 'come on'; the Gryphon does it again, rushing her off to the trial."
-  },
-  {
-   "id": "70827286d00d",
-   "what": "Father William recitation retold to listeners",
-   "setup": {
-    "path": "ch05/01-advice-from-a-caterpillar.md",
-    "quote": "Repeat, ‘*You are old, Father William*,’” said the Caterpillar."
-   },
-   "payoff": {
-    "path": "ch10/02-whiting-and-why.md",
-    "quote": "her repeating “*You are old, Father William*,” to the Caterpillar, and the words all coming different"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "setup",
-   "reason": "Alice recites Father William wrong for the Caterpillar; she tells the Mock Turtle about it, which leads to him asking her to recite again."
-  },
-  {
-   "id": "9bc24c142b02",
-   "what": "Alice's 'dinn' slip taken as a place",
-   "setup": {
-    "path": "ch10/01-the-lobster-quadrille.md",
-    "quote": "I’ve often seen them at dinn—"
-   },
-   "payoff": {
-    "path": "ch10/02-whiting-and-why.md",
-    "quote": "I don’t know where Dinn may be,"
-   },
-   "source": "agent",
-   "confidence": 68,
-   "kind": "setup",
-   "reason": "Alice stops herself halfway through 'dinner', and the Mock Turtle takes 'Dinn' for a place."
-  },
-  {
-   "id": "fc656d089fdb",
-   "what": "Song's toss out to sea explains tails",
-   "setup": {
-    "path": "ch10/01-the-lobster-quadrille.md",
-    "quote": "When they take us up and throw us, with the lobsters, out to sea!"
-   },
-   "payoff": {
-    "path": "ch10/02-whiting-and-why.md",
-    "quote": "So they got thrown out to sea. So they had to fall a long way."
-   },
-   "source": "agent",
-   "confidence": 70,
-   "kind": "setup",
-   "reason": "The song's line about being thrown out to sea becomes the Gryphon's straight-faced reason why whiting have their tails in their mouths."
-  },
-  {
-   "id": "6ac538c3d38a",
-   "what": "Song's porpoise revisited, then punned",
-   "setup": {
-    "path": "ch10/01-the-lobster-quadrille.md",
-    "quote": "There’s a porpoise close behind us, and he’s treading on my tail."
-   },
-   "payoff": {
-    "path": "ch10/02-whiting-and-why.md",
-    "quote": "I’d have said to the porpoise, ‘Keep back, please: we don’t want *you* with us!’"
-   },
-   "source": "agent",
-   "confidence": 66,
-   "kind": "setup",
-   "reason": "The porpoise treading on the whiting's tail in the song comes back in Alice's remark and the Mock Turtle's 'porpoise/purpose' pun."
-  },
-  {
-   "id": "af416a465b97",
-   "what": "Mock Turtle keeps asking for explanations",
-   "setup": {
-    "path": "ch10/02-whiting-and-why.md",
-    "quote": "“Explain all that,” said the Mock Turtle."
-   },
-   "payoff": {
-    "path": "ch10/03-voice-of-the-lobster.md",
-    "quote": "“I should like to have it explained,” said the Mock Turtle."
-   },
-   "source": "agent",
-   "confidence": 50,
-   "kind": "echo",
-   "reason": "The Mock Turtle keeps asking for explanations, first about Alice's yesterday and then about her garbled verse, and the Gryphon brushes him off both times."
-  },
-  {
    "id": "79e1671a3626",
    "what": "Knave from procession now chained prisoner",
    "setup": {
     "path": "ch08/01-painting-the-roses-red.md",
-    "quote": "Then followed the Knave of Hearts, carrying the King’s crown on a crimson velvet cushion"
+    "quote": "Then followed the Knave of Hearts, carrying the King\u2019s crown on a crimson velvet cushion"
    },
    "payoff": {
     "path": "ch11/01-who-stole-the-tarts.md",
@@ -5545,54 +4281,6 @@
    "confidence": 62,
    "kind": "setup",
    "reason": "The Knave carries the King's crown in the procession; at the trial he stands in chains as the accused."
-  },
-  {
-   "id": "00e903f11fd3",
-   "what": "Lizard's squeaky pencil recalled in dream",
-   "setup": {
-    "path": "ch11/01-who-stole-the-tarts.md",
-    "quote": "One of the jurors had a pencil that squeaked."
-   },
-   "payoff": {
-    "path": "ch12/03-sentence-first-verdict-afterwards.md",
-    "quote": "the squeaking of the Lizard’s slate-pencil, and the choking of the suppressed guinea-pigs, filled the air"
-   },
-   "source": "agent",
-   "confidence": 55,
-   "kind": "echo",
-   "reason": "Bill the Lizard's squeaking pencil, which Alice took away, comes back among the sounds of the sister's daydream."
-  },
-  {
-   "id": "793e0dd2b5e3",
-   "what": "Alice predicts muddled slates; jurors scribble nonsense",
-   "setup": {
-    "path": "ch11/01-who-stole-the-tarts.md",
-    "quote": "A nice muddle their slates’ll be in before the trial’s over!"
-   },
-   "payoff": {
-    "path": "ch11/02-the-hatter-s-evidence.md",
-    "quote": "the jury eagerly wrote down all three dates on their slates, and then added them up"
-   },
-   "source": "agent",
-   "confidence": 58,
-   "kind": "setup",
-   "reason": "Alice predicts the jurors' slates will be a muddle; they later add up the Hatter's three dates and turn them into shillings and pence."
-  },
-  {
-   "id": "66595072fc49",
-   "what": "Dish of tarts on court table",
-   "setup": {
-    "path": "ch11/01-who-stole-the-tarts.md",
-    "quote": "In the very middle of the court was a table, with a large dish of tarts upon it"
-   },
-   "payoff": {
-    "path": "ch12/02-rule-forty-two.md",
-    "quote": "“Why, there they are!” said the King triumphantly, pointing to the tarts on the table."
-   },
-   "source": "agent",
-   "confidence": 75,
-   "kind": "setup",
-   "reason": "The dish of tarts sits on the court table from the start; the King finally points to them as proof, without seeing that they were never stolen."
   },
   {
    "id": "fda68727cb41",
@@ -5611,102 +4299,6 @@
    "reason": "After Alice takes his pencil, Bill writes with a finger that leaves no mark; later he uses the ink thrown at him by the Queen until it runs out."
   },
   {
-   "id": "cf219bffba50",
-   "what": "King repeatedly asks for verdict",
-   "setup": {
-    "path": "ch11/01-who-stole-the-tarts.md",
-    "quote": "“Consider your verdict,” the King said to the jury."
-   },
-   "payoff": {
-    "path": "ch12/02-rule-forty-two.md",
-    "quote": "“Let the jury consider their verdict,” the King said, for about the twentieth time that day."
-   },
-   "source": "agent",
-   "confidence": 68,
-   "kind": "echo",
-   "reason": "The King asking for a verdict too early becomes a running joke, reaching 'about the twentieth time that day'."
-  },
-  {
-   "id": "cc51db4302f2",
-   "what": "Alice shows off words she's proud of",
-   "setup": {
-    "path": "ch01/01-down-the-rabbit-hole.md",
-    "quote": "Alice had no idea what Latitude was, or Longitude either, but thought they were nice grand words to say."
-   },
-   "payoff": {
-    "path": "ch11/01-who-stole-the-tarts.md",
-    "quote": "She said this last word two or three times over to herself, being rather proud of it"
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "echo",
-   "reason": "Alice liked saying grand words like Latitude while falling; in court she proudly repeats 'jurors' to herself."
-  },
-  {
-   "id": "906008b5c057",
-   "what": "Queen sends for, then reads, singers list",
-   "setup": {
-    "path": "ch11/02-the-hatter-s-evidence.md",
-    "quote": "“Bring me the list of the singers in the last concert!”"
-   },
-   "payoff": {
-    "path": "ch11/03-suppressing-the-guinea-pigs.md",
-    "quote": "with an anxious look at the Queen, who was reading the list of singers."
-   },
-   "source": "agent",
-   "confidence": 66,
-   "kind": "setup",
-   "reason": "The Queen sends for the list of concert singers, and the Hatter's anxious look at her reading it drives him to flee before she can have his head taken off."
-  },
-  {
-   "id": "4cda39b3a773",
-   "what": "Second guinea-pig suppressed like the first",
-   "setup": {
-    "path": "ch11/02-the-hatter-s-evidence.md",
-    "quote": "Here one of the guinea-pigs cheered, and was immediately suppressed by the officers of the court."
-   },
-   "payoff": {
-    "path": "ch11/03-suppressing-the-guinea-pigs.md",
-    "quote": "Here the other guinea-pig cheered, and was suppressed."
-   },
-   "source": "agent",
-   "confidence": 60,
-   "kind": "echo",
-   "reason": "The first guinea-pig is bagged and sat upon for cheering; the second gets the same treatment, finishing off the guinea-pigs as a running joke."
-  },
-  {
-   "id": "a49ec17150bb",
-   "what": "Shoes shaken off, left behind",
-   "setup": {
-    "path": "ch11/02-the-hatter-s-evidence.md",
-    "quote": "the wretched Hatter trembled so, that he shook both his shoes off."
-   },
-   "payoff": {
-    "path": "ch11/03-suppressing-the-guinea-pigs.md",
-    "quote": "the Hatter hurriedly left the court, without even waiting to put his shoes on."
-   },
-   "source": "agent",
-   "confidence": 58,
-   "kind": "setup",
-   "reason": "The Hatter trembles so hard he shakes his shoes off, then runs from court without stopping to put them back on."
-  },
-  {
-   "id": "a51100414736",
-   "what": "Guinea-pig suppression recalled in sister's dream",
-   "setup": {
-    "path": "ch11/02-the-hatter-s-evidence.md",
-    "quote": "Here one of the guinea-pigs cheered, and was immediately suppressed by the officers of the court."
-   },
-   "payoff": {
-    "path": "ch12/03-sentence-first-verdict-afterwards.md",
-    "quote": "the choking of the suppressed guinea-pigs, filled the air"
-   },
-   "source": "agent",
-   "confidence": 52,
-   "kind": "echo",
-   "reason": "The guinea-pigs choking in the canvas bag come back among the sounds the sister imagines."
-  },
-  {
    "id": "eca459cb001e",
    "what": "Alice's growth leads to her huge size",
    "setup": {
@@ -5721,22 +4313,6 @@
    "confidence": 82,
    "kind": "setup",
    "reason": "Alice quietly starts growing during the Hatter's evidence; forgetting her size, she jumps up and knocks over the jury-box."
-  },
-  {
-   "id": "b3e920ac86f2",
-   "what": "Rigged trial: condemnation decided in advance",
-   "setup": {
-    "path": "ch03/02-the-caucus-race.md",
-    "quote": "‘I’ll be judge, I’ll be jury,’ Said cunning old Fury: ‘I’ll try the whole cause, and condemn you to death.’"
-   },
-   "payoff": {
-    "path": "ch12/03-sentence-first-verdict-afterwards.md",
-    "quote": "“No, no!” said the Queen. “Sentence first—verdict afterwards.”"
-   },
-   "source": "agent",
-   "confidence": 70,
-   "kind": "echo",
-   "reason": "Fury, who will be both judge and jury and condemn the mouse, comes back in the Queen's 'Sentence first—verdict afterwards'."
   }
  ],
  "dismissed": [],

@@ -147,6 +147,11 @@
             return {matches: matches, files: files};
         }
 
+        function _replaceDisarmConfirm() {
+            var applyBtn = _replaceEl('replaceApplyBtn');
+            if (applyBtn && applyBtn._pvConfirm) applyBtn._pvConfirm.reset();
+        }
+
         function _replaceSyncSummary() {
             var preview = _replaceState.preview;
             var applyBtn = _replaceEl('replaceApplyBtn');
@@ -325,6 +330,7 @@
             ['replaceFind', 'replaceWith'].forEach(function(id) {
                 _replaceEl(id).addEventListener('input', function() {
                     _replaceState.note = '';
+                    _replaceDisarmConfirm();
                     _replaceSchedulePreview();
                 });
                 _replaceEl(id).addEventListener('keydown', function(e) {
@@ -346,6 +352,7 @@
             _replaceEl('replaceApplyBtn').addEventListener('click', function() { _replaceApply(); });
             _replaceEl('replaceUndoBtn').addEventListener('click', _replaceUndo);
             _replaceEl('replaceResults').addEventListener('change', function(e) {
+                _replaceDisarmConfirm();
                 var preview = _replaceState.preview;
                 if (!preview) return;
                 var t = e.target;

@@ -2679,7 +2679,10 @@
         } else if (!issue) {
             var empty = _rrEl('section', 'card rr-empty-card');
             empty.appendChild(_rrEl('h2', '', 'No issue cached yet'));
-            empty.appendChild(_rrEl('p', '', 'Unlock the privacy screen or click Refresh to build today’s Inspiration issue.'));
+            var locked = document.documentElement.dataset.privacy === 'locked';
+            empty.appendChild(_rrEl('p', '', locked
+                ? 'Unlock the privacy screen or click Refresh to build today’s Inspiration issue.'
+                : 'Click Refresh to build today’s Inspiration issue.'));
             articleNodes.push(empty);
         } else {
             var allIssueCards = [];

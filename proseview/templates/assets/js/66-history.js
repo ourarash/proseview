@@ -37,6 +37,7 @@ function loadSceneHistory(scenePath) {
     fetch(`/api/scene/history?path=${encodeURIComponent(scenePath)}`)
         .then(res => res.json())
         .then(data => {
+            if (scenePath !== sceneHistoryTarget()) return;
             if (!data.ok) {
                 console.error("Failed to load history:", data.error);
                 return;
@@ -61,25 +62,40 @@ function loadSceneHistory(scenePath) {
                 </div>`;
                 return;
             }
+            const escapeAttr = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
             data.history.forEach(item => {
                 const date = new Date(item.timestamp);
                 const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                 const dateStr = date.toLocaleDateString();
                 
                 html += `
-                    <div class="history-item" onclick="openDiffModal('${scenePath}', '${item.file_ts}')">
+                    <div class="history-item" role="button" tabindex="0" data-scene-path="${escapeAttr(scenePath)}" data-file-ts="${escapeAttr(item.file_ts)}">
                         <div class="history-item-header">
                             <span class="history-item-time">${timeStr} <span style="font-size: 11px; font-weight: normal; color: var(--text-muted);">${dateStr}</span></span>
-                            <span class="history-item-source">${String(item.source).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')}</span>
+                            <span class="history-item-source">${escapeAttr(item.source)}</span>
                         </div>
                         <div class="history-item-details">
-                            <span>${item.diff_summary}</span>
-                            <span>${item.word_count} words</span>
+                            <span>${escapeAttr(item.diff_summary)}</span>
+                            <span>${escapeAttr(item.word_count)} words</span>
                         </div>
                     </div>
                 `;
             });
             container.innerHTML = html;
+            if (!container.dataset.historyClickBound) {
+                container.dataset.historyClickBound = '1';
+                container.addEventListener('click', ev => {
+                    const row = ev.target.closest('.history-item[data-scene-path][data-file-ts]');
+                    if (row && container.contains(row)) openDiffModal(row.dataset.scenePath, row.dataset.fileTs);
+                });
+                container.addEventListener('keydown', ev => {
+                    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+                    const row = ev.target.closest('.history-item[data-scene-path][data-file-ts]');
+                    if (!row || !container.contains(row)) return;
+                    ev.preventDefault();
+                    openDiffModal(row.dataset.scenePath, row.dataset.fileTs);
+                });
+            }
         })
         .catch(err => console.error("History fetch error:", err));
 }
@@ -246,11 +262,13 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 });
 
-function clearSceneHistory(button) {
-    const target = sceneHistoryTarget();
+function clearSceneHistory(button, lockedTarget) {
+    const target = lockedTarget || sceneHistoryTarget();
     if (!target) return;
     if (button) {
-        pvConfirmInline(button, 'Confirm clear history of ' + target.split('/').pop(), function() { clearSceneHistory(); });
+        pvConfirmInline(button, 'Confirm clear history of ' + target.split('/').pop(), function() {
+            clearSceneHistory(null, target);
+        });
         return;
     }
 

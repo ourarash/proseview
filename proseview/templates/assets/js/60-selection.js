@@ -568,13 +568,17 @@
                 }).then(function(r) { return r.json(); }).then(function(data) {
                     if (data.ok) {
                         flash('Added!');
-                        setTimeout(function() { location.reload(); }, 700);
+                        if (typeof closeSelectionForm === 'function') {
+                            closeSelectionForm('selectionTodoForm', 'selectionTodoBtn', { clearInput: true });
+                        }
+                        if (typeof hideSelectionPill === 'function') hideSelectionPill();
+                        if (typeof _dashboardStale !== 'undefined') _dashboardStale = true;
+                        if (typeof sidebarShowToast === 'function') sidebarShowToast('TODO added.');
+                        if (typeof refreshContent === 'function') refreshContent([p]);
                     } else {
                         btn.disabled = false;
                         var err = data.error || 'unknown error';
                         if (typeof sidebarShowToast === 'function') {
-                            sidebarShowToast('Could not insert TODO: ' + err, true);
-                        } else {
                             sidebarShowToast('Could not insert TODO: ' + err, true);
                         }
                     }
@@ -582,8 +586,6 @@
                     btn.disabled = false;
                     if (typeof sidebarShowToast === 'function') {
                         sidebarShowToast('Request failed: ' + (err.message || err), true);
-                    } else {
-                        sidebarShowToast('Request failed: ' + err, true);
                     }
                 });
             });
@@ -636,13 +638,17 @@
                 }).then(function(r) { return r.json(); }).then(function(data) {
                     if (data.ok) {
                         flash('Added!');
-                        setTimeout(function() { location.reload(); }, 700);
+                        if (typeof closeSelectionForm === 'function') {
+                            closeSelectionForm('selectionNoteForm', 'selectionNoteBtn', { clearInput: true });
+                        }
+                        if (typeof hideSelectionPill === 'function') hideSelectionPill();
+                        if (typeof _dashboardStale !== 'undefined') _dashboardStale = true;
+                        if (typeof sidebarShowToast === 'function') sidebarShowToast('Note added.');
+                        if (typeof refreshContent === 'function') refreshContent([p]);
                     } else {
                         btn.disabled = false;
                         var err = data.error || 'unknown error';
                         if (typeof sidebarShowToast === 'function') {
-                            sidebarShowToast('Could not insert note: ' + err, true);
-                        } else {
                             sidebarShowToast('Could not insert note: ' + err, true);
                         }
                     }
@@ -650,8 +656,6 @@
                     btn.disabled = false;
                     if (typeof sidebarShowToast === 'function') {
                         sidebarShowToast('Request failed: ' + (err.message || err), true);
-                    } else {
-                        sidebarShowToast('Request failed: ' + err, true);
                     }
                 });
             });

@@ -28447,6 +28447,18 @@ li.task-list-item > p:first-of-type { display: inline; }
         html[data-manuscript="missing"] .around-book {
             display: none;
         }
+        @media (max-width: 700px) {
+            /* Match #activityBar's 700px hide breakpoint so 641–700px also shows the scroll fade. */
+            .tab-nav {
+                -webkit-mask-image: linear-gradient(to right, #000 80%, transparent);
+                mask-image: linear-gradient(to right, #000 80%, transparent);
+            }
+            .tab-nav.is-at-end {
+                -webkit-mask-image: none;
+                mask-image: none;
+            }
+        }
+
         .pv-draft-banner {
             display: flex;
             flex-wrap: wrap;

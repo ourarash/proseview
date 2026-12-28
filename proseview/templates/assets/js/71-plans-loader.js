@@ -108,6 +108,9 @@
         document.addEventListener('keydown', function(event) {
             if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey || event.repeat) return;
             if (String(event.key).toLowerCase() !== 'p' || window.PROSEVIEW_STATIC) return;
+            if (document.documentElement.classList.contains('pv-phone')) return;
+            if (document.querySelector('dialog[open]')) return;
+            if ((typeof _pmEditMode !== 'undefined' && _pmEditMode) || (typeof fileEditActive === 'function' && fileEditActive())) return;
             event.preventDefault();
             var scene = document.documentElement.dataset.view === 'scene' && typeof paths !== 'undefined' && typeof curIdx !== 'undefined' ? paths[curIdx] : '';
             openQuickPlan({scenes: scene ? [scene] : [], anchor: null});

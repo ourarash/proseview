@@ -181,6 +181,10 @@
                     'Mod-Shift-z': PM.redo,
                     'Mod-b': PM.toggleMark(PM.mySchema.marks.strong),
                     'Mod-i': PM.toggleMark(PM.mySchema.marks.em),
+                    'Mod-Shift-9': function() {
+                        if (typeof window.toggleBlockquote === 'function') window.toggleBlockquote();
+                        return true;
+                    },
                     'Mod-`': PM.toggleMark(PM.mySchema.marks.code),
                     'Mod-e': PM.toggleMark(PM.mySchema.marks.code),
                     'Enter': function(state, dispatch, view) {

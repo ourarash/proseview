@@ -1751,13 +1751,18 @@
             fetch(url, {method: 'POST', headers: pvHeaders(), body: JSON.stringify(body)})
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    if (data.ok) setTimeout(function() { location.reload(); }, 300);
-                    else {
+                    if (data.ok) {
+                        if (typeof _dashboardStale !== 'undefined') _dashboardStale = true;
+                        var activeScene = (typeof paths !== 'undefined' && typeof curIdx !== 'undefined' && curIdx >= 0) ? paths[curIdx] : null;
+                        if (typeof refreshContent === 'function') {
+                            refreshContent(activeScene ? [activeScene] : null);
+                        } else {
+                            location.reload();
+                        }
+                    } else {
                         if (disableBtn) disableBtn.disabled = false;
                         var msg = errorMsg + ': ' + (data.error || 'unknown error');
                         if (typeof sidebarShowToast === 'function') {
-                            sidebarShowToast(msg, true);
-                        } else {
                             sidebarShowToast(msg, true);
                         }
                     }
@@ -1766,8 +1771,6 @@
                     if (disableBtn) disableBtn.disabled = false;
                     var msg = 'Request failed: ' + (err.message || err);
                     if (typeof sidebarShowToast === 'function') {
-                        sidebarShowToast(msg, true);
-                    } else {
                         sidebarShowToast(msg, true);
                     }
                 });

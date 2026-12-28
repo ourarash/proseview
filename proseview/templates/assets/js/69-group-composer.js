@@ -79,7 +79,7 @@ function renderChatModelOptions(config) {
         foot.dataset.kind = 'info';
         foot.textContent = config.footNote || (selection.model
             ? 'Pinned to this conversation, from your next message on.'
-            : 'Prosview sends no model, so ' + config.agentLabel + ' uses its own configuration.');
+            : 'Proseview sends no model, so ' + config.agentLabel + ' uses its own configuration.');
     }
 
 }
@@ -132,9 +132,9 @@ function _groupLoadDraft(path) {
     } catch (error) {}
     _groupDraftInput = saved.text || ''; _groupPendingSelection = saved.selection || '';
     _groupPendingSelectionScene = saved.selectionScene || path;
-    _groupTargetChoice = ['critic1', 'critic2', 'both'].includes(saved.target) ? saved.target : 'auto';
+    _groupTargetChoice = /^(critic[1-3]|both|all)$/.test(saved.target || '') ? saved.target : 'auto';
     var session = _groupSessionFor(path);
-    if (!session.turns.length && !session.participants && Array.isArray(saved.participants) && saved.participants.length === 2
+    if (!session.turns.length && !session.participants && Array.isArray(saved.participants) && saved.participants.length >= 2 && saved.participants.length <= 3
             && saved.participants.every(function(p) { return _groupSettings.library.profiles.some(function(available) { return available.id === p.id; }); })) {
         session.participants = _groupProfiles(saved.participants.map(function(p) { return p.id; }));
         session.participants.forEach(function(p, index) {

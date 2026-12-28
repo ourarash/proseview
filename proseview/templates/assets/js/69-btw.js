@@ -481,7 +481,7 @@
             btwInput.placeholder = hasExchanges
                 ? 'Follow up in this tab… (Enter to ask · + New for separate tab)'
                 : 'Ask an off-the-record side question… (Enter to ask)';
-            if (hintEl) hintEl.textContent = busy ? 'Waiting for reply…' : 'Off the record · Can edit files';
+            if (hintEl) hintEl.textContent = busy ? 'Waiting for reply…' : 'Kept out of the main chat · Can edit files';
             sendBtn.disabled = busy || !btwInput.value.trim();
             if (btwInput._chatRich && btwInput._chatRich.pending()) sendBtn.disabled = true;
             sendBtn.textContent = busy ? 'Asking…' : 'Ask';

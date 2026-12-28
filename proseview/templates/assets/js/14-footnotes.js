@@ -202,6 +202,9 @@
                 },
                 props: {
                     decorations: function(state) { return this.getState(state); },
+                    handleTextInput: function(view, from, to, text) {
+                        return footnoteTextInput(view, from, to, text);
+                    },
                     // On the DOM click, so it works while reading as well as editing.
                     handleDOMEvents: {
                         click: function(view, event) {
@@ -220,6 +223,41 @@
                     }
                 }
             });
+        }
+
+        // Typing the Markdown makes a footnote, as the stock serializer would
+        // otherwise save "[^1]" escaped as "\[^1\]": the "]" of "[^label]"
+        // makes a reference, and the space after "[^label]:" at the start
+        // of a paragraph makes the paragraph that label's note.
+        function footnoteTextInput(view, from, to, text) {
+            var state = view.state;
+            var schema = state.schema;
+            if (!schema.nodes.footnote_ref || !window._PM) return false;
+            var $from = state.doc.resolve(from);
+            if (!$from.parent.inlineContent || $from.parent.type.spec.code || $from.sameParent(state.doc.resolve(to)) === false) return false;
+            if (schema.marks.code && schema.marks.code.isInSet($from.marks())) return false;
+            var before = $from.parent.textBetween(0, $from.parentOffset, null, '\ufffc');
+            var full = before + text;
+            var isDef = $from.depth === 1 && $from.parent.type === schema.nodes.paragraph;
+            var def = isDef ? /^\[\^([^\]\s\ufffc]+)\]: /.exec(full) : null;
+            if (def && def[0].length <= before.length) def = null;  // the paragraph was a note already
+            var ref = !def && /\]$/.test(text) ? /\[\^([^\]\s\ufffc]+)\]$/.exec(full) : null;
+            if (!def && !ref) return false;
+            var tr = state.tr.insertText(text, from, to);
+            var end = from + text.length;
+            if (ref) {
+                tr.replaceWith(end - ref[0].length, end, schema.nodes.footnote_ref.create({label: ref[1]}));
+            } else {
+                var at = $from.before(1);
+                var para = tr.doc.nodeAt(at);
+                var note = schema.nodes.footnote_def.create({label: def[1]},
+                    schema.nodes.paragraph.create(para.attrs, para.content.cut(def[0].length)));
+                tr.replaceWith(at, at + para.nodeSize, note);
+                var caret = at + 2 + Math.max(0, $from.parentOffset + text.length - def[0].length);
+                tr.setSelection(window._PM.TextSelection.create(tr.doc, Math.min(caret, tr.doc.content.size)));
+            }
+            view.dispatch(tr.scrollIntoView());
+            return true;
         }
 
         // A label no note in *doc* uses yet: the next number.

@@ -195,3 +195,36 @@ def test_without_a_manuscript_folder_the_folder_opens_as_markdown(page: Page, vi
     expect(setup).to_have_count(0)
     assert "manuscript_path: Book/" in (viewer_server.root / ".proseview.yaml").read_text(encoding="utf-8")
     assert page.evaluate("paths") == ["ch01/01.md"]
+
+
+def test_picking_an_alias_from_the_link_list_saves_the_file_name_too(
+    tmp_path: Path, page: Page, agent_bin: Path, fake_home: Path
+):
+    """Typing [[Nim and picking the alias shows "Nim" and saves [[Nima|Nim]], as Obsidian does."""
+    root = tmp_path / "vault"
+    (root / ".obsidian").mkdir(parents=True)
+    (root / "Chapter 1").mkdir(parents=True)
+    (root / "People").mkdir()
+    (root / "Chapter 1" / "01 Docks.md").write_text("She waved.\n\nIt rained.\n", encoding="utf-8")
+    (root / "People" / "Nima.md").write_text("---\naliases: [Nim]\n---\nBio\n", encoding="utf-8")
+    (root / ".proseview.yaml").write_text("manuscript_path: .\n", encoding="utf-8")
+    server = _start_server(root, agent_bin, fake_home)
+    try:
+        page.goto(server.url("/#/scene/Chapter%201%2F01%20Docks.md"))
+        editor = page.locator("#sceneProseHost .ProseMirror")
+        expect(editor).to_contain_text("She waved.")
+        page.click("#sceneEditBtn")
+        page.wait_for_function("window._pmEditMode === true")
+        editor.locator("p", has_text="She waved.").click()
+        page.keyboard.press("End")
+        page.keyboard.type(" [[Nim")
+        option = page.locator(".pv-obsidian-suggest-item", has_text="(alias)")
+        expect(option).to_be_visible()
+        option.dispatch_event("mousedown")
+        expect(editor.locator(".pv-wikilink")).to_have_text("Nim")
+        page.keyboard.press("ControlOrMeta+s")
+        page.wait_for_function("window._pmEditMode === false")
+        assert (root / "Chapter 1" / "01 Docks.md").read_text(encoding="utf-8") == "She waved. [[Nima|Nim]]\n\nIt rained.\n"
+    finally:
+        _close_open_pages()
+        _stop_server(server)

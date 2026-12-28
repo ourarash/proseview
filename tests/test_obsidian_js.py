@@ -37,7 +37,7 @@ globalThis.window = {};
 const load = (file, names) => new Function(readFileSync(file, 'utf8') + `\nreturn { ${names} };`)();
 const O = load(%(obsidian)s, [
     'obsidianBuildIndex', 'obsidianResolveTarget', 'obsidianPlainText', 'obsidianPrepareMarkdown',
-    'obsidianApplyHighlightsInElement',
+    'obsidianApplyHighlightsInElement', '_obsidianSuggestMatches',
     'obsidianMarkdownPlugin', 'obsidianWrapTokenizerForTables',
     'obsidianWikilinkNodeSpec', 'obsidianEmbedNodeSpec', 'obsidianCommentNodeSpec',
     'obsidianCommentBlockNodeSpec', 'taskCheckboxNodeSpec', 'highlightMarkSpec', 'strikethroughMarkSpec',
@@ -81,6 +81,11 @@ if (payload.plain !== undefined) {
 }
 if (payload.prepare !== undefined) {
     out.prepare = O.obsidianPrepareMarkdown(payload.prepare);
+}
+if (payload.suggest !== undefined) {
+    window.obsidianVaultIndex = payload.index;
+    window._obsidianIndexCache = null;
+    out.suggest = O._obsidianSuggestMatches(payload.suggest).map(item => [item.label, item.insert]);
 }
 if (payload.resolve !== undefined) {
     out.resolved = payload.resolve.map(([t, src, isEmbed]) => O.obsidianResolveTarget(t, index, src, { isEmbed }));
@@ -367,3 +372,24 @@ def test_highlights_skip_multiline_percent_comment_blocks():
     assert sentence_lengths(text) == [2, 2]
     payload = compute_scene_highlights(text)
     assert payload["total_words"] == 4 if "total_words" in payload else len(payload["paragraphs"]) == 5
+
+
+def test_picking_an_alias_from_the_list_saves_the_file_name_too(tmp_path: Path):
+    """Picking "Nim" saves [[Nima|Nim]], as Obsidian does; a typed [[Nim]] still opens Nima."""
+    index = {"files": ["chars/Nima.md", "notes.md"], "aliases": {"chars/Nima.md": ["Nim"]}}
+    out = _run_js(tmp_path, index=index, suggest="nim",
+                  resolve=[["Nim", "notes.md", False], ["Nima|Nim", "notes.md", False]])
+    assert ["Nim", "Nima|Nim"] in out["suggest"]
+    assert ["Nima", "Nima"] in out["suggest"]
+    assert out["resolved"][0] == "chars/Nima.md"
+
+    # Two files called Nima: the alias row saves the path, like the name row.
+    dup = {"files": ["chars/Nima.md", "old/Nima.md"], "aliases": {"chars/Nima.md": ["Nim"]}}
+    out = _run_js(tmp_path, index=dup, suggest="nim")
+    assert ["Nim", "chars/Nima|Nim"] in out["suggest"]
+
+    # The editor shows "Nim" and writes the link back exactly.
+    out = _run_js(tmp_path, markdown="She waved at [[Nima|Nim]].\n", appendText=" Then left.")
+    link = out["tree"]["content"][0]["content"][1]
+    assert link["type"] == "obsidian_wikilink" and link["attrs"]["raw"] == "Nima|Nim"
+    assert out["saved"] == "She waved at [[Nima|Nim]]. Then left.\n"

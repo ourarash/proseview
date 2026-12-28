@@ -1393,7 +1393,8 @@
                         if (!q || al.toLowerCase().indexOf(q) >= 0) {
                             if (!seen[al + '|' + rel]) {
                                 seen[al + '|' + rel] = true;
-                                items.push({label: al, insert: al, detail: stem + ' (alias)', rel: rel});
+                                // Saved as [[Nima|Nim]], as Obsidian does, so the file name is in the link.
+                                items.push({label: al, insert: insertTarget + '|' + al, detail: stem + ' (alias)', rel: rel});
                             }
                         }
                     }

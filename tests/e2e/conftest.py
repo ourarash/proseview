@@ -779,12 +779,13 @@ for line in sys.stdin:
         emit({'method': 'item/completed', 'params': {'threadId': thread_id, 'turnId': turn_id, 'item': {'id': 'answer-' + turn_id, 'type': 'agentMessage', 'phase': 'final_answer', 'text': answer}}})
         stored_answer = html.escape(answer).replace('&#x27;', '&#39;') if kind in {'alternatives', 'critique', 'continuity_report'} else answer
         turn.update({'status': 'completed', 'items': turn['items'] + [{'type': 'agentMessage', 'phase': 'final_answer', 'text': stored_answer}]})
-        save_state()
-        emit({'method': 'turn/completed', 'params': {'threadId': thread_id, 'turn': {'id': turn_id, 'status': 'completed'}}})
-        # The question asked, not history carried along with it.
+        # The question asked, not history carried along with it. The thread
+        # is gone before the turn reads as finished, or a test that reopens
+        # the conversation then could still find it.
         if 'FORGET_THREAD_AFTER_TURN' in prompt.rsplit('USER QUESTION', 1)[-1]:
             threads.pop(thread_id, None)
-            save_state()
+        save_state()
+        emit({'method': 'turn/completed', 'params': {'threadId': thread_id, 'turn': {'id': turn_id, 'status': 'completed'}}})
     elif method == 'turn/steer':
         thread_id = params['threadId']
         expected_turn_id = params['expectedTurnId']

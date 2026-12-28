@@ -86,7 +86,8 @@ class CodexAppServer:
         self._pending: dict[int, queue.Queue[dict[str, Any] | BaseException]] = {}
         self._pending_lock = threading.Lock()
         self._write_lock = threading.Lock()
-        self._start_lock = threading.Lock()
+        # Reentrant: an update restart holds it and then calls start().
+        self._start_lock = threading.RLock()
         self._next_id = 1
         self._fatal: BaseException | None = None
         self._stderr: deque[str] = deque(maxlen=50)
@@ -218,6 +219,18 @@ class CodexAppServer:
         counts as work in progress before turn/start has reached the server.
         """
         stop = self._watch_stop
+        # start() takes the start lock and then, for "initialize", the
+        # lifecycle lock. Taking them the other way round here, while another
+        # thread was starting Codex, left both threads waiting for ever. A
+        # start already under way makes the check moot until the next one.
+        if not self._start_lock.acquire(blocking=False):
+            return False
+        try:
+            return self._check_for_updates(stop, wait=wait)
+        finally:
+            self._start_lock.release()
+
+    def _check_for_updates(self, stop: threading.Event, *, wait: bool) -> bool:
         with self._lifecycle_lock:
             if (stop.is_set() or self._starting or not self.alive or self._in_flight or self._callbacks_in_flight
                     or self._active_threads or self._prepared_ephemeral_threads or self._server_requests):

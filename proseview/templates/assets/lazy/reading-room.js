@@ -1733,9 +1733,10 @@
     }
 
     function _rrRenderWriterAndQuote(cardData, quoteData, locked) {
+        var hasQuote = !!(quoteData && quoteData.text);
         var card = _rrEl('section', 'card rr-writer-quote-card');
         var head = _rrEl('div', 'rr-companion-head');
-        head.appendChild(_rrEl('p', 'rr-section-eyebrow', 'Writer & quote of the day'));
+        head.appendChild(_rrEl('p', 'rr-section-eyebrow', (cardData && !hasQuote) ? 'Writer of the day' : 'Writer & quote of the day'));
         if (cardData) {
             var wItemHeader = {
                 id: 'writer:' + String(cardData.title || cardData.name || 'today'),
@@ -2876,24 +2877,23 @@
             sectionDefs.push({ id: 'craft', label: 'Craft', nodes: [craftSlot] });
         }
 
-        if (!_secReady('almanac')) {
-            sectionDefs.push({
-                id: 'almanac',
-                label: 'Writer & history',
-                nodes: [
-                    _rrBuildSkeletonCard('Writer & quote of the day', 3),
-                    _rrBuildSkeletonCard('On this day in literature', 2),
-                ],
-            });
+        var writerReady = _secReady('writer') || _secReady('almanac');
+        var otdReady = _secReady('on_this_day') || _secReady('almanac');
+        var almanacNodes = [];
+        if (!writerReady) {
+            almanacNodes.push(_rrBuildSkeletonCard('Writer & quote of the day', 3));
         } else {
-            var almanacNodes = [];
             var writerCard = _rrRenderWriterAndQuote(issue && issue.writer, issue && issue.quote, !!data.locked);
             if (writerCard) almanacNodes.push(writerCard);
+        }
+        if (!otdReady) {
+            almanacNodes.push(_rrBuildSkeletonCard('On this day in literature', 2));
+        } else {
             var otdCard = _rrRenderOnThisDay(issue && issue.on_this_day, !!data.locked);
             if (otdCard) almanacNodes.push(otdCard);
-            if (almanacNodes.length) {
-                sectionDefs.push({ id: 'almanac', label: 'Writer & history', nodes: almanacNodes });
-            }
+        }
+        if (almanacNodes.length) {
+            sectionDefs.push({ id: 'almanac', label: 'Writer & history', nodes: almanacNodes });
         }
         if (!_secReady('agents')) {
             sectionDefs.push({ id: 'agents', label: 'Agents', nodes: [_rrBuildSkeletonCard('Literary agents', 2)] });

@@ -1266,12 +1266,14 @@ def test_phase2_curator_writer_pick_grounding_and_rejected_not_selected(tmp_path
         },
         now_dt=NOW,
     )
-    assert issue["writer"]["title"] in {"Ursula K. Le Guin", "Ursula_K._Le_Guin"}
-    assert issue["writer"]["name"] == "Ursula K. Le Guin"
+    # Writer of the day uses the deterministic starter list immediately (no wait on curator_writer_title).
+    assert issue["writer"] is not None
+    assert issue["writer"]["name"]
+    assert issue["writer"]["title"] != "Ursula_K._Le_Guin"
     assert any(r["id"] == "rr:w3" and r["code"] == "promo" for r in issue["rejected"])
     assert any(ns["id"] == "rr:w2" for ns in issue["not_selected"])
 
-    # Invalid / non-writer title falls back cleanly to starter list rather than crashing or showing non-writer
+    # Invalid / non-writer title is never passed to the writer card from curator output
     bad_writer_issue = rr.build_issue(
         state_dir=state_dir,
         issue_date=(NOW + timedelta(days=1)).date(),
@@ -2472,7 +2474,7 @@ def test_build_issue_publishes_partial_sections_in_order(tmp_path):
     )
     readies = [ready for _snap, ready in snapshots]
     assert readies[0] == ("craft",)
-    assert readies[-1] == ("craft", "articles", "almanac", "briefs", "agents")
+    assert set(readies[-1]) == {"craft", "articles", "writer", "on_this_day", "almanac", "briefs", "agents"}
     for earlier, later in zip(readies, readies[1:]):
         assert later[: len(earlier)] == earlier
 
@@ -2485,6 +2487,123 @@ def test_build_issue_publishes_partial_sections_in_order(tmp_path):
     # Snapshots are copies: later stages must not mutate what was published.
     articles_snap["lead"]["title"] = "mutated"
     assert final["lead"]["title"] != "mutated"
+
+
+def test_wikiquote_craft_ranking_cache_and_repeat_avoidance(tmp_path: Path) -> None:
+    """Quotes are ranked by craft/source, cached on disk, and avoid recent repeats."""
+    wikitext = """
+== Sourced ==
+=== Miscellaneous Remarks ===
+* The weather in Vienna remained remarkably mild throughout the early autumn months of that year.
+* Politics always moves slower than the patience of ordinary citizens waiting for fair reform.
+* Trains between northern towns frequently ran late whenever winter fog settled across the valley.
+* Cities expand outward until the surrounding hills vanish behind rows of identical concrete roofs.
+* Summer markets opened early on Sundays with crates of apples stacked beside narrow wooden stalls.
+* Rivers bend quietly toward the sea without asking permission from the maps drawn above them.
+
+=== Paris Review Interview (1984) ===
+* Every novel begins with a single sentence whose rhythm tells the writer what truth the book demands.
+* Revising a rough draft means cutting every clever word until only the living voice remains on the page.
+"""
+    calls = {"n": 0}
+
+    def fake_wq(_url: str) -> bytes:
+        calls["n"] += 1
+        return json.dumps({"parse": {"title": "Sample Author", "wikitext": wikitext}}).encode("utf-8")
+
+    store_dir = tmp_path / "rr_wq"
+    first = rr.fetch_wikiquote_quote(
+        "Sample Author",
+        issue_date=date(2026, 12, 14),
+        store_dir=store_dir,
+        fetcher=fake_wq,
+    )
+    assert first is not None
+    assert calls["n"] == 1
+    assert "Paris Review" in first["source"]
+    assert any(w in first["text"].lower() for w in ("novel", "sentence", "draft", "voice", "writer"))
+
+    # Second call for the same writer uses the disk cache and avoids repeating the excluded quote.
+    second = rr.fetch_wikiquote_quote(
+        "Sample Author",
+        issue_date=date(2026, 12, 14),
+        store_dir=store_dir,
+        excluded_texts={first["text"]},
+        fetcher=fake_wq,
+    )
+    assert second is not None
+    assert calls["n"] == 1
+    assert second["text"] != first["text"]
+    assert "Paris Review" in second["source"]
+
+    # Empty responses are cached for the short TTL so repeated builds don't hammer Wikiquote.
+    empty_calls = {"n": 0}
+
+    def fake_empty(_url: str) -> bytes:
+        empty_calls["n"] += 1
+        return json.dumps({"error": {"code": "missingtitle"}}).encode("utf-8")
+
+    assert rr.fetch_wikiquote_quote("No Such Writer", issue_date=date(2026, 12, 14), store_dir=store_dir, fetcher=fake_empty) is None
+    assert rr.fetch_wikiquote_quote("No Such Writer", issue_date=date(2026, 12, 14), store_dir=store_dir, fetcher=fake_empty) is None
+    assert empty_calls["n"] == 1
+
+
+def test_build_issue_publishes_companions_in_parallel_before_curator_finishes(tmp_path: Path) -> None:
+    """Writer, On This Day, and Literary Agents publish while the curator is still running."""
+    store_dir = tmp_path / "rr_par"
+    rr.save_settings({"literary_agents": ["agent.bsky.social"]}, state_dir=store_dir)
+    rss_body = _rss_bytes(
+        f"<item><title>Parallel Essay on Rhythm</title><link>https://example.com/par-essay</link>"
+        f"<pubDate>{NOW.strftime('%a, %d %b %Y %H:%M:%S +0000')}</pubDate>"
+        "<description>A literary essay about sentence rhythm with clear prose.</description></item>"
+    )
+    bsky_body = _rss_bytes(
+        f"<item><title>Looking for sharp upmarket literary fiction this winter.</title>"
+        f"<link>https://bsky.app/profile/agent.bsky.social/post/1</link>"
+        f"<pubDate>{NOW.strftime('%a, %d %b %Y %H:%M:%S +0000')}</pubDate></item>"
+    )
+    companions_done = threading.Event()
+    saw_before_curator = {"writer": False, "on_this_day": False, "agents": False}
+
+    def on_partial(_snap: dict, ready: tuple[str, ...]) -> None:
+        if {"writer", "on_this_day", "agents"}.issubset(set(ready)):
+            companions_done.set()
+
+    def slow_curator(_prompt: str, _dir: Path) -> dict:
+        # Block until all three independent companion sections have already published.
+        assert companions_done.wait(timeout=3.0), "Companions should publish in parallel while curator runs"
+        saw_before_curator["writer"] = True
+        saw_before_curator["on_this_day"] = True
+        saw_before_curator["agents"] = True
+        return {
+            "rejected": [],
+            "tags": {},
+            "groups": [],
+            "lead": None,
+            "picks": [],
+            "reasons": {},
+        }
+
+    def fake_fetch(url: str, **_kw) -> dict:
+        if "bsky.app" in url:
+            return {"status": 200, "body": bsky_body}
+        return {"status": 200, "body": rss_body}
+
+    final = rr.build_issue(
+        state_dir=store_dir,
+        issue_date=NOW.date(),
+        agent="claude",
+        include_companions=True,
+        sources=(SRC_ESSAY,),
+        fetcher=fake_fetch,
+        wiki_fetcher=lambda _u: b"{}",
+        article_fetcher=lambda _u: (b"<html><body></body></html>", "text/html"),
+        curator_runner=slow_curator,
+        now_dt=NOW,
+        on_partial=on_partial,
+    )
+    assert all(saw_before_curator.values())
+    assert len(final["literary_agents"]["posts"]) == 1
 
 
 def test_issue_state_serves_partial_issue_while_building(tmp_path, monkeypatch):

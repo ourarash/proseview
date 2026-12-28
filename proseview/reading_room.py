@@ -101,6 +101,9 @@ AGENT_POST_WINDOW_DAYS = 3
 AGENT_POST_MAX_CHARS = 300
 MAX_AGENT_POSTS = 6
 MAX_AGENT_POSTS_PER_HANDLE = 2
+WIKIQUOTE_CACHE_TTL_SECONDS = 30 * 24 * 3600
+WIKIQUOTE_EMPTY_TTL_SECONDS = 3600
+WIKIQUOTE_TOP_TIER_SIZE = 5
 
 _BSKY_HANDLE_RE = re.compile(r"^[a-z0-9-]+(?:\.[a-z0-9-]+)+$")
 _IMAGE_FILENAME_RE = re.compile(r"^[a-f0-9]{16,64}\.(?:jpg|png|webp)$")
@@ -111,8 +114,8 @@ _ACTIVE_BUILD_PROGRESS: dict[Path, str] = {}
 # Partial issue snapshots published by an in-process build so the UI can show
 # each section as soon as its stage finishes instead of waiting for the save.
 _ACTIVE_BUILD_PARTIAL: dict[Path, dict[str, Any]] = {}
-# Sections a partial issue can report as ready, in build order.
-PARTIAL_SECTIONS = ("craft", "articles", "almanac", "briefs", "agents", "forums")
+# Sections a partial issue can report as ready.
+PARTIAL_SECTIONS = ("craft", "articles", "writer", "on_this_day", "almanac", "briefs", "agents", "forums")
 
 KIND_WINDOWS_DAYS: dict[str, int] = {
     "news": 3,
@@ -2989,6 +2992,15 @@ _WIKIQUOTE_AUTHOR_SOURCE_RE = re.compile(
     re.IGNORECASE,
 )
 
+_WIKIQUOTE_CRAFT_RE = re.compile(
+    r"\b(?:writ(?:e|es|ing|er|ers|ten)|novel(?:s|ist|ists)?|stor(?:y|ies)|book(?:s)?|"
+    r"sentence(?:s)?|word(?:s)?|page(?:s)?|draft(?:s|ing)?|revis(?:e|es|ing|ion)|"
+    r"read(?:er|ers|ing)?|poet(?:s|ry|ic)?|poem(?:s)?|language|literature|literary|"
+    r"prose|fiction|author(?:s)?|imagination|voice|truth|silence|character(?:s)?|"
+    r"chapter(?:s)?|desk|typewriter|pen|ink|notebook(?:s)?|diary|memoir)\b",
+    re.IGNORECASE,
+)
+
 
 _WIKIQUOTE_WORK_QUOTED_RE = re.compile(r'^(?:["“\']{1,2}.+["”\']{1,2}|.*["“][^"”]{3,}["”])')
 _WIKIQUOTE_NARRATOR_PRONOUN_RE = re.compile(
@@ -3021,7 +3033,7 @@ def parse_wikiquote_quotes(wikitext: str) -> list[dict[str, str]]:
     for line in lines:
         stripped = line.strip()
         if not in_quotes:
-            if re.match(r"^==\s*Quotes\s*==$", stripped, re.IGNORECASE):
+            if re.match(r"^==\s*(?:Quotes|Sourced)\s*==$", stripped, re.IGNORECASE):
                 in_quotes = True
             continue
         # Stop at next level-2 section or Disputed / Misattributed / Quotes about ...
@@ -3050,49 +3062,149 @@ def parse_wikiquote_quotes(wikitext: str) -> list[dict[str, str]]:
     return candidates
 
 
+def _score_wikiquote_candidate(candidate: dict[str, str]) -> int:
+    """Deterministically rank a Wikiquote candidate for craft relevance and voice."""
+    text = str(candidate.get("text") or "")
+    source = str(candidate.get("source") or "")
+    speaker_kind = str(candidate.get("speaker_kind") or "author")
+    score = 0
+    if speaker_kind != "work":
+        score += 6
+    if source and _WIKIQUOTE_AUTHOR_SOURCE_RE.search(source):
+        score += 4
+    craft_hits = {m.group(0).casefold() for m in _WIKIQUOTE_CRAFT_RE.finditer(text)}
+    score += min(8, len(craft_hits) * 2)
+    if 75 <= len(text) <= 210:
+        score += 2
+    if text.rstrip().endswith("?"):
+        score -= 2
+    if speaker_kind == "work" and _WIKIQUOTE_NARRATOR_PRONOUN_RE.search(text):
+        score -= 1
+    return score
+
+
+def _wikiquote_cache_path(store_dir: Path, norm_title: str) -> Path:
+    digest = hashlib.sha256(norm_title.casefold().encode("utf-8")).hexdigest()[:24]
+    return store_dir / "wikiquote" / f"{digest}.json"
+
+
+def _load_cached_wikiquote_pool(
+    store_dir: Path,
+    norm_title: str,
+    *,
+    now_ts: float | None = None,
+) -> tuple[str, list[dict[str, str]]] | None:
+    path = _wikiquote_cache_path(store_dir, norm_title)
+    if not path.exists():
+        return None
+    cached = _read_json(path, None)
+    if not isinstance(cached, dict):
+        return None
+    fetched_at = float(cached.get("fetched_at") or 0.0)
+    quotes = cached.get("quotes")
+    if not isinstance(quotes, list):
+        return None
+    ttl = WIKIQUOTE_CACHE_TTL_SECONDS if quotes else WIKIQUOTE_EMPTY_TTL_SECONDS
+    current = time.time() if now_ts is None else now_ts
+    if fetched_at <= 0 or (current - fetched_at) >= ttl:
+        return None
+    resolved_title = str(cached.get("resolved_title") or norm_title)
+    clean_quotes = [
+        q for q in quotes
+        if isinstance(q, dict) and str(q.get("text") or "").strip()
+    ]
+    return resolved_title, clean_quotes
+
+
+def _save_cached_wikiquote_pool(
+    store_dir: Path,
+    norm_title: str,
+    resolved_title: str,
+    quotes: list[dict[str, str]],
+    *,
+    now_ts: float | None = None,
+) -> None:
+    path = _wikiquote_cache_path(store_dir, norm_title)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write_json(path, {
+            "title": norm_title,
+            "resolved_title": resolved_title,
+            "fetched_at": time.time() if now_ts is None else now_ts,
+            "quotes": quotes,
+        })
+    except Exception:
+        pass
+
+
+def _prior_quote_texts(store_dir: Path, *, before_date: date, limit: int = 30) -> set[str]:
+    recent_files = [(d, path) for d, path in _visible_issue_files(store_dir) if d < before_date]
+    recent_files.sort(reverse=True)
+    seen: set[str] = set()
+    for _, path in recent_files[:limit]:
+        issue = _read_json(path, {})
+        quote = issue.get("quote") if isinstance(issue, dict) else None
+        if isinstance(quote, dict) and quote.get("text"):
+            seen.add(" ".join(str(quote["text"]).split()).casefold())
+    return seen
+
+
 def fetch_wikiquote_quote(
     writer_title: str,
     *,
     issue_date: date,
+    store_dir: Path | None = None,
+    excluded_texts: set[str] | frozenset[str] | None = None,
     fetcher: Callable[[str], bytes] | None = None,
 ) -> dict[str, str] | None:
-    """Fetch a single rule-chosen Wikiquote quote for *writer_title*, preferring author non-fiction/interviews."""
+    """Fetch and deterministically rank a Wikiquote quote for *writer_title*."""
     norm = " ".join(str(writer_title or "").replace("_", " ").split()).strip()
     if not norm:
         return None
-    page_q = urllib.parse.quote(norm.replace(" ", "_"), safe="")
-    api_url = (
-        "https://en.wikiquote.org/w/api.php?"
-        + urllib.parse.urlencode({
-            "action": "parse",
-            "page": norm,
-            "prop": "wikitext",
-            "redirects": "1",
-            "format": "json",
-            "formatversion": "2",
-        })
-    )
+    cached_hit = _load_cached_wikiquote_pool(store_dir, norm) if store_dir is not None else None
+    if cached_hit is not None:
+        resolved_title, quotes = cached_hit
+    else:
+        api_url = (
+            "https://en.wikiquote.org/w/api.php?"
+            + urllib.parse.urlencode({
+                "action": "parse",
+                "page": norm,
+                "prop": "wikitext",
+                "redirects": "1",
+                "format": "json",
+                "formatversion": "2",
+            })
+        )
 
-    def _get(url: str) -> bytes:
-        if fetcher is not None:
-            return fetcher(url)
-        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=PER_REQUEST_TIMEOUT_S) as resp:
-            return _read_bounded_response(resp, max_bytes=2 * 1024 * 1024)
+        def _get(url: str) -> bytes:
+            if fetcher is not None:
+                return fetcher(url)
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=PER_REQUEST_TIMEOUT_S) as resp:
+                return _read_bounded_response(resp, max_bytes=2 * 1024 * 1024)
 
-    try:
-        payload = json.loads(_get(api_url).decode("utf-8"))
-    except Exception:
-        return None
-    parse_obj = payload.get("parse") if isinstance(payload, dict) else None
-    if not isinstance(parse_obj, dict):
-        return None
-    wikitext = parse_obj.get("wikitext")
-    if isinstance(wikitext, dict):
-        wikitext = wikitext.get("*")
-    if not isinstance(wikitext, str) or not wikitext.strip():
-        return None
-    quotes = parse_wikiquote_quotes(wikitext)
+        try:
+            payload = json.loads(_get(api_url).decode("utf-8"))
+        except Exception:
+            return None
+        parse_obj = payload.get("parse") if isinstance(payload, dict) else None
+        if not isinstance(parse_obj, dict):
+            if store_dir is not None:
+                _save_cached_wikiquote_pool(store_dir, norm, norm.replace(" ", "_"), [])
+            return None
+        wikitext = parse_obj.get("wikitext")
+        if isinstance(wikitext, dict):
+            wikitext = wikitext.get("*")
+        resolved_title = str(parse_obj.get("title") or norm).replace(" ", "_")
+        if not isinstance(wikitext, str) or not wikitext.strip():
+            if store_dir is not None:
+                _save_cached_wikiquote_pool(store_dir, norm, resolved_title, [])
+            return None
+        quotes = parse_wikiquote_quotes(wikitext)
+        if store_dir is not None:
+            _save_cached_wikiquote_pool(store_dir, norm, resolved_title, quotes)
+
     if not quotes:
         return None
     author_quotes = [q for q in quotes if q.get("speaker_kind") != "work"]
@@ -3105,10 +3217,20 @@ def fetch_wikiquote_quote(
         ]
     if not pool:
         return None
-    shuffled = list(pool)
+    if excluded_texts:
+        norm_excluded = {" ".join(str(t).split()).casefold() for t in excluded_texts if t}
+        fresh = [q for q in pool if " ".join(str(q.get("text") or "").split()).casefold() not in norm_excluded]
+        if fresh:
+            pool = fresh
+    ranked = sorted(
+        pool,
+        key=lambda q: (-_score_wikiquote_candidate(q), str(q.get("text") or "")),
+    )
+    top_score = _score_wikiquote_candidate(ranked[0])
+    top_tier = [q for q in ranked[:WIKIQUOTE_TOP_TIER_SIZE] if _score_wikiquote_candidate(q) >= top_score - 2]
+    shuffled = list(top_tier or ranked[:1])
     random.Random(f"{issue_date.isoformat()}:{norm}").shuffle(shuffled)
     chosen = shuffled[0]
-    resolved_title = str(parse_obj.get("title") or norm).replace(" ", "_")
     return {
         "text": chosen["text"],
         "source": chosen.get("source") or "",
@@ -3302,19 +3424,17 @@ def _prior_writer_titles(store_dir: Path, *, before_date: date, limit: int = 7) 
     return seen
 
 
-def _build_companions(
+def _build_writer_and_quote_companion(
     store_dir: Path,
     *,
     issue_date: date,
     wiki_fetcher: Callable[[str], bytes] | None = None,
-    image_fetcher: Callable[[str], Any] | None = None,
     curator_writer_title: str = "",
-    prefetched_on_this_day: list[dict[str, Any]] | None = None,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any] | None, dict[str, str] | None]:
     from .writers import build_writer_card
 
-    craft = select_craft_technique(issue_date)
     excluded_writers = _prior_writer_titles(store_dir, before_date=issue_date)
+    excluded_quotes = _prior_quote_texts(store_dir, before_date=issue_date)
     writer_cache = store_dir / "writers"
 
     suggestion = {"wikipedia_title": curator_writer_title} if curator_writer_title else None
@@ -3340,8 +3460,29 @@ def _build_companions(
         quote_obj = fetch_wikiquote_quote(
             str(writer_card["title"]),
             issue_date=issue_date,
+            store_dir=store_dir,
+            excluded_texts=excluded_quotes,
             fetcher=wiki_fetcher,
         )
+    return writer_card, quote_obj
+
+
+def _build_companions(
+    store_dir: Path,
+    *,
+    issue_date: date,
+    wiki_fetcher: Callable[[str], bytes] | None = None,
+    image_fetcher: Callable[[str], Any] | None = None,
+    curator_writer_title: str = "",
+    prefetched_on_this_day: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    craft = select_craft_technique(issue_date)
+    writer_card, quote_obj = _build_writer_and_quote_companion(
+        store_dir,
+        issue_date=issue_date,
+        wiki_fetcher=wiki_fetcher,
+        curator_writer_title=curator_writer_title,
+    )
 
     on_this_day = (
         prefetched_on_this_day
@@ -4785,294 +4926,351 @@ def build_issue(
                 pass
 
     ready_sections: list[str] = []
+    publish_lock = threading.Lock()
+    forums_enabled = bool(settings.get("forums_enabled", False))
+    handles = list(settings.get("literary_agents") or [])
+    issue_payload: dict[str, Any] = {
+        "date": target_date.isoformat(),
+        "built_at": now_utc.isoformat(),
+        "mode": "rules",
+        "lead": None,
+        "picks": [],
+        "extra_picks": [],
+        "all_sources_disabled": all_sources_disabled,
+        "craft_technique": select_craft_technique(target_date),
+        "writer": None,
+        "quote": None,
+        "on_this_day": [],
+        "literary_agents": {"handles": handles, "posts": [], "deal": None, "errors": {}},
+        "forums": {"enabled": forums_enabled, "posts": [], "errors": {}},
+    }
 
-    def _publish(payload: dict[str, Any], *sections: str) -> None:
-        for sec in sections:
-            if sec not in ready_sections:
-                ready_sections.append(sec)
-        if on_partial is None:
-            return
+    def _publish_update(updates: dict[str, Any] | None = None, *sections: str, bump_only: bool = False) -> None:
+        with publish_lock:
+            if updates:
+                for key, val in updates.items():
+                    issue_payload[key] = val
+            changed = False
+            for sec in sections:
+                if sec not in ready_sections:
+                    ready_sections.append(sec)
+                    changed = True
+            if "writer" in ready_sections and "on_this_day" in ready_sections and "almanac" not in ready_sections:
+                ready_sections.append("almanac")
+                changed = True
+            if on_partial is None or (not changed and not bump_only):
+                return
+            snapshot = copy.deepcopy(issue_payload)
+            ready_tuple = tuple(ready_sections)
         try:
-            on_partial(copy.deepcopy(payload), tuple(ready_sections))
+            on_partial(snapshot, ready_tuple)
+        except Exception:
+            pass
+
+    def _publish_agent_posts(agent_posts: list[dict[str, Any]], agent_errors: dict[str, str]) -> None:
+        with publish_lock:
+            existing = issue_payload.get("literary_agents") if isinstance(issue_payload.get("literary_agents"), dict) else {}
+            issue_payload["literary_agents"] = {
+                "handles": handles,
+                "posts": agent_posts,
+                "deal": existing.get("deal"),
+                "errors": agent_errors,
+            }
+            if "agents" not in ready_sections:
+                ready_sections.append("agents")
+            if on_partial is None:
+                return
+            snapshot = copy.deepcopy(issue_payload)
+            ready_tuple = tuple(ready_sections)
+        try:
+            on_partial(snapshot, ready_tuple)
         except Exception:
             pass
 
     with _file_lock(store_dir / "build.lock", blocking=True):
         # The craft technique depends only on the date, so it can show at once.
-        _publish({
-            "date": target_date.isoformat(),
-            "built_at": now_utc.isoformat(),
-            "mode": "rules",
-            "lead": None,
-            "picks": [],
-            "extra_picks": [],
-            "all_sources_disabled": all_sources_disabled,
-            "craft_technique": select_craft_technique(target_date),
-            "writer": None,
-            "quote": None,
-            "on_this_day": [],
-            "literary_agents": {"handles": [], "posts": [], "deal": None, "errors": {}},
-            "forums": {"enabled": False, "posts": [], "errors": {}},
-        }, "craft")
-        if all_sources_disabled:
-            _note("All feed sources are turned off.")
-            fetch_res: dict[str, Any] = {
-                "items": [],
-                "sources_ok": 0,
-                "sources_total": 0,
-                "feed_errors": {},
-                "meta": {},
-            }
-        else:
-            _note(f"Loading cached feeds ({len(active_sources)} sources)..." if cached_feeds else f"Fetching {len(active_sources)} feeds...")
-            fetch_res = fetch_and_cache_feeds(
-                store_dir,
-                sources=active_sources,
-                fetcher=fetcher,
-                cached_only=cached_feeds,
-                now_dt=now_utc,
-            )
-        prior_ids, prior_urls = prior_featured_ids(store_dir, before_date=target_date)
-        candidates, pre_dropped = dedupe_and_group(
-            fetch_res["items"],
-            excluded_ids=prior_ids,
-            excluded_urls=prior_urls,
-            now_dt=now_utc,
-        )
+        _publish_update(None, "craft")
 
-        rules_sel = select_by_rules(candidates, now_dt=now_utc)
-        rules_issue = enforce_and_assemble(
-            rules_sel,
-            candidates,
-            prior_ids=prior_ids,
-            prior_urls=prior_urls,
-            now_dt=now_utc,
-            mode="rules",
-        )
+        prev_agent_ids: set[str] = set()
+        prev_agent_urls: set[str] = set()
+        companion_exec: concurrent.futures.ThreadPoolExecutor | None = None
+        companion_futures: list[concurrent.futures.Future[Any]] = []
+        try:
+            if include_companions:
+                prev_agent_ids, prev_agent_urls = _prior_agent_post_ids(store_dir, before_date=target_date)
+                companion_exec = concurrent.futures.ThreadPoolExecutor(max_workers=4)
 
-        curator_issue: dict[str, Any] | None = None
-        curator_writer_title = ""
-        curator_pool_count = 0
-        fallback_reason = str(fallback_reason_hint or "")
-        effective_model = normalize_curator_model(curator_model or settings.get("curator_model") or "")
-        by_id = {str(c["id"]): c for c in candidates}
-        excluded_writers = _prior_writer_titles(store_dir, before_date=target_date)
-        parallel_otd_future: concurrent.futures.Future[list[dict[str, Any]]] | None = None
-        parallel_otd_exec: concurrent.futures.ThreadPoolExecutor | None = None
-
-        if not no_agent and (agent or compare) and candidates:
-            chosen_agent = (agent or "claude").strip().lower()
-            capable, cap_reason = curator_client_capabilities(chosen_agent)
-            if not capable and curator_runner is None:
-                fallback_reason = cap_reason
-            else:
-                # Publish rules-based articles immediately so the user doesn't wait
-                # for the curator subprocess before seeing today's stories.
-                _publish({
-                    "date": target_date.isoformat(),
-                    "built_at": now_utc.isoformat(),
-                    "mode": "rules",
-                    "lead": rules_issue["lead"],
-                    "picks": rules_issue["picks"],
-                    "extra_picks": rules_issue.get("extra_picks") or [],
-                    "all_sources_disabled": all_sources_disabled,
-                    "craft_technique": select_craft_technique(target_date),
-                    "writer": None,
-                    "quote": None,
-                    "on_this_day": [],
-                    "literary_agents": {"handles": [], "posts": [], "deal": None, "errors": {}},
-                    "forums": {"enabled": False, "posts": [], "errors": {}},
-                }, "articles")
-                sliced = select_curator_candidates(candidates, now_dt=now_utc)
-                curator_pool_count = len(sliced)
-                _note(f"Curating {len(sliced)} of {len(candidates)} candidates with {chosen_agent}...")
-                if include_companions:
-                    parallel_otd_exec = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-                    parallel_otd_future = parallel_otd_exec.submit(
-                        fetch_on_this_day,
-                        target_date,
-                        store_dir=store_dir,
-                        fetcher=wiki_fetcher,
-                        image_fetcher=image_fetcher,
+                def _job_writer_and_quote() -> None:
+                    writer_card, quote_obj = _build_writer_and_quote_companion(
+                        store_dir,
+                        issue_date=target_date,
+                        wiki_fetcher=wiki_fetcher,
+                        curator_writer_title="",
                     )
-                prompt = build_curator_prompt(sliced, issue_date=target_date, now_dt=now_utc, excluded_writers=excluded_writers)
-                try:
-                    if curator_runner is not None:
-                        raw_curator = curator_runner(prompt, store_dir / "curator")
-                    elif chosen_agent == "claude":
-                        raw_curator = run_isolated_curator_claude(
-                            prompt,
-                            curator_dir=store_dir / "curator",
-                            model=effective_model,
+                    _publish_update({"writer": writer_card, "quote": quote_obj}, "writer")
+
+                def _job_on_this_day() -> None:
+                    try:
+                        otd_items = fetch_on_this_day(
+                            target_date,
+                            store_dir=store_dir,
+                            fetcher=wiki_fetcher,
+                            image_fetcher=image_fetcher,
                         )
-                    else:  # pragma: no cover - gated above
-                        raise RuntimeError(cap_reason)
-                    grounded = ground_curator_output(raw_curator, by_id)
-                    curator_writer_title = str(grounded.get("writer_title") or "")
-                    curator_issue = enforce_and_assemble(
-                        grounded,
-                        candidates,
-                        prior_ids=prior_ids,
-                        prior_urls=prior_urls,
-                        now_dt=now_utc,
-                        mode="curator",
-                    )
-                except Exception as exc:
-                    fallback_reason = str(exc) or "Curator failed"
+                    except Exception:
+                        otd_items = []
+                    _publish_update({"on_this_day": otd_items}, "on_this_day")
 
-        primary = curator_issue if curator_issue is not None else {
-            **rules_issue,
-            "fallback_reason": fallback_reason,
-        }
+                def _job_agents() -> None:
+                    try:
+                        posts, errs = _fetch_bluesky_agent_posts(
+                            handles,
+                            fetcher=fetcher,
+                            cached_only=cached_feeds,
+                            excluded_ids=prev_agent_ids,
+                            excluded_urls=prev_agent_urls,
+                            now_dt=now_utc,
+                        )
+                    except Exception as exc:
+                        posts, errs = [], {"_error": str(exc) or "Fetch failed"}
+                    _publish_agent_posts(posts, errs)
 
-        pre_dropped_counts: dict[str, int] = {}
-        for dropped in pre_dropped:
-            code = str(dropped.get("_drop_reason") or "filtered")
-            pre_dropped_counts[code] = pre_dropped_counts.get(code, 0) + 1
-        rejected_counts: dict[str, int] = {}
-        for rej in primary.get("rejected") or []:
-            code = str(rej.get("code") or "rejected")
-            rejected_counts[code] = rejected_counts.get(code, 0) + 1
-        featured_count = (1 if primary.get("lead") else 0) + len(primary.get("picks") or [])
+                def _job_forums() -> None:
+                    try:
+                        forums_res = _fetch_forum_posts(
+                            enabled=True,
+                            forum_source=settings["forum_source"],
+                            forum_sources=settings["forum_sources"],
+                            forum_sorts=settings["forum_sorts"],
+                            state_dir=store_dir,
+                            fetch_all=True,
+                            fetcher=fetcher,
+                            cached_only=cached_feeds,
+                            now_dt=now_utc,
+                        )
+                    except Exception as exc:
+                        forums_res = {"enabled": True, "posts": [], "errors": {"_error": str(exc) or "Fetch failed"}}
+                    _publish_update({"forums": forums_res}, "forums")
 
-        issue_payload: dict[str, Any] = {
-            "date": target_date.isoformat(),
-            "built_at": now_utc.isoformat(),
-            "mode": primary["mode"],
-            "agent": "" if no_agent else (agent or "claude").strip().lower(),
-            "curator_model": effective_model if primary["mode"] == "curator" else "",
-            "fallback_reason": primary.get("fallback_reason", ""),
-            "sources_ok": fetch_res["sources_ok"],
-            "sources_total": fetch_res["sources_total"],
-            "feed_errors": fetch_res["feed_errors"],
-            "candidate_count": len(candidates),
-            "pre_filtered_count": len(pre_dropped),
-            "selection_summary": {
-                "raw_fetched": len(fetch_res["items"]),
-                "pre_filtered": len(pre_dropped),
-                "pre_filtered_counts": pre_dropped_counts,
-                "candidates": len(candidates),
-                "curator_pool": curator_pool_count,
-                "featured": featured_count,
-                "extra_count": len(primary.get("extra_picks") or []),
-                "rejected_count": len(primary.get("rejected") or []),
-                "rejected_counts": rejected_counts,
-                "feed_errors": len(fetch_res["feed_errors"]),
-            },
-            "lead": primary["lead"],
-            "picks": primary["picks"],
-            "extra_picks": primary.get("extra_picks") or [],
-            "rejected": primary["rejected"],
-            "not_selected": primary["not_selected"],
-            "enforcement_drops": primary["enforcement_drops"],
-            "companions_attempted": bool(include_companions),
-            "all_sources_disabled": all_sources_disabled,
-            "craft_technique": select_craft_technique(target_date),
-            "writer": None,
-            "quote": None,
-            "on_this_day": [],
-            "literary_agents": {"handles": [], "posts": [], "deal": None, "errors": {}},
-            "forums": {"enabled": False, "posts": [], "errors": {}},
-        }
-        _publish(issue_payload, "articles")
-        if include_companions:
-            prefetched_otd: list[dict[str, Any]] | None = None
-            if parallel_otd_future is not None:
-                try:
-                    prefetched_otd = parallel_otd_future.result()
-                except Exception:
-                    prefetched_otd = None
-                finally:
-                    if parallel_otd_exec is not None:
-                        parallel_otd_exec.shutdown(wait=False)
-            _note("Fetching Writer of the Day & On This Day...")
-            companions = _build_companions(
-                store_dir,
-                issue_date=target_date,
-                wiki_fetcher=wiki_fetcher,
-                image_fetcher=image_fetcher,
-                curator_writer_title=curator_writer_title,
-                prefetched_on_this_day=prefetched_otd,
-            )
-            issue_payload.update(companions)
-            lead_obj = issue_payload.get("lead")
-            if isinstance(lead_obj, dict) and lead_obj.get("image"):
-                cached_name = cache_lead_image(store_dir, str(lead_obj["image"]), image_fetcher=image_fetcher)
-                if cached_name:
-                    lead_obj["cached_image"] = cached_name
-            _publish(issue_payload, "almanac")
-            page1_cap = max(DEFAULT_MAX_ARTICLES, int(settings.get("max_articles") or DEFAULT_MAX_ARTICLES))
-            picks_list = [p for p in (issue_payload.get("picks") or []) if isinstance(p, dict)]
-            extra_list = [p for p in (issue_payload.get("extra_picks") or []) if isinstance(p, dict)]
-            target_cards = ([lead_obj] if isinstance(lead_obj, dict) else []) + picks_list
-            need_fill = max(0, page1_cap - len(target_cards))
-            if need_fill:
-                target_cards.extend(extra_list[:need_fill])
-            _enrich_picked_cards_with_briefs(
-                store_dir,
-                target_cards,
-                article_fetcher=article_fetcher,
-                article_summarizer=article_summarizer,
-                article_briefer=article_briefer,
-                curator_runner=curator_runner,
-                no_agent=no_agent,
-                agent=(agent or "claude"),
-                model=effective_model,
-                cached_feeds=cached_feeds,
-                now_dt=now_utc,
-                note_fn=_note,
-            )
-            _publish(issue_payload, "briefs")
+                companion_futures.append(companion_exec.submit(_job_writer_and_quote))
+                companion_futures.append(companion_exec.submit(_job_on_this_day))
+                if handles:
+                    companion_futures.append(companion_exec.submit(_job_agents))
+                if forums_enabled:
+                    companion_futures.append(companion_exec.submit(_job_forums))
 
-            handles = list(settings.get("literary_agents") or [])
-            used_ids = set(prior_ids)
-            used_urls = set(prior_urls)
-            if isinstance(lead_obj, dict):
-                if lead_obj.get("id"):
-                    used_ids.add(str(lead_obj["id"]))
-                if lead_obj.get("url"):
-                    used_urls.add(canonicalize_url(str(lead_obj["url"])))
-            for p in issue_payload.get("picks") or []:
-                if isinstance(p, dict):
-                    if p.get("id"):
-                        used_ids.add(str(p["id"]))
-                    if p.get("url"):
-                        used_urls.add(canonicalize_url(str(p["url"])))
-            if handles or settings.get("forums_enabled"):
-                _note("Checking literary agents & forums...")
-            prev_agent_ids, prev_agent_urls = _prior_agent_post_ids(store_dir, before_date=target_date)
-            agent_posts, agent_errors = _fetch_bluesky_agent_posts(
-                handles,
-                fetcher=fetcher,
-                cached_only=cached_feeds,
-                excluded_ids=prev_agent_ids,
-                excluded_urls=prev_agent_urls,
-                now_dt=now_utc,
-            )
-            agent_deal = _select_agent_deal(
+            if all_sources_disabled:
+                _note("All feed sources are turned off.")
+                fetch_res: dict[str, Any] = {
+                    "items": [],
+                    "sources_ok": 0,
+                    "sources_total": 0,
+                    "feed_errors": {},
+                    "meta": {},
+                }
+            else:
+                _note(f"Loading cached feeds ({len(active_sources)} sources)..." if cached_feeds else f"Fetching {len(active_sources)} feeds...")
+                fetch_res = fetch_and_cache_feeds(
+                    store_dir,
+                    sources=active_sources,
+                    fetcher=fetcher,
+                    cached_only=cached_feeds,
+                    now_dt=now_utc,
+                )
+            prior_ids, prior_urls = prior_featured_ids(store_dir, before_date=target_date)
+            candidates, pre_dropped = dedupe_and_group(
                 fetch_res["items"],
-                used_ids=used_ids | prev_agent_ids,
-                used_urls=used_urls | prev_agent_urls,
+                excluded_ids=prior_ids,
+                excluded_urls=prior_urls,
                 now_dt=now_utc,
             )
-            issue_payload["literary_agents"] = {
-                "handles": handles,
-                "posts": agent_posts,
-                "deal": agent_deal,
-                "errors": agent_errors,
+
+            rules_sel = select_by_rules(candidates, now_dt=now_utc)
+            rules_issue = enforce_and_assemble(
+                rules_sel,
+                candidates,
+                prior_ids=prior_ids,
+                prior_urls=prior_urls,
+                now_dt=now_utc,
+                mode="rules",
+            )
+
+            curator_issue: dict[str, Any] | None = None
+            curator_pool_count = 0
+            fallback_reason = str(fallback_reason_hint or "")
+            effective_model = normalize_curator_model(curator_model or settings.get("curator_model") or "")
+            by_id = {str(c["id"]): c for c in candidates}
+            excluded_writers = _prior_writer_titles(store_dir, before_date=target_date)
+
+            if not no_agent and (agent or compare) and candidates:
+                chosen_agent = (agent or "claude").strip().lower()
+                capable, cap_reason = curator_client_capabilities(chosen_agent)
+                if not capable and curator_runner is None:
+                    fallback_reason = cap_reason
+                else:
+                    # Publish rules-based articles immediately so the user doesn't wait
+                    # for the curator subprocess before seeing today's stories.
+                    _publish_update({
+                        "mode": "rules",
+                        "lead": copy.deepcopy(rules_issue["lead"]),
+                        "picks": copy.deepcopy(rules_issue["picks"]),
+                        "extra_picks": copy.deepcopy(rules_issue.get("extra_picks") or []),
+                    }, "articles")
+                    sliced = select_curator_candidates(candidates, now_dt=now_utc)
+                    curator_pool_count = len(sliced)
+                    _note(f"Curating {len(sliced)} of {len(candidates)} candidates with {chosen_agent}...")
+                    prompt = build_curator_prompt(sliced, issue_date=target_date, now_dt=now_utc, excluded_writers=excluded_writers)
+                    try:
+                        if curator_runner is not None:
+                            raw_curator = curator_runner(prompt, store_dir / "curator")
+                        elif chosen_agent == "claude":
+                            raw_curator = run_isolated_curator_claude(
+                                prompt,
+                                curator_dir=store_dir / "curator",
+                                model=effective_model,
+                            )
+                        else:  # pragma: no cover - gated above
+                            raise RuntimeError(cap_reason)
+                        grounded = ground_curator_output(raw_curator, by_id)
+                        curator_issue = enforce_and_assemble(
+                            grounded,
+                            candidates,
+                            prior_ids=prior_ids,
+                            prior_urls=prior_urls,
+                            now_dt=now_utc,
+                            mode="curator",
+                        )
+                    except Exception as exc:
+                        fallback_reason = str(exc) or "Curator failed"
+
+            primary = curator_issue if curator_issue is not None else {
+                **rules_issue,
+                "fallback_reason": fallback_reason,
             }
-            _publish(issue_payload, "agents")
-            issue_payload["forums"] = _fetch_forum_posts(
-                enabled=bool(settings.get("forums_enabled", False)),
-                forum_source=settings["forum_source"],
-                forum_sources=settings["forum_sources"],
-                forum_sorts=settings["forum_sorts"],
-                state_dir=store_dir,
-                fetch_all=True,
-                fetcher=fetcher,
-                cached_only=cached_feeds,
-                now_dt=now_utc,
-            )
+
+            pre_dropped_counts: dict[str, int] = {}
+            for dropped in pre_dropped:
+                code = str(dropped.get("_drop_reason") or "filtered")
+                pre_dropped_counts[code] = pre_dropped_counts.get(code, 0) + 1
+            rejected_counts: dict[str, int] = {}
+            for rej in primary.get("rejected") or []:
+                code = str(rej.get("code") or "rejected")
+                rejected_counts[code] = rejected_counts.get(code, 0) + 1
+            featured_count = (1 if primary.get("lead") else 0) + len(primary.get("picks") or [])
+
+            _publish_update({
+                "mode": primary["mode"],
+                "agent": "" if no_agent else (agent or "claude").strip().lower(),
+                "curator_model": effective_model if primary["mode"] == "curator" else "",
+                "fallback_reason": primary.get("fallback_reason", ""),
+                "sources_ok": fetch_res["sources_ok"],
+                "sources_total": fetch_res["sources_total"],
+                "feed_errors": fetch_res["feed_errors"],
+                "candidate_count": len(candidates),
+                "pre_filtered_count": len(pre_dropped),
+                "selection_summary": {
+                    "raw_fetched": len(fetch_res["items"]),
+                    "pre_filtered": len(pre_dropped),
+                    "pre_filtered_counts": pre_dropped_counts,
+                    "candidates": len(candidates),
+                    "curator_pool": curator_pool_count,
+                    "featured": featured_count,
+                    "extra_count": len(primary.get("extra_picks") or []),
+                    "rejected_count": len(primary.get("rejected") or []),
+                    "rejected_counts": rejected_counts,
+                    "feed_errors": len(fetch_res["feed_errors"]),
+                },
+                "lead": copy.deepcopy(primary["lead"]),
+                "picks": copy.deepcopy(primary["picks"]),
+                "extra_picks": copy.deepcopy(primary.get("extra_picks") or []),
+                "rejected": primary["rejected"],
+                "not_selected": primary["not_selected"],
+                "enforcement_drops": primary["enforcement_drops"],
+                "companions_attempted": bool(include_companions),
+                "all_sources_disabled": all_sources_disabled,
+            }, "articles")
+
+            if include_companions:
+                lead_copy = copy.deepcopy(primary["lead"])
+                picks_copy = copy.deepcopy(primary["picks"])
+                extra_copy = copy.deepcopy(primary.get("extra_picks") or [])
+
+                # Compute the single non-duplicate agent deal as soon as articles are known
+                # (without waiting on the article briefer turn).
+                used_ids = set(prior_ids)
+                used_urls = set(prior_urls)
+                if isinstance(lead_copy, dict):
+                    if lead_copy.get("id"):
+                        used_ids.add(str(lead_copy["id"]))
+                    if lead_copy.get("url"):
+                        used_urls.add(canonicalize_url(str(lead_copy["url"])))
+                for p in picks_copy:
+                    if isinstance(p, dict):
+                        if p.get("id"):
+                            used_ids.add(str(p["id"]))
+                        if p.get("url"):
+                            used_urls.add(canonicalize_url(str(p["url"])))
+                agent_deal = _select_agent_deal(
+                    fetch_res["items"],
+                    used_ids=used_ids | prev_agent_ids,
+                    used_urls=used_urls | prev_agent_urls,
+                    now_dt=now_utc,
+                )
+                with publish_lock:
+                    cur_agents = issue_payload.get("literary_agents") if isinstance(issue_payload.get("literary_agents"), dict) else {}
+                    issue_payload["literary_agents"] = {
+                        "handles": handles,
+                        "posts": list(cur_agents.get("posts") or []),
+                        "deal": agent_deal,
+                        "errors": dict(cur_agents.get("errors") or {}),
+                    }
+                if not handles:
+                    _publish_update(None, "agents")
+                elif agent_deal is not None and "agents" in ready_sections:
+                    _publish_update(None, bump_only=True)
+
+                if isinstance(lead_copy, dict) and lead_copy.get("image"):
+                    cached_name = cache_lead_image(store_dir, str(lead_copy["image"]), image_fetcher=image_fetcher)
+                    if cached_name:
+                        lead_copy["cached_image"] = cached_name
+
+                page1_cap = max(DEFAULT_MAX_ARTICLES, int(settings.get("max_articles") or DEFAULT_MAX_ARTICLES))
+                picks_list = [p for p in picks_copy if isinstance(p, dict)]
+                extra_list = [p for p in extra_copy if isinstance(p, dict)]
+                target_cards = ([lead_copy] if isinstance(lead_copy, dict) else []) + picks_list
+                need_fill = max(0, page1_cap - len(target_cards))
+                if need_fill:
+                    target_cards.extend(extra_list[:need_fill])
+                _enrich_picked_cards_with_briefs(
+                    store_dir,
+                    target_cards,
+                    article_fetcher=article_fetcher,
+                    article_summarizer=article_summarizer,
+                    article_briefer=article_briefer,
+                    curator_runner=curator_runner,
+                    no_agent=no_agent,
+                    agent=(agent or "claude"),
+                    model=effective_model,
+                    cached_feeds=cached_feeds,
+                    now_dt=now_utc,
+                    note_fn=_note,
+                )
+                _publish_update({
+                    "lead": lead_copy,
+                    "picks": picks_copy,
+                    "extra_picks": extra_copy,
+                }, "briefs")
+        finally:
+            if companion_futures:
+                _note("Finishing companion cards...")
+                for fut in companion_futures:
+                    try:
+                        fut.result()
+                    except Exception:
+                        pass
+            if companion_exec is not None:
+                companion_exec.shutdown(wait=True)
+
         if compare:
             issue_payload["compare"] = {
                 "curator": curator_issue,

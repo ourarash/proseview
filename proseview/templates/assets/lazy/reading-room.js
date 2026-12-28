@@ -2577,15 +2577,20 @@
             archiveRow.setAttribute('aria-label', 'Past issues');
             var curIdx = pastDates.indexOf(activeIso);
             if (curIdx < 0) curIdx = 0;
-            var prevOlderBtn = _rrEl('button', 'rr-past-arrow', '‹');
-            prevOlderBtn.type = 'button';
-            prevOlderBtn.title = 'Previous issue';
-            prevOlderBtn.setAttribute('aria-label', 'Previous issue');
-            prevOlderBtn.disabled = curIdx >= pastDates.length - 1;
-            prevOlderBtn.addEventListener('click', function() {
-                if (curIdx < pastDates.length - 1) _rrLoadIssue(pastDates[curIdx + 1]);
+            // Pills run newest to oldest, so ‹ moves left to a newer issue
+            // and › moves right to an older one.
+            var newerBtn = _rrEl('button', 'rr-past-arrow', '‹');
+            newerBtn.type = 'button';
+            newerBtn.title = 'Newer issue';
+            newerBtn.setAttribute('aria-label', 'Newer issue');
+            newerBtn.disabled = curIdx <= 0;
+            newerBtn.addEventListener('click', function() {
+                if (curIdx > 0) {
+                    var targetD = pastDates[curIdx - 1];
+                    _rrLoadIssue(todayIso && targetD === todayIso ? '' : targetD);
+                }
             });
-            archiveRow.appendChild(prevOlderBtn);
+            archiveRow.appendChild(newerBtn);
 
             pastDates.forEach(function(dStr) {
                 var isCur = dStr === activeIso;
@@ -2599,18 +2604,27 @@
                 archiveRow.appendChild(pill);
             });
 
-            var nextNewerBtn = _rrEl('button', 'rr-past-arrow', '›');
-            nextNewerBtn.type = 'button';
-            nextNewerBtn.title = 'Newer issue';
-            nextNewerBtn.setAttribute('aria-label', 'Newer issue');
-            nextNewerBtn.disabled = curIdx <= 0;
-            nextNewerBtn.addEventListener('click', function() {
-                if (curIdx > 0) {
-                    var targetD = pastDates[curIdx - 1];
-                    _rrLoadIssue(todayIso && targetD === todayIso ? '' : targetD);
-                }
+            var olderBtn = _rrEl('button', 'rr-past-arrow', '›');
+            olderBtn.type = 'button';
+            olderBtn.title = 'Older issue';
+            olderBtn.setAttribute('aria-label', 'Older issue');
+            olderBtn.disabled = curIdx >= pastDates.length - 1;
+            olderBtn.addEventListener('click', function() {
+                if (curIdx < pastDates.length - 1) _rrLoadIssue(pastDates[curIdx + 1]);
             });
-            archiveRow.appendChild(nextNewerBtn);
+            archiveRow.appendChild(olderBtn);
+
+            // Issues are made only when Inspiration is opened, so skipped
+            // days leave gaps in the row. Say so only when there is one.
+            var hasGap = pastDates.some(function(dStr, i) {
+                if (i === 0) return false;
+                var newer = Date.parse(pastDates[i - 1] + 'T00:00:00Z');
+                var older = Date.parse(dStr + 'T00:00:00Z');
+                return newer - older > 86400000;
+            });
+            if (hasGap) {
+                archiveRow.appendChild(_rrEl('span', 'rr-past-note', 'A new issue is made on days you open Inspiration.'));
+            }
             mount.appendChild(archiveRow);
         }
 

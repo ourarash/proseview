@@ -153,6 +153,7 @@ Export a typeset paperback PDF (5×8 to 6×9 in, or A5) with a facing-page previ
 | `X` | Export |
 | `F` / `Shift+F` | Focus layout / fullscreen |
 | `Cmd/Ctrl+J J` | Privacy screen |
+| `Option/Alt`+right-click | Chrome's own menu in the file browser |
 
 | Command | Description |
 | :--- | :--- |

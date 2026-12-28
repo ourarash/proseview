@@ -3751,6 +3751,33 @@ def test_file_explorer_copies_absolute_and_repository_relative_paths(
     assert page.evaluate("document.activeElement.getAttribute('aria-label')") == "More actions for book-plan.md"
 
 
+def test_file_explorer_option_right_click_leaves_the_browser_menu(page: Page, server: ProseviewServer):
+    open_dashboard(page, server)
+    page.evaluate(
+        """() => window.addEventListener('contextmenu', e => {
+            window.__nativeMenu = !e.defaultPrevented;
+            window.__menuTarget = e.target.className;
+        })"""
+    )
+    row = page.locator('#sidebarTree .file-link[data-path="plans/book-plan.md"]')
+    menu = page.locator("#sidebarContextMenu")
+
+    row.click(button="right", modifiers=["Alt"])
+    assert page.evaluate("window.__nativeMenu") is True
+    assert page.evaluate("window.__menuTarget") == "view-link-overlay"
+    href = page.locator(".view-link-overlay").get_attribute("href")
+    assert href.endswith("#/file/plans%2Fbook-plan.md") or href.endswith("#/file/plans/book-plan.md")
+    assert not menu.is_visible()
+
+    # A plain right-click in the same spot, with the link still over the row,
+    # gets Proseview's menu again.
+    box = row.bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, button="right")
+    assert page.evaluate("window.__nativeMenu") is False
+    assert menu.is_visible()
+    assert page.locator(".view-link-overlay").count() == 0
+
+
 def test_file_explorer_creates_an_empty_scene_and_opens_it_for_editing(
     page: Page,
     server: ProseviewServer,

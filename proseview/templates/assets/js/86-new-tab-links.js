@@ -44,23 +44,28 @@
             // The views are buttons, and Chrome offers "Open link in new tab"
             // only on real links. On a right-click an invisible link is laid
             // over the item, so Chrome's own menu targets it. The sidebar has
-            // its own menu (with "Open in new tab"), so it is left alone.
+            // its own menu (with "Open in new tab"), so its files get the link
+            // only on Option/Alt-right-click, which shows Chrome's menu there.
             function removeOverlay() {
                 var old = document.querySelector('.view-link-overlay');
                 if (old) old.remove();
             }
             document.addEventListener('pointerdown', function(e) {
-                if (e.target.closest && e.target.closest('.view-link-overlay')) return;
-                removeOverlay();
                 var secondary = e.button === 2 || (e.button === 0 && e.ctrlKey && IS_MAC);
+                var over = e.target.closest && e.target.closest('.view-link-overlay');
+                // A plain right-click on a file's lingering link gets
+                // Proseview's menu again: the link goes, the row is hit.
+                if (over && !(over.dataset.file && secondary && !e.altKey)) return;
+                removeOverlay();
                 if (!secondary) return;
-                var el = viewTarget(e.target);
-                if (!el || el.matches('.file-link')) return;
+                var el = over ? null : viewTarget(e.target);
+                if (!el || (el.matches('.file-link') && !e.altKey)) return;
                 var r = el.getBoundingClientRect();
                 var link = document.createElement('a');
                 link.className = 'view-link-overlay';
                 link.href = viewUrl(el);
                 link.tabIndex = -1;
+                if (el.matches('.file-link')) link.dataset.file = '1';
                 link.setAttribute('aria-hidden', 'true');
                 link.textContent = (el.textContent || '').trim().slice(0, 80);
                 link.style.left = r.left + 'px';

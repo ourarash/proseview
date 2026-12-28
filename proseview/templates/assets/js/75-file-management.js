@@ -396,6 +396,9 @@
                 sidebarOpenNodeMenu(node, more, null);
             });
             primary.addEventListener('contextmenu', function(event) {
+                // Option/Alt-right-click leaves the browser's own menu, which
+                // on a file offers its link options (86-new-tab-links.js).
+                if (event.altKey) return;
                 event.preventDefault();
                 sidebarOpenNodeMenu(node, more, {x: event.clientX, y: event.clientY});
             });

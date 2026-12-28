@@ -2466,6 +2466,112 @@
             border-bottom-color: var(--danger);
         }
 
+        /* Footnotes ([^1] in the text, [^1]: the note). The reference is a
+           small number in the prose colour's accent; the note keeps its place
+           in the scene, in smaller type, with its number in the margin. A
+           click on either number goes to the other. */
+        .pv-footnote-ref {
+            font-size: 0.68em;
+            line-height: 0;
+            vertical-align: super;
+            font-variant-numeric: lining-nums;
+            padding: 0 0.1em;
+            color: var(--primary);
+            cursor: pointer;
+        }
+
+        .pv-footnote-ref a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .ProseMirror .pv-footnote-ref::after {
+            content: attr(data-n);
+        }
+
+        .ProseMirror .pv-footnote-ref.is-missing {
+            color: var(--text-muted);
+        }
+
+        .ProseMirror .pv-footnote-ref.ProseMirror-selectednode {
+            outline: 2px solid var(--primary);
+            outline-offset: 1px;
+            border-radius: 2px;
+        }
+
+        .pv-footnote-def {
+            position: relative;
+            margin: 0.9em 0;
+            padding-left: 2.2em;
+            font-size: 0.88em;
+            color: var(--text-soft);
+        }
+
+        /* ::after, as ::before holds the line number when those are on. */
+        .pv-footnote-def::after {
+            content: attr(data-n) ".";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 1.8em;
+            text-align: right;
+            color: var(--primary);
+            font-variant-numeric: tabular-nums;
+            cursor: pointer;
+        }
+
+        .pv-footnote-def.is-unused::after {
+            content: "–";
+            color: var(--text-muted);
+            cursor: help;
+        }
+
+        #sceneProseHost .ProseMirror .pv-footnote-def p {
+            margin: 0 0 0.4em;
+            text-indent: 0;
+        }
+
+        #sceneProseHost .ProseMirror .pv-footnote-def p:last-child {
+            margin-bottom: 0;
+        }
+
+        .ProseMirror[contenteditable="true"] .pv-footnote-def p:only-child:has(> br.ProseMirror-trailingBreak:only-child)::before {
+            content: "Note";
+            float: left;
+            height: 0;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        /* The Book view: the scene's notes after it, numbered as in the book. */
+        .pv-footnotes {
+            margin: 1.6em 0 0;
+            padding: 0.7em 0 0 2.2em;
+            border-top: 1px solid var(--border);
+            font-size: 0.88em;
+            color: var(--text-soft);
+        }
+
+        .pv-footnotes li {
+            padding-left: 0.2em;
+        }
+
+        .pv-footnotes li::marker {
+            color: var(--primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .pv-footnotes li p {
+            margin: 0 0 0.35em;
+            text-indent: 0;
+        }
+
+        .pv-footnote-back {
+            margin-left: 0.35em;
+            color: var(--primary);
+            text-decoration: none;
+        }
+
         .modal-body code {
             background: var(--surface-code);
             padding: 2px 6px;
@@ -13073,6 +13179,11 @@
            its first line, and steps out past the frame's left padding. */
         .modal-content.line-numbers .ProseMirror>.pv-callout[data-line]::before {
             top: calc(0.35em + 0.9em / 0.65);
+        }
+
+        /* A footnote's number steps back past the note's own number. */
+        .modal-content.line-numbers .ProseMirror>.pv-footnote-def[data-line]::before {
+            left: calc(-3em - 2.2em / 0.65);
         }
 
         /* In edit mode the source-line offsets go stale on every keystroke;

@@ -30,6 +30,7 @@ from .book import (
 )
 from .book_styles import BookStyle
 from .callouts import callout_plugin, print_fills
+from .footnotes import footnote_plugin
 from .obsidian import plain_obsidian
 from .raw_html import HtmlBreak, HtmlClose, HtmlImage, HtmlOpen, HtmlText, MarkStack, read_html, repository_src, straighten_tag_quotes, image_only
 
@@ -97,7 +98,7 @@ def _plain_length(children: list) -> int:
 class _Markdown:
     """markdown-it configured for book prose, with image collection."""
 
-    def __init__(self, images: "_Images") -> None:
+    def __init__(self, images: "_Images", *, epub3: bool = True) -> None:
         from markdown_it import MarkdownIt
 
         # HTML is parsed so that it can be understood, never passed through:
@@ -106,7 +107,10 @@ class _Markdown:
             "commonmark", {"html": True, "xhtmlOut": True, "typographer": True}
         ).enable(["table", "strikethrough", "replacements", "smartquotes"])
         callout_plugin(self._md)
+        footnote_plugin(self._md, collect=True)
         self._images = images
+        self._epub3 = epub3
+        self._notes = 0  # footnotes so far: the book numbers them from first to last
 
     def render(
         self,
@@ -119,7 +123,8 @@ class _Markdown:
         scene: str = "",
     ) -> str:
         text = plain_obsidian(text, self._images.root)
-        tokens = self._md.parse(straighten_tag_quotes(_COMMENT_RE.sub("", text)))
+        env: dict = {"footnote_offset": self._notes, "footnote_epub3": self._epub3}
+        tokens = self._md.parse(straighten_tag_quotes(_COMMENT_RE.sub("", text)), env)
         first_done = not first_class
         for index, token in enumerate(tokens):
             if shift_headings and token.type in {"heading_open", "heading_close"}:
@@ -139,7 +144,42 @@ class _Markdown:
                 token.content = self._html_block(token.content, source, owner, scene)
             if token.children:
                 token.children = self._inline(token.children, source, owner, scene)
-        return self._md.renderer.render(tokens, self._md.options, {})
+        return self._md.renderer.render(tokens, self._md.options, env) + self._footnotes(env, source, owner, scene)
+
+    def _footnotes(self, env: dict, source, owner, scene) -> str:
+        """The notes of what was just rendered, after it, each linked back to where it is referred to.
+
+        EPUB 3 marks each one as a footnote, so Apple Books, Kobo and Kindle
+        show it in a pop-up when its number is tapped.
+        """
+        from markdown_it.token import Token
+
+        notes = env.get("footnotes")
+        if notes is None or not notes.order:
+            return ""
+        self._notes += len(notes.order)
+        out = ['<div class="footnotes">']
+        for label in notes.order:
+            n = notes.number(label)
+            tokens = notes.defs[label]
+            for token in tokens:
+                if token.children:
+                    token.children = self._inline(token.children, source, owner, scene)
+            back = Token("html_inline", "", 0)
+            role = ' role="doc-backlink"' if self._epub3 else ""
+            back.content = f'<a class="footnote-back" href="#fnref-{n}"{role}>{n}.</a> '
+            first = next((t for t in tokens if t.type == "inline"), None)
+            if first is not None and first.children is not None:
+                first.children.insert(0, back)
+                body = self._md.renderer.render(tokens, self._md.options, env)
+            else:
+                body = f"<p>{back.content}</p>\n" + self._md.renderer.render(tokens, self._md.options, env)
+            if self._epub3:
+                out.append(f'<aside class="footnote" id="fn-{n}" epub:type="footnote" role="doc-footnote">\n{body}</aside>')
+            else:
+                out.append(f'<div class="footnote" id="fn-{n}">\n{body}</div>')
+        out.append("</div>\n")
+        return "\n".join(out)
 
     # -- raw HTML --------------------------------------------------------------
 
@@ -315,7 +355,7 @@ class _Writer:
         self.spine: list[str] = []
         self.nav: list[_NavEntry] = []
         self.images = _Images(book.root)
-        self.markdown = _Markdown(self.images)
+        self.markdown = _Markdown(self.images, epub3=self.v3)
         self.stylesheets: list[str] = []
         self.cover_href = ""
         self.first_text_href = ""

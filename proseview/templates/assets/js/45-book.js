@@ -61,6 +61,18 @@
             return m.title || p.split('/').pop().replace(/\.md$/i, '').replace(/[-_]+/g, ' ');
         }
 
+        // A scene's text for the book, its footnotes numbered on from *start*;
+        // the section keeps where they started and how many it has.
+        function _bookProse(section, p, start) {
+            var prose = document.createElement('div');
+            prose.className = 'book-prose';
+            var ctx = {basePath: _bookBasePath(p), hideComments: true, footnotes: true, footnoteStart: start};
+            renderSafeMarkdown(prose, contents[p] || '', ctx);
+            section.dataset.noteStart = String(start);
+            section.dataset.notes = String(ctx.footnoteCount || 0);
+            return prose;
+        }
+
         function renderBook() {
             var body = document.getElementById('bookBody');
             if (!body) return;
@@ -68,6 +80,7 @@
             var total = 0;
             paths.forEach(function(p) { total += (meta[p] && meta[p].words) || 0; });
             var before = 0;
+            var notesBefore = 0;  // footnotes so far: the book numbers them from first to last
             var frag = document.createDocumentFragment();
             _bookSections = [];
             _bookChapterStarts = [];
@@ -106,9 +119,8 @@
                     open.dataset.path = p;
                     open.textContent = canEdit ? 'Edit' : 'Open';
                     open.title = (canEdit ? 'Edit ' : 'Open ') + '“' + _bookSceneTitle(p) + '”';
-                    var prose = document.createElement('div');
-                    prose.className = 'book-prose';
-                    renderSafeMarkdown(prose, contents[p] || '', {basePath: _bookBasePath(p), hideComments: true});
+                    var prose = _bookProse(section, p, notesBefore);
+                    notesBefore += Number(section.dataset.notes);
                     var sceneMeta = (typeof meta === 'object' && meta) ? meta[p] : null;
                     var sceneLbl = sceneMeta && sceneMeta.label ? String(sceneMeta.label).trim() : '';
                     var labelColor = (sceneLbl && typeof labelColorCssExpr === 'function')
@@ -223,12 +235,15 @@
                 // Scenes came or went: lay the book out again.
                 renderBook();
             } else {
+                var notesBefore = 0;
                 _bookSections.forEach(function(section) {
                     var p = section.dataset.path;
-                    if (changed.indexOf(p) < 0) return;
-                    var prose = document.createElement('div');
-                    prose.className = 'book-prose';
-                    renderSafeMarkdown(prose, contents[p] || '', {basePath: _bookBasePath(p), hideComments: true});
+                    var start = notesBefore;
+                    notesBefore += Number(section.dataset.notes || 0);
+                    // A scene after one that gained or lost a note is numbered again.
+                    if (changed.indexOf(p) < 0 && Number(section.dataset.noteStart || 0) === start) return;
+                    var prose = _bookProse(section, p, start);
+                    notesBefore = start + Number(section.dataset.notes);
                     section.querySelector('.book-prose').replaceWith(prose);
                     section.setAttribute('aria-label', _bookSceneTitle(p));
                 });

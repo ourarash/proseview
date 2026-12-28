@@ -187,6 +187,41 @@ the selected paragraphs) in a callout, or takes the text back out of one.
 While editing, the type sits on the box's top edge, where you can change it,
 and an empty title line waits for a title.
 
+## Footnotes
+
+Footnotes use the syntax GitHub, Obsidian and Pandoc read: `[^label]` where
+the note belongs, and the note itself on a line of its own that starts with
+`[^label]:`, anywhere in the same scene file.
+
+```markdown
+The harbour kept its ghost.[^ghost] The bell[^bell] was never found.
+
+[^ghost]: Every harbour keeps one ghost, the old men said.
+
+    A second paragraph of the note is indented by four spaces.
+
+[^bell]: Cast in 1801.
+```
+
+- **The label** is any word without spaces or `]`. It is never printed:
+  notes are numbered in the order the text first refers to them, through the
+  whole book, so `[^ghost]` and `[^1]` both come out as numbers.
+- **A note** runs on over the lines after it until a blank line. Further
+  paragraphs are indented by four spaces.
+- **Referring to a note twice** repeats its number.
+- A `[^label]` with no note stays in the text as you typed it, and a note
+  nothing refers to is not printed.
+
+In the scene editor a reference shows as a small number and the note stays
+where you wrote it, smaller, with its number in the margin. Click a number to
+go to its note, and the note's number to go back. Hover a number to read the
+note. **⌘⌥F** (Ctrl+Alt+F), or the **Footnote** button on selected text, adds
+a reference after the caret and an empty note below the paragraph, ready to
+type. The Book view shows each scene's notes after it, with links both ways.
+
+Footnotes are book text, so their words count. For reminders to yourself,
+use a TODO or NOTE comment instead.
+
 ### Colours
 
 GitHub's five types come with a quiet background in every theme: `note` grey,

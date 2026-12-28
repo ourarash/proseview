@@ -121,7 +121,7 @@
             var parser = new PM.MarkdownParser(
                 PM.mySchema,
                 tokenizer,
-                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, {
+                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, footnoteParserTokens, {
                     html_block: {
                         node: 'annotation',
                         getAttrs: function(tok) { return { raw: tok.content.trim() }; }
@@ -154,6 +154,7 @@
                 buildSceneWrappingPlugin(PM),
                 buildReadAloudStartPlugin(PM),
                 buildCalloutTitlePlugin(PM),
+                buildFootnotePlugin(PM),
                 (typeof buildAiProposalPlugin === 'function' ? buildAiProposalPlugin(PM) : null),
                 buildListInputRules(PM),
                 PM.history(),
@@ -215,6 +216,7 @@
                         return PM.baseKeymap.Backspace(state, dispatch, view);
                     },
                     'Mod-Shift-8': function() { window.toggleList('bullet_list'); return true; },
+                    'Mod-Alt-f': function() { window.insertFootnote(); return true; },
                     'Mod-Shift-7': function() { window.toggleList('ordered_list'); return true; },
                     'Mod-Shift-t': function() { window.insertInlineTodoAtCaret(); return true; },
                     // Edit is a mode you enter on purpose, so saving finishes
@@ -1366,7 +1368,7 @@
         }
 
         function sceneEditorSerializer(PM) {
-            var nodes = Object.assign({}, PM.defaultMarkdownSerializer.nodes, calloutSerializerNodes, {
+            var nodes = Object.assign({}, PM.defaultMarkdownSerializer.nodes, calloutSerializerNodes, footnoteSerializerNodes, {
                 annotation: function(state, node) {
                     state.write(node.attrs.raw);
                     state.closeBlock(node);

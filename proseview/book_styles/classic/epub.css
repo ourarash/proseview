@@ -377,3 +377,27 @@ p.center {
   text-align: center;
   text-indent: 0;
 }
+
+/* Footnotes ([^1] in the text): a small number that opens the note. Readers
+ * that show notes in a pop-up hide the asides below; the rest show them
+ * after the scene, each with its number leading back to the text. */
+sup.noteref {
+  font-size: 0.7em;
+  line-height: 0;
+  vertical-align: super;
+}
+
+sup.noteref a,
+a.footnote-back {
+  text-decoration: none;
+}
+
+.footnotes {
+  margin-top: 1.5em;
+  font-size: 0.85em;
+}
+
+.footnote p {
+  text-indent: 0;
+  margin: 0 0 0.4em 0;
+}

@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 
 from .book import SHORT_OPENER, ExportError
 from .callouts import callout_plugin
+from .footnotes import Footnotes, footnote_plugin
 from .obsidian import plain_obsidian
 from .raw_html import HtmlBreak, HtmlClose, HtmlImage, HtmlOpen, HtmlText, MarkStack, image_only, read_html, straighten_tag_quotes
 
@@ -52,6 +53,7 @@ def _markdown():
         "commonmark", {"html": True, "typographer": True}
     ).enable(["table", "strikethrough", "replacements", "smartquotes"])
     callout_plugin(md)
+    footnote_plugin(md, collect=True)
     return md
 
 
@@ -69,6 +71,10 @@ class RenderContext:
     images: list[Path] = field(default_factory=list)
     #: Each callout type's print background, ``{"letter": "#f7f1e6"}``.
     callout_fills: dict[str, str] = field(default_factory=dict)
+    #: The scene's footnotes, set while it renders; Typst numbers and places them.
+    footnotes: Footnotes | None = None
+    #: The Typst label each footnote of the scene was given, so a second reference repeats it.
+    footnote_labels: dict[str, str] = field(default_factory=dict)
 
 
 class TypstRenderer:
@@ -76,6 +82,7 @@ class TypstRenderer:
 
     def __init__(self) -> None:
         self._md = _markdown()
+        self._notes = 0  # footnotes written, so each gets a label of its own in the book
 
     # -- blocks ---------------------------------------------------------------
 
@@ -87,7 +94,10 @@ class TypstRenderer:
         or a title does.
         """
         text = plain_obsidian(text, ctx.root.resolve() if ctx.root else None)
-        tokens = self._md.parse(straighten_tag_quotes(_COMMENT_RE.sub("", text)))
+        env: dict = {}
+        tokens = self._md.parse(straighten_tag_quotes(_COMMENT_RE.sub("", text)), env)
+        ctx.footnotes = env.get("footnotes")
+        ctx.footnote_labels = {}
         out, _ = self._blocks(tokens, 0, ctx, opener=opener, stop=None, noindent=noindent)
         return "\n\n".join(part for part in out if part.strip())
 
@@ -242,9 +252,26 @@ class TypstRenderer:
             elif kind == "image":
                 alt = "".join(c.content for c in (child.children or []) if c.type == "text") or child.content
                 out.append(self._image(str(child.attrGet("src") or ""), alt, None, ctx))
+            elif kind == "footnote_ref":
+                out.append(self._footnote(child, ctx))
         out += ["]" for _ in marks.drain()]
         out += reversed(stack)
         return "".join(out)
+
+    def _footnote(self, token, ctx: RenderContext) -> str:
+        """``#footnote[note]<label>`` where a note is first referred to, ``#footnote(<label>)`` after.
+
+        Typst numbers the notes and sets each at the foot of its page.
+        """
+        label = token.meta["label"]
+        if ctx.footnotes is None or label not in ctx.footnotes.defs:
+            return escape(token.content)
+        if label in ctx.footnote_labels:
+            return f"#footnote(<{ctx.footnote_labels[label]}>)"
+        self._notes += 1
+        name = ctx.footnote_labels[label] = f"pv-note-{self._notes}"
+        inner, _ = self._blocks(ctx.footnotes.defs[label], 0, ctx, opener=False, stop=None)
+        return "#footnote[" + "\n\n".join(part for part in inner if part.strip()) + f"]<{name}>"
 
     def _image(self, src: str, alt: str, width: float | None, ctx: RenderContext) -> str:
         from .epub import resolve_image
@@ -373,6 +400,8 @@ class TypstRenderer:
                     marks.pop()
             elif kind == "code_inline":
                 current.append(f"#raw({string(child.content)})")
+            elif kind == "footnote_ref":
+                current.append(self._footnote(child, ctx))
             # A link's words stay, unlinked: a drop-cap opener is no place for one.
         flush()
         body = ", ".join(f"[{word}]" for word in words)

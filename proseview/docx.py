@@ -122,6 +122,7 @@ class _Style:
     color: str = ""
     underline: bool = False
     small_caps: bool = False
+    superscript: bool = False
     #: A thin box around the paragraph; Word draws one box round a run of them.
     border: bool = False
     shading: str = ""  # RRGGBB behind the paragraph
@@ -156,6 +157,8 @@ def _styles(layout: str, style: BookStyle | None) -> list[_Style]:
             _Style("SourceCode", "Source Code", first_line=0, font="Courier New", size=11, line=1.0),
             _Style("Figure", "Figure", first_line=0, align="center", line=1.0, keep_next=True),
             _Style("Hyperlink", "Hyperlink", kind="character", based="", underline=True),
+            _Style("FootnoteText", "footnote text", first_line=0, size=10, line=1.0, after=0),
+            _Style("FootnoteReference", "footnote reference", kind="character", based="", superscript=True),
             _Style("Header", "header", first_line=0, align="right", line=1.0),
             _Style("Footer", "footer", first_line=0, align="center", line=1.0),
         ]
@@ -208,6 +211,8 @@ def _styles(layout: str, style: BookStyle | None) -> list[_Style]:
         _Style("SourceCode", "Source Code", first_line=0, font="Courier New", size=10, line=1.0, before=6, after=6),
         _Style("Figure", "Figure", first_line=0, align="center", line=1.0, before=12, after=12, keep_next=True),
         _Style("Hyperlink", "Hyperlink", kind="character", based="", underline=True, color="1F4E79"),
+        _Style("FootnoteText", "footnote text", first_line=0, size=9.5, line=1.0, after=2),
+        _Style("FootnoteReference", "footnote reference", kind="character", based="", superscript=True),
         number,
         title,
         _Style("Header", "header", first_line=0, align="center", line=1.0, size=10),
@@ -279,6 +284,8 @@ def _run_props_xml(s: _Style) -> str:
         parts.append(f'<w:sz w:val="{half}"/><w:szCs w:val="{half}"/>')
     if s.underline:
         parts.append('<w:u w:val="single"/>')
+    if s.superscript:
+        parts.append('<w:vertAlign w:val="superscript"/>')
     return f"<w:rPr>{''.join(parts)}</w:rPr>" if parts else ""
 
 
@@ -369,6 +376,8 @@ def styles_css(styles: list[_Style]) -> str:
             decl.append(f"letter-spacing:{s.letter_spacing:g}pt")
         if s.underline:
             decl.append("text-decoration:underline")
+        if s.superscript:
+            decl.append("vertical-align:super;font-size:smaller")
         if s.color:
             decl.append(f"color:#{s.color}")
         if s.kind == "paragraph":
@@ -462,6 +471,11 @@ class _Writer:
         #: Whether the next paragraph starts a new page.
         self.break_next = False
         self._md = _markdown()
+        #: Each footnote's paragraphs, by id; Word numbers them in this order.
+        self.footnotes: list[str] = []
+        self._notes = None  # the footnotes of the scene being written
+        self._note_ids: dict[str, int] = {}
+        self._in_note = False
         self.callout_fills = print_fills(self.style.callouts if self.style else (), book.callouts)
         self.margin = 1008 if options.paper == "a5" else _MARGIN
         width, _ = PAGE_SIZES[options.paper]
@@ -665,8 +679,42 @@ class _Writer:
     def render(self, text: str, ctx: _Context, *, first: str = "Normal", every: str = "Normal") -> None:
         """Write *text* as paragraphs: the first in *first*, the rest in *every*."""
         text = plain_obsidian(text, ctx.root.resolve() if ctx.root else None)
-        tokens = self._md.parse(straighten_tag_quotes(_COMMENT_RE.sub("", text)))
+        env: dict = {}
+        tokens = self._md.parse(straighten_tag_quotes(_COMMENT_RE.sub("", text)), env)
+        self._notes, self._note_ids = env.get("footnotes"), {}
         self._blocks(tokens, 0, ctx, stop=None, state={"next": first, "every": every}, level=0, quote="")
+
+    def _footnote(self, token, ctx: _Context) -> str:
+        """A reference to a Word footnote, which Word numbers and sets at the foot of the page.
+
+        A second reference to the same note repeats its number, as Word has
+        no way to point two references at one note. Word notes cannot hold
+        notes, so a note's reference to a note not yet given stays as typed.
+        """
+        label = token.meta["label"]
+        notes = self._notes
+        if notes is None or label not in notes.defs:
+            return self.run(token.content)
+        mark = '<w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr>'
+        if label in self._note_ids:
+            return f'<w:r>{mark}<w:t>{self._note_ids[label]}</w:t></w:r>'
+        if self._in_note:
+            return self.run(token.content)
+        # Reserve the id first: a note's own references number after it.
+        self.footnotes.append("")
+        ident = self._note_ids[label] = len(self.footnotes)
+        outer, self.paragraphs, self._in_note = self.paragraphs, [], True
+        break_next, self.break_next = self.break_next, False
+        try:
+            self._blocks(notes.defs[label], 0, ctx, stop=None, state={"next": "FootnoteText", "every": "FootnoteText"},
+                         level=0, quote="")
+            body = self.paragraphs or ['<w:p><w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr></w:p>']
+        finally:
+            self.paragraphs, self._in_note, self.break_next = outer, False, break_next
+        lead = f'<w:r>{mark}<w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>'
+        body[0] = re.sub(r"(<w:p><w:pPr>.*?</w:pPr>)", lambda m: m.group(1) + lead, body[0], count=1)
+        self.footnotes[ident - 1] = f'<w:footnote w:id="{ident}">{"".join(body)}</w:footnote>'
+        return f'<w:r>{mark}<w:footnoteReference w:id="{ident}"/></w:r>'
 
     def _take(self, state: dict) -> str:
         style = state["next"]
@@ -854,6 +902,8 @@ class _Writer:
             elif kind == "image":
                 alt = "".join(c.content for c in (child.children or []) if c.type == "text") or child.content
                 emit(self._image(str(child.attrGet("src") or ""), alt, None, ctx))
+            elif kind == "footnote_ref":
+                emit(self._footnote(child, ctx))
         while links:
             self._close_link(groups, links.pop())
         return "".join(groups[0])
@@ -1004,6 +1054,20 @@ def _page_field() -> str:
     )
 
 
+def _footnotes_xml(notes: list[str]) -> str:
+    """word/footnotes.xml: Word's separator lines, then each note."""
+    return (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<w:footnotes xmlns:w="{_NS["w"]}" xmlns:r="{_NS["r"]}" xmlns:wp="{_NS["wp"]}">'
+        '<w:footnote w:type="separator" w:id="-1"><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
+        "<w:r><w:separator/></w:r></w:p></w:footnote>"
+        '<w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
+        "<w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
+        + "".join(notes)
+        + "</w:footnotes>"
+    )
+
+
 def build_docx(book: Book, options: DocxOptions) -> bytes:
     """The Word document for *book*, as bytes."""
     import io
@@ -1013,6 +1077,11 @@ def build_docx(book: Book, options: DocxOptions) -> bytes:
     package = writer.package
     package.add("styles", "styles.xml")
     package.add("settings", "settings.xml")
+    if writer.footnotes:
+        package.add("footnotes", "footnotes.xml")
+        extra_footnotes = {"word/footnotes.xml": _footnotes_xml(writer.footnotes)}
+    else:
+        extra_footnotes = {}
     if writer.manuscript:
         parts = [_surname(book.author), smart_punctuation(book.title).upper()]
         head = " / ".join(part for part in parts if part) + " / "
@@ -1053,7 +1122,8 @@ def build_docx(book: Book, options: DocxOptions) -> bytes:
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         f'<w:settings xmlns:w="{_NS["w"]}"><w:defaultTabStop w:val="720"/>'
         '<w:characterSpacingControl w:val="doNotCompress"/>'
-        '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" '
+        + ('<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>' if writer.footnotes else "")
+        +         '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" '
         'w:val="15"/></w:compat></w:settings>'
     )
     media_types = {name.rsplit(".", 1)[1] for name in package.media}
@@ -1067,6 +1137,8 @@ def build_docx(book: Book, options: DocxOptions) -> bytes:
         ("/docProps/core.xml", "application/vnd.openxmlformats-package.core-properties+xml"),
         ("/docProps/app.xml", "application/vnd.openxmlformats-officedocument.extended-properties+xml"),
     ]
+    if writer.footnotes:
+        overrides.append(("/word/footnotes.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"))
     if writer.manuscript:
         overrides.append(("/word/header1.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"))
     else:
@@ -1098,6 +1170,18 @@ def build_docx(book: Book, options: DocxOptions) -> bytes:
         )
         + "</Relationships>"
     )
+    # Links and pictures in the notes use the document's relationship ids.
+    footnote_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + "".join(
+            f'<Relationship Id="{rid}" Type="{kind}" Target="{_text(target)}"'
+            + (' TargetMode="External"' if external else "") + "/>"
+            for rid, kind, target, external in package.rels
+            if kind.endswith(("/hyperlink", "/image"))
+        )
+        + "</Relationships>"
+    )
 
     files: dict[str, bytes] = {
         "[Content_Types].xml": content_types.encode(),
@@ -1109,6 +1193,8 @@ def build_docx(book: Book, options: DocxOptions) -> bytes:
         "word/settings.xml": settings.encode(),
         "word/_rels/document.xml.rels": document_rels.encode(),
         **{name: text.encode() for name, text in extra_parts.items()},
+        **{name: text.encode() for name, text in extra_footnotes.items()},
+        **({"word/_rels/footnotes.xml.rels": footnote_rels.encode()} if writer.footnotes else {}),
         **{f"word/media/{name}": data for name, data in package.media.items()},
     }
     buffer = io.BytesIO()

@@ -387,6 +387,12 @@ table-of-contents depth so they do not compete with your chapters.
   with a *Callout letter* style for each coloured type, so you can restyle
   them there. A PDF style of your own can draw them its own way by defining
   `callout(kind, title: none, fill: none, body)` in its `pdf.typ`.
+- **Footnotes** (`[^1]`, see "Footnotes" in [the manuscript guide](manuscript.md))
+  are numbered through the whole book. A PDF sets each note at the foot of its
+  page. A Word document gets real Word footnotes, in the *footnote text* and
+  *footnote reference* styles. An EPUB links each number to its note, which
+  Apple Books, Kobo and Kindle open in a pop-up, and shows the notes after
+  the scene in other readers, each linked back to the text.
 - **TODO and NOTE comments** never reach the book, and neither does any other
   HTML comment.
 - **HTML** in a scene is understood rather than printed. An `<img>` tag is a

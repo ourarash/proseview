@@ -30,6 +30,12 @@ section here becomes the release notes on GitHub.
   priority. Jot one in the box at the top of Plans and press Enter. Ideas get
   an amber mark and an Ideas filter, and **Make it a revision** or **Drop**
   sorts them later.
+- **Footnotes.** Write `[^1]` in a scene and `[^1]: the note` below it, the
+  syntax GitHub, Obsidian and Pandoc use. The editor shows a small number
+  that jumps to its note, **⌘⌥F** or the **Footnote** button adds one, and
+  the Book view lists each scene's notes after it. PDFs set notes at the foot
+  of the page, Word gets real footnotes, and EPUBs get pop-up notes, numbered
+  through the whole book.
 - **Quick plan pop-up.** **⌘⇧P** (Ctrl+Shift+P), **New plan for this scene**,
   **Add Plan…** on selected prose, and **+ New plan** in the phone's menus
   open one small pop-up. Start a new plan or idea there, or add your text as a

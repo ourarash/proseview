@@ -1664,6 +1664,9 @@
         defaultMarkdownParser.tokenizer.set({ html: true });
         // > [!type] Title quotations become callout tokens (14-callouts.js).
         calloutPlugin(defaultMarkdownParser.tokenizer);
+        // [^1] references and [^1]: notes (14-footnotes.js). A reference
+        // needs no note here, so the editor never turns one into text.
+        footnotePlugin(defaultMarkdownParser.tokenizer, { anyLabel: true });
 
         const annotationSpec = {
             attrs: { raw: { default: '' } },
@@ -2439,7 +2442,9 @@
             .addToEnd('annotation', annotationSpec)
             .addToEnd('raw_block', rawBlockSpec)
             .addToEnd('callout', calloutNodeSpec)
-            .addToEnd('callout_title', calloutTitleNodeSpec);
+            .addToEnd('callout_title', calloutTitleNodeSpec)
+            .addToEnd('footnote_def', footnoteDefNodeSpec)
+            .addToEnd('footnote_ref', footnoteRefNodeSpec);
 
         const mySchema = new Schema({
             nodes: myNodes,

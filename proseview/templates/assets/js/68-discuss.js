@@ -6932,7 +6932,13 @@
         }
 
         function renderSafeMarkdown(parent, text, ctx) {
-            try { appendMarkdownTokens(parent, marked.lexer(String(text || ''), {gfm: true}), ctx || {}); }
+            try {
+                // Manuscript prose (ctx.footnotes) shows its [^1] notes as numbers, with the notes after it.
+                var notes = ctx && ctx.footnotes && typeof extractFootnoteDefinitions === 'function'
+                    && String(text || '').indexOf('[^') >= 0 ? extractFootnoteDefinitions(text) : null;
+                appendMarkdownTokens(parent, marked.lexer(notes ? notes.markdown : String(text || ''), {gfm: true}), ctx || {});
+                if (notes) renderFootnotesInto(parent, notes, ctx);
+            }
             catch(e) { parent.textContent = String(text || ''); }
         }
 

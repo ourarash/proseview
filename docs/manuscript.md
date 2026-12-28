@@ -215,7 +215,7 @@ The harbour kept its ghost.[^ghost] The bell[^bell] was never found.
 In the scene editor a reference shows as a small number and the note stays
 where you wrote it, smaller, with its number in the margin. Click a number to
 go to its note, and the note's number to go back. Hover a number to read the
-note. **⌘⌥F** (Ctrl+Alt+F), or the **Footnote** button on selected text, adds
+note. **⌘⌥F** (Ctrl+Alt+F), or the **Footnote** button in the edit bar or on selected text, adds
 a reference after the caret and an empty note below the paragraph, ready to
 type. The Book view shows each scene's notes after it, with links both ways.
 

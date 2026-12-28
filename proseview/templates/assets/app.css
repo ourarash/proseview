@@ -21412,6 +21412,7 @@
         }
 
         .scene-edit-bar.is-at-selection .scene-edit-todo-btn,
+        .scene-edit-bar.is-at-selection .scene-edit-footnote-btn,
         .scene-edit-bar.is-at-selection .scene-edit-momentum-divider,
         .scene-edit-bar.is-at-selection .scene-edit-word-counts,
         .scene-edit-bar.is-at-selection .scene-edit-sprint-btn {

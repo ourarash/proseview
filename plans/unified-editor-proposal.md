@@ -215,6 +215,12 @@ Read the book needs two fixes on the way:
 File preview keeps what it has today: Mermaid diagrams, the 64 KB limit
 (70-dashboard.js:2172), and "Where this appears" (70-dashboard.js:2184).
 
+It also keeps drawing arc charts. A ```` ```proseview:arc ```` block, an arc
+copied into a plan or note, is drawn today by `mountArcChart`
+(73-arcs-loader.js:34), which renderSafeMarkdown calls when `ctx.mermaid` is
+on (68-discuss.js:6726); it loads the Arcs code only when a page has one.
+The reader keeps that path for files. Scenes don't get arc charts.
+
 Chats and agent answers keep renderSafeMarkdown: they are not manuscript
 files and are never edited.
 
@@ -317,8 +323,8 @@ Each step ships on its own and leaves the app working.
 - New browser tests: the selection bar in a note (Bold, Highlight, TODO),
   a note's draft surviving a reload, a note changed elsewhere not being
   overwritten, the Bookmarks list leaving notes out, Mermaid in a scene
-  (drawn, edited, saved byte for byte), and Mermaid still drawn in file
-  preview.
+  (drawn, edited, saved byte for byte), and Mermaid and a `proseview:arc`
+  chart still drawn in file preview.
 
 ## Risks
 

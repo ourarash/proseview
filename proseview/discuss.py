@@ -2821,13 +2821,15 @@ class DiscussManager:
     MANUSCRIPT_CONVENTIONS = (
         "Proseview manuscript syntax: In scene files, never write `## TODO`, `## Notes`, or `- [ ]` "
         "checklists inside the prose body (they count as manuscript words and print in exports). "
-        "Instead, write inline TODOs as standalone HTML comments (`<!-- TODO: ... -->`, one comment per "
-        "item, separated by blank lines) or scene-level items in the YAML frontmatter `todos:` block list; "
-        "write editorial notes as `<!-- NOTE: ... -->` or `<!-- NOTE[tag]: ... -->` comments. "
-        "Proseview strips TODO/NOTE comments from word counts and exports and surfaces them in the Tasks "
-        "and Notes panels. Use `> [!type] optional title` callouts only for reader-visible boxed text "
-        "(letters, signs, sidebars), which counts as prose and prints in exports. In YAML frontmatter, "
-        "use simple scalars or block lists only (never inline `[a, b]` lists). "
+        "Instead, write inline TODOs as standalone comments (`<!-- TODO: ... -->` or `%% TODO: ... %%`, "
+        "one comment per item, separated by blank lines) or scene-level items in the YAML frontmatter "
+        "`todos:` block list; write plain remarks as `<!-- ... -->` and tagged notes as "
+        "`<!-- NOTE[tag]: ... -->` (or `<!-- NOTE: ... -->`). Preserve existing Obsidian `%% ... %%` "
+        "comments as written. Proseview strips HTML and `%%` comments from word counts and exports, "
+        "and surfaces TODO and NOTE items in the Tasks panel (scenes only). Use `> [!type] optional title` "
+        "callouts only for reader-visible boxed text (letters, signs, sidebars), which counts as prose and "
+        "prints in exports. In YAML frontmatter, use simple scalars or block lists only (never inline "
+        "`[a, b]` lists). "
         "When quoting or suggesting prose in chat, put existing manuscript passages in italic blockquotes (`> *...*`) "
         "and proposed rewrites in plain blockquotes (`> ...`), with a clickable repository-relative `[Line N](path#LN)` "
         "(or `[Lines N–M](path#LN-LM)`) link directly above or below every rewrite blockquote — including each numbered "
@@ -4108,11 +4110,19 @@ class DiscussManager:
                     "if it conflicts with drafted prose, trust the prose):\n" + fm_notes
                 )
         if include_annotations:
-            comments = [
-                m.group(1).strip()
-                for m in re.finditer(r"<!--\s*((?:TODO|NOTE(?:\[\w+\])?)\s*:\s*[\s\S]*?)\s*-->", body, re.I)
-                if m.group(1).strip()
-            ]
+            from .obsidian import iter_percent_comment_blocks, parse_comment_prefix
+
+            found: list[tuple[int, str]] = []
+            for m in re.finditer(r"<!--\s*((?:TODO|NOTE(?:\[\w+\])?)\s*:\s*[\s\S]*?)\s*-->", body, re.I):
+                val = m.group(1).strip()
+                if val:
+                    found.append((m.start(), val))
+            for start, _end, inner in iter_percent_comment_blocks(body):
+                kind, _tag, text = parse_comment_prefix(inner)
+                if kind in {"todo", "note"} and text.strip():
+                    found.append((start, inner.strip()))
+            found.sort(key=lambda item: item[0])
+            comments = [text for _pos, text in found]
             if comments:
                 sections.append("Inline scene annotations:\n" + "\n".join(f"- {c}" for c in comments[:20]))
         if include_adjacent:

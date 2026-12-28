@@ -88,25 +88,20 @@
         }
 
         function parseAnnotationRaw(raw) {
-            var m = raw.match(/^<!--\s*TODO:\s*([\s\S]*?)\s*-->$/i);
-            if (m) return { tag: 'TODO', text: m[1] };
-            m = raw.match(/^<!--\s*BOOKMARK(?:\s*:\s*([\s\S]*?))?\s*-->$/i);
-            if (m) return { tag: 'BOOKMARK', text: (m[1] || '').trim() };
-            m = raw.match(/^<!--\s*NOTE\[(\w+)\]:\s*([\s\S]*?)\s*-->$/i);
-            if (m) return { tag: m[1], text: m[2] };
-            m = raw.match(/^<!--\s*NOTE:\s*([\s\S]*?)\s*-->$/i);
-            if (m) return { tag: 'NOTE', text: m[1] };
-            return { tag: 'TODO', text: raw.replace(/^<!--\s*/, '').replace(/\s*-->$/, '') };
+            var p = parseCommentRaw(raw);
+            if (p.kind === 'todo') return { tag: 'TODO', text: p.text, kind: p.kind, wrapper: p.wrapper };
+            if (p.kind === 'bookmark') return { tag: 'BOOKMARK', text: p.text, kind: p.kind, wrapper: p.wrapper };
+            if (p.kind === 'note') return { tag: p.tag || 'NOTE', text: p.text, kind: p.kind, wrapper: p.wrapper };
+            return { tag: '', text: p.text, kind: p.kind, wrapper: p.wrapper };
         }
 
-        function buildAnnotationRaw(tag, text) {
-            if (tag === 'BOOKMARK') {
-                var clean = String(text || '').trim().replace(/--/g, '\u2014');
-                return clean ? '<!-- BOOKMARK: ' + clean + ' -->' : '<!-- BOOKMARK -->';
-            }
-            if (tag === 'TODO') return '<!-- TODO: ' + text + ' -->';
-            if (tag === 'NOTE') return '<!-- NOTE: ' + text + ' -->';
-            return '<!-- NOTE[' + tag + ']: ' + text + ' -->';
+        function buildAnnotationRaw(tag, text, wrapper) {
+            var upper = String(tag || '').trim().toUpperCase();
+            if (upper === 'BOOKMARK') return buildCommentRaw({ kind: 'bookmark', text: text });
+            if (upper === 'TODO') return buildCommentRaw({ kind: 'todo', text: text, wrapper: wrapper });
+            if (upper === 'NOTE') return buildCommentRaw({ kind: 'note', tag: '', text: text, wrapper: wrapper });
+            if (!upper || upper === 'COMMENT') return buildCommentRaw({ kind: 'comment', text: text, wrapper: wrapper });
+            return buildCommentRaw({ kind: 'note', tag: upper.toLowerCase(), text: text, wrapper: wrapper });
         }
 
         function initAffordance(view) {

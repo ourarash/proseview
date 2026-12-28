@@ -902,3 +902,86 @@ def find_backlinks_and_mentions(
                 })
 
     return linked + mentions
+
+
+_COMMENT_TODO_RE = re.compile(r"^TODO\s*:\s*([\s\S]*)$", re.IGNORECASE)
+_COMMENT_NOTE_TAG_RE = re.compile(r"^NOTE\[(\w+)\]\s*:\s*([\s\S]*)$", re.IGNORECASE)
+_COMMENT_NOTE_RE = re.compile(r"^NOTE\s*:\s*([\s\S]*)$", re.IGNORECASE)
+
+
+def parse_comment_prefix(inner: str) -> tuple[str, str, str]:
+    """Classify the inner text of a comment block.
+
+    Returns ``(kind, tag, body)`` where ``kind`` is ``'todo'``, ``'note'``,
+    or ``'comment'``. Plain comments return ``('comment', '', stripped)``.
+    """
+    text = str(inner or "").strip()
+    m = _COMMENT_TODO_RE.match(text)
+    if m:
+        return "todo", "todo", m.group(1).strip()
+    m = _COMMENT_NOTE_TAG_RE.match(text)
+    if m:
+        return "note", m.group(1).strip().lower(), m.group(2).strip()
+    m = _COMMENT_NOTE_RE.match(text)
+    if m:
+        return "note", "note", m.group(1).strip()
+    return "comment", "", text
+
+
+def iter_percent_comment_blocks(text: str):
+    """Yield ``(start_offset, end_offset, inner_text)`` for standalone ``%%`` comments.
+
+    Matches both:
+    - multi-line blocks bounded by standalone ``%%`` lines, and
+    - single-line standalone comments (``%% ... %%`` with no inner ``%%``),
+
+    strictly outside fenced code blocks. Mid-sentence ``%%...%%`` comments are
+    intentionally skipped so inline hidden words never become block tasks.
+    """
+    if "%%" not in text:
+        return
+    lines = text.splitlines(keepends=True)
+    offsets: list[int] = []
+    pos = 0
+    for line in lines:
+        offsets.append(pos)
+        pos += len(line)
+
+    fenced = False
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.strip()
+        if _FENCE_RE.match(line):
+            fenced = not fenced
+            i += 1
+            continue
+        if fenced:
+            i += 1
+            continue
+        if stripped == "%%":
+            j = i + 1
+            found = False
+            while j < len(lines):
+                if lines[j].strip() == "%%":
+                    found = True
+                    break
+                j += 1
+            if found:
+                start = offsets[i]
+                end = offsets[j] + len(lines[j])
+                inner = "".join(lines[i + 1:j]).strip()
+                yield start, end, inner
+                i = j + 1
+                continue
+        elif (
+            len(stripped) >= 4
+            and stripped.startswith("%%")
+            and stripped.endswith("%%")
+            and stripped.find("%%", 2) == len(stripped) - 2
+        ):
+            start = offsets[i]
+            end = offsets[i] + len(line)
+            inner = stripped[2:-2].strip()
+            yield start, end, inner
+        i += 1

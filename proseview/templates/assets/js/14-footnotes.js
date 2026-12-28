@@ -278,9 +278,12 @@
         // the number in the text, and an empty note after the paragraph,
         // where the caret goes so the note can be typed at once.
         window.insertFootnote = function() {
-            if (!_pmView || !window._PM || !_pmView.editable) return;
+            var view = typeof activeEditableProseView === 'function'
+                ? activeEditableProseView()
+                : (typeof _pmView !== 'undefined' && _pmView && _pmView.editable ? _pmView : null);
+            if (!view || !window._PM || !view.editable) return;
             var PM = window._PM;
-            var state = _pmView.state;
+            var state = view.state;
             var schema = state.schema;
             if (!schema.nodes.footnote_ref || !schema.nodes.footnote_def) return;
             var $to = state.selection.$to;
@@ -295,8 +298,8 @@
             var note = schema.nodes.footnote_def.create({label: label}, schema.nodes.paragraph.create());
             tr.insert(after, note);
             tr.setSelection(PM.TextSelection.create(tr.doc, after + 2));
-            _pmView.dispatch(tr.scrollIntoView());
-            _pmView.focus();
+            view.dispatch(tr.scrollIntoView());
+            view.focus();
             if (window.refreshSelectionPillAfterFormat) window.refreshSelectionPillAfterFormat();
         };
 

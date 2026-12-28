@@ -769,11 +769,11 @@
     </div>
 
     <div id="tab-tasks" class="tab-panel">
-        {{ view_header('Tasks', 'Every TODO and note you left inside your scenes, in one list. Select one to open its scene at that line.') }}
+        {{ view_header('Tasks', 'Every TODO and tagged note in your scenes (notes outside manuscript/ aren’t listed here yet). Select one to open its scene at that line.') }}
         <div class="tasks-kinds" aria-label="TODOs and plans">
             <div class="tasks-kind">
                 <svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h1.5M4 12h1.5M4 18h1.5"/><path d="M9 6h11M9 12h11M9 18h11"/></svg>
-                <p><strong>TODO</strong> A quick reminder in one scene, like a word to fix or a fact to check. Write <code>&lt;!-- TODO: … --&gt;</code> in the scene; delete it there when it&rsquo;s done.</p>
+                <p><strong>TODO</strong> A quick reminder in one scene, like a word to fix or a fact to check. Use <strong>Add comment</strong>, <code>⌘⇧T</code>, <code>&lt;!-- TODO: … --&gt;</code>, or <code>%% TODO: … %%</code>; resolve it in the scene when it&rsquo;s done.</p>
             </div>
             {% if not static_snapshot %}<div class="tasks-kind">
                 <svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ work_views[0][2] | safe }}</svg>
@@ -1363,7 +1363,7 @@
         </div><button id="sceneToolbarReveal" type="button" aria-label="Show scene toolbar" title="Show scene toolbar" onclick="revealSceneToolbar(true)"><span aria-hidden="true">&#8964;</span></button></header>
         <section id="sceneWrappingStrip" class="source-wrap-strip" aria-label="Line wrapping" hidden></section>
         <div id="sceneBeatMapStripContainer" class="scene-beat-map-strip-container" hidden></div>
-        <div class="scene-stat-grid" id="modalStats" hidden></div><div id="modalAlerts" class="modal-alerts"></div><div id="sceneReentrySparkBanner" class="scene-reentry-spark-banner" hidden><span id="sceneReentrySparkText"></span><button type="button" class="reentry-push-dismiss" onclick="dismissSceneSparkBanner()" aria-label="Dismiss spark">&times;</button></div><div id="sceneDiskChangeNotice" class="scene-reentry-spark-banner scene-disk-change-notice" role="status" hidden><span>This scene changed on disk while you edit. Your edits are kept; Save asks which to keep.</span><span class="scene-disk-change-actions"><button type="button" class="scene-hook-btn" onclick="showSceneDiskChange()" title="Compare the version on disk with your edits">Show changes</button><button type="button" class="reentry-push-dismiss" onclick="hideSceneDiskChangeNotice()" aria-label="Dismiss notice">&times;</button></span></div><div id="sceneHookNudge" class="scene-hook-nudge" hidden><span><strong>Leave a note for next time?</strong></span><input id="sceneHookInput" class="scene-hook-input" type="text" placeholder="e.g. Have Marcus ask about the second key"><button type="button" class="scene-hook-btn is-primary" onclick="submitSceneHookNote()">Add NOTE</button><button type="button" class="scene-hook-btn" onclick="dismissSceneHookNudge()">Skip</button></div><div id="modalBody" class="modal-body"></div><div id="sceneEditBar" class="scene-edit-bar" hidden><span class="scene-edit-status" title="Editing"><span class="scene-edit-dot" id="sceneEditDot"></span></span><span class="scene-edit-divider" aria-hidden="true"></span><button type="button" class="scene-edit-word-counts" id="sceneEditWordCounts" onclick="toggleEditWordCountFormat(event)" aria-label="Word count: scene and manuscript. Click to toggle compact format." data-tip="Click to toggle word count format"><span id="sceneEditWordDelta" class="scene-edit-word-delta" data-tip="Net words added or cut in this scene since you opened Edit mode.">+0w</span><span id="sceneEditWordTotal" class="scene-edit-word-total">0 / 0</span></button><button type="button" id="sceneEditTypewriterBtn" class="scene-edit-typewriter-btn" role="switch" aria-checked="false" aria-label="Typewriter scrolling" onclick="toggleTypewriterScrolling()" onmousedown="event.preventDefault();" data-tip="Typewriter scrolling: Off. Keep your writing line steady."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M7 5h10M4 12h16M7 19h10"></path></svg></button><button type="button" id="sceneSprintBtn" class="scene-edit-sprint-btn" onclick="toggleSceneSprint()" onmousedown="event.preventDefault();" aria-label="Writing sprint timer" data-tip="Click to start or stop a 15-minute writing sprint timer.">⏱ 15m</button><button type="button" class="scene-edit-format-btn scene-edit-todo-btn" id="sceneEditTodoBtn" onclick="insertInlineTodoAtCaret()" onmousedown="event.preventDefault();" aria-label="Insert TODO" data-tip="Insert an inline <!-- TODO: ... --> placeholder after this paragraph (⌘⇧T) so you can keep drafting without stopping.">TODO</button><button type="button" class="scene-edit-format-btn scene-edit-footnote-btn" id="sceneEditFootnoteBtn" onclick="insertFootnote()" onmousedown="event.preventDefault();" aria-label="Add footnote" data-tip="Add a footnote after the caret, with its note below this paragraph (⌘⌥F)."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9"></path><path d="M4 12h9"></path><path d="M4 19h6"></path><path d="M17 4v6"></path><path d="M15.5 5.5 17 4"></path></svg></button><span class="scene-edit-divider" aria-hidden="true"></span><button type="button" class="scene-edit-save" onclick="saveSceneEdit()" disabled aria-label="Save" title="Save"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></button><button type="button" class="scene-edit-cancel" onclick="cancelSceneEdit()" aria-label="Cancel" title="Cancel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button><button type="button" id="sceneConflictReopen" class="scene-conflict-reopen" onclick="openSceneConflictDialog()" aria-label="Resolve save conflict" hidden>Resolve conflict</button></div></div><div id="sceneBookmarkRail" class="scene-bookmark-rail" aria-label="Scene bookmark positions" hidden></div></div>
+        <div class="scene-stat-grid" id="modalStats" hidden></div><div id="modalAlerts" class="modal-alerts"></div><div id="sceneReentrySparkBanner" class="scene-reentry-spark-banner" hidden><span id="sceneReentrySparkText"></span><button type="button" class="reentry-push-dismiss" onclick="dismissSceneSparkBanner()" aria-label="Dismiss spark">&times;</button></div><div id="sceneDiskChangeNotice" class="scene-reentry-spark-banner scene-disk-change-notice" role="status" hidden><span>This scene changed on disk while you edit. Your edits are kept; Save asks which to keep.</span><span class="scene-disk-change-actions"><button type="button" class="scene-hook-btn" onclick="showSceneDiskChange()" title="Compare the version on disk with your edits">Show changes</button><button type="button" class="reentry-push-dismiss" onclick="hideSceneDiskChangeNotice()" aria-label="Dismiss notice">&times;</button></span></div><div id="sceneHookNudge" class="scene-hook-nudge" hidden><span><strong>Leave a note for next time?</strong></span><input id="sceneHookInput" class="scene-hook-input" type="text" placeholder="e.g. Have Marcus ask about the second key"><button type="button" class="scene-hook-btn is-primary" onclick="submitSceneHookNote()">Add TODO</button><button type="button" class="scene-hook-btn" onclick="dismissSceneHookNudge()">Skip</button></div><div id="modalBody" class="modal-body"></div><div id="sceneEditBar" class="scene-edit-bar" hidden><span class="scene-edit-status" title="Editing"><span class="scene-edit-dot" id="sceneEditDot"></span></span><span class="scene-edit-divider" aria-hidden="true"></span><button type="button" class="scene-edit-word-counts" id="sceneEditWordCounts" onclick="toggleEditWordCountFormat(event)" aria-label="Word count: scene and manuscript. Click to toggle compact format." data-tip="Click to toggle word count format"><span id="sceneEditWordDelta" class="scene-edit-word-delta" data-tip="Net words added or cut in this scene since you opened Edit mode.">+0w</span><span id="sceneEditWordTotal" class="scene-edit-word-total">0 / 0</span></button><button type="button" id="sceneEditTypewriterBtn" class="scene-edit-typewriter-btn" role="switch" aria-checked="false" aria-label="Typewriter scrolling" onclick="toggleTypewriterScrolling()" onmousedown="event.preventDefault();" data-tip="Typewriter scrolling: Off. Keep your writing line steady."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M7 5h10M4 12h16M7 19h10"></path></svg></button><button type="button" id="sceneSprintBtn" class="scene-edit-sprint-btn" onclick="toggleSceneSprint()" onmousedown="event.preventDefault();" aria-label="Writing sprint timer" data-tip="Click to start or stop a 15-minute writing sprint timer.">⏱ 15m</button><button type="button" class="scene-edit-format-btn scene-edit-todo-btn" id="sceneEditTodoBtn" onclick="insertInlineTodoAtCaret()" onmousedown="event.preventDefault();" aria-label="Insert TODO" data-tip="Insert an inline <!-- TODO: ... --> placeholder after this paragraph (⌘⇧T) so you can keep drafting without stopping.">TODO</button><button type="button" class="scene-edit-format-btn scene-edit-footnote-btn" id="sceneEditFootnoteBtn" onclick="insertFootnote()" onmousedown="event.preventDefault();" aria-label="Add footnote" data-tip="Add a footnote after the caret, with its note below this paragraph (⌘⌥F)."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9"></path><path d="M4 12h9"></path><path d="M4 19h6"></path><path d="M17 4v6"></path><path d="M15.5 5.5 17 4"></path></svg></button><span class="scene-edit-divider" aria-hidden="true"></span><button type="button" class="scene-edit-save" onclick="saveSceneEdit()" disabled aria-label="Save" title="Save"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></button><button type="button" class="scene-edit-cancel" onclick="cancelSceneEdit()" aria-label="Cancel" title="Cancel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button><button type="button" id="sceneConflictReopen" class="scene-conflict-reopen" onclick="openSceneConflictDialog()" aria-label="Resolve save conflict" hidden>Resolve conflict</button></div></div><div id="sceneBookmarkRail" class="scene-bookmark-rail" aria-label="Scene bookmark positions" hidden></div></div>
 
 
     <dialog id="sceneConflictDialog" class="scene-conflict-dialog" role="alertdialog" aria-labelledby="sceneConflictTitle" aria-describedby="sceneConflictDescription">
@@ -1678,74 +1678,47 @@
             parseDOM: [],
             toDOM(node) {
                 const raw = String(node.attrs.raw || '');
-                if (!raw.match(/^<!--/)) {
+                const parsed = window.parseCommentRaw(raw);
+                if (parsed.kind === 'html') {
                     const el = document.createElement('div');
                     el.className = 'pm-raw-html';
                     el.contentEditable = 'false';
                     el.innerHTML = raw;
                     return el;
                 }
-                const inner = raw.replace(/^<!--\s*/, '').replace(/\s*-->$/, '').trim();
-                const todoMatch = /^TODO\s*:\s*(.*)$/i.exec(inner);
-                const noteMatch = /^NOTE(?:\[(\w+)\])?\s*:\s*(.*)$/i.exec(inner);
-                const bmMatch = /^BOOKMARK(?:\s*:\s*([\s\S]*))?$/i.exec(inner);
-                let kind = 'note';
-                let tag = 'note';
-                let body = inner;
-                if (todoMatch) {
-                    kind = 'todo';
-                    tag = 'todo';
-                    body = todoMatch[1];
-                } else if (bmMatch) {
-                    kind = 'bookmark';
-                    tag = 'bookmark';
-                    body = (bmMatch[1] || '').trim();
-                } else if (noteMatch) {
-                    kind = 'note';
-                    tag = (noteMatch[1] || 'note').toLowerCase();
-                    body = noteMatch[2];
-                }
-                const icon = kind === 'todo' ? '📝' : (kind === 'bookmark' ? '🔖' : '📌');
+                const label = window.commentPillLabel(parsed.kind, parsed.tag);
+                const icon = parsed.kind === 'todo' ? '📝' : (parsed.kind === 'bookmark' ? '🔖' : '📌');
+                const tagAttr = parsed.kind === 'note' ? (parsed.tag || 'note') : parsed.kind;
                 return ['div', {
-                    class: 'pm-annotation pm-annotation-' + kind,
+                    class: 'pm-annotation pm-annotation-' + parsed.kind,
                     contenteditable: 'false',
-                    'data-tag': tag,
-                    title: kind === 'todo' ? '' : (kind === 'bookmark' ? (body ? 'Bookmark: ' + body : 'Bookmark') : body),
-                }, ['span', { class: 'pm-annotation-icon' }, icon],
-                   ['span', { class: 'pm-annotation-text' }, kind === 'bookmark' && !body ? 'Bookmark' : body]];
+                    'data-tag': tagAttr,
+                    title: parsed.kind === 'todo' ? '' : (parsed.kind === 'bookmark' ? (parsed.text ? 'Bookmark: ' + parsed.text : 'Bookmark') : parsed.text),
+                }, ['span', { class: 'pm-annotation-icon', 'data-label': label }, icon],
+                   ['span', { class: 'pm-annotation-text' }, parsed.kind === 'bookmark' && !parsed.text ? 'Bookmark' : parsed.text]];
             }
         };
 
         function parseAnnotationRawForView(raw) {
-            const text = String(raw || '');
-            if (!text.match(/^<!--/)) {
-                return { kind: 'html', tag: 'HTML', body: text, icon: '🌐' };
-            }
-            let m = text.match(/^<!--\s*TODO:\s*([\s\S]*?)\s*-->$/i);
-            if (m) return { kind: 'todo', tag: 'TODO', body: m[1], icon: '📝' };
-            m = text.match(/^<!--\s*BOOKMARK(?:\s*:\s*([\s\S]*?))?\s*-->$/i);
-            if (m) return { kind: 'bookmark', tag: 'BOOKMARK', body: (m[1] || '').trim(), icon: '🔖' };
-            m = text.match(/^<!--\s*NOTE\[(\w+)\]:\s*([\s\S]*?)\s*-->$/i);
-            if (m) return { kind: 'note', tag: m[1], body: m[2], icon: '📌' };
-            m = text.match(/^<!--\s*NOTE:\s*([\s\S]*?)\s*-->$/i);
-            if (m) return { kind: 'note', tag: 'NOTE', body: m[1], icon: '📌' };
+            const p = window.parseCommentRaw(raw);
             return {
-                kind: 'todo',
-                tag: 'TODO',
-                body: text.replace(/^<!--\s*/, '').replace(/\s*-->$/, ''),
-                icon: '📝'
+                kind: p.kind,
+                tag: p.kind === 'note' ? (p.tag || 'NOTE') : (p.kind === 'comment' ? '' : p.kind.toUpperCase()),
+                body: p.text,
+                wrapper: p.wrapper,
+                multiline: p.multiline,
+                icon: p.kind === 'todo' ? '📝' : (p.kind === 'bookmark' ? '🔖' : (p.kind === 'html' ? '🌐' : '📌')),
             };
         }
 
-        function buildAnnotationRawFromView(tag, text) {
-            if (tag === 'HTML') return text;
-            if (tag === 'BOOKMARK') {
-                const clean = String(text || '').trim().replace(/--/g, '\u2014');
-                return clean ? '<!-- BOOKMARK: ' + clean + ' -->' : '<!-- BOOKMARK -->';
-            }
-            if (tag === 'TODO') return '<!-- TODO: ' + text + ' -->';
-            if (tag === 'NOTE') return '<!-- NOTE: ' + text + ' -->';
-            return '<!-- NOTE[' + tag + ']: ' + text + ' -->';
+        function buildAnnotationRawFromView(tag, text, wrapper, multiline) {
+            const upper = String(tag || '').trim().toUpperCase();
+            if (upper === 'HTML') return String(text || '');
+            if (upper === 'BOOKMARK') return window.buildCommentRaw({ kind: 'bookmark', text });
+            if (upper === 'TODO') return window.buildCommentRaw({ kind: 'todo', text, wrapper, multiline });
+            if (upper === 'NOTE') return window.buildCommentRaw({ kind: 'note', tag: '', text, wrapper, multiline });
+            if (!upper || upper === 'COMMENT') return window.buildCommentRaw({ kind: 'comment', text, wrapper, multiline });
+            return window.buildCommentRaw({ kind: 'note', tag: upper.toLowerCase(), text, wrapper, multiline });
         }
 
         class AnnotationNodeView {
@@ -1769,9 +1742,15 @@
                     this.dom.className = 'pm-raw-html';
                     this.dom.dataset.tag = 'html';
                     this.dom.title = '';
+                } else if (parsed.kind === 'comment' && parsed.wrapper === '%%' && !this.editing) {
+                    this.dom.className = 'pv-obsidian-comment-block';
+                    this.dom.dataset.obsidianRaw = String(this.node.attrs.raw || '');
+                    this.dom.dataset.tag = 'comment';
+                    this.dom.title = '';
                 } else {
+                    const tagVal = parsed.kind === 'note' ? (parsed.tag || 'note').toLowerCase() : parsed.kind;
                     this.dom.className = 'pm-annotation pm-annotation-' + parsed.kind + (this.editing ? ' pm-annotation-editing' : '');
-                    this.dom.dataset.tag = parsed.tag.toLowerCase();
+                    this.dom.dataset.tag = tagVal;
                     this.dom.title = this.editing || parsed.kind === 'todo' ? '' : parsed.body;
                 }
             }
@@ -1884,9 +1863,19 @@
                     this.dom.append(ribbon, icon, text);
                     this.dom.ondblclick = null;
                     this.dom.onclick = null;
+                } else if (parsed.kind === 'comment' && parsed.wrapper === '%%') {
+                    this.dom.textContent = String(this.node.attrs.raw || '');
+                    this.dom.ondblclick = null;
+                    this.dom.onclick = (event) => {
+                        if (!this.view.editable) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        this.startEdit(false);
+                    };
                 } else {
                     const icon = document.createElement('span');
                     icon.className = 'pm-annotation-icon';
+                    icon.dataset.label = window.commentPillLabel(parsed.kind, parsed.kind === 'note' ? parsed.tag : '');
                     icon.textContent = parsed.icon;
                     const text = document.createElement('span');
                     text.className = 'pm-annotation-text';
@@ -1898,7 +1887,8 @@
                     this.dom.onclick = (event) => {
                         event.preventDefault();
                         event.stopPropagation();
-                        this.startEdit(!window._pmEditMode);
+                        const isSceneView = this.view === window._pmView;
+                        this.startEdit(isSceneView && !window._pmEditMode);
                     };
                 }
             }
@@ -2243,8 +2233,15 @@
                 this.dom.replaceChildren();
                 this.dom.onclick = null;
 
+                const isCommentLike = parsed.kind === 'todo' || parsed.kind === 'note' || parsed.kind === 'comment';
+                const initialTag = parsed.kind === 'note' && parsed.tag && parsed.tag.toLowerCase() !== 'note'
+                    ? parsed.tag.toLowerCase() : '';
+                let todoInput = null;
+                let tagSelect = null;
+
                 const icon = document.createElement('span');
                 icon.className = 'pm-annotation-icon';
+                icon.dataset.label = window.commentPillLabel(parsed.kind, parsed.kind === 'note' ? parsed.tag : '');
                 icon.textContent = parsed.icon;
 
                 const form = document.createElement('div');
@@ -2255,13 +2252,29 @@
                 editable.contentEditable = 'plaintext-only';
                 editable.role = 'textbox';
                 editable.ariaMultiLine = 'true';
-                editable.dataset.placeholder = parsed.kind === 'todo' ? 'TODO text' : (parsed.kind === 'bookmark' ? 'Bookmark label (optional)' : (parsed.kind === 'html' ? 'HTML markup' : 'Note text'));
+                editable.dataset.placeholder = parsed.kind === 'todo' ? 'TODO text' : (parsed.kind === 'bookmark' ? 'Bookmark label (optional)' : (parsed.kind === 'html' ? 'HTML markup' : 'Comment text'));
                 editable.textContent = parsed.body;
+
+                const currentSpec = () => {
+                    if (!isCommentLike) {
+                        return { kind: parsed.kind, tag: parsed.tag, text: editable.innerText };
+                    }
+                    const isTodo = !!(todoInput && todoInput.checked);
+                    const selTag = tagSelect ? tagSelect.value : '';
+                    if (isTodo) return { kind: 'todo', tag: '', text: editable.innerText };
+                    if (selTag) return { kind: 'note', tag: selTag, text: editable.innerText };
+                    if (parsed.kind === 'note' && !initialTag) {
+                        // Preserve legacy untagged NOTE: unless the writer changed type or tag.
+                        return { kind: 'note', tag: '', text: editable.innerText };
+                    }
+                    return { kind: 'comment', tag: '', text: editable.innerText };
+                };
+
                 editable.onkeydown = (event) => {
                     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
                         event.preventDefault();
                         event.stopPropagation();
-                        this.save(editable.innerText);
+                        this.save(editable.innerText, currentSpec());
                     } else if (event.key === 'Escape') {
                         event.preventDefault();
                         event.stopPropagation();
@@ -2269,12 +2282,49 @@
                     } else if (event.key === 'Enter' && !event.shiftKey) {
                         event.preventDefault();
                         event.stopPropagation();
-                        this.save(editable.innerText);
+                        this.save(editable.innerText, currentSpec());
                     }
                 };
 
                 const actions = document.createElement('div');
                 actions.className = 'pm-annotation-edit-actions';
+
+                let controls = null;
+                let unstickEdit = null;
+                if (isCommentLike) {
+                    controls = document.createElement('div');
+                    controls.className = 'pm-annotation-edit-controls';
+                    const toggleLabel = document.createElement('label');
+                    toggleLabel.className = 'pm-annotation-todo-toggle';
+                    todoInput = document.createElement('input');
+                    todoInput.type = 'checkbox';
+                    todoInput.checked = parsed.kind === 'todo';
+                    const toggleText = document.createElement('span');
+                    toggleText.textContent = 'TODO';
+                    toggleLabel.append(todoInput, toggleText);
+
+                    tagSelect = document.createElement('select');
+                    tagSelect.className = 'pm-annotation-tag-select';
+                    tagSelect.setAttribute('aria-label', 'Comment tag');
+                    const tagOptions = [
+                        ['', 'No tag'],
+                        ['continuity', 'continuity'],
+                        ['character', 'character'],
+                        ['theme', 'theme'],
+                        ['question', 'question'],
+                    ];
+                    if (initialTag && !tagOptions.some((o) => o[0] === initialTag)) {
+                        tagOptions.push([initialTag, initialTag]);
+                    }
+                    tagOptions.forEach(([val, lbl]) => {
+                        const opt = document.createElement('option');
+                        opt.value = val;
+                        opt.textContent = lbl;
+                        tagSelect.appendChild(opt);
+                    });
+                    tagSelect.value = initialTag;
+                    controls.append(toggleLabel, tagSelect);
+                }
 
                 const cancel = document.createElement('button');
                 cancel.type = 'button';
@@ -2317,16 +2367,17 @@
                 save.onclick = (event) => {
                     event.preventDefault();
                     event.stopPropagation();
-                    this.save(editable.innerText);
+                    this.save(editable.innerText, currentSpec());
                 };
 
-                if (parsed.kind === 'todo' && document.documentElement.dataset.ai !== 'off') {
+                if (isCommentLike && document.documentElement.dataset.ai !== 'off' && this.view === window._pmView) {
                     const unstickTip = 'Ask Codex or Claude to suggest 3 ways to write or bridge this TODO beat using the paragraphs before and after it.';
-                    const unstickEdit = document.createElement('button');
+                    unstickEdit = document.createElement('button');
                     unstickEdit.type = 'button';
                     unstickEdit.className = 'pm-annotation-unstick pm-annotation-unstick-edit';
                     unstickEdit.dataset.tip = unstickTip;
                     unstickEdit.textContent = 'Suggest';
+                    unstickEdit.hidden = parsed.kind !== 'todo';
                     unstickEdit.onclick = (event) => {
                         event.preventDefault();
                         event.stopPropagation();
@@ -2340,12 +2391,33 @@
                     };
                     actions.append(unstickEdit);
                 }
+
+                const syncControls = () => {
+                    if (!isCommentLike) return;
+                    const spec = currentSpec();
+                    const isTodo = spec.kind === 'todo';
+                    tagSelect.hidden = isTodo;
+                    this.dom.className = 'pm-annotation pm-annotation-' + spec.kind + ' pm-annotation-editing';
+                    this.dom.dataset.tag = spec.kind === 'note' ? (spec.tag || 'note') : spec.kind;
+                    icon.dataset.label = window.commentPillLabel(spec.kind, spec.kind === 'note' ? spec.tag : '');
+                    editable.dataset.placeholder = isTodo ? 'TODO text' : 'Comment text';
+                    resolve.textContent = isTodo ? 'Resolve' : 'Delete';
+                    if (unstickEdit) unstickEdit.hidden = !isTodo;
+                };
+                if (todoInput && tagSelect) {
+                    todoInput.onchange = syncControls;
+                    tagSelect.onchange = syncControls;
+                    syncControls();
+                }
+
                 actions.append(cancel, resolve, save);
-                form.append(editable, actions);
+                if (controls) form.append(editable, controls, actions);
+                else form.append(editable, actions);
                 this.dom.append(icon, form);
 
 
                 setTimeout(() => {
+                    if (typeof window.hideSelectionPill === 'function') window.hideSelectionPill();
                     try { editable.focus({ preventScroll: true }); }
                     catch (err) { editable.focus(); }
                     var sel = window.getSelection && window.getSelection();
@@ -2355,13 +2427,25 @@
                         sel.removeAllRanges();
                         sel.addRange(range);
                     }
+                    // Keep the inline editor's action buttons above the floating Edit-mode bar.
+                    const scrollEl = this.view === window._pmView ? document.querySelector('#sceneModal .modal-content') : null;
+                    const editBar = scrollEl ? document.getElementById('sceneEditBar') : null;
+                    if (scrollEl && editBar && !editBar.hidden) {
+                        const boxRect = this.dom.getBoundingClientRect();
+                        const barRect = editBar.getBoundingClientRect();
+                        if (boxRect.bottom > barRect.top - 12) {
+                            scrollEl.scrollTop += boxRect.bottom - barRect.top + 20;
+                        }
+                    }
                     if (this.editing) {
                         this.cleanupDocClick();
                         this._onDocClick = (e) => {
                             if (this.dom.contains(e.target)) return;
                             const currentText = String(editable.innerText || editable.textContent || '').trim();
                             const originalText = String(parsed.body || '').trim();
-                            if (currentText === originalText) {
+                            const sameTodo = !todoInput || todoInput.checked === (parsed.kind === 'todo');
+                            const sameTag = !tagSelect || tagSelect.value === initialTag;
+                            if (currentText === originalText && sameTodo && sameTag) {
                                 cancel.click();
                             }
                         };
@@ -2372,21 +2456,40 @@
             }
             startEdit(autoSave, insertedFrom) {
                 if (this.parsed().kind === 'bookmark') return;
-                const scrollEl = document.querySelector('#sceneModal .modal-content');
+                const isSceneView = this.view === window._pmView;
+                const scrollEl = isSceneView ? document.querySelector('#sceneModal .modal-content') : null;
                 const scrollTop = scrollEl ? scrollEl.scrollTop : null;
-                if (!window._pmEditMode && typeof window.toggleSceneEdit === 'function') {
+                if (isSceneView && !window._pmEditMode && typeof window.toggleSceneEdit === 'function') {
                     window.toggleSceneEdit();
                 }
                 if (scrollEl && scrollTop !== null) scrollEl.scrollTop = scrollTop;
-                this.autoSave = !!autoSave;
+                this.autoSave = isSceneView ? !!autoSave : false;
                 this.insertedFrom = insertedFrom || null;
                 this.editing = true;
                 this.renderEdit();
             }
-            save(text) {
+            save(text, nextSpec) {
                 this.cleanupDocClick();
                 const parsed = this.parsed();
-                const raw = buildAnnotationRawFromView(parsed.tag, String(text || '').trim());
+                const nextText = String(text || '').trim();
+                const origText = String(parsed.body || '').trim();
+                const targetKind = (nextSpec && nextSpec.kind) || parsed.kind;
+                const targetTag = nextSpec && typeof nextSpec.tag === 'string' ? nextSpec.tag : (parsed.kind === 'note' ? parsed.tag : '');
+                const origTag = parsed.kind === 'note' && parsed.tag && parsed.tag.toLowerCase() !== 'note' ? parsed.tag.toLowerCase() : '';
+                let raw;
+                if (nextText === origText && targetKind === parsed.kind && targetTag.toLowerCase() === origTag) {
+                    raw = String(this.node.attrs.raw || '');
+                } else if (targetKind === 'html') {
+                    raw = nextText;
+                } else {
+                    raw = window.buildCommentRaw({
+                        kind: targetKind,
+                        tag: targetTag,
+                        text: nextText,
+                        wrapper: parsed.wrapper || '<!--',
+                        multiline: parsed.multiline,
+                    });
+                }
                 const pos = this.getPos();
                 const shouldAutoSave = this.autoSave;
                 const shouldFocusEditor = !!(this.insertedFrom && this.insertedFrom.focusEditorAfterSave);

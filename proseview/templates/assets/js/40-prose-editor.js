@@ -17,7 +17,9 @@
                 var rawSrc = String((curNode.attrs && curNode.attrs.src) || '').trim();
                 var alt = String((curNode.attrs && curNode.attrs.alt) || '').trim();
                 var title = String((curNode.attrs && curNode.attrs.title) || '').trim();
-                var sceneRel = (typeof _pmViewPath === 'string' && _pmViewPath) || (paths && curIdx >= 0 ? paths[curIdx] : '');
+                var sceneRel = (typeof proseEditorPathForView === 'function' ? proseEditorPathForView(view) : '')
+                    || (typeof _pmViewPath === 'string' && _pmViewPath)
+                    || (paths && curIdx >= 0 ? paths[curIdx] : '');
                 var prefix = (typeof manuscriptSubdir === 'string' && manuscriptSubdir) ? manuscriptSubdir.replace(/\/+$/, '') : 'manuscript';
                 var basePath = sceneRel ? (prefix + '/' + sceneRel) : '';
                 var resolved = typeof resolveImageSrc === 'function'
@@ -117,19 +119,8 @@
             //
             // Inline HTML (raw HTML inside a paragraph) stays as literal
             // text; see tokenizerKeepingInlineHtml.
-            var tokenizer = obsidianWrapTokenizerForTables(tokenizerKeepingInlineHtml(PM.defaultMarkdownParser.tokenizer));
-            var parser = new PM.MarkdownParser(
-                PM.mySchema,
-                tokenizer,
-                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, footnoteParserTokens, obsidianParserTokens, {
-                    html_block: {
-                        node: 'annotation',
-                        getAttrs: function(tok) { return { raw: tok.content.trim() }; }
-                    },
-                    html_inline: { ignore: true },
-                    table_raw: { node: 'raw_block', getAttrs: function(tok) { return { raw: tok.content }; } }
-                })
-            );
+            var tokenizer = proseEditorTokenizer(PM);
+            var parser = proseEditorParser(PM, tokenizer);
 
             var doc = parser.parse(markdown);
             _pmSavedDoc = doc;
@@ -139,16 +130,6 @@
 
             var lnPlugin = _buildLnPlugin();
 
-            function buildListInputRules(PM) {
-                if (!PM.inputRules || !PM.wrappingInputRule) return null;
-                return PM.inputRules({
-                    rules: [
-                        PM.wrappingInputRule(/^\s*([-+*])\s$/, PM.mdSchema.nodes.bullet_list, { tight: true }),
-                        PM.wrappingInputRule(/^(\d+)\.\s$/, PM.mdSchema.nodes.ordered_list, match => ({order: +match[1], tight: true}), (match, node) => node.childCount + node.attrs.order == +match[1])
-                    ]
-                });
-            }
-
             var plugins = [
                 PM.buildHlPlugin(),
                 lnPlugin,
@@ -156,9 +137,10 @@
                 buildReadAloudStartPlugin(PM),
                 buildCalloutTitlePlugin(PM),
                 buildFootnotePlugin(PM),
+                (typeof buildInlineHtmlCommentPlugin === 'function' ? buildInlineHtmlCommentPlugin(PM) : null),
                 (typeof buildObsidianPlugin === 'function' ? buildObsidianPlugin(PM) : null),
                 (typeof buildAiProposalPlugin === 'function' ? buildAiProposalPlugin(PM) : null),
-                buildListInputRules(PM),
+                proseEditorListInputRules(PM),
                 PM.history(),
                 PM.keymap({
                     'Home': typewriterLineBoundary('backward'),
@@ -175,21 +157,7 @@
                 // such as TODOs stacked one after another, so the writer can
                 // type there.
                 PM.gapCursor(),
-                PM.keymap(Object.assign({}, PM.baseKeymap, {
-                    'Mod-z': PM.undo,
-                    'Mod-y': PM.redo,
-                    'Mod-Shift-z': PM.redo,
-                    'Mod-b': PM.toggleMark(PM.mySchema.marks.strong),
-                    'Mod-i': PM.toggleMark(PM.mySchema.marks.em),
-                    'Mod-Shift-9': function() {
-                        if (typeof window.toggleBlockquote === 'function') window.toggleBlockquote();
-                        return true;
-                    },
-                    'Mod-`': PM.toggleMark(PM.mySchema.marks.code),
-                    'Mod-e': PM.toggleMark(PM.mySchema.marks.code),
-                    'Enter': function(state, dispatch, view) {
-                        return PM.chainCommands(PM.splitListItem(state.schema.nodes.list_item), PM.baseKeymap.Enter)(state, dispatch, view);
-                    },
+                PM.keymap(proseEditorFormatKeymap(PM, {
                     'Backspace': function(state, dispatch, view) {
                         var sel = state.selection;
                         if (sel.$cursor && sel.$cursor.parentOffset === 0 && sel.$cursor.depth >= 1) {
@@ -221,9 +189,6 @@
                         }
                         return PM.baseKeymap.Backspace(state, dispatch, view);
                     },
-                    'Mod-Shift-8': function() { window.toggleList('bullet_list'); return true; },
-                    'Mod-Alt-f': function() { window.insertFootnote(); return true; },
-                    'Mod-Shift-7': function() { window.toggleList('ordered_list'); return true; },
                     'Mod-Shift-t': function() { window.insertInlineTodoAtCaret(); return true; },
                     // Edit is a mode you enter on purpose, so saving finishes
                     // it, as the Save button does. E brings the caret back.
@@ -295,6 +260,7 @@
                 },
                 nodeViews: {
                     annotation: PM.createAnnotationNodeView,
+                    obsidian_comment_block: PM.createAnnotationNodeView,
                     callout: createCalloutNodeView,
                     image: createSceneImageNodeView,
                     raw_block: createObsidianRawBlockView
@@ -302,6 +268,7 @@
             });
 
             _pmViewPath = p;
+            proseEditorSetViewPath(_pmView, p);
             initAffordance(_pmView);
             updatePMHighlightDecorations();
             ensureSceneHighlights(p);
@@ -1379,18 +1346,7 @@
         }
 
         function sceneEditorSerializer(PM) {
-            var nodes = Object.assign({}, PM.defaultMarkdownSerializer.nodes, calloutSerializerNodes, footnoteSerializerNodes, obsidianSerializerNodes, {
-                annotation: function(state, node) {
-                    state.write(node.attrs.raw);
-                    state.closeBlock(node);
-                },
-                raw_block: function(state, node) {
-                    state.write(node.attrs.raw);
-                    state.closeBlock(node);
-                }
-            });
-            var marks = Object.assign({}, PM.defaultMarkdownSerializer.marks, obsidianSerializerMarks);
-            return new PM.MarkdownSerializer(nodes, marks);
+            return proseEditorSerializer(PM);
         }
 
         function serializeSceneEditorMarkdown() {
@@ -1719,19 +1675,8 @@
             if (!_pmEditMode || !_pmView || !window._PM) return;
             if (contentDiffers) {
                 var PM = window._PM;
-                var tokenizer = obsidianWrapTokenizerForTables(tokenizerKeepingInlineHtml(PM.defaultMarkdownParser.tokenizer));
-                var parser = new PM.MarkdownParser(
-                    PM.mySchema,
-                    tokenizer,
-                    Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, footnoteParserTokens, obsidianParserTokens, {
-                        html_block: {
-                            node: 'annotation',
-                            getAttrs: function(tok) { return { raw: tok.content.trim() }; }
-                        },
-                        html_inline: { ignore: true },
-                        table_raw: { node: 'raw_block', getAttrs: function(tok) { return { raw: tok.content }; } }
-                    })
-                );
+                var tokenizer = proseEditorTokenizer(PM);
+                var parser = proseEditorParser(PM, tokenizer);
                 var doc = parser.parse(draft.content);
                 _pmSourceBlocks = markdownSourceBlocks(tokenizer, draft.content, doc, sceneEditorSerializer(PM));
                 var tr = _pmView.state.tr.replaceWith(0, _pmView.state.doc.content.size, doc.content);
@@ -1796,21 +1741,23 @@
         });
 
         window.toggleFormat = function(markName) {
-            if (!_pmView || !window._PM) return;
+            var view = activeEditableProseView();
+            if (!view || !window._PM) return;
             var PM = window._PM;
-            var markType = _pmView.state.schema.marks[markName];
+            var markType = view.state.schema.marks[markName];
             if (markType) {
-                PM.toggleMark(markType)(_pmView.state, _pmView.dispatch);
-                _pmView.focus();
+                PM.toggleMark(markType)(view.state, view.dispatch);
+                view.focus();
                 if (window.refreshSelectionPillAfterFormat) window.refreshSelectionPillAfterFormat();
             }
         };
 
         window.toggleList = function(listType) {
-            if (!_pmView || !window._PM) return;
+            var view = activeEditableProseView();
+            if (!view || !window._PM) return;
             var PM = window._PM;
-            var state = _pmView.state;
-            var dispatch = _pmView.dispatch.bind(_pmView);
+            var state = view.state;
+            var dispatch = view.dispatch.bind(view);
             var nodeType = state.schema.nodes[listType];
             var itemType = state.schema.nodes.list_item;
             if (!nodeType || !itemType) return;
@@ -1844,18 +1791,19 @@
             } else if (PM.wrapInList && PM.wrapInList(nodeType, { tight: true })(state)) {
                 PM.wrapInList(nodeType, { tight: true })(state, dispatch);
             }
-            _pmView.focus();
+            view.focus();
             if (window.refreshSelectionPillAfterFormat) window.refreshSelectionPillAfterFormat();
         };
 
         window.toggleBlockquote = function() {
-            if (!_pmView || !window._PM) return;
+            var view = activeEditableProseView();
+            if (!view || !window._PM) return;
             var PM = window._PM;
-            var state = _pmView.state;
+            var state = view.state;
             var nodeType = state.schema.nodes.blockquote;
             if (!nodeType) return;
             
-            var dispatch = _pmView.dispatch.bind(_pmView);
+            var dispatch = view.dispatch.bind(view);
             
             var isActive = false;
             var $from = state.selection.$from;
@@ -1875,7 +1823,7 @@
                     PM.wrapIn(nodeType)(state, dispatch);
                 }
             }
-            _pmView.focus();
+            view.focus();
             if (window.refreshSelectionPillAfterFormat) window.refreshSelectionPillAfterFormat();
         };
 
@@ -2185,7 +2133,7 @@
                 return;
             }
             var raw = String(contents[p] || '').replace(/\s+$/, '');
-            var nextMarkdown = (raw ? raw + '\n\n' : '') + '<!-- NOTE: ' + note + ' -->\n';
+            var nextMarkdown = (raw ? raw + '\n\n' : '') + '<!-- TODO: ' + note + ' -->\n';
             fetch('/save-scene', {
                 method: 'POST',
                 headers: pvHeaders(),
@@ -2210,7 +2158,7 @@
                     mountProseView(p);
                 }
                 if (typeof sidebarShowToast === 'function') {
-                    sidebarShowToast('Added NOTE for your next session.');
+                    sidebarShowToast('Added TODO for your next session.');
                 }
             }).catch(function() {
                 dismissSceneHookNudge();

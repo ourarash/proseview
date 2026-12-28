@@ -80,13 +80,14 @@
                     while (a < b && /\s/.test(text.charAt(a))) a++;
                     if (a >= b) return;
                     var sentence = text.slice(a, b);
-                    var words = (sentence.match(RHYTHM_WORD) || []).length;
+                    var displaySentence = sentence.replace(/<!--[\s\S]*?-->/g, ' ').replace(/\s+/g, ' ').trim();
+                    var words = (displaySentence.match(RHYTHM_WORD) || []).length;
                     if (!words) return;
                     // Speech when most of it is inside quotation marks.
                     var inside = speech.reduce(function(n, s) {
                         return n + Math.max(0, Math.min(b, s[1]) - Math.max(a, s[0]));
                     }, 0);
-                    out.push({from: start + a, to: start + b, words: words, text: sentence,
+                    out.push({from: start + a, to: start + b, words: words, text: displaySentence,
                               paragraphStart: first, dialogue: inside > (b - a) / 2});
                     first = false;
                 });

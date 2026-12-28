@@ -1464,7 +1464,7 @@
             if (search && search.value !== f.q && document.activeElement !== search) search.value = f.q;
             var shown = items.filter(function(i) { return _taskMatches(i, f); });
             if (!real.length && !_tasksConverted.length) {
-                list.innerHTML = '<p class="notes-empty">No TODOs or notes yet. Add one in a scene with <code>&lt;!-- TODO: \u2026 --&gt;</code> or <code>&lt;!-- NOTE: \u2026 --&gt;</code>.</p>';
+                list.innerHTML = '<p class="notes-empty">No TODOs or tagged notes in your scenes yet. Select text and choose <strong>Add comment</strong>, or write <code>&lt;!-- TODO: \u2026 --&gt;</code>, <code>%% TODO: \u2026 %%</code>, or <code>&lt;!-- NOTE[tag]: \u2026 --&gt;</code>.</p>';
                 return;
             }
             if (!shown.length) {

@@ -113,7 +113,8 @@ class ChapterSummary:
 
 
 def scan_todos(fm: dict, txt: str, txt_line_offset: int = 0) -> list:
-    """Return TODO items from frontmatter todos: list and inline <!-- TODO: --> comments.
+    """Return TODO items from frontmatter todos: list, inline <!-- TODO: -->,
+    standalone Obsidian %% TODO: %% comments, and unticked - [ ] tasks.
 
     Each item: {text, line, paragraph_index, source}.
 
@@ -123,7 +124,10 @@ def scan_todos(fm: dict, txt: str, txt_line_offset: int = 0) -> list:
     todos, which have no line anchor. ``paragraph_index`` matches the
     ``paragraph_blocks(txt)`` index. Frontmatter todos use -1.
     """
-    todos: list = []
+    from .obsidian import iter_percent_comment_blocks, parse_comment_prefix
+
+    fm_items: list = []
+    body_items: list = []
 
     fm_todos = fm.get('todos', [])
     if isinstance(fm_todos, str):
@@ -133,7 +137,7 @@ def scan_todos(fm: dict, txt: str, txt_line_offset: int = 0) -> list:
     for item in fm_todos:
         text = str(item).strip()
         if text:
-            todos.append({'text': text, 'line': None, 'paragraph_index': -1, 'source': 'frontmatter'})
+            fm_items.append({'text': text, 'line': None, 'paragraph_index': -1, 'source': 'frontmatter'})
 
     paras = paragraph_blocks(txt)
     para_offsets: list[int] = []
@@ -145,22 +149,34 @@ def scan_todos(fm: dict, txt: str, txt_line_offset: int = 0) -> list:
         para_offsets.append(idx)
         pos = idx + len(para)
 
+    def _anchor_para(start: int, end: int) -> int:
+        para_idx = max(0, len(paras) - 1) if paras else 0
+        for i, offset in enumerate(para_offsets):
+            para_end = offset + len(paras[i])
+            if offset <= start < para_end:
+                return i
+            if offset > end:
+                stripped_para = paras[i].strip()
+                if not stripped_para.startswith('<!--') and not stripped_para.startswith('%%'):
+                    return i
+        return para_idx
+
     for match in TODO_RE.finditer(txt):
         todo_text = ' '.join(match.group(1).split())
         if not todo_text:
             continue
         line = txt[:match.start()].count('\n') + 1 + txt_line_offset
-        para_idx = max(0, len(paras) - 1) if paras else 0
-        for i, offset in enumerate(para_offsets):
-            para_end = offset + len(paras[i])
-            if offset <= match.start() < para_end:
-                para_idx = i
-                break
-            if offset > match.end():
-                if not paras[i].strip().startswith('<!--'):
-                    para_idx = i
-                    break
-        todos.append({'text': todo_text, 'line': line, 'paragraph_index': para_idx, 'source': 'inline'})
+        body_items.append({'text': todo_text, 'line': line, 'paragraph_index': _anchor_para(match.start(), match.end()), 'source': 'inline'})
+
+    for start, end, inner in iter_percent_comment_blocks(txt):
+        kind, _tag, body = parse_comment_prefix(inner)
+        if kind != 'todo':
+            continue
+        todo_text = ' '.join(body.split())
+        if not todo_text:
+            continue
+        line = txt[:start].count('\n') + 1 + txt_line_offset
+        body_items.append({'text': todo_text, 'line': line, 'paragraph_index': _anchor_para(start, end), 'source': 'inline'})
 
     # Obsidian-style tasks, "- [ ] ...", outside fenced code and comments.
     masked = re.sub(r'```.*?```|~~~.*?~~~|<!--.*?-->|%%.*?%%', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), txt, flags=re.DOTALL)
@@ -174,19 +190,26 @@ def scan_todos(fm: dict, txt: str, txt_line_offset: int = 0) -> list:
             if offset <= match.start() < offset + len(paras[i]):
                 para_idx = i
                 break
-        todos.append({'text': task_text, 'line': line, 'paragraph_index': para_idx, 'source': 'task'})
+        body_items.append({'text': task_text, 'line': line, 'paragraph_index': para_idx, 'source': 'task'})
 
-    return todos
+    body_items.sort(key=lambda item: item['line'] or 0)
+    return fm_items + body_items
 
 
 def scan_notes(fm: dict, txt: str, txt_line_offset: int = 0) -> list:
-    """Return NOTE items from inline <!-- NOTE[tag]: --> comments.
+    """Return NOTE items from inline <!-- NOTE[tag]: --> and standalone
+    Obsidian %% NOTE[tag]: %% comments.
+
+    Plain comments (``<!-- ... -->`` and ``%% ... %%``) are intentionally
+    excluded so commented-out prose never floods Tasks.
 
     Each item: {text, tag, line, paragraph_index, source}. ``line`` is
     file-relative when ``txt_line_offset`` is supplied; see
     :func:`scan_todos` for details. ``paragraph_index`` matches the
     ``paragraph_blocks(txt)`` index used by the highlights renderer.
     """
+    from .obsidian import iter_percent_comment_blocks, parse_comment_prefix
+
     notes: list = []
 
     paras = paragraph_blocks(txt)
@@ -199,24 +222,37 @@ def scan_notes(fm: dict, txt: str, txt_line_offset: int = 0) -> list:
         para_offsets.append(idx)
         pos = idx + len(para)
 
+    def _anchor_para(start: int, end: int) -> int:
+        para_idx = max(0, len(paras) - 1) if paras else 0
+        for i, offset in enumerate(para_offsets):
+            para_end = offset + len(paras[i])
+            if offset <= start < para_end:
+                return i
+            if offset > end:
+                stripped_para = paras[i].strip()
+                if not stripped_para.startswith('<!--') and not stripped_para.startswith('%%'):
+                    return i
+        return para_idx
+
     for match in NOTE_RE.finditer(txt):
         tag = (match.group(1) or 'note').strip().lower()
         note_text = ' '.join(match.group(2).split())
         if not note_text:
             continue
         line = txt[:match.start()].count('\n') + 1 + txt_line_offset
-        para_idx = max(0, len(paras) - 1) if paras else 0
-        for i, offset in enumerate(para_offsets):
-            para_end = offset + len(paras[i])
-            if offset <= match.start() < para_end:
-                para_idx = i
-                break
-            if offset > match.end():
-                if not paras[i].strip().startswith('<!--'):
-                    para_idx = i
-                    break
-        notes.append({'text': note_text, 'tag': tag, 'line': line, 'paragraph_index': para_idx, 'source': 'inline'})
+        notes.append({'text': note_text, 'tag': tag, 'line': line, 'paragraph_index': _anchor_para(match.start(), match.end()), 'source': 'inline'})
 
+    for start, end, inner in iter_percent_comment_blocks(txt):
+        kind, tag, body = parse_comment_prefix(inner)
+        if kind != 'note':
+            continue
+        note_text = ' '.join(body.split())
+        if not note_text:
+            continue
+        line = txt[:start].count('\n') + 1 + txt_line_offset
+        notes.append({'text': note_text, 'tag': tag, 'line': line, 'paragraph_index': _anchor_para(start, end), 'source': 'inline'})
+
+    notes.sort(key=lambda item: item['line'] or 0)
     return notes
 
 

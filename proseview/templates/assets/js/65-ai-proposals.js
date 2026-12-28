@@ -519,22 +519,7 @@
         }
 
         function aiBuildMarkdownParser(PM) {
-            var tokenizer = tokenizerKeepingInlineHtml(PM.defaultMarkdownParser.tokenizer);
-            if (typeof obsidianWrapTokenizerForTables === 'function') {
-                tokenizer = obsidianWrapTokenizerForTables(tokenizer);
-            }
-            return new PM.MarkdownParser(
-                PM.mySchema,
-                tokenizer,
-                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, footnoteParserTokens, obsidianParserTokens, {
-                    html_block: {
-                        node: 'annotation',
-                        getAttrs: function(tok) { return { raw: tok.content.trim() }; }
-                    },
-                    html_inline: { ignore: true },
-                    table_raw: { node: 'raw_block', getAttrs: function(tok) { return { raw: tok.content }; } }
-                })
-            );
+            return proseEditorParser(PM);
         }
 
         function aiReplaceRangeWithMarkdown(applyRange, markdownText) {

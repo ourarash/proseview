@@ -1742,6 +1742,12 @@
             scroll-behavior: auto;
         }
 
+        /* Keep the bottommost block and inline comment editor reachable above
+           the floating Edit-mode bar. */
+        .modal-content.editing-prose #sceneProseHost {
+            padding-bottom: 96px;
+        }
+
         /* Typewriter scrolling: room under the last line, so it can rise to
            the typing height too. */
         .modal-content.editing-prose.typewriter-scrolling #sceneProseHost {
@@ -5656,6 +5662,39 @@
             font-size: 12px;
             color: var(--text-main);
             background: var(--surface-field);
+        }
+
+        .selection-comment-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .selection-comment-controls .selection-note-tag {
+            width: auto;
+            flex: 1 1 auto;
+            min-width: 0;
+            margin-bottom: 0;
+        }
+
+        .selection-comment-todo-toggle,
+        .pm-annotation-todo-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-main);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .selection-comment-todo-toggle input,
+        .pm-annotation-todo-toggle input {
+            accent-color: var(--primary);
+            cursor: pointer;
         }
 
         .selection-skills-group {
@@ -12814,6 +12853,27 @@
             --annotation-accent: var(--primary);
         }
 
+        .pm-annotation-comment {
+            --annotation-accent: var(--text-muted);
+        }
+
+        .pm-annotation-edit-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 6px;
+            flex-wrap: wrap;
+        }
+
+        .pm-annotation-tag-select {
+            border: 1px solid var(--border-strong);
+            border-radius: 5px;
+            padding: 2px 6px;
+            font-size: 11px;
+            color: var(--text-main);
+            background: var(--surface-field);
+        }
+
         /* TODOs and notes in a row keep a line's height between them, so
            there is room to click in between and type. The gap cursor sits
            between them while it is there, hence the second selector. */
@@ -12852,7 +12912,7 @@
         }
 
         .pm-annotation-icon::before {
-            content: "Note";
+            content: attr(data-label);
             display: inline-block;
             font-size: 11px;
             font-weight: 600;
@@ -12864,7 +12924,15 @@
             padding: 3px 7px;
         }
 
-        .pm-annotation-todo .pm-annotation-icon::before {
+        .pm-annotation-icon:not([data-label])::before {
+            content: "Note";
+        }
+
+        .pm-annotation-comment .pm-annotation-icon:not([data-label])::before {
+            content: "Comment";
+        }
+
+        .pm-annotation-todo .pm-annotation-icon:not([data-label])::before {
             content: "TODO";
         }
 
@@ -17343,72 +17411,6 @@
         }
 
         .export-checks.has-findings h4 {
-            color: var(--text-warning);
-        }
-
-        .export-checks.has-error {
-            border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
-            background: var(--surface-danger);
-        }
-
-        .export-checks.has-error h3 {
-            color: var(--text-danger);
-        }
-
-        .export-checks.has-error p {
-            margin: 8px 0 12px;
-        }
-
-        .export-checks ul {
-            display: grid;
-            gap: 10px;
-            margin: 12px 0 0;
-            padding: 0;
-            list-style: none;
-        }
-
-        .export-finding {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px 12px;
-            padding-left: 14px;
-            border-left: 3px solid var(--warning);
-            color: var(--text-main);
-            line-height: 1.45;
-        }
-
-        .export-finding.is-error {
-            border-left-color: var(--danger);
-        }
-
-        .export-finding span {
-            flex: 1 1 280px;
-        }
-
-        .export-demo-note {
-            margin: 0;
-            padding: 8px 22px;
-            border-top: 1px solid var(--border);
-            background: var(--surface-soft);
-            color: var(--text-soft);
-            font-size: 12.5px;
-        }
-
-        .export-footer {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 12px 22px;
-            border-top: 1px solid var(--border);
-            background: var(--surface-muted);
-            border-radius: 0 0 14px 14px;
-        }
-
-        .export-totals {
-            margin: 0;
             color: var(--text-soft);
             font-size: 13px;
             font-variant-numeric: tabular-nums;
@@ -21454,6 +21456,12 @@
         .selection-pill.is-edit-bar .selection-pill-btn:hover {
             background: var(--surface-muted);
             color: var(--text-main);
+        }
+
+        .selection-pill.is-edit-bar .selection-pill-btn[hidden],
+        .selection-pill.is-edit-bar .scene-edit-divider[hidden],
+        .scene-edit-format[hidden] {
+            display: none;
         }
 
         .scene-list-controls {
@@ -28570,7 +28578,8 @@ li.task-list-item > p:first-of-type { display: inline; }
             padding: 0 2px;
         }
         .pv-obsidian-comment,
-        .pv-obsidian-comment-block {
+        .pv-obsidian-comment-block,
+        .pm-inline-html-comment {
             color: var(--text-muted);
             font-size: 0.92em;
             white-space: pre-wrap;
@@ -28581,7 +28590,8 @@ li.task-list-item > p:first-of-type { display: inline; }
             border-left: 2px solid var(--border);
         }
         .ProseMirror[contenteditable="false"] .pv-obsidian-comment,
-        .ProseMirror[contenteditable="false"] .pv-obsidian-comment-block {
+        .ProseMirror[contenteditable="false"] .pv-obsidian-comment-block,
+        .ProseMirror[contenteditable="false"] .pm-inline-html-comment {
             display: none;
         }
         .pv-obsidian-embed {

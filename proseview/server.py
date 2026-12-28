@@ -113,7 +113,7 @@ _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 #: ``tests/test_server.py`` reads the dispatch back and fails on a new gap.
 _ABS_PATH_ENDPOINTS: frozenset[str] = frozenset({
     "/insert-todo", "/edit-todo", "/delete-todo", "/delete-fm-todo", "/todo-to-plan",
-    "/add-note", "/edit-note", "/delete-note",
+    "/add-note", "/edit-note", "/delete-note", "/add-comment",
     "/add-bookmark", "/edit-bookmark", "/delete-bookmark", "/clear-bookmarks",
     "/save-scene", "/scene-diff", "/add-frontmatter",
 })
@@ -1617,7 +1617,8 @@ _TODO_NOT_FOUND = "Couldn\u2019t find this TODO in the scene. It may have change
 
 
 def _remove_todo_comment(path: Path, raw: str, todo_text: str, line: int | None) -> None:
-    """Take out the ``<!-- TODO: … -->`` comment whose words are *todo_text*.
+    """Take out the ``<!-- TODO: … -->`` or standalone ``%% TODO: … %%`` comment
+    whose words are *todo_text*.
 
     The scene sends a TODO as one line of text, while the file may wrap it
     over several lines, so the words are matched with any whitespace between
@@ -1626,7 +1627,13 @@ def _remove_todo_comment(path: Path, raw: str, todo_text: str, line: int | None)
     words = str(todo_text or "").split()
     if not words:
         raise _TodoNotFound(_TODO_NOT_FOUND)
-    pattern = re.compile(r"<!--\s*TODO:\s*" + r"\s+".join(re.escape(w) for w in words) + r"\s*-->")
+    joined = r"\s+".join(re.escape(w) for w in words)
+    pattern = re.compile(
+        r"<!--\s*TODO:\s*" + joined + r"\s*-->"
+        r"|^[ \t]*%%\s*\n\s*TODO:\s*" + joined + r"\s*\n\s*%%[ \t]*$"
+        r"|^[ \t]*%%\s*TODO:\s*" + joined + r"\s*%%[ \t]*$",
+        re.MULTILINE | re.IGNORECASE,
+    )
     matches = list(pattern.finditer(raw))
     if not matches:
         raise _TodoNotFound(_TODO_NOT_FOUND)
@@ -1746,6 +1753,32 @@ def undo_todo_to_plan(root: Path, undo_id: str) -> dict[str, Any]:
         _atomic_write_text(path, record["before"])
         _todo_plan_undos.pop(str(undo_id), None)
     return {"number": record["number"], "path": record["path"]}
+
+
+def _comment_markup(text: str, is_todo: bool, tag: str = "") -> str:
+    """Render a new comment as standard HTML ``<!-- ... -->`` (hidden by Obsidian too)."""
+    clean = str(text or "").strip().replace("-->", "--")
+    if is_todo:
+        return f"<!-- TODO: {clean} -->"
+    norm_tag = str(tag or "").strip().lower()
+    if norm_tag and norm_tag not in {"note", "comment", "none"}:
+        return f"<!-- NOTE[{norm_tag}]: {clean} -->"
+    if norm_tag == "note":
+        return f"<!-- NOTE: {clean} -->"
+    return f"<!-- {clean} -->"
+
+
+def add_comment(abs_path: str, selection_text: str, txt_line_offset: int, text: str,
+                is_todo: bool = True, tag: str = "", open_mtime: float | None = None,
+                paragraph_line: int | None = None) -> None:
+    """Insert a unified HTML comment (TODO, tagged note, or plain comment)."""
+    path, _raw, lines = _resolve_annotation_target(abs_path, open_mtime)
+    insert_at = _annotation_insert_line(path, lines, selection_text, txt_line_offset, paragraph_line)
+    markup = _comment_markup(text, is_todo=bool(is_todo), tag=tag)
+    _atomic_write_text(path, _splice_annotation(lines, insert_at, markup))
+    stamp = datetime.now().strftime("%H:%M:%S")
+    kind_label = "TODO" if is_todo else ("NOTE" if tag and tag.strip().lower() not in {"comment", "none"} else "comment")
+    print(f"[{stamp}] inserted {kind_label} into {path.name} (line {insert_at + 1})")
 
 
 def _note_comment(note_text: str, tag: str) -> str:
@@ -5332,6 +5365,24 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": False, "error": str(exc)}, 409)
             except Exception:
                 self._send_json({"ok": False, "error": "Couldn\u2019t undo. The TODO and the plan are as they were."}, 500)
+        elif self.path == "/add-comment":
+            try:
+                add_comment(
+                    body["abs_path"],
+                    body.get("selection_text", ""),
+                    int(body.get("txt_line_offset", 0)),
+                    body["text"],
+                    bool(body.get("is_todo", True)),
+                    str(body.get("tag", "") or ""),
+                    _annotation_open_mtime(body),
+                    _paragraph_line(body),
+                )
+                self.invalidate()
+                self._send_json({"ok": True, "mtime": _saved_mtime(body["abs_path"])})
+            except _FileConflictError as exc:
+                self._send_json({"ok": False, "error": str(exc), "conflict": True}, 409)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
         elif self.path == "/add-note":
             try:
                 add_note(

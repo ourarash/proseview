@@ -139,8 +139,10 @@ more scenes, reading order can be compared with story order.
 #### Tasks
 
 - `todos` (list of strings) each entry shows up as a frontmatter-level
-  TODO in the Tasks panel. Inline `<!-- TODO: ... -->` comments inside
-  the prose are picked up too and get a line anchor.
+  TODO in the Tasks panel. Standalone `<!-- TODO: ... -->` and Obsidian
+  `%% TODO: ... %%` comments inside scene prose are picked up too and get a
+  line anchor. Tasks scans scenes only (files outside `manuscript/` are not
+  listed there yet).
 
 A scene with no frontmatter still renders, just with `Unknown` /
 `Not defined` placeholders in the scene card and the file's stem as
@@ -177,10 +179,16 @@ GitHub's and Obsidian's syntax:
   quotation stays a quotation.
 
 Callouts are book text, so they print in every export as a framed box (see
-[Exporting](export.md)), and their words count. **TODOs and notes are
-different**: they are comments (`<!-- TODO: ... -->`, `<!-- NOTE: ... -->`),
-shown as small tinted labels while you write, and never printed. Keep private
-reminders in comments and anything a reader should see in callouts.
+[Exporting](export.md)), and their words count. **Comments and TODOs are
+different**: they are written as HTML comments (`<!-- ... -->`,
+`<!-- TODO: ... -->`, `<!-- NOTE[tag]: ... -->`) or Obsidian comments
+(`%% ... %%`, `%% TODO: ... %%`, `%% NOTE[tag]: ... %%`). Plain HTML comments
+and `TODO:` / `NOTE:` pills appear quietly while you write; plain `%% ... %%`
+comments stay hidden in Reading mode (as in Obsidian). None of them print or
+count as words. New comments created in Proseview always write `<!-- ... -->`
+(which Obsidian hides too); editing an existing `%% ... %%` comment keeps its
+`%%` wrapper. Keep private reminders in comments and anything a reader should
+see in callouts.
 
 In the scene editor the **Callout** button wraps the paragraph you are in (or
 the selected paragraphs) in a callout, or takes the text back out of one.

@@ -254,16 +254,19 @@
         // blocks out of the callout the caret is in. The caret goes to the
         // title line, where a title can be typed.
         window.toggleCallout = function(type) {
-            if (!_pmView || !window._PM) return;
+            var view = typeof activeEditableProseView === 'function'
+                ? activeEditableProseView()
+                : (typeof _pmView !== 'undefined' && _pmView && _pmView.editable ? _pmView : null);
+            if (!view || !window._PM) return;
             var PM = window._PM;
-            var state = _pmView.state;
+            var state = view.state;
             var calloutType = state.schema.nodes.callout;
             if (!calloutType) return;
             var $from = state.selection.$from;
             for (var depth = $from.depth; depth > 0; depth--) {
                 if ($from.node(depth).type === calloutType) {
-                    unwrapCallout(PM, $from.before(depth));
-                    _pmView.focus();
+                    unwrapCallout(PM, $from.before(depth), view);
+                    view.focus();
                     if (window.refreshSelectionPillAfterFormat) window.refreshSelectionPillAfterFormat();
                     return;
                 }
@@ -275,15 +278,16 @@
             var node = calloutType.createChecked({type: type || 'note', fold: ''}, PM.Fragment.from(title).append(content));
             var tr = state.tr.replaceWith(range.start, range.end, node);
             tr.setSelection(PM.TextSelection.create(tr.doc, range.start + 2));
-            _pmView.dispatch(tr.scrollIntoView());
-            _pmView.focus();
+            view.dispatch(tr.scrollIntoView());
+            view.focus();
             if (window.refreshSelectionPillAfterFormat) window.refreshSelectionPillAfterFormat();
         };
 
         // Replaces the callout at *pos* with its blocks, its title (if any)
         // becoming the first paragraph.
-        function unwrapCallout(PM, pos) {
-            var state = _pmView.state;
+        function unwrapCallout(PM, pos, targetView) {
+            var view = targetView || _pmView;
+            var state = view.state;
             var node = state.doc.nodeAt(pos);
             var blocks = [];
             node.forEach(function(child) {
@@ -292,5 +296,5 @@
             });
             var tr = state.tr.replaceWith(pos, pos + node.nodeSize, blocks);
             tr.setSelection(PM.TextSelection.near(tr.doc.resolve(Math.min(pos + 1, tr.doc.content.size))));
-            _pmView.dispatch(tr.scrollIntoView());
+            view.dispatch(tr.scrollIntoView());
         }

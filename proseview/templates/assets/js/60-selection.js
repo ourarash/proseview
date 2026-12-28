@@ -23,15 +23,25 @@
             return !!(target && el.contains(target));
         }
 
+        function activeSelectionRoot() {
+            const activeView = document.documentElement && document.documentElement.dataset
+                ? document.documentElement.dataset.view : '';
+            if (activeView === 'file') {
+                const ed = typeof activeProseEditor === 'function' ? activeProseEditor() : null;
+                return (ed && ed.kind === 'file' && ed.editing && ed.host) ? ed.host : null;
+            }
+            return document.getElementById('modalBody');
+        }
+
         function rememberSceneSelection(sel) {
-            const modalBody = document.getElementById('modalBody');
-            if (!modalBody || !sel || sel.isCollapsed || !sel.rangeCount) return false;
+            const root = activeSelectionRoot();
+            if (!root || !sel || sel.isCollapsed || !sel.rangeCount) return false;
             const text = sel.toString().trim();
             if (!text) return false;
             const range = sel.getRangeAt(0);
             if (
-                !nodeInsideElement(modalBody, range.startContainer) ||
-                !nodeInsideElement(modalBody, range.endContainer)
+                !nodeInsideElement(root, range.startContainer) ||
+                !nodeInsideElement(root, range.endContainer)
             ) {
                 return false;
             }
@@ -72,6 +82,8 @@
         }
 
         function currentSelectionFlatSnapshot() {
+            const ed = typeof activeProseEditor === 'function' ? activeProseEditor() : null;
+            if (ed && ed.kind !== 'scene') return null;
             if (!currentSelectionRange || !_pmView || typeof aiDocTextMap !== 'function') return null;
             try {
                 var from = _pmView.posAtDOM(currentSelectionRange.startContainer, currentSelectionRange.startOffset);
@@ -105,6 +117,15 @@
         }
 
         function currentSelectionActionContext() {
+            const ed = typeof activeProseEditor === 'function' ? activeProseEditor() : null;
+            if (ed && ed.kind !== 'scene') {
+                return {
+                    selection: currentSelectionText.trim(),
+                    range: null,
+                    selectionSnapshot: null,
+                    liveDocument: null,
+                };
+            }
             var flat = currentSelectionFlatSnapshot();
             return {
                 selection: currentSelectionText.trim(),
@@ -180,7 +201,7 @@
         }
 
         function visibleSelectionPillSurface() {
-            for (const id of ['selectionTodoForm', 'selectionNoteForm', 'selectionBookmarkForm']) {
+            for (const id of ['selectionCommentForm', 'selectionBookmarkForm']) {
                 const form = document.getElementById(id);
                 if (form && !form.hidden) return form;
             }
@@ -221,10 +242,16 @@
         function syncSelectionPillMode() {
             const pill = document.getElementById('selectionPill');
             if (!pill) return false;
-            const inEdit = !!window._pmEditMode;
+            const editor = typeof activeProseEditor === 'function' ? activeProseEditor() : null;
+            const inEdit = editor ? !!editor.editing : !!window._pmEditMode;
+            const isScene = !editor || editor.kind === 'scene';
             pill.classList.toggle('is-edit-bar', inEdit);
             const fmt = document.getElementById('sceneEditFormat');
             if (fmt) fmt.hidden = !inEdit;
+            const trigger = document.getElementById('selectionPillBtn');
+            if (trigger) trigger.hidden = !isScene;
+            const divider = pill.querySelector('.scene-edit-divider');
+            if (divider) divider.hidden = !isScene;
             if (inEdit) syncFormatButtonsPressed(fmt);
             return inEdit;
         }
@@ -233,7 +260,8 @@
         // that mark, so pressing again takes it off, as toggleFormat does.
         function syncFormatButtonsPressed(fmt) {
             if (!fmt) return;
-            const view = typeof _pmView !== 'undefined' ? _pmView : null;
+            const editor = typeof activeProseEditor === 'function' ? activeProseEditor() : null;
+            const view = editor ? editor.view : (typeof _pmView !== 'undefined' ? _pmView : null);
             const state = view && view.state;
             fmt.querySelectorAll('[data-format-mark]').forEach(function(btn) {
                 const markType = state && state.schema.marks[btn.dataset.formatMark];
@@ -341,11 +369,11 @@
             if (!trigger || !menu) return;
             if (!expanded) collapseSelectionPillMenu();
             else {
-                ['selectionTodoForm', 'selectionNoteForm', 'selectionBookmarkForm'].forEach(function(id) {
+                ['selectionCommentForm', 'selectionBookmarkForm'].forEach(function(id) {
                     const form = document.getElementById(id);
                     if (form) form.hidden = true;
                 });
-                ['selectionTodoBtn', 'selectionNoteBtn', 'selectionBookmarkBtn'].forEach(function(id) {
+                ['selectionCommentBtn', 'selectionBookmarkBtn'].forEach(function(id) {
                     const opener = document.getElementById(id);
                     if (opener) opener.setAttribute('aria-expanded', 'false');
                 });
@@ -382,8 +410,7 @@
             const opener = document.getElementById(openerId);
             if (!menu || !trigger || !form || !input || !opener) return;
             [
-                ['selectionTodoForm', 'selectionTodoBtn'],
-                ['selectionNoteForm', 'selectionNoteBtn'],
+                ['selectionCommentForm', 'selectionCommentBtn'],
                 ['selectionBookmarkForm', 'selectionBookmarkBtn'],
             ].forEach(function(pair) {
                 if (pair[0] === formId) return;
@@ -451,8 +478,7 @@
                         '<button class="selection-pill-action ai-only" id="selectionPolishBtn" type="button" role="menuitem" tabindex="-1" aria-keyshortcuts="P">Polish selection<kbd class="selection-pill-kbd" aria-hidden="true">P</kbd></button>' +
                         '<div class="selection-pill-separator ai-only" role="separator"></div>' +
                         '<button class="selection-pill-action ai-only" id="selectionSkillsBtn" type="button" role="menuitem" tabindex="-1">Skills…</button>' +
-                        '<button class="selection-pill-action" id="selectionTodoBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionTodoForm" aria-expanded="false">Add TODO</button>' +
-                        '<button class="selection-pill-action" id="selectionNoteBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionNoteForm" aria-expanded="false">Add Note</button>' +
+                        '<button class="selection-pill-action" id="selectionCommentBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionCommentForm" aria-expanded="false">Add comment</button>' +
                         '<button class="selection-pill-action" id="selectionPlanBtn" type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog">Add Plan…</button>' +
                         '<button class="selection-pill-action" id="selectionBookmarkBtn" type="button" role="menuitem" tabindex="-1" aria-controls="selectionBookmarkForm" aria-expanded="false">Add Bookmark</button>' +
                         '<button class="selection-pill-action" id="selectionEditorBtn" type="button" role="menuitem" tabindex="-1">Open in editor at line</button>' +
@@ -478,25 +504,21 @@
                         '<button class="selection-pill-action" type="button" role="menuitem" tabindex="-1" data-selection-action="next_beats">Next beats</button>' +
                     '</div>' +
                 '</div>' +
-                '<div class="selection-pill-form selection-todo-form" id="selectionTodoForm" role="dialog" aria-label="Add TODO to selected text" hidden>' +
-                    '<textarea class="selection-todo-textarea" id="selectionTodoText" aria-label="TODO text" placeholder="Describe what needs to change..."></textarea>' +
-                    '<div class="selection-todo-actions">' +
-                        '<button class="selection-todo-copy-btn" id="selectionTodoCopy" type="button">Add to file</button>' +
-                        '<button class="selection-todo-cancel-btn" id="selectionTodoCancel" type="button">Cancel</button>' +
+                '<div class="selection-pill-form selection-todo-form" id="selectionCommentForm" role="dialog" aria-label="Add comment to selected text" hidden>' +
+                    '<div class="selection-comment-controls">' +
+                        '<label class="selection-comment-todo-toggle"><input id="selectionCommentTodo" type="checkbox" checked><span>TODO</span></label>' +
+                        '<select class="selection-note-tag" id="selectionCommentTag" aria-label="Comment tag" hidden>' +
+                            '<option value="">No tag</option>' +
+                            '<option value="continuity">continuity</option>' +
+                            '<option value="character">character</option>' +
+                            '<option value="theme">theme</option>' +
+                            '<option value="question">question</option>' +
+                        '</select>' +
                     '</div>' +
-                '</div>' +
-                '<div class="selection-pill-form selection-todo-form" id="selectionNoteForm" role="dialog" aria-label="Add note to selected text" hidden>' +
-                    '<select class="selection-note-tag" id="selectionNoteTag" aria-label="Note tag">' +
-                        '<option value="note">note</option>' +
-                        '<option value="continuity">continuity</option>' +
-                        '<option value="character">character</option>' +
-                        '<option value="theme">theme</option>' +
-                        '<option value="question">question</option>' +
-                    '</select>' +
-                    '<textarea class="selection-todo-textarea" id="selectionNoteText" aria-label="Note text" placeholder="Editorial observation..."></textarea>' +
+                    '<textarea class="selection-todo-textarea" id="selectionCommentText" aria-label="Comment text" placeholder="Describe what needs to change..."></textarea>' +
                     '<div class="selection-todo-actions">' +
-                        '<button class="selection-todo-copy-btn" id="selectionNoteCopy" type="button">Add to file</button>' +
-                        '<button class="selection-todo-cancel-btn" id="selectionNoteCancel" type="button">Cancel</button>' +
+                        '<button class="selection-todo-copy-btn" id="selectionCommentSubmit" type="button">Add to file</button>' +
+                        '<button class="selection-todo-cancel-btn" id="selectionCommentCancel" type="button">Cancel</button>' +
                     '</div>' +
                 '</div>' +
                 '<div class="selection-pill-form selection-todo-form" id="selectionBookmarkForm" role="dialog" aria-label="Bookmark this paragraph" hidden>' +
@@ -545,62 +567,89 @@
                 hideSelectionPill();
             });
 
-            document.getElementById('selectionTodoBtn').addEventListener('click', function(e) {
-                e.stopPropagation();
-                openSelectionForm(
-                    'selectionTodoForm',
-                    'selectionTodoText',
-                    'selectionTodoBtn'
-                );
-            });
+            function syncSelectionCommentControls() {
+                const todoBox = document.getElementById('selectionCommentTodo');
+                const tagSelect = document.getElementById('selectionCommentTag');
+                const input = document.getElementById('selectionCommentText');
+                const isTodo = !!(todoBox && todoBox.checked);
+                if (tagSelect) tagSelect.hidden = isTodo;
+                if (input) {
+                    input.placeholder = isTodo
+                        ? 'Describe what needs to change...'
+                        : 'Comment or editorial observation...';
+                }
+            }
 
-            document.getElementById('selectionTodoCopy').addEventListener('click', function(e) {
-                e.stopPropagation();
-                const todoText = document.getElementById('selectionTodoText').value.trim();
-                if (!todoText) return;
-                const btn = document.getElementById('selectionTodoCopy');
+            function submitSelectionComment() {
+                const input = document.getElementById('selectionCommentText');
+                const todoBox = document.getElementById('selectionCommentTodo');
+                const tagSelect = document.getElementById('selectionCommentTag');
+                const btn = document.getElementById('selectionCommentSubmit');
+                if (!input || !btn) return;
+                const rawText = input.value.trim();
+                if (!rawText) return;
+                const isTodo = !!(todoBox && todoBox.checked);
+                const tag = !isTodo && tagSelect ? tagSelect.value : '';
+                const editor = typeof activeProseEditor === 'function' ? activeProseEditor() : null;
+                let targetPath = editor ? editor.path : '';
+                let absPath = editor ? editor.absPath : '';
+                let lineOffset = editor ? (editor.lineOffset || 0) : 0;
+                let openMtime = editor ? editor.mtime : undefined;
+                if (!absPath && curIdx >= 0) {
+                    targetPath = paths[curIdx];
+                    const m = meta[targetPath];
+                    if (m) {
+                        absPath = m.abs_path;
+                        lineOffset = m.txt_line_offset || 0;
+                        openMtime = m.mtime;
+                    }
+                }
+                if (!absPath) return;
+                btn.disabled = true;
+                let finalText = rawText;
+                if (isTodo && currentSelectionText && currentSelectionText.trim().length > 0) {
+                    let quote = currentSelectionText.trim().replace(/\s+/g, ' ');
+                    if (quote.length > 80) quote = quote.substring(0, 80) + '...';
+                    finalText = rawText + ' | "' + quote + '"';
+                }
                 function flash(msg) {
                     const orig = btn.textContent;
                     btn.textContent = msg || orig;
                     btn.disabled = true;
                     setTimeout(function() { btn.textContent = orig; btn.disabled = false; }, 1800);
                 }
-                if (curIdx < 0) return;
-                const p = paths[curIdx];
-                const m = meta[p];
-                if (!m) return;
-                btn.disabled = true;
-                let finalTodoText = todoText;
-                if (currentSelectionText && currentSelectionText.trim().length > 0) {
-                    let quote = currentSelectionText.trim().replace(/\s+/g, ' ');
-                    if (quote.length > 80) quote = quote.substring(0, 80) + '...';
-                    finalTodoText = todoText + ' | "' + quote + '"';
-                }
-                fetch('/insert-todo', {
+                fetch('/add-comment', {
                     method: 'POST',
                     headers: pvHeaders(),
                     body: JSON.stringify({
-                        abs_path: m.abs_path,
+                        abs_path: absPath,
                         selection_text: currentSelectionText,
-                        txt_line_offset: m.txt_line_offset || 0,
-                        todo_text: finalTodoText,
-                        open_mtime: m.mtime,
+                        txt_line_offset: lineOffset,
+                        text: finalText,
+                        is_todo: isTodo,
+                        tag: tag,
+                        open_mtime: openMtime,
                     })
                 }).then(function(r) { return r.json(); }).then(function(data) {
                     if (data.ok) {
                         flash('Added!');
                         if (typeof closeSelectionForm === 'function') {
-                            closeSelectionForm('selectionTodoForm', 'selectionTodoBtn', { clearInput: true });
+                            closeSelectionForm('selectionCommentForm', 'selectionCommentBtn', { clearInput: true });
                         }
                         if (typeof hideSelectionPill === 'function') hideSelectionPill();
                         if (typeof _dashboardStale !== 'undefined') _dashboardStale = true;
-                        if (typeof sidebarShowToast === 'function') sidebarShowToast('TODO added.');
-                        if (typeof refreshContent === 'function') refreshContent([p]);
+                        const label = isTodo ? 'TODO added.' : 'Comment added.';
+                        if (typeof sidebarShowToast === 'function') sidebarShowToast(label);
+                        if (editor && editor.kind === 'file' && typeof openRepoFile === 'function') {
+                            openRepoFile(targetPath);
+                        } else if (targetPath && typeof refreshContent === 'function') {
+                            refreshContent([targetPath]);
+                        }
                     } else {
                         btn.disabled = false;
                         var err = data.error || 'unknown error';
                         if (typeof sidebarShowToast === 'function') {
-                            sidebarShowToast('Could not insert TODO: ' + err, true);
+                            sidebarShowToast('Could not insert comment: ' + err, true);
                         }
                     }
                 }).catch(function(err) {
@@ -609,81 +658,40 @@
                         sidebarShowToast('Request failed: ' + (err.message || err), true);
                     }
                 });
-            });
+            }
 
-            document.getElementById('selectionTodoCancel').addEventListener('click', function(e) {
+            document.getElementById('selectionCommentBtn').addEventListener('click', function(e) {
                 e.stopPropagation();
-                closeSelectionForm('selectionTodoForm', 'selectionTodoBtn', {
-                    clearInput: true,
-                    restoreFocus: true,
-                });
-            });
-
-            document.getElementById('selectionNoteBtn').addEventListener('click', function(e) {
-                e.stopPropagation();
+                const todoBox = document.getElementById('selectionCommentTodo');
+                const tagSelect = document.getElementById('selectionCommentTag');
+                if (todoBox) todoBox.checked = true;
+                if (tagSelect) tagSelect.value = '';
+                syncSelectionCommentControls();
                 openSelectionForm(
-                    'selectionNoteForm',
-                    'selectionNoteText',
-                    'selectionNoteBtn'
+                    'selectionCommentForm',
+                    'selectionCommentText',
+                    'selectionCommentBtn'
                 );
             });
 
-            document.getElementById('selectionNoteCopy').addEventListener('click', function(e) {
-                e.stopPropagation();
-                const noteText = document.getElementById('selectionNoteText').value.trim();
-                if (!noteText) return;
-                const tag = document.getElementById('selectionNoteTag').value;
-                const btn = document.getElementById('selectionNoteCopy');
-                function flash(msg) {
-                    const orig = btn.textContent;
-                    btn.textContent = msg;
-                    btn.disabled = true;
-                    setTimeout(function() { btn.textContent = orig; btn.disabled = false; }, 1800);
+            document.getElementById('selectionCommentTodo').addEventListener('change', syncSelectionCommentControls);
+
+            document.getElementById('selectionCommentText').addEventListener('keydown', function(e) {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    submitSelectionComment();
                 }
-                if (curIdx < 0) return;
-                const p = paths[curIdx];
-                const m = meta[p];
-                if (!m) return;
-                btn.disabled = true;
-                fetch('/add-note', {
-                    method: 'POST',
-                    headers: pvHeaders(),
-                    body: JSON.stringify({
-                        abs_path: m.abs_path,
-                        selection_text: currentSelectionText,
-                        txt_line_offset: m.txt_line_offset || 0,
-                        note_text: noteText,
-                        tag: tag,
-                        open_mtime: m.mtime,
-                    })
-                }).then(function(r) { return r.json(); }).then(function(data) {
-                    if (data.ok) {
-                        flash('Added!');
-                        if (typeof closeSelectionForm === 'function') {
-                            closeSelectionForm('selectionNoteForm', 'selectionNoteBtn', { clearInput: true });
-                        }
-                        if (typeof hideSelectionPill === 'function') hideSelectionPill();
-                        if (typeof _dashboardStale !== 'undefined') _dashboardStale = true;
-                        if (typeof sidebarShowToast === 'function') sidebarShowToast('Note added.');
-                        if (typeof refreshContent === 'function') refreshContent([p]);
-                    } else {
-                        btn.disabled = false;
-                        var err = data.error || 'unknown error';
-                        if (typeof sidebarShowToast === 'function') {
-                            sidebarShowToast('Could not insert note: ' + err, true);
-                        }
-                    }
-                }).catch(function(err) {
-                    btn.disabled = false;
-                    if (typeof sidebarShowToast === 'function') {
-                        sidebarShowToast('Request failed: ' + (err.message || err), true);
-                    }
-                });
             });
 
-            document.getElementById('selectionNoteCancel').addEventListener('click', function(e) {
+            document.getElementById('selectionCommentSubmit').addEventListener('click', function(e) {
                 e.stopPropagation();
-                closeSelectionForm('selectionNoteForm', 'selectionNoteBtn', {
+                submitSelectionComment();
+            });
+
+            document.getElementById('selectionCommentCancel').addEventListener('click', function(e) {
+                e.stopPropagation();
+                closeSelectionForm('selectionCommentForm', 'selectionCommentBtn', {
                     clearInput: true,
                     restoreFocus: true,
                 });
@@ -922,15 +930,15 @@
                 const el = document.getElementById(id);
                 if (el) el.setAttribute('aria-expanded', 'false');
             });
-            ['selectionTodoForm', 'selectionNoteForm', 'selectionBookmarkForm'].forEach(function(id) {
+            ['selectionCommentForm', 'selectionBookmarkForm'].forEach(function(id) {
                 const el = document.getElementById(id);
                 if (el) el.hidden = true;
             });
-            ['selectionTodoText', 'selectionNoteText', 'selectionBookmarkText'].forEach(function(id) {
+            ['selectionCommentText', 'selectionBookmarkText'].forEach(function(id) {
                 const el = document.getElementById(id);
                 if (el) el.value = '';
             });
-            ['selectionTodoBtn', 'selectionNoteBtn', 'selectionBookmarkBtn'].forEach(function(id) {
+            ['selectionCommentBtn', 'selectionBookmarkBtn'].forEach(function(id) {
                 const el = document.getElementById(id);
                 if (el) el.setAttribute('aria-expanded', 'false');
             });
@@ -939,6 +947,7 @@
         }
 
         function showSelectionPill(x, y, selText) {
+            if (document.querySelector('#sceneProseHost .pm-annotation-editing')) return;
             currentSelectionText = selText || '';
             const pill = getOrCreatePill();
             // Selecting schedules a second look a moment later. If the menu was
@@ -972,6 +981,7 @@
             collapseSelectionPillMenu();
             clearPinnedSelectionHighlight();
         }
+        window.hideSelectionPill = hideSelectionPill;
 
         function openSelectionCommandMenuFromKeyboard() {
             if (document.documentElement.dataset.view !== 'scene') return false;
@@ -1013,8 +1023,7 @@
                 return true;
             }
             const forms = [
-                ['selectionTodoForm', 'selectionTodoBtn'],
-                ['selectionNoteForm', 'selectionNoteBtn'],
+                ['selectionCommentForm', 'selectionCommentBtn'],
                 ['selectionBookmarkForm', 'selectionBookmarkBtn'],
             ];
             for (const pair of forms) {
@@ -1146,6 +1155,7 @@
             if (!modalBody) return;
 
             function exposeCurrentSceneSelection() {
+                if (document.querySelector('#sceneProseHost .pm-annotation-editing')) return false;
                 const sel = window.getSelection();
                 if (!rememberSceneSelection(sel)) return false;
                 clearPinnedSelectionHighlight();
@@ -1162,6 +1172,10 @@
             // synchronously first keeps the selection the reader actually made,
             // and the deferred pass falls back to it.
             function exposeSelectionAfterSettling(delayMs) {
+                if (document.querySelector('#sceneProseHost .pm-annotation-editing')) {
+                    hideSelectionPill();
+                    return;
+                }
                 const captured = rememberSceneSelection(window.getSelection());
                 setTimeout(function() {
                     if (exposeCurrentSceneSelection()) return;
@@ -1176,29 +1190,39 @@
                 }, delayMs);
             }
 
-            modalBody.addEventListener('mouseup', function(e) {
-                const pill = document.getElementById('selectionPill');
-                if (pill && pill.contains(e.target)) return;
-                exposeSelectionAfterSettling(10);
-            });
+            function bindSelectionRoot(root) {
+                if (!root) return;
+                root.addEventListener('mouseup', function(e) {
+                    const pill = document.getElementById('selectionPill');
+                    if (pill && pill.contains(e.target)) return;
+                    if (activeSelectionRoot() !== root) return;
+                    exposeSelectionAfterSettling(10);
+                });
 
-            // Keyboard selection does not emit mouseup. Keyup fires after the
-            // browser has extended the native selection, so expose the exact
-            // same action trigger without inventing a second interaction path.
-            modalBody.addEventListener('keyup', function(event) {
-                const selectionNavigation = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
-                const mayChangeSelection = selectionNavigation.includes(event.key) || (
-                    (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a'
-                );
-                if (!mayChangeSelection) return;
-                exposeSelectionAfterSettling(0);
-            });
+                // Keyboard selection does not emit mouseup. Keyup fires after the
+                // browser has extended the native selection, so expose the exact
+                // same action trigger without inventing a second interaction path.
+                root.addEventListener('keyup', function(event) {
+                    const selectionNavigation = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
+                    const mayChangeSelection = selectionNavigation.includes(event.key) || (
+                        (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a'
+                    );
+                    if (!mayChangeSelection) return;
+                    if (activeSelectionRoot() !== root) return;
+                    exposeSelectionAfterSettling(0);
+                });
+            }
+
+            bindSelectionRoot(modalBody);
+            const filePreviewBody = document.getElementById('filePreviewBody');
+            bindSelectionRoot(filePreviewBody);
 
             document.addEventListener('mousedown', function(e) {
                 const pill = document.getElementById('selectionPill');
                 if (!pill || pill.style.display === 'none') return;
                 if (e.target.closest('#discussPanel')) return;
-                if (!pill.contains(e.target) && !e.target.closest('#modalBody')) {
+                const root = activeSelectionRoot();
+                if (!pill.contains(e.target) && !(root && root.contains(e.target))) {
                     hideSelectionPill();
                     clearSceneSelectionMemory();
                 }
@@ -1216,7 +1240,9 @@
                 const barEl = document.getElementById('selectionPillBar');
                 if (!pill || !trigger) return;
                 const metrics = selectionViewportMetrics();
-                const rect = (barEl && _pmEditMode ? barEl : trigger).getBoundingClientRect();
+                const editor = typeof activeProseEditor === 'function' ? activeProseEditor() : null;
+                const inEdit = editor ? !!editor.editing : !!_pmEditMode;
+                const rect = (barEl && inEdit ? barEl : trigger).getBoundingClientRect();
                 pillCurrentX = clampSelectionCoordinate(
                     e.clientX - pillDragStartX,
                     metrics.left + 8,
@@ -1243,6 +1269,7 @@
 
             document.addEventListener('keydown', handleSelectionPillKeydown, true);
             modalBody.addEventListener('scroll', scheduleSelectionPillPosition, {passive: true});
+            if (filePreviewBody) filePreviewBody.addEventListener('scroll', scheduleSelectionPillPosition, {passive: true});
             const modalScroller = modalBody.closest('.modal-content');
             if (modalScroller && modalScroller !== modalBody) {
                 modalScroller.addEventListener('scroll', scheduleSelectionPillPosition, {passive: true});

@@ -393,8 +393,8 @@ table-of-contents depth so they do not compete with your chapters.
   *footnote reference* styles. An EPUB links each number to its note, which
   Apple Books, Kobo and Kindle open in a pop-up, and shows the notes after
   the scene in other readers, each linked back to the text.
-- **TODO and NOTE comments** never reach the book, and neither does any other
-  HTML comment.
+- **TODO, NOTE, and other comments** (both `<!-- ... -->` and `%% ... %%`)
+  never reach the book, and neither does any other HTML comment.
 - **HTML** in a scene is understood rather than printed. An `<img>` tag is a
   picture, like a Markdown image: its `src` can be a path in the book or the
   dashboard's own `/repo-asset/...` address, its `alt` becomes the image

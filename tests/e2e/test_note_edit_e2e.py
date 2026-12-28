@@ -46,8 +46,10 @@ VAULT_BODY = """Jack met [[Jack Mercer]] at the docks.
 It was ==important==, and _meant_.
 """
 VAULT_SCENE = "---\ntitle: The Vault\n---\n\n" + VAULT_BODY
-#: A table inside a quote has no block of its own, so the note opens as text.
+#: A table inside a quote stays intact as a raw block in the rich editor.
 QUOTED_TABLE = "# Quoted\n\n> | Who | Knows |\n> | --- | --- |\n> | Alice | the Cat |\n"
+#: Inline HTML in a line still opens as plain Markdown so nothing is dropped.
+INLINE_HTML_NOTE = "# Inline\n\nSome <span>inline</span> HTML.\n"
 
 
 @pytest.fixture
@@ -59,6 +61,7 @@ def notes_server(tmp_path: Path, agent_bin: Path, fake_home: Path) -> Iterator[P
         encoding="utf-8",
     )
     (root / "story-bible" / "quoted.md").write_text(QUOTED_TABLE, encoding="utf-8")
+    (root / "story-bible" / "inline-html.md").write_text(INLINE_HTML_NOTE, encoding="utf-8")
     (root / "manuscript" / "ch01" / "04-vault.md").write_text(VAULT_SCENE, encoding="utf-8")
     (root / "story-bible" / "vault.md").write_text("---\ntitle: Vault\n---\n\n" + VAULT_BODY, encoding="utf-8")
     chapter = root / "manuscript" / "ch01"
@@ -116,25 +119,105 @@ def test_a_note_with_a_table_keeps_the_table_and_edits_the_rest(page: Page, note
     )
 
 
-def test_a_note_with_a_table_in_a_quote_is_edited_as_plain_markdown(page: Page, notes_server: ProseviewServer):
+def test_a_note_with_a_table_in_a_quote_keeps_the_table_and_edits_the_rest(page: Page, notes_server: ProseviewServer):
     note = notes_server.root / "story-bible" / "quoted.md"
     page.goto(notes_server.url("/#/file/story-bible%2Fquoted.md"))
     page.get_by_role("button", name="Edit", exact=True).click()
-    expect(page.locator(".file-edit-note")).to_contain_text("because it has a table inside a list or quote")
-    source = page.get_by_label("Markdown of story-bible/quoted.md")
-    source.fill(source.input_value() + "> | Alice | the Hatter |\n")
+    editor = page.locator(".file-edit-host .ProseMirror")
+    expect(editor.locator("blockquote .pm-raw-block table")).to_contain_text("the Cat")
+    editor.locator("h1").click()
+    page.keyboard.press("End")
+    page.keyboard.type(" note")
+    page.keyboard.press("ControlOrMeta+s")
+
+    expect(page.locator("#fileEditBar")).to_be_hidden()
+    assert note.read_text(encoding="utf-8") == (
+        "# Quoted note\n\n> | Who | Knows |\n> | --- | --- |\n> | Alice | the Cat |\n"
+    )
+
+
+def test_a_note_with_inline_html_is_edited_as_plain_markdown(page: Page, notes_server: ProseviewServer):
+    note = notes_server.root / "story-bible" / "inline-html.md"
+    page.goto(notes_server.url("/#/file/story-bible%2Finline-html.md"))
+    page.get_by_role("button", name="Edit", exact=True).click()
+    expect(page.locator(".file-edit-note")).to_contain_text("because it has HTML in its lines")
+    source = page.get_by_label("Markdown of story-bible/inline-html.md")
+    source.fill(source.input_value() + "More.\n")
     source.press("ControlOrMeta+s")
 
     expect(page.locator("#fileEditBar")).to_be_hidden()
-    assert note.read_text(encoding="utf-8") == QUOTED_TABLE + "> | Alice | the Hatter |\n"
+    assert note.read_text(encoding="utf-8") == INLINE_HTML_NOTE + "More.\n"
+
+
+def test_selection_bar_formats_text_in_a_note_and_hides_scene_menu(page: Page, notes_server: ProseviewServer):
+    sheet = notes_server.root / "story-bible" / "characters" / "alice.md"
+    page.goto(notes_server.url("/#/file/story-bible%2Fcharacters%2Falice.md"))
+    page.get_by_role("button", name="Edit", exact=True).click()
+    editor = page.locator(".file-edit-host .ProseMirror")
+    expect(editor).to_be_visible()
+
+    para = editor.locator("p").first
+    para.click()
+    word_range = page.evaluate("""() => {
+        const p = document.querySelector('.file-edit-host .ProseMirror p');
+        const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+        const node = walker.nextNode();
+        const match = /[A-Za-z]{4,}/.exec(node.textContent || '');
+        if (!match) return null;
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+        return match[0];
+    }""")
+    assert word_range
+
+    pill = page.locator("#selectionPill")
+    expect(pill).to_be_visible()
+    expect(pill).to_have_class("selection-pill is-edit-bar")
+    expect(page.locator("#sceneEditFormat")).to_be_visible()
+    expect(page.locator("#selectionPillBtn")).to_be_hidden()
+
+    bold_btn = page.locator("#sceneEditFormat button[aria-label='Bold']")
+    hl_btn = page.locator("#sceneEditFormat button[aria-label='Highlight']")
+    bold_btn.click()
+    expect(bold_btn).to_have_attribute("aria-pressed", "true")
+    hl_btn.click()
+    expect(hl_btn).to_have_attribute("aria-pressed", "true")
+
+    page.keyboard.press("ControlOrMeta+s")
+    expect(page.locator("#fileEditBar")).to_be_hidden()
+    saved = sheet.read_text(encoding="utf-8")
+    assert f"**{word_range}**" in saved or f"=={word_range}==" in saved
+    assert f"==**{word_range}**==" in saved or f"**=={word_range}==**" in saved
+
+
+def test_a_note_draft_survives_reload(page: Page, notes_server: ProseviewServer):
+    page.goto(notes_server.url("/#/file/story-bible%2Fcharacters%2Falice.md"))
+    page.get_by_role("button", name="Edit", exact=True).click()
+    editor = page.locator(".file-edit-host .ProseMirror")
+    expect(editor).to_be_visible()
+    editor.locator("p").first.click()
+    page.keyboard.press("End")
+    page.keyboard.type(" draft-marker-xyz")
+    page.wait_for_timeout(600)
+
+    page.reload()
+    banner = page.locator("#fileDraftBannerHost")
+    expect(banner).to_be_visible()
+    banner.get_by_role("button", name="Restore draft").click()
+    expect(page.locator(".file-edit-host .ProseMirror")).to_contain_text("draft-marker-xyz")
 
 
 @pytest.mark.allow_js_errors("409")
 def test_a_note_changed_elsewhere_is_not_overwritten(page: Page, notes_server: ProseviewServer):
-    note = notes_server.root / "story-bible" / "quoted.md"
-    page.goto(notes_server.url("/#/file/story-bible%2Fquoted.md"))
+    note = notes_server.root / "story-bible" / "inline-html.md"
+    page.goto(notes_server.url("/#/file/story-bible%2Finline-html.md"))
     page.get_by_role("button", name="Edit", exact=True).click()
-    source = page.get_by_label("Markdown of story-bible/quoted.md")
+    source = page.get_by_label("Markdown of story-bible/inline-html.md")
     expect(source).to_be_visible()  # the editor has read the file
     note.write_text(note.read_text(encoding="utf-8") + "\nEdited elsewhere.\n", encoding="utf-8")
     later = note.stat().st_mtime + 5

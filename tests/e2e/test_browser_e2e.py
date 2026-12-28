@@ -5995,7 +5995,7 @@ def test_selection_pill_exposes_every_action(page: Page, server: ProseviewServer
     open_selection_menu(page, "the slow algebra")
 
     menu = page.locator("#selectionPillMenu")
-    for control in ("selectionEditorBtn", "selectionTodoBtn", "selectionNoteBtn",
+    for control in ("selectionEditorBtn", "selectionCommentBtn",
                     "selectionCodexBtn", "selectionSkillsBtn"):
         assert menu.locator(f"#{control}").is_visible(), f"{control} missing from the pill"
 
@@ -6020,7 +6020,7 @@ def test_keyboard_selection_exposes_the_same_action_menu(page: Page, server: Pro
     page.wait_for_selector("#selectionPillBtn", state="visible")
     page.keyboard.press("ControlOrMeta+k")
     page.wait_for_selector("#selectionPillMenu", state="visible")
-    assert page.get_by_role("menuitem", name="Add TODO").is_visible()
+    assert page.get_by_role("menuitem", name="Add comment").is_visible()
 
 
 def test_collapsing_a_keyboard_selection_clears_its_action_trigger(
@@ -6085,14 +6085,14 @@ def test_selection_menu_has_keyboard_semantics_and_restores_focus(
 
     for _ in range(5):
         page.keyboard.press("ArrowDown")
-    assert page.evaluate("document.activeElement === document.getElementById('selectionTodoBtn')")
+    assert page.evaluate("document.activeElement === document.getElementById('selectionCommentBtn')")
     page.keyboard.press("Enter")
-    assert page.evaluate("document.activeElement === document.getElementById('selectionTodoText')")
+    assert page.evaluate("document.activeElement === document.getElementById('selectionCommentText')")
 
     page.keyboard.press("Escape")
     assert menu.is_visible()
-    assert page.locator("#selectionTodoForm").is_hidden()
-    assert page.evaluate("document.activeElement === document.getElementById('selectionTodoBtn')")
+    assert page.locator("#selectionCommentForm").is_hidden()
+    assert page.evaluate("document.activeElement === document.getElementById('selectionCommentBtn')")
 
     page.keyboard.press("Escape")
     menu.wait_for(state="hidden")
@@ -6191,13 +6191,15 @@ def test_selection_form_is_a_separate_accessible_surface(
     open_scene(page, server)
     open_selection_menu(page, "the slow algebra")
 
-    page.locator("#selectionTodoBtn").click()
+    page.locator("#selectionCommentBtn").click()
 
     assert page.locator("#selectionPillMenu").is_hidden()
-    form = page.locator("#selectionTodoForm")
+    form = page.locator("#selectionCommentForm")
     assert form.is_visible()
     assert form.get_attribute("role") == "dialog"
-    assert form.get_attribute("aria-label") == "Add TODO to selected text"
+    assert form.get_attribute("aria-label") == "Add comment to selected text"
+    assert page.locator("#selectionCommentTodo").is_checked()
+    assert page.locator("#selectionCommentTag").is_hidden()
     assert page.locator("#selectionPillBtn").get_attribute("aria-expanded") == "false"
     assert page.locator("#selectionPill [role='menuitem']:visible").count() == 0
 
@@ -6205,7 +6207,7 @@ def test_selection_form_is_a_separate_accessible_surface(
     assert form.is_hidden()
     assert page.locator("#selectionPillMenu").is_visible()
     assert page.locator("#selectionPillMenu").get_attribute("role") == "menu"
-    assert page.evaluate("document.activeElement === document.getElementById('selectionTodoBtn')")
+    assert page.evaluate("document.activeElement === document.getElementById('selectionCommentBtn')")
 
 
 def test_selection_menu_tab_dismisses_to_a_page_control(
@@ -6227,8 +6229,7 @@ def test_selection_menu_tab_dismisses_to_a_page_control(
 @pytest.mark.parametrize(
     ("opener_id", "form_id", "first_id", "last_id"),
     [
-        ("selectionTodoBtn", "selectionTodoForm", "selectionTodoText", "selectionTodoCancel"),
-        ("selectionNoteBtn", "selectionNoteForm", "selectionNoteTag", "selectionNoteCancel"),
+        ("selectionCommentBtn", "selectionCommentForm", "selectionCommentTodo", "selectionCommentCancel"),
     ],
 )
 def test_selection_dialogs_trap_tab_focus(
@@ -6270,7 +6271,7 @@ def test_a_late_look_at_the_same_selection_keeps_its_menu_open(page: Page, serve
     open_scene(page, server)
     select_prose(page, "the slow algebra")
     page.keyboard.press("ControlOrMeta+k")
-    page.wait_for_selector("#selectionTodoBtn", state="visible")
+    page.wait_for_selector("#selectionCommentBtn", state="visible")
 
     # The look a mouseup schedules (10 ms out), landing after the menu opened.
     page.evaluate(
@@ -6279,7 +6280,7 @@ def test_a_late_look_at_the_same_selection_keeps_its_menu_open(page: Page, serve
             setTimeout(resolve, 60);
         })"""
     )
-    assert page.locator("#selectionTodoBtn").is_visible()
+    assert page.locator("#selectionCommentBtn").is_visible()
 
     # Different text is a new selection: its own late look closes the menu.
     select_prose(page, "cold coffee")
@@ -6299,11 +6300,11 @@ def test_selection_escape_precedes_edit_mode_escape(
         assert TYPED.strip() in _editor_text(page)
     select_prose(page, "the slow algebra")
     page.keyboard.press("ControlOrMeta+k")
-    page.locator("#selectionTodoBtn").click()
-    assert page.locator("#selectionTodoForm").is_visible()
+    page.locator("#selectionCommentBtn").click()
+    assert page.locator("#selectionCommentForm").is_visible()
 
     page.keyboard.press("Escape")
-    assert page.locator("#selectionTodoForm").is_hidden()
+    assert page.locator("#selectionCommentForm").is_hidden()
     assert page.locator("#selectionPillMenu").is_visible()
     assert page.evaluate("window._pmEditMode === true")
     assert page.locator(DIALOG).count() == 0
@@ -6369,9 +6370,10 @@ def test_selection_add_todo_writes_the_comment_to_the_file(page: Page, server: P
     open_scene(page, server)
     open_selection_menu(page, "It is sticking again")
 
-    page.click("#selectionTodoBtn")
-    page.fill("#selectionTodoText", "Sharpen Lowe's entrance")
-    page.click("#selectionTodoCopy")
+    page.click("#selectionCommentBtn")
+    assert page.locator("#selectionCommentTodo").is_checked()
+    page.fill("#selectionCommentText", "Sharpen Lowe's entrance")
+    page.click("#selectionCommentSubmit")
 
     # The selected passage is appended to the note, so the TODO still reads as
     # an instruction once the paragraph around it has moved on.
@@ -6388,16 +6390,86 @@ def test_selection_add_note_writes_a_tagged_comment(page: Page, server: Prosevie
     open_scene(page, server)
     open_selection_menu(page, "It is not the safe")
 
-    page.click("#selectionNoteBtn")
-    page.fill("#selectionNoteText", "Safe brand must match chapter three")
-    page.select_option("#selectionNoteTag", "continuity")
-    page.click("#selectionNoteCopy")
+    page.click("#selectionCommentBtn")
+    page.uncheck("#selectionCommentTodo")
+    assert page.locator("#selectionCommentTag").is_visible()
+    page.fill("#selectionCommentText", "Safe brand must match chapter three")
+    page.select_option("#selectionCommentTag", "continuity")
+    page.click("#selectionCommentSubmit")
 
     _wait_until(
         lambda: "<!-- NOTE[continuity]: Safe brand must match chapter three -->"
         in path.read_text(encoding="utf-8"),
         message="tagged note never reached the file",
     )
+
+
+def test_selection_add_plain_comment_writes_html_comment(page: Page, server: ProseviewServer):
+    path = server.scene_path()
+    open_scene(page, server)
+    open_selection_menu(page, "It is not the safe")
+
+    page.click("#selectionCommentBtn")
+    page.uncheck("#selectionCommentTodo")
+    page.fill("#selectionCommentText", "Maybe trim this beat later")
+    page.click("#selectionCommentSubmit")
+
+    _wait_until(
+        lambda: "<!-- Maybe trim this beat later -->" in path.read_text(encoding="utf-8"),
+        message="plain comment never reached the file",
+    )
+
+
+def test_plain_html_comment_stays_plain_and_obsidian_todo_shows_pill(page: Page, server: ProseviewServer):
+    path = server.scene_path()
+    original = path.read_text(encoding="utf-8")
+    injected = (
+        original.rstrip()
+        + "\n\n<!-- maybe cut this beat -->\n\n"
+        + "%% hidden plain obsidian comment %%\n\n"
+        + "%% TODO: check train timetable %%\n\n"
+        + "He paused <!-- inline clock check --> before opening the door.\n"
+    )
+    path.write_text(injected, encoding="utf-8")
+    open_scene(page, server)
+
+    # Plain HTML comment renders as Comment (not TODO) and stays plain on edit+save.
+    comment_pill = page.locator("#sceneProseHost .pm-annotation-comment")
+    expect(comment_pill).to_be_visible()
+    expect(comment_pill).to_contain_text("maybe cut this beat")
+
+    # Standalone %% TODO: %% renders as a TODO pill; plain %% %% stays hidden in Read mode.
+    obs_todo = page.locator("#sceneProseHost .pm-annotation-todo", has_text="check train timetable")
+    expect(obs_todo).to_be_visible()
+    expect(page.locator("#sceneProseHost .pv-obsidian-comment-block")).to_be_hidden()
+
+    # Inline <!-- ... --> is wrapped in a decoration and hidden in Read mode.
+    expect(page.locator("#sceneProseHost .pm-inline-html-comment")).to_be_hidden()
+
+    # Editing and saving the plain comment must not rewrite it into <!-- TODO: ... -->.
+    comment_pill.click()
+    editor_box = page.locator("#sceneProseHost .pm-annotation-comment .pm-annotation-edit-text")
+    expect(editor_box).to_be_visible()
+    editor_box.fill("maybe cut this beat later")
+    page.locator("#sceneProseHost .pm-annotation-comment .pm-annotation-save").click()
+    _wait_until(
+        lambda: "<!-- maybe cut this beat later -->" in path.read_text(encoding="utf-8"),
+        message="plain comment was rewritten instead of staying plain",
+    )
+    saved = path.read_text(encoding="utf-8")
+    assert "<!-- TODO: maybe cut this beat later -->" not in saved
+    assert "<!-- inline clock check -->" in saved
+
+    # Toggling the Obsidian %% TODO: %% off TODO preserves its %% wrapper.
+    obs_todo = page.locator("#sceneProseHost .pm-annotation-todo", has_text="check train timetable")
+    obs_todo.click()
+    page.locator("#sceneProseHost .pm-annotation-editing .pm-annotation-todo-toggle input").uncheck()
+    page.locator("#sceneProseHost .pm-annotation-editing .pm-annotation-save").click()
+    _wait_until(
+        lambda: "%% check train timetable %%" in path.read_text(encoding="utf-8"),
+        message="toggling %% TODO did not preserve %% wrapper",
+    )
+    assert "%% TODO: check train timetable %%" not in path.read_text(encoding="utf-8")
 
 
 @pytest.mark.allow_http_errors("/insert-todo")
@@ -10691,10 +10763,12 @@ def test_reentry_hook_nudge_writes_note_after_200_words(
     nudge.locator(".scene-hook-btn.is-primary").click()
     expect(nudge).to_be_hidden()
 
-    # Closing back to Overview reloads and surfaces the newly written NOTE breadcrumb.
+    # Closing back to Overview reloads and surfaces the newly written TODO breadcrumb.
+    edited_abs_path = page.evaluate("() => meta[paths[curIdx]].abs_path")
     page.locator("#sceneModal .modal-close").click()
     page.wait_for_selector("#reentryCard .reentry-breadcrumb", state="visible")
     expect(page.locator("#reentryCard .reentry-breadcrumb")).to_contain_text("Check the customs manifest")
+    assert "<!-- TODO: Check the customs manifest -->" in Path(edited_abs_path).read_text(encoding="utf-8")
 
 
 def test_overview_table_chapters_collapse_and_expand(page: Page, server: ProseviewServer):

@@ -78,65 +78,6 @@
             return {header: '', body: raw};
         }
 
-        // The scene tokenizer plus tables. A table at the top of the note
-        // becomes one table_raw token holding its source lines, which the
-        // parser turns into a read-only raw_block; a save writes it back as
-        // it was. Scenes keep the stock tokenizer.
-        var _fileEditTokenizer = null;
-        function fileEditTokenizer(PM) {
-            if (_fileEditTokenizer) return _fileEditTokenizer;
-            var md = calloutPlugin(new PM.defaultMarkdownParser.tokenizer.constructor('commonmark', {html: true}).enable('table'));
-            if (typeof obsidianMarkdownPlugin === 'function') obsidianMarkdownPlugin(md);
-            _fileEditTokenizer = {parse: function(src, env) {
-                var lines = src.split('\n');
-                var tokens = tokenizerKeepingInlineHtml(md).parse(src, env);
-                var out = [];
-                for (var i = 0; i < tokens.length; i++) {
-                    var t = tokens[i];
-                    if (t.type !== 'table_open' || t.level !== 0 || !t.map) { out.push(t); continue; }
-                    var raw = new t.constructor('table_raw', '', 0);
-                    raw.map = t.map;
-                    raw.block = true;
-                    raw.content = lines.slice(t.map[0], t.map[1]).join('\n').replace(/\s+$/, '');
-                    out.push(raw);
-                    while (i < tokens.length && !(tokens[i].type === 'table_close' && tokens[i].level === 0)) i++;
-                }
-                return out;
-            }};
-            return _fileEditTokenizer;
-        }
-
-        function fileEditParser(PM) {
-            return new PM.MarkdownParser(
-                PM.mySchema,
-                fileEditTokenizer(PM),
-                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, obsidianParserTokens, {
-                    html_block: {node: 'annotation', getAttrs: function(tok) { return {raw: tok.content.trim()}; }},
-                    html_inline: {ignore: true},
-                    table_raw: {node: 'raw_block', getAttrs: function(tok) { return {raw: tok.content}; }},
-                })
-            );
-        }
-
-        // A table shown as a table, kept out of the editing.
-        function fileEditRawBlockView(node) {
-            var dom = document.createElement('div');
-            dom.className = 'pm-raw-block';
-            dom.contentEditable = 'false';
-            dom.title = 'Tables are kept as written. Change them in your text editor.';
-            renderSafeMarkdown(dom, node.attrs.raw, {basePath: fileEdit.path, obsidian: true});
-            return {dom: dom, ignoreMutation: function() { return true; }};
-        }
-
-        function fileEditSerializer(PM) {
-            var nodes = Object.assign({}, PM.defaultMarkdownSerializer.nodes, calloutSerializerNodes, obsidianSerializerNodes, {
-                annotation: function(state, node) { state.write(node.attrs.raw); state.closeBlock(node); },
-                raw_block: function(state, node) { state.write(node.attrs.raw); state.closeBlock(node); },
-            });
-            var marks = Object.assign({}, PM.defaultMarkdownSerializer.marks, obsidianSerializerMarks);
-            return new PM.MarkdownSerializer(nodes, marks);
-        }
-
         function fileEditWords(text) {
             return (String(text).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(' ');
         }
@@ -145,21 +86,13 @@
         function fileEditPlainReason(body) {
             var PM = window._PM;
             if (!PM) return 'the editor is still loading';
-            // A table inside a list or a quote has no block of its own to keep.
-            try {
-                if (fileEditTokenizer(PM).parse(body, {}).some(function(t) { return t.type === 'table_open'; })) {
-                    return 'it has a table inside a list or quote';
-                }
-            } catch (error) {
-                return 'it uses Markdown the editor cannot keep exactly';
-            }
             // HTML on a line of its own is kept as a block; HTML inside a line
             // would be dropped by the rich editor.
             var inline = body.replace(/<!--[\s\S]*?-->/g, '').replace(/^[ \t]*<[^>\n]+>[ \t]*$/gm, '');
             if (/<\/?[a-zA-Z][^>\n]*>/.test(inline)) return 'it has HTML in its lines';
             try {
-                var doc = fileEditParser(PM).parse(body);
-                var back = fileEditSerializer(PM).serialize(doc);
+                var doc = proseEditorParser(PM).parse(body);
+                var back = proseEditorSerializer(PM).serialize(doc);
                 if (fileEditWords(back) !== fileEditWords(body)) return 'it uses Markdown the editor cannot keep exactly';
             } catch (error) {
                 return 'it uses Markdown the editor cannot keep exactly';
@@ -270,8 +203,9 @@
             if (contentDiffers) {
                 if (fileEdit.mode === 'rich' && fileEdit.view && window._PM) {
                     var PM = window._PM;
-                    var doc = fileEditParser(PM).parse(draft.content);
-                    fileEdit.sourceBlocks = markdownSourceBlocks(fileEditTokenizer(PM), draft.content, doc, fileEditSerializer(PM));
+                    var tok = proseEditorTokenizer(PM);
+                    var doc = proseEditorParser(PM, tok).parse(draft.content);
+                    fileEdit.sourceBlocks = markdownSourceBlocks(tok, draft.content, doc, proseEditorSerializer(PM));
                     fileEdit.view.dispatch(fileEdit.view.state.tr.replaceWith(0, fileEdit.view.state.doc.content.size, doc.content));
                 } else if (fileEdit.textarea) {
                     fileEdit.textarea.value = draft.content;
@@ -381,24 +315,19 @@
                     body.appendChild(host);
                     var plugins = [
                         buildCalloutTitlePlugin(PM),
+                        (typeof buildFootnotePlugin === 'function' ? buildFootnotePlugin(PM) : null),
+                        (typeof buildInlineHtmlCommentPlugin === 'function' ? buildInlineHtmlCommentPlugin(PM) : null),
                         (typeof buildObsidianPlugin === 'function' ? buildObsidianPlugin(PM) : null),
+                        proseEditorListInputRules(PM),
                         PM.history(),
-                        PM.keymap(Object.assign({}, PM.baseKeymap, {
-                            'Mod-z': PM.undo, 'Mod-y': PM.redo, 'Mod-Shift-z': PM.redo,
-                            'Mod-b': PM.toggleMark(PM.mySchema.marks.strong),
-                            'Mod-i': PM.toggleMark(PM.mySchema.marks.em),
+                        PM.keymap(proseEditorFormatKeymap(PM, {
                             'Mod-s': function() { saveFileEdit(false); return true; },
                             'Escape': function() { cancelFileEdit(); return true; },
                         })),
                     ].filter(Boolean);
-                    if (PM.inputRules && PM.wrappingInputRule) {
-                        plugins.push(PM.inputRules({rules: [
-                            PM.wrappingInputRule(/^\s*([-+*])\s$/, PM.mdSchema.nodes.bullet_list, {tight: true}),
-                            PM.wrappingInputRule(/^(\d+)\.\s$/, PM.mdSchema.nodes.ordered_list, function(m) { return {order: +m[1], tight: true}; }),
-                        ]}));
-                    }
-                    var doc = fileEditParser(PM).parse(parts.body);
-                    fileEdit.sourceBlocks = markdownSourceBlocks(fileEditTokenizer(PM), parts.body, doc, fileEditSerializer(PM));
+                    var tok = proseEditorTokenizer(PM);
+                    var doc = proseEditorParser(PM, tok).parse(parts.body);
+                    fileEdit.sourceBlocks = markdownSourceBlocks(tok, parts.body, doc, proseEditorSerializer(PM));
                     fileEdit.view = new PM.EditorView(host, {
                         state: PM.EditorState.create({doc: doc, plugins: plugins}),
                         dispatchTransaction: function(tr) {
@@ -407,9 +336,14 @@
                                 if (!fileEdit.dirty) fileEditSetDirty(true);
                                 else scheduleFileDraftSave();
                             }
+                            if ((tr.docChanged || tr.selectionSet) && typeof refreshSelectionPillAfterFormat === 'function'
+                                && typeof pillIsVisible === 'function' && pillIsVisible()) {
+                                refreshSelectionPillAfterFormat();
+                            }
                         },
-                        nodeViews: {annotation: PM.createAnnotationNodeView, raw_block: fileEditRawBlockView, callout: createCalloutNodeView},
+                        nodeViews: {annotation: PM.createAnnotationNodeView, obsidian_comment_block: PM.createAnnotationNodeView, raw_block: createObsidianRawBlockView, callout: createCalloutNodeView},
                     });
+                    proseEditorSetViewPath(fileEdit.view, node.path);
                     if (fileEdit.lastCaret && fileEdit.lastCaret.path === node.path) {
                         var at = doc.resolve(Math.max(0, Math.min(fileEdit.lastCaret.pos, doc.content.size)));
                         var caret = fileEdit.view.state.tr.setSelection(PM.TextSelection.near(at));
@@ -496,7 +430,7 @@
         }
 
         function fileEditContent() {
-            if (fileEdit.mode === 'rich' && fileEdit.view) return serializeKeepingSource(fileEdit.sourceBlocks, fileEdit.view.state.doc, fileEditSerializer(window._PM));
+            if (fileEdit.mode === 'rich' && fileEdit.view) return serializeKeepingSource(fileEdit.sourceBlocks, fileEdit.view.state.doc, proseEditorSerializer(window._PM));
             return fileEdit.textarea ? fileEdit.textarea.value : '';
         }
 
@@ -506,6 +440,8 @@
                 fileEdit.lastCaret = {path: fileEdit.path, pos: fileEdit.view.state.selection.head};
                 fileEdit.view.destroy();
             }
+            if (typeof hideSelectionPill === 'function') hideSelectionPill();
+            if (typeof clearSceneSelectionMemory === 'function') clearSceneSelectionMemory();
             fileEdit.view = null;
             fileEdit.sourceBlocks = null;
             fileEdit.textarea = null;

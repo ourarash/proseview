@@ -148,6 +148,8 @@ def extract_closing_excerpt(
 
 def extract_last_breadcrumb(scene: SceneStats) -> tuple[str, str, bool] | None:
     """Return ``(kind, text, in_tail)`` for the last NOTE or TODO in *scene*."""
+    from .obsidian import iter_percent_comment_blocks, parse_comment_prefix
+
     txt = scene.text or ""
     matches: list[tuple[int, int, str, str]] = []
     for match in NOTE_RE.finditer(txt):
@@ -158,6 +160,12 @@ def extract_last_breadcrumb(scene: SceneStats) -> tuple[str, str, bool] | None:
         text = " ".join(match.group(1).split())
         if text:
             matches.append((match.start(), match.end(), "TODO", text))
+    for start, end, inner in iter_percent_comment_blocks(txt):
+        kind, _tag, body = parse_comment_prefix(inner)
+        if kind in {"todo", "note"}:
+            text = " ".join(body.split())
+            if text:
+                matches.append((start, end, kind.upper(), text))
 
     if matches:
         matches.sort(key=lambda item: item[0])

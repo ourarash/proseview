@@ -861,27 +861,41 @@
             md.__proseviewObsidian = true;
             md.enable(['strikethrough', 'table']);
 
-            // Standalone %% ... %% block comments.
+            // Standalone %% ... %% block comments (multi-line delimiter lines
+            // or a single standalone line with no inner %%).
             md.block.ruler.before('fence', 'obsidian_comment_block', function(state, startLine, endLine, silent) {
                 var pos = state.bMarks[startLine] + state.tShift[startLine];
                 var max = state.eMarks[startLine];
-                if (state.src.slice(pos, max).trim() !== '%%') return false;
-                var nextLine = startLine + 1;
-                var found = false;
-                while (nextLine < endLine) {
-                    var np = state.bMarks[nextLine] + state.tShift[nextLine];
-                    var nm = state.eMarks[nextLine];
-                    if (state.src.slice(np, nm).trim() === '%%') { found = true; break; }
-                    nextLine++;
+                var trimmed = state.src.slice(pos, max).trim();
+                if (trimmed === '%%') {
+                    var nextLine = startLine + 1;
+                    var found = false;
+                    while (nextLine < endLine) {
+                        var np = state.bMarks[nextLine] + state.tShift[nextLine];
+                        var nm = state.eMarks[nextLine];
+                        if (state.src.slice(np, nm).trim() === '%%') { found = true; break; }
+                        nextLine++;
+                    }
+                    if (!found) return false;
+                    if (silent) return true;
+                    var token = state.push('obsidian_comment_block', '', 0);
+                    token.map = [startLine, nextLine + 1];
+                    token.block = true;
+                    token.content = state.getLines(startLine, nextLine + 1, 0, false).replace(/\n$/, '');
+                    state.line = nextLine + 1;
+                    return true;
                 }
-                if (!found) return false;
-                if (silent) return true;
-                var token = state.push('obsidian_comment_block', '', 0);
-                token.map = [startLine, nextLine + 1];
-                token.block = true;
-                token.content = state.getLines(startLine, nextLine + 1, 0, false).replace(/\n$/, '');
-                state.line = nextLine + 1;
-                return true;
+                if (trimmed.length >= 4 && trimmed.indexOf('%%') === 0 && trimmed.slice(-2) === '%%'
+                    && trimmed.indexOf('%%', 2) === trimmed.length - 2) {
+                    if (silent) return true;
+                    var single = state.push('obsidian_comment_block', '', 0);
+                    single.map = [startLine, startLine + 1];
+                    single.block = true;
+                    single.content = trimmed;
+                    state.line = startLine + 1;
+                    return true;
+                }
+                return false;
             }, {alt: ['paragraph', 'reference', 'blockquote', 'list']});
 
             // Inline %%comment%%.
@@ -1041,13 +1055,17 @@
             }};
         }
 
-        function createObsidianRawBlockView(node) {
+        function createObsidianRawBlockView(node, viewOrPath) {
             var dom = document.createElement('div');
             dom.className = 'pm-raw-block';
             dom.contentEditable = 'false';
             dom.title = 'Tables are kept as written. Change them in your text editor.';
+            var basePath = typeof viewOrPath === 'string'
+                ? viewOrPath
+                : ((typeof proseEditorPathForView === 'function' && viewOrPath ? proseEditorPathForView(viewOrPath) : '')
+                    || _obsidianCurrentSourceRel());
             if (typeof renderSafeMarkdown === 'function') {
-                renderSafeMarkdown(dom, node.attrs.raw, {basePath: _obsidianCurrentSourceRel(), obsidian: true});
+                renderSafeMarkdown(dom, node.attrs.raw, {basePath: basePath, obsidian: true});
             } else {
                 dom.textContent = node.attrs.raw;
             }

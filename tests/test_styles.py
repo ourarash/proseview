@@ -172,3 +172,45 @@ def test_other_styles_carry_no_fonts(tmp_path: Path):
                            selection=Selection(picks=(("chapter", "1"),))).path
         with zipfile.ZipFile(path) as archive:
             assert not [n for n in archive.namelist() if n.startswith("OEBPS/fonts/")]
+
+
+def test_css_custom_properties_without_fallback_are_defined():
+    """Guard against standalone var(--name) references no theme or script defines."""
+    import re
+
+    root = Path(__file__).resolve().parents[1]
+    assets = root / "proseview" / "templates" / "assets"
+    css_files = [assets / "app.css", *sorted((assets / "lazy").glob("*.css"))]
+    scan_files = [
+        *css_files,
+        root / "proseview" / "templates" / "index.html.j2",
+        *sorted((assets / "js").glob("*.js")),
+        *sorted((assets / "lazy").glob("*.js")),
+        root / "proseview" / "server.py",
+        root / "proseview" / "generator.py",
+    ]
+
+    defined: set[str] = set()
+    def_re = re.compile(r"(--[a-zA-Z0-9_-]+)\s*:")
+    set_re = re.compile(r"""setProperty\(\s*['"](--[a-zA-Z0-9_-]+)['"]""")
+    dict_re = re.compile(r"""['"](--[a-zA-Z0-9_-]+)['"]\s*:""")
+    for path in scan_files:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        defined.update(def_re.findall(text))
+        defined.update(set_re.findall(text))
+        defined.update(dict_re.findall(text))
+
+    # Computed dynamically via `'--' + (name || 'link') + '-hue'` in lazy/setup-links.js:236.
+    dynamic = {"--scene-hue", "--link-hue"}
+    defined.update(dynamic)
+
+    use_re = re.compile(r"var\(\s*(--[a-zA-Z0-9_-]+)(?:\s*,\s*([^)]+))?\)")
+    missing = []
+    for path in [*css_files, root / "proseview" / "server.py"]:
+        for lineno, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+            for match in use_re.finditer(line):
+                name, fallback = match.group(1), match.group(2)
+                if not fallback and name not in defined:
+                    missing.append(f"{path.relative_to(root)}:{lineno}: {name}")
+
+    assert missing == [], "Undefined CSS custom properties without fallback:\n" + "\n".join(missing)

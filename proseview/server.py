@@ -550,7 +550,7 @@ class _FileConflictError(Exception):
 
 _DIFF_NOTE_STYLE = (
     "text-align:center; color:var(--text-muted); font-size:12px; "
-    "font-style:italic; background:var(--surface-bg);"
+    "font-style:italic; background:var(--surface-muted);"
 )
 
 
@@ -1298,7 +1298,7 @@ def render_scene_diff_html(
                     for k in range(top_ctx):
                         diff_html.append(f'<tr><td class="diff_header">{i1+k+1}</td><td class="diff_header">{j1+k+1}</td><td style="white-space:pre-wrap">{html_escape(old_lines[i1+k])}</td></tr>')
                     hidden = (i2 - i1) - top_ctx - bottom_ctx
-                    diff_html.append(f'<tr><td class="diff_header">...</td><td class="diff_header">...</td><td style="text-align:center; color:var(--text-muted); font-size:12px; font-style:italic; background:var(--surface-bg);">... {hidden} unchanged lines ...</td></tr>')
+                    diff_html.append(f'<tr><td class="diff_header">...</td><td class="diff_header">...</td><td style="text-align:center; color:var(--text-muted); font-size:12px; font-style:italic; background:var(--surface-muted);">... {hidden} unchanged lines ...</td></tr>')
                     for k in range(i2-i1-bottom_ctx, i2-i1):
                         diff_html.append(f'<tr><td class="diff_header">{i1+k+1}</td><td class="diff_header">{j1+k+1}</td><td style="white-space:pre-wrap">{html_escape(old_lines[i1+k])}</td></tr>')
                 else:

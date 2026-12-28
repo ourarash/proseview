@@ -1286,7 +1286,7 @@
         .rr-past-pill {
             appearance: none;
             border: 1px solid var(--border);
-            background: var(--bg-card);
+            background: var(--surface-card);
             color: var(--text-muted);
             border-radius: 999px;
             min-height: 40px;
@@ -1299,13 +1299,13 @@
             cursor: pointer;
         }
         .rr-past-pill:hover {
-            border-color: var(--accent);
+            border-color: var(--primary);
             color: var(--text-main);
         }
         .rr-past-pill.is-active {
-            background: var(--accent);
-            border-color: var(--accent);
-            color: #fff;
+            background: var(--primary);
+            border-color: var(--primary);
+            color: var(--text-inverse, #fff);
         }
         .rr-agents-card {
             margin-top: 16px;
@@ -1344,7 +1344,7 @@
         }
         .rr-agent-handle {
             font-weight: 600;
-            color: var(--accent);
+            color: var(--primary);
             text-decoration: none;
         }
         .rr-agent-handle:hover {

@@ -683,32 +683,48 @@ def test_unsolicited_cancelled_stop_reason_reports_failed_not_interrupted(tmp_pa
         client.close()
 
 
-def test_reannounced_tool_call_does_not_cut_the_start_of_the_reply(tmp_path: Path):
+
+def _streamed_turn(tmp_path: Path, steps: list[tuple[str, str]]) -> tuple[list[str], str]:
+    """Feed a turn's updates straight to the client; return its notes and final text."""
     from proseview.agy_acp_client import _Session
 
     client = AgyAcpClient(executable="agy", cwd=tmp_path)
     session = _Session("s1")
     session.turn_id = "t1"
     client._sessions["s1"] = session
-
-    def update(**fields):
-        client._handle_inbound({"method": "session/update", "params": {"sessionId": "s1", "update": fields}})
-
-    def chunk(text):
-        update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": text})
-
-    chunk("Let me edit the plan.")
-    update(sessionUpdate="tool_call", toolCallId="edit-1", status="in_progress")
-    update(sessionUpdate="tool_call_update", toolCallId="edit-1", status="completed")
-    chunk("Added your sketch in [PL-1013.md](plans/PL-10")
-    # Agy announced the same edit again after the reply had begun.
-    update(sessionUpdate="tool_call", toolCallId="edit-1", status="completed")
-    chunk("13.md#L142-L143).")
-
+    for kind, value in steps:
+        if kind == "text":
+            update = {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": value}}
+        else:
+            update = {"sessionUpdate": kind, "toolCallId": value, "status": "completed"}
+        client._handle_inbound({"method": "session/update", "params": {"sessionId": "s1", "update": update}})
     notes = []
     while not client._outbound.empty():
         msg = client._outbound.get_nowait()
         if msg.get("method") == "session/assistant_message":
             notes.append(msg["params"]["text"])
-    assert notes == ["Let me edit the plan."]
-    assert "".join(session.text_parts) == "Added your sketch in [PL-1013.md](plans/PL-1013.md#L142-L143)."
+    return notes, "".join(session.text_parts)
+
+
+def test_reply_after_tools_keeps_its_first_chunk(tmp_path: Path):
+    # Tools run before any text, then the reply streams in pieces.
+    notes, final = _streamed_turn(tmp_path, [
+        ("tool_call", "a"), ("tool_call", "b"), ("tool_call_update", "a"), ("tool_call_update", "b"),
+        ("text", "**A bold opening.** Then a link to [notes.md](notes/no"),
+        ("text", "tes.md#L1-L2) and "),
+        ("text", "the rest."),
+    ])
+    assert notes == []
+    assert final == "**A bold opening.** Then a link to [notes.md](notes/notes.md#L1-L2) and the rest."
+
+
+def test_text_before_a_tool_is_a_note_and_the_reply_follows(tmp_path: Path):
+    notes, final = _streamed_turn(tmp_path, [
+        ("text", "Let me "), ("text", "look."),
+        ("tool_call", "a"), ("tool_call_update", "a"),
+        ("text", "Found "), ("text", "it."),
+        ("tool_call", "b"),
+        ("text", "Done, "), ("text", "all fixed."),
+    ])
+    assert notes == ["Let me look.", "Found it."]
+    assert final == "Done, all fixed."

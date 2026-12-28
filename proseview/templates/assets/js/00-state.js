@@ -85,6 +85,98 @@ let currentTab = 'overview';
         }
         window.pvConfirmInline = pvConfirmInline;
 
+        // Debounced local draft recovery for scene and file editors (never writes
+        // to disk; survives browser crashes and accidental tab closes).
+        function _pvDraftKey(kind, path) {
+            var book = typeof repoRoot === 'string' && repoRoot ? repoRoot : location.pathname;
+            return 'proseview-draft:' + book + ':' + kind + ':' + path;
+        }
+
+        function pvDraftRead(kind, path) {
+            if (!path) return null;
+            try {
+                var raw = localStorage.getItem(_pvDraftKey(kind, path));
+                if (!raw) return null;
+                var draft = JSON.parse(raw);
+                if (!draft || typeof draft !== 'object') return null;
+                if (typeof draft.content !== 'string' && typeof draft.frontmatter !== 'string') return null;
+                return draft;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function pvDraftWrite(kind, path, payload) {
+            if (!path) return false;
+            try {
+                var data = {
+                    content: typeof payload.content === 'string' ? payload.content : '',
+                    frontmatter: payload.frontmatter === undefined ? null : payload.frontmatter,
+                    mtime: payload.mtime === undefined ? null : payload.mtime,
+                    savedAt: Date.now(),
+                };
+                localStorage.setItem(_pvDraftKey(kind, path), JSON.stringify(data));
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function pvDraftClear(kind, path) {
+            if (!path) return;
+            try { localStorage.removeItem(_pvDraftKey(kind, path)); } catch (e) {}
+        }
+
+        function pvDraftBanner(options) {
+            var draft = options && options.draft;
+            if (!draft) return null;
+            var banner = document.createElement('div');
+            banner.className = 'pv-draft-banner';
+            banner.setAttribute('role', 'status');
+            var text = document.createElement('span');
+            text.className = 'pv-draft-banner-text';
+            var when = '';
+            if (draft.savedAt) {
+                try {
+                    var d = new Date(draft.savedAt);
+                    var today = new Date().toDateString() === d.toDateString();
+                    when = today
+                        ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+                        : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', '
+                          + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                } catch (e) {}
+            }
+            var msg = when ? ('Unsaved draft from ' + when + ' found.') : 'Unsaved draft found.';
+            if (options.stale) msg += ' This file changed on disk since then.';
+            text.textContent = msg;
+
+            var actions = document.createElement('span');
+            actions.className = 'pv-draft-banner-actions';
+            var restore = document.createElement('button');
+            restore.type = 'button';
+            restore.className = 'pv-draft-btn pv-draft-btn-restore';
+            restore.textContent = 'Restore draft';
+            restore.addEventListener('click', function() {
+                if (typeof options.onRestore === 'function') options.onRestore();
+            });
+            var discard = document.createElement('button');
+            discard.type = 'button';
+            discard.className = 'pv-draft-btn';
+            discard.textContent = 'Discard';
+            discard.addEventListener('click', function() {
+                pvConfirmInline(discard, 'Confirm discard', function() {
+                    if (typeof options.onDiscard === 'function') options.onDiscard();
+                });
+            });
+            actions.append(restore, discard);
+            banner.append(text, actions);
+            return banner;
+        }
+        window.pvDraftRead = pvDraftRead;
+        window.pvDraftWrite = pvDraftWrite;
+        window.pvDraftClear = pvDraftClear;
+        window.pvDraftBanner = pvDraftBanner;
+
         // EventSource cannot send the custom header used by mutations. Carry
         // the same per-run token in its URL so a replacement server can answer
         // stale tabs with 204 and make their automatic reconnects stop.

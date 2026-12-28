@@ -279,6 +279,7 @@
                     if (_pmEditMode && tr.docChanged) {
                         refreshSceneDirtyState();
                         _updateEditWordDelta();
+                        _scheduleSceneDraftSave();
                     }
                     if (window._editBarFollowSelection) window._editBarFollowSelection();
                     if (tr.docChanged) {
@@ -319,6 +320,7 @@
             if (typeof initSceneBookmarkAffordance === 'function') initSceneBookmarkAffordance(_pmView);
             if (typeof refreshSceneBookmarks === 'function') refreshSceneBookmarks();
             if (_pmEditMode) _updateEditWordDelta();
+            _maybeShowSceneDraftBanner(p);
             if (typeof aiMaybeRefocusActiveProposal === 'function') {
                 setTimeout(function() { aiMaybeRefocusActiveProposal(p); }, 0);
             }
@@ -858,6 +860,7 @@
             if (window._placeEditBar) window._placeEditBar();
             setPmDirty(false);
             _applyEditingProseClass();
+            _maybeShowSceneDraftBanner(p);
             if (typeof _hideBookmarkHoverPin === 'function') _hideBookmarkHoverPin();
             if (typeof refreshSceneBookmarks === 'function') refreshSceneBookmarks();
             // Back to the caret of the last edit of this scene, unless the
@@ -1344,6 +1347,7 @@
                 var editor = frontmatterEditor(_pmFrontmatterDraft !== null ? _pmFrontmatterDraft : (text || ''), function(value) {
                     _pmFrontmatterDraft = value;
                     refreshSceneDirtyState();
+                    _scheduleSceneDraftSave();
                 });
                 editor.querySelector('textarea').addEventListener('keydown', function(event) {
                     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -1513,6 +1517,7 @@
                     return;
                 }
                 setPmSaved();
+                _clearSceneDraft(p);
                 clearSceneConflictState();
                 if (typeof aiMarkAppliedProposalsSaved === 'function') aiMarkAppliedProposalsSaved();
                 var historyPane = document.getElementById('sceneHistoryPane');
@@ -1650,7 +1655,13 @@
             var scrollEl = document.querySelector('#sceneModal .modal-content');
             var bodyEl = document.getElementById('modalBody');
             if (scrollEl && bodyEl) bodyEl.style.minHeight = scrollEl.scrollHeight + 'px';
+            var wasDirty = _pmDirty;
             _pmFrontmatterDraft = null;
+            if (wasDirty) _clearSceneDraft(p);
+            else {
+                if (_pmDraftTimer) { clearTimeout(_pmDraftTimer); _pmDraftTimer = null; }
+                _removeSceneDraftBanner();
+            }
             renderSceneFrontmatter(p);
             mountProseView(p);
             if (bodyEl) bodyEl.style.minHeight = '';
@@ -1658,8 +1669,124 @@
             return true;
         }
 
+        // ── Local draft recovery (never writes to disk) ─────────────
+        var _pmDraftTimer = null;
+
+        function _sceneDraftBannerEl() {
+            return document.getElementById('sceneDraftBannerHost');
+        }
+
+        function _removeSceneDraftBanner() {
+            var existing = _sceneDraftBannerEl();
+            if (existing) existing.remove();
+        }
+
+        function _clearSceneDraft(p) {
+            if (_pmDraftTimer) { clearTimeout(_pmDraftTimer); _pmDraftTimer = null; }
+            _removeSceneDraftBanner();
+            if (p && typeof pvDraftClear === 'function') pvDraftClear('scene', p);
+        }
+
+        function _writeSceneDraftNow() {
+            if (!_pmEditMode || !_pmView || !_pmDirty) return;
+            var p = paths[curIdx];
+            if (!p || typeof pvDraftWrite !== 'function') return;
+            var savedFrontmatter = (meta[p] && meta[p].frontmatter_text) || '';
+            var fmDraft = (_pmFrontmatterDraft !== null && _pmFrontmatterDraft !== savedFrontmatter)
+                ? _pmFrontmatterDraft : null;
+            pvDraftWrite('scene', p, {
+                content: serializeSceneEditorMarkdown(),
+                frontmatter: fmDraft,
+                mtime: _pmOpenMtime
+            });
+        }
+
+        function _scheduleSceneDraftSave() {
+            if (!_pmEditMode || !_pmView) return;
+            if (_pmDraftTimer) clearTimeout(_pmDraftTimer);
+            _pmDraftTimer = setTimeout(function() {
+                _pmDraftTimer = null;
+                if (_pmDirty) _writeSceneDraftNow();
+                else if (paths[curIdx] && typeof pvDraftClear === 'function') pvDraftClear('scene', paths[curIdx]);
+            }, 400);
+        }
+
+        function _applySceneDraft(p, draft, contentDiffers, fmDiffers) {
+            if (!_pmEditMode || !_pmView || !window._PM) return;
+            if (contentDiffers) {
+                var PM = window._PM;
+                var tokenizer = obsidianWrapTokenizerForTables(tokenizerKeepingInlineHtml(PM.defaultMarkdownParser.tokenizer));
+                var parser = new PM.MarkdownParser(
+                    PM.mySchema,
+                    tokenizer,
+                    Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, footnoteParserTokens, obsidianParserTokens, {
+                        html_block: {
+                            node: 'annotation',
+                            getAttrs: function(tok) { return { raw: tok.content.trim() }; }
+                        },
+                        html_inline: { ignore: true },
+                        table_raw: { node: 'raw_block', getAttrs: function(tok) { return { raw: tok.content }; } }
+                    })
+                );
+                var doc = parser.parse(draft.content);
+                _pmSourceBlocks = markdownSourceBlocks(tokenizer, draft.content, doc, sceneEditorSerializer(PM));
+                var tr = _pmView.state.tr.replaceWith(0, _pmView.state.doc.content.size, doc.content);
+                _pmView.dispatch(tr);
+            }
+            if (fmDiffers) {
+                _pmFrontmatterDraft = draft.frontmatter;
+                renderSceneFrontmatter(p);
+            }
+            _removeSceneDraftBanner();
+            refreshSceneDirtyState();
+            _updateEditWordDelta();
+            if (_pmView) _pmView.focus();
+        }
+
+        function _maybeShowSceneDraftBanner(p) {
+            _removeSceneDraftBanner();
+            if (window.PROSEVIEW_STATIC && !window.PROSEVIEW_STATIC_EDITS) return;
+            if (!p || typeof pvDraftRead !== 'function' || typeof pvDraftBanner !== 'function') return;
+            var draft = pvDraftRead('scene', p);
+            if (!draft) return;
+            var diskContent = typeof contents[p] === 'string' ? contents[p] : '';
+            var diskFm = (meta[p] && meta[p].frontmatter_text) || '';
+            var contentDiffers = typeof draft.content === 'string' && draft.content !== diskContent;
+            var fmDiffers = draft.frontmatter !== null && draft.frontmatter !== undefined && draft.frontmatter !== diskFm;
+            if (!contentDiffers && !fmDiffers) {
+                pvDraftClear('scene', p);
+                return;
+            }
+            var host = document.getElementById('sceneProseHost');
+            if (!host || !host.parentNode) return;
+            var baseMtime = _pmEditMode ? _pmOpenMtime : (meta[p] && meta[p].mtime);
+            var stale = !!(draft.mtime && baseMtime && draft.mtime !== baseMtime);
+            var banner = pvDraftBanner({
+                draft: draft,
+                stale: stale,
+                onRestore: function() {
+                    if (!_pmEditMode) {
+                        toggleSceneEdit();
+                    }
+                    _applySceneDraft(p, draft, contentDiffers, fmDiffers);
+                },
+                onDiscard: function() {
+                    _clearSceneDraft(p);
+                }
+            });
+            if (!banner) return;
+            banner.id = 'sceneDraftBannerHost';
+            host.parentNode.insertBefore(banner, host);
+        }
+
+        window.addEventListener('pagehide', _writeSceneDraftNow);
+        document.addEventListener('visibilitychange', function() {
+            if (document.visibilityState === 'hidden') _writeSceneDraftNow();
+        });
+
         window.addEventListener('beforeunload', function(event) {
             if (!_pmEditMode || !_pmDirty) return;
+            _writeSceneDraftNow();
             event.preventDefault();
             event.returnValue = '';
         });

@@ -28447,6 +28447,56 @@ li.task-list-item > p:first-of-type { display: inline; }
         html[data-manuscript="missing"] .around-book {
             display: none;
         }
+        .pv-draft-banner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 12px;
+            margin: 0 0 14px;
+            padding: 8px 12px;
+            border: 1px solid var(--border-strong, var(--border));
+            border-left: 3px solid var(--warning);
+            border-radius: 8px;
+            background: var(--surface-warn);
+            color: var(--text-warning, var(--text-main));
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .pv-draft-banner-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .pv-draft-btn {
+            appearance: none;
+            border: 1px solid var(--border-strong, var(--border));
+            border-radius: 6px;
+            background: var(--surface-card);
+            color: var(--text-main);
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .pv-draft-btn:hover {
+            background: var(--button-hover);
+        }
+        .pv-draft-btn-restore {
+            border-color: var(--primary);
+            background: var(--primary);
+            color: var(--text-inverse, #fff);
+        }
+        .pv-draft-btn-restore:hover {
+            filter: brightness(0.95);
+            background: var(--primary);
+        }
+        .pv-draft-btn.is-confirming {
+            border-color: var(--danger, var(--primary));
+            color: var(--danger, var(--primary));
+            background: var(--surface-danger, var(--surface-card));
+        }
+
         /* ── Obsidian Markdown (links, highlights, comments, popovers, backlinks) ── */
         .pv-wikilink {
             color: inherit;

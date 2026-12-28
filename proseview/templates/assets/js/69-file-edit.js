@@ -52,6 +52,9 @@
         function fileEditAfterRender(node) {
             var button = document.getElementById('filePreviewEditBtn');
             if (button) button.hidden = !fileEditAllowed(node);
+            if (fileEditAllowed(node) && !fileEditActive()) {
+                maybeShowFileDraftBanner(node, { preview: true });
+            }
         }
 
         // The text between a header's --- fences.
@@ -175,6 +178,115 @@
             if (save) save.disabled = !dirty || fileEdit.saving;
             fileEditStatus(dirty ? 'Unsaved changes' : (fileEdit.mode === 'source'
                 ? 'Editing the Markdown as text' : 'Editing'));
+            if (dirty) scheduleFileDraftSave();
+        }
+
+        var _fileDraftTimer = null;
+
+        function clearFileDraft(path) {
+            if (_fileDraftTimer) { clearTimeout(_fileDraftTimer); _fileDraftTimer = null; }
+            var existing = document.getElementById('fileDraftBannerHost');
+            if (existing) existing.remove();
+            if (path && typeof pvDraftClear === 'function') pvDraftClear('file', path);
+        }
+
+        function writeFileDraftNow() {
+            if (!fileEditActive() || !fileEdit.dirty || typeof pvDraftWrite !== 'function') return;
+            var fmDraft = fileEdit.mode !== 'yaml'
+                && fileEdit.frontmatterDraft !== null
+                && fileEdit.frontmatterDraft !== frontmatterInner(fileEdit.frontmatter)
+                ? fileEdit.frontmatterDraft : null;
+            pvDraftWrite('file', fileEdit.path, {
+                content: fileEditContent(),
+                frontmatter: fmDraft,
+                mtime: fileEdit.mtime
+            });
+        }
+
+        function scheduleFileDraftSave() {
+            if (!fileEditActive()) return;
+            if (_fileDraftTimer) clearTimeout(_fileDraftTimer);
+            _fileDraftTimer = setTimeout(function() {
+                _fileDraftTimer = null;
+                if (fileEdit.dirty) writeFileDraftNow();
+                else if (fileEdit.path && typeof pvDraftClear === 'function') pvDraftClear('file', fileEdit.path);
+            }, 400);
+        }
+
+        function maybeShowFileDraftBanner(node, options) {
+            var existing = document.getElementById('fileDraftBannerHost');
+            if (existing) existing.remove();
+            var isPreview = !!(options && options.preview);
+            if (!node || typeof pvDraftRead !== 'function' || typeof pvDraftBanner !== 'function') return;
+            var draft = pvDraftRead('file', node.path);
+            if (!draft) return;
+            var isYaml = _isYamlRepoFile(node.path);
+            var currentContent;
+            var currentFm;
+            if (isPreview) {
+                var raw = typeof node.body === 'string' ? node.body : '';
+                if (isYaml) {
+                    currentContent = raw;
+                    currentFm = '';
+                } else {
+                    var parts = splitNoteHeader(raw);
+                    currentContent = parts.body;
+                    currentFm = frontmatterInner(parts.header);
+                }
+            } else {
+                currentContent = fileEditContent();
+                currentFm = fileEdit.mode === 'yaml' ? '' : frontmatterInner(fileEdit.frontmatter);
+            }
+            var contentDiffers = typeof draft.content === 'string' && draft.content !== currentContent;
+            var fmDiffers = !isYaml && draft.frontmatter !== null && draft.frontmatter !== undefined && draft.frontmatter !== currentFm;
+            if (!contentDiffers && !fmDiffers) {
+                pvDraftClear('file', node.path);
+                return;
+            }
+            var body = document.getElementById('filePreviewBody');
+            if (!body) return;
+            var stale = !!(draft.mtime && node.mtime && draft.mtime !== node.mtime);
+            var banner = pvDraftBanner({
+                draft: draft,
+                stale: stale,
+                onRestore: function() {
+                    if (isPreview && !fileEditActive()) {
+                        startFileEdit(node.path, { restoreDraft: true });
+                        return;
+                    }
+                    applyFileDraft(node.path, draft, contentDiffers, fmDiffers);
+                },
+                onDiscard: function() {
+                    clearFileDraft(node.path);
+                }
+            });
+            if (!banner) return;
+            banner.id = 'fileDraftBannerHost';
+            body.insertBefore(banner, body.firstChild);
+        }
+
+        function applyFileDraft(path, draft, contentDiffers, fmDiffers) {
+            if (!fileEditActive() || fileEdit.path !== path || !draft) return;
+            if (contentDiffers) {
+                if (fileEdit.mode === 'rich' && fileEdit.view && window._PM) {
+                    var PM = window._PM;
+                    var doc = fileEditParser(PM).parse(draft.content);
+                    fileEdit.sourceBlocks = markdownSourceBlocks(fileEditTokenizer(PM), draft.content, doc, fileEditSerializer(PM));
+                    fileEdit.view.dispatch(fileEdit.view.state.tr.replaceWith(0, fileEdit.view.state.doc.content.size, doc.content));
+                } else if (fileEdit.textarea) {
+                    fileEdit.textarea.value = draft.content;
+                    if (fileEdit.mode !== 'yaml') fileEditAutosize(fileEdit.textarea);
+                }
+            }
+            if (fmDiffers && fileEdit.mode !== 'yaml') {
+                fileEdit.frontmatterDraft = draft.frontmatter;
+                renderFileFrontmatter();
+            }
+            var el = document.getElementById('fileDraftBannerHost');
+            if (el) el.remove();
+            fileEditSetDirty(true);
+            if (fileEdit.view) fileEdit.view.focus();
+            else if (fileEdit.textarea) fileEdit.textarea.focus();
         }
 
         function toggleFileEdit() {
@@ -187,8 +299,9 @@
             startFileEdit(path);
         }
 
-        function startFileEdit(path) {
+        function startFileEdit(path, options) {
             if (!path || fileEditActive()) return;
+            var restoreDraft = !!(options && options.restoreDraft);
             fileEditStatus('Opening…');
             // Always from disk: the cached copy may be older than the file.
             fetch('/repo-file?path=' + encodeURIComponent(path), {cache: 'no-store'}).then(function(response) {
@@ -199,6 +312,16 @@
                 }
                 if (typeof repoFileByPath !== 'undefined') repoFileByPath[path] = data.node;
                 mountFileEditor(data.node);
+                if (restoreDraft && typeof pvDraftRead === 'function') {
+                    var draft = pvDraftRead('file', path);
+                    if (draft) {
+                        var currentContent = fileEditContent();
+                        var currentFm = fileEdit.mode === 'yaml' ? '' : frontmatterInner(fileEdit.frontmatter);
+                        var contentDiffers = typeof draft.content === 'string' && draft.content !== currentContent;
+                        var fmDiffers = fileEdit.mode !== 'yaml' && draft.frontmatter !== null && draft.frontmatter !== undefined && draft.frontmatter !== currentFm;
+                        if (contentDiffers || fmDiffers) applyFileDraft(path, draft, contentDiffers, fmDiffers);
+                    }
+                }
             }).catch(function(error) {
                 if (typeof sidebarShowToast === 'function') sidebarShowToast(error.message, true);
             });
@@ -220,6 +343,7 @@
                 body.classList.add('is-editing');
                 var yamlEd = frontmatterEditor(node.body, function() {
                     if (!fileEdit.dirty) fileEditSetDirty(true);
+                    else scheduleFileDraftSave();
                 }, {plain: true, ariaLabel: 'YAML of ' + node.path, indentWithTab: true});
                 var yamlArea = yamlEd.querySelector('textarea');
                 yamlArea.addEventListener('keydown', function(event) {
@@ -279,7 +403,10 @@
                         state: PM.EditorState.create({doc: doc, plugins: plugins}),
                         dispatchTransaction: function(tr) {
                             fileEdit.view.updateState(fileEdit.view.state.apply(tr));
-                            if (tr.docChanged && !fileEdit.dirty) fileEditSetDirty(true);
+                            if (tr.docChanged) {
+                                if (!fileEdit.dirty) fileEditSetDirty(true);
+                                else scheduleFileDraftSave();
+                            }
                         },
                         nodeViews: {annotation: PM.createAnnotationNodeView, raw_block: fileEditRawBlockView, callout: createCalloutNodeView},
                     });
@@ -301,6 +428,7 @@
                     area.spellcheck = true;
                     area.addEventListener('input', function() {
                         if (!fileEdit.dirty) fileEditSetDirty(true);
+                        else scheduleFileDraftSave();
                         fileEditAutosize(area);
                     });
                     area.addEventListener('keydown', function(event) {
@@ -330,6 +458,7 @@
                 button.setAttribute('title', 'Editing file (E to finish)');
             }
             fileEditSetDirty(false);
+            if (!quiet) maybeShowFileDraftBanner(node);
         }
 
         // The file's frontmatter as a YAML box above the editor, or a button
@@ -350,6 +479,7 @@
             var editor = frontmatterEditor(text, function(value) {
                 fileEdit.frontmatterDraft = value;
                 if (!fileEdit.dirty) fileEditSetDirty(true);
+                else scheduleFileDraftSave();
             });
             editor.querySelector('textarea').addEventListener('keydown', function(event) {
                 if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -439,6 +569,12 @@
                 if (!cancelButton) return;
             }
             var path = fileEdit.path;
+            if (fileEdit.dirty) clearFileDraft(path);
+            else {
+                if (_fileDraftTimer) { clearTimeout(_fileDraftTimer); _fileDraftTimer = null; }
+                var bannerEl = document.getElementById('fileDraftBannerHost');
+                if (bannerEl) bannerEl.remove();
+            }
             unmountFileEditor();
             var node = typeof repoFileByPath !== 'undefined' ? repoFileByPath[path] : null;
             if (node) renderRepoFile(node, {route: false});
@@ -516,6 +652,7 @@
                     fileEditStatus('Earlier changes saved. Save again to keep your latest edits.');
                     return;
                 }
+                clearFileDraft(path);
                 unmountFileEditor();
                 if (path === '.proseview.yaml') {
                     if (typeof sidebarStoreFlash === 'function') sidebarStoreFlash('Saved ' + path + '.');
@@ -545,8 +682,13 @@
                 if (typeof repoFileByPath !== 'undefined') delete repoFileByPath[path];
                 previewRepoFile(path, {route: false});
             });
+            window.addEventListener('pagehide', writeFileDraftNow);
+            document.addEventListener('visibilitychange', function() {
+                if (document.visibilityState === 'hidden') writeFileDraftNow();
+            });
             window.addEventListener('beforeunload', function(event) {
                 if (fileEdit.dirty) {
+                    writeFileDraftNow();
                     event.preventDefault();
                     event.returnValue = '';
                 }

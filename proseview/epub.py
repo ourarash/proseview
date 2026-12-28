@@ -122,7 +122,7 @@ class _Markdown:
         first_class: str = "",
         scene: str = "",
     ) -> str:
-        text = plain_obsidian(text, self._images.root)
+        text = plain_obsidian(text, self._images.root, source=source)
         env: dict = {"footnote_offset": self._notes, "footnote_epub3": self._epub3}
         tokens = self._md.parse(straighten_tag_quotes(_COMMENT_RE.sub("", text)), env)
         first_done = not first_class

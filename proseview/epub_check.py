@@ -271,6 +271,8 @@ def readiness(
             ))
         findings += cover_findings(cover, whole_book=True)
         findings += _images_without_descriptions(path, book)
+    from .obsidian import multiline_comment_findings
+    findings += multiline_comment_findings(book)
 
     if any(f.level == "error" for f in findings):
         headline, ready = "This file has a problem", False

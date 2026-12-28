@@ -6647,6 +6647,9 @@
                         var paragraph = document.createElement('p');
                         appendMarkdownTokens(paragraph, token.tokens, ctx); parent.appendChild(paragraph);
                     } else if (token.tokens) appendMarkdownTokens(parent, token.tokens, ctx);
+                    else if (ctx && ctx.obsidian && typeof obsidianAppendTextWithSyntax === 'function') {
+                        obsidianAppendTextWithSyntax(parent, decodeMarkdownText(token.text || token.raw || ''), ctx);
+                    }
                     else parent.appendChild(document.createTextNode(decodeMarkdownText(token.text || token.raw || '')));
                     return;
                 }
@@ -6933,10 +6936,13 @@
 
         function renderSafeMarkdown(parent, text, ctx) {
             try {
+                var prepared = (ctx && ctx.obsidian && typeof obsidianPrepareMarkdown === 'function')
+                    ? obsidianPrepareMarkdown(text) : String(text || '');
                 // Manuscript prose (ctx.footnotes) shows its [^1] notes as numbers, with the notes after it.
                 var notes = ctx && ctx.footnotes && typeof extractFootnoteDefinitions === 'function'
-                    && String(text || '').indexOf('[^') >= 0 ? extractFootnoteDefinitions(text) : null;
-                appendMarkdownTokens(parent, marked.lexer(notes ? notes.markdown : String(text || ''), {gfm: true}), ctx || {});
+                    && prepared.indexOf('[^') >= 0 ? extractFootnoteDefinitions(prepared) : null;
+                appendMarkdownTokens(parent, marked.lexer(notes ? notes.markdown : prepared, {gfm: true}), ctx || {});
+                if (ctx && ctx.obsidian && typeof obsidianApplyHighlightsInElement === 'function') obsidianApplyHighlightsInElement(parent);
                 if (notes) renderFootnotesInto(parent, notes, ctx);
             }
             catch(e) { parent.textContent = String(text || ''); }

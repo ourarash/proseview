@@ -295,6 +295,10 @@ def prose_only(text: str) -> str:
     """
     text = _LEADING_COMMENT_RE.sub("", text)
     text = _PARAGRAPH_COMMENT_RE.sub("", text)
+    # Remove Obsidian %%comments%% and unwrap [[links]] / ==highlights== so
+    # notes to self never inflate word counts or skew Analysis.
+    from .obsidian import strip_obsidian_for_prose
+    text = strip_obsidian_for_prose(text)
     # A callout's ``[!type]`` marker is markup; its title and body are prose.
     return strip_markers(_INLINE_COMMENT_RE.sub("", text))
 

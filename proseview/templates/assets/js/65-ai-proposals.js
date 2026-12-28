@@ -519,15 +519,20 @@
         }
 
         function aiBuildMarkdownParser(PM) {
+            var tokenizer = tokenizerKeepingInlineHtml(PM.defaultMarkdownParser.tokenizer);
+            if (typeof obsidianWrapTokenizerForTables === 'function') {
+                tokenizer = obsidianWrapTokenizerForTables(tokenizer);
+            }
             return new PM.MarkdownParser(
                 PM.mySchema,
-                tokenizerKeepingInlineHtml(PM.defaultMarkdownParser.tokenizer),
-                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, footnoteParserTokens, {
+                tokenizer,
+                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, footnoteParserTokens, obsidianParserTokens, {
                     html_block: {
                         node: 'annotation',
                         getAttrs: function(tok) { return { raw: tok.content.trim() }; }
                     },
-                    html_inline: { ignore: true }
+                    html_inline: { ignore: true },
+                    table_raw: { node: 'raw_block', getAttrs: function(tok) { return { raw: tok.content }; } }
                 })
             );
         }

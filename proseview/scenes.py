@@ -163,7 +163,7 @@ def scan_todos(fm: dict, txt: str, txt_line_offset: int = 0) -> list:
         todos.append({'text': todo_text, 'line': line, 'paragraph_index': para_idx, 'source': 'inline'})
 
     # Obsidian-style tasks, "- [ ] ...", outside fenced code and comments.
-    masked = re.sub(r'```.*?```|~~~.*?~~~|<!--.*?-->', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), txt, flags=re.DOTALL)
+    masked = re.sub(r'```.*?```|~~~.*?~~~|<!--.*?-->|%%.*?%%', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), txt, flags=re.DOTALL)
     for match in TASK_RE.finditer(masked):
         task_text = ' '.join(match.group(1).split())
         if not task_text:

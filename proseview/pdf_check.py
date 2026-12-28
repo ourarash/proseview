@@ -124,6 +124,8 @@ def readiness(
                 "warning", f"The book is {pages} pages. KDP prints paperbacks up to {KDP_MAX_PAGES}; "
                 "try a larger trim size.",
             ))
+    from .obsidian import multiline_comment_findings
+    findings += multiline_comment_findings(book)
 
     if any(f.level == "error" for f in findings):
         headline, ready = "This file has a problem", False

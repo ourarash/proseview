@@ -678,7 +678,7 @@ class _Writer:
 
     def render(self, text: str, ctx: _Context, *, first: str = "Normal", every: str = "Normal") -> None:
         """Write *text* as paragraphs: the first in *first*, the rest in *every*."""
-        text = plain_obsidian(text, ctx.root.resolve() if ctx.root else None)
+        text = plain_obsidian(text, ctx.root.resolve() if ctx.root else None, source=ctx.source)
         env: dict = {}
         tokens = self._md.parse(straighten_tag_quotes(_COMMENT_RE.sub("", text)), env)
         self._notes, self._note_ids = env.get("footnotes"), {}

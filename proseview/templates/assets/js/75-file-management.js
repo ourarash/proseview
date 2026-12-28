@@ -578,27 +578,128 @@
                 moreButton.hidden = false;
                 primary.focus();
             }
-            input.addEventListener('click', function(event) { event.stopPropagation(); });
-            input.addEventListener('blur', cancel);
-            input.addEventListener('keydown', function(event) {
-                if (event.key === 'Escape') {
-                    event.preventDefault();
+            function submit() {
+                if (finished) return;
+                var nextName = input.value.trim();
+                if (!nextName || nextName === node.name) {
                     cancel();
-                } else if (event.key === 'Enter') {
-                    event.preventDefault();
-                    if (!input.value.trim()) return;
-                    finished = true;
-                    input.disabled = true;
-                    var activeBefore = sidebarCurrentPath();
-                    var routeBefore = typeof parseHashRoute === 'function' ? parseHashRoute() : null;
-                    sidebarApi('/api/files/rename', {path: node.path, name: input.value}).then(function(data) {
+                    return;
+                }
+                finished = true;
+                input.disabled = true;
+                var activeBefore = sidebarCurrentPath();
+                var routeBefore = typeof parseHashRoute === 'function' ? parseHashRoute() : null;
+                function finishRename(updateLinks, expectedHashes) {
+                    var payload = {path: node.path, name: nextName};
+                    if (updateLinks) {
+                        payload.update_links = true;
+                        if (expectedHashes) payload.expected_hashes = expectedHashes;
+                    }
+                    sidebarApi('/api/files/rename', payload).then(function(data) {
                         sidebarFinishMutation(data, activeBefore, routeBefore);
+                        if (typeof obsidianRefreshVaultIndex === 'function') obsidianRefreshVaultIndex();
+                        if (data.updated_links && data.updated_links.length && typeof sidebarShowToast === 'function') {
+                            sidebarShowToast('Updated links in ' + data.updated_links.length + ' file' + (data.updated_links.length === 1 ? '' : 's') + '.');
+                        }
                     }).catch(function(errorValue) {
                         finished = false;
                         input.disabled = false;
                         sidebarShowToast(errorValue.message, true);
                         input.focus();
                     });
+                }
+                function hasUnsavedPath(rel) {
+                    var prefix = (typeof manuscriptSubdir === 'string' && manuscriptSubdir ? manuscriptSubdir.replace(/\/+$/, '') : 'manuscript');
+                    if (typeof _pmDirty !== 'undefined' && _pmDirty && typeof _pmViewPath === 'string') {
+                        var sceneRel = prefix && prefix !== '.' ? prefix + '/' + _pmViewPath : _pmViewPath;
+                        if (rel === sceneRel) return true;
+                    }
+                    if (typeof fileEdit !== 'undefined' && fileEdit && fileEdit.dirty && fileEdit.path === rel) return true;
+                    if (typeof pvDraftRead === 'function') {
+                        if (pvDraftRead('file', rel)) return true;
+                        var sceneKey = typeof obsidianSceneKeyForPath === 'function' ? obsidianSceneKeyForPath(rel) : null;
+                        if (sceneKey && pvDraftRead('scene', sceneKey)) return true;
+                    }
+                    return false;
+                }
+                sidebarApi('/api/obsidian/rename-plan', {path: node.path, name: nextName}).then(function(plan) {
+                    var changes = (plan && Array.isArray(plan.changes)) ? plan.changes : [];
+                    if (!changes.length) {
+                        finishRename(false);
+                        return;
+                    }
+                    var unsaved = changes.filter(function(c) { return hasUnsavedPath(c.path); });
+                    var pop = document.createElement('div');
+                    pop.className = 'pv-obsidian-popover';
+                    pop.setAttribute('role', 'dialog');
+                    pop.setAttribute('aria-label', 'Update links for rename');
+                    var title = document.createElement('div');
+                    title.className = 'pv-obsidian-popover-title';
+                    title.textContent = unsaved.length
+                        ? 'Save unsaved changes before renaming'
+                        : 'Update links in ' + changes.length + ' file' + (changes.length === 1 ? '' : 's') + '?';
+                    pop.appendChild(title);
+                    var list = document.createElement('ul');
+                    list.className = 'pv-obsidian-rename-list';
+                    (unsaved.length ? unsaved : changes).slice(0, 12).forEach(function(c) {
+                        var li = document.createElement('li');
+                        li.textContent = unsaved.length ? c.path : (c.path + ' (' + c.count + ')');
+                        list.appendChild(li);
+                    });
+                    pop.appendChild(list);
+                    var actions = document.createElement('div');
+                    actions.className = 'pv-obsidian-popover-actions';
+                    var cancelBtn = document.createElement('button');
+                    cancelBtn.type = 'button';
+                    cancelBtn.className = 'pv-obsidian-btn';
+                    cancelBtn.textContent = 'Cancel';
+                    cancelBtn.onclick = function() {
+                        pop.remove();
+                        cancel();
+                    };
+                    actions.appendChild(cancelBtn);
+                    if (!unsaved.length) {
+                        var renameOnly = document.createElement('button');
+                        renameOnly.type = 'button';
+                        renameOnly.className = 'pv-obsidian-btn';
+                        renameOnly.textContent = 'Rename only';
+                        renameOnly.onclick = function() { pop.remove(); finishRename(false); };
+                        var updateBtn = document.createElement('button');
+                        updateBtn.type = 'button';
+                        updateBtn.className = 'pv-obsidian-btn is-primary';
+                        updateBtn.textContent = 'Rename & update';
+                        updateBtn.onclick = function() {
+                            var hashes = {};
+                            changes.forEach(function(c) { if (c.before_hash) hashes[c.path] = c.before_hash; });
+                            pop.remove();
+                            finishRename(true, hashes);
+                        };
+                        actions.append(renameOnly, updateBtn);
+                    }
+                    pop.appendChild(actions);
+                    if (typeof _positionObsidianPopover === 'function') {
+                        _positionObsidianPopover(pop, input);
+                    } else {
+                        document.body.appendChild(pop);
+                    }
+                    if (typeof _obsidianPopover !== 'undefined') {
+                        _obsidianPopover = pop;
+                        _obsidianPopoverOpener = primary;
+                    }
+                    cancelBtn.focus();
+                }).catch(function() {
+                    finishRename(false);
+                });
+            }
+            input.addEventListener('click', function(event) { event.stopPropagation(); });
+            input.addEventListener('blur', submit);
+            input.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    cancel();
+                } else if (event.key === 'Enter') {
+                    event.preventDefault();
+                    submit();
                 }
                 event.stopPropagation();
             });

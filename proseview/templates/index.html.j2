@@ -1594,6 +1594,7 @@
         const sidebarTree = {{ sidebar_tree_json | safe }};
         const sidebarWholeFolder = {{ sidebar_whole_folder_json | safe }};
         const repositoryTree = {{ repository_tree_json | safe }};
+        window.obsidianVaultIndex = {{ obsidian_index_json | default('{"files":[],"aliases":{}}') | safe }};
         const repoPreviewMax = {{ repo_preview_max }};
         const imagesConfig = {{ images_config_json | safe }};
         const manuscriptSubdir = {{ manuscript_path_text | tojson }};
@@ -1667,6 +1668,8 @@
         // [^1] references and [^1]: notes (14-footnotes.js). A reference
         // needs no note here, so the editor never turns one into text.
         footnotePlugin(defaultMarkdownParser.tokenizer, { anyLabel: true });
+        // [[links]], ![[images]], ==highlights==, %%comments%%, ~~strike~~, - [ ] (14-obsidian.js).
+        if (typeof obsidianMarkdownPlugin === 'function') obsidianMarkdownPlugin(defaultMarkdownParser.tokenizer);
 
         const annotationSpec = {
             attrs: { raw: { default: '' } },
@@ -2444,11 +2447,20 @@
             .addToEnd('callout', calloutNodeSpec)
             .addToEnd('callout_title', calloutTitleNodeSpec)
             .addToEnd('footnote_def', footnoteDefNodeSpec)
-            .addToEnd('footnote_ref', footnoteRefNodeSpec);
+            .addToEnd('footnote_ref', footnoteRefNodeSpec)
+            .addToEnd('obsidian_wikilink', obsidianWikilinkNodeSpec)
+            .addToEnd('obsidian_embed', obsidianEmbedNodeSpec)
+            .addToEnd('obsidian_comment', obsidianCommentNodeSpec)
+            .addToEnd('obsidian_comment_block', obsidianCommentBlockNodeSpec)
+            .addToEnd('task_checkbox', taskCheckboxNodeSpec);
+
+        const myMarks = mdSchema.spec.marks
+            .addToEnd('highlight', highlightMarkSpec)
+            .addToEnd('strikethrough', strikethroughMarkSpec);
 
         const mySchema = new Schema({
             nodes: myNodes,
-            marks: mdSchema.spec.marks
+            marks: myMarks
         });
 
         const hlPluginKey = new PluginKey('highlights');

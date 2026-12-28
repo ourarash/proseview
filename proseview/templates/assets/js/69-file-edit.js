@@ -83,6 +83,7 @@
         function fileEditTokenizer(PM) {
             if (_fileEditTokenizer) return _fileEditTokenizer;
             var md = calloutPlugin(new PM.defaultMarkdownParser.tokenizer.constructor('commonmark', {html: true}).enable('table'));
+            if (typeof obsidianMarkdownPlugin === 'function') obsidianMarkdownPlugin(md);
             _fileEditTokenizer = {parse: function(src, env) {
                 var lines = src.split('\n');
                 var tokens = tokenizerKeepingInlineHtml(md).parse(src, env);
@@ -106,7 +107,7 @@
             return new PM.MarkdownParser(
                 PM.mySchema,
                 fileEditTokenizer(PM),
-                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, {
+                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, obsidianParserTokens, {
                     html_block: {node: 'annotation', getAttrs: function(tok) { return {raw: tok.content.trim()}; }},
                     html_inline: {ignore: true},
                     table_raw: {node: 'raw_block', getAttrs: function(tok) { return {raw: tok.content}; }},
@@ -120,16 +121,17 @@
             dom.className = 'pm-raw-block';
             dom.contentEditable = 'false';
             dom.title = 'Tables are kept as written. Change them in your text editor.';
-            renderSafeMarkdown(dom, node.attrs.raw, {basePath: fileEdit.path});
+            renderSafeMarkdown(dom, node.attrs.raw, {basePath: fileEdit.path, obsidian: true});
             return {dom: dom, ignoreMutation: function() { return true; }};
         }
 
         function fileEditSerializer(PM) {
-            var nodes = Object.assign({}, PM.defaultMarkdownSerializer.nodes, calloutSerializerNodes, {
+            var nodes = Object.assign({}, PM.defaultMarkdownSerializer.nodes, calloutSerializerNodes, obsidianSerializerNodes, {
                 annotation: function(state, node) { state.write(node.attrs.raw); state.closeBlock(node); },
                 raw_block: function(state, node) { state.write(node.attrs.raw); state.closeBlock(node); },
             });
-            return new PM.MarkdownSerializer(nodes, PM.defaultMarkdownSerializer.marks);
+            var marks = Object.assign({}, PM.defaultMarkdownSerializer.marks, obsidianSerializerMarks);
+            return new PM.MarkdownSerializer(nodes, marks);
         }
 
         function fileEditWords(text) {
@@ -255,6 +257,7 @@
                     body.appendChild(host);
                     var plugins = [
                         buildCalloutTitlePlugin(PM),
+                        (typeof buildObsidianPlugin === 'function' ? buildObsidianPlugin(PM) : null),
                         PM.history(),
                         PM.keymap(Object.assign({}, PM.baseKeymap, {
                             'Mod-z': PM.undo, 'Mod-y': PM.redo, 'Mod-Shift-z': PM.redo,
@@ -263,7 +266,7 @@
                             'Mod-s': function() { saveFileEdit(false); return true; },
                             'Escape': function() { cancelFileEdit(); return true; },
                         })),
-                    ];
+                    ].filter(Boolean);
                     if (PM.inputRules && PM.wrappingInputRule) {
                         plugins.push(PM.inputRules({rules: [
                             PM.wrappingInputRule(/^\s*([-+*])\s$/, PM.mdSchema.nodes.bullet_list, {tight: true}),

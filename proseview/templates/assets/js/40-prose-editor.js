@@ -117,16 +117,17 @@
             //
             // Inline HTML (raw HTML inside a paragraph) stays as literal
             // text; see tokenizerKeepingInlineHtml.
-            var tokenizer = tokenizerKeepingInlineHtml(PM.defaultMarkdownParser.tokenizer);
+            var tokenizer = obsidianWrapTokenizerForTables(tokenizerKeepingInlineHtml(PM.defaultMarkdownParser.tokenizer));
             var parser = new PM.MarkdownParser(
                 PM.mySchema,
                 tokenizer,
-                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, footnoteParserTokens, {
+                Object.assign({}, PM.defaultMarkdownParser.tokens, calloutParserTokens, footnoteParserTokens, obsidianParserTokens, {
                     html_block: {
                         node: 'annotation',
                         getAttrs: function(tok) { return { raw: tok.content.trim() }; }
                     },
-                    html_inline: { ignore: true }
+                    html_inline: { ignore: true },
+                    table_raw: { node: 'raw_block', getAttrs: function(tok) { return { raw: tok.content }; } }
                 })
             );
 
@@ -155,6 +156,7 @@
                 buildReadAloudStartPlugin(PM),
                 buildCalloutTitlePlugin(PM),
                 buildFootnotePlugin(PM),
+                (typeof buildObsidianPlugin === 'function' ? buildObsidianPlugin(PM) : null),
                 (typeof buildAiProposalPlugin === 'function' ? buildAiProposalPlugin(PM) : null),
                 buildListInputRules(PM),
                 PM.history(),
@@ -289,7 +291,8 @@
                 nodeViews: {
                     annotation: PM.createAnnotationNodeView,
                     callout: createCalloutNodeView,
-                    image: createSceneImageNodeView
+                    image: createSceneImageNodeView,
+                    raw_block: createObsidianRawBlockView
                 }
             });
 
@@ -1368,13 +1371,18 @@
         }
 
         function sceneEditorSerializer(PM) {
-            var nodes = Object.assign({}, PM.defaultMarkdownSerializer.nodes, calloutSerializerNodes, footnoteSerializerNodes, {
+            var nodes = Object.assign({}, PM.defaultMarkdownSerializer.nodes, calloutSerializerNodes, footnoteSerializerNodes, obsidianSerializerNodes, {
                 annotation: function(state, node) {
+                    state.write(node.attrs.raw);
+                    state.closeBlock(node);
+                },
+                raw_block: function(state, node) {
                     state.write(node.attrs.raw);
                     state.closeBlock(node);
                 }
             });
-            return new PM.MarkdownSerializer(nodes, PM.defaultMarkdownSerializer.marks);
+            var marks = Object.assign({}, PM.defaultMarkdownSerializer.marks, obsidianSerializerMarks);
+            return new PM.MarkdownSerializer(nodes, marks);
         }
 
         function serializeSceneEditorMarkdown() {

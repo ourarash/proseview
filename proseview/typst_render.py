@@ -93,7 +93,7 @@ class TypstRenderer:
         *noindent*, it starts flush left, as a paragraph after a scene break
         or a title does.
         """
-        text = plain_obsidian(text, ctx.root.resolve() if ctx.root else None)
+        text = plain_obsidian(text, ctx.root.resolve() if ctx.root else None, source=ctx.source)
         env: dict = {}
         tokens = self._md.parse(straighten_tag_quotes(_COMMENT_RE.sub("", text)), env)
         ctx.footnotes = env.get("footnotes")

@@ -2177,7 +2177,8 @@
                         var prose = document.createElement('div');
                         body.appendChild(prose);
                         // Notes such as beat maps draw their ```mermaid fences, as chats do.
-                        renderSafeMarkdown(prose, parts.body, {basePath: node.path, mermaid: true});
+                        renderSafeMarkdown(prose, parts.body, {basePath: node.path, mermaid: true, obsidian: true});
+                        if (typeof renderObsidianBacklinks === 'function') renderObsidianBacklinks(body, node.path);
                     }
                 } else if ((lname.endsWith('.yaml') || lname.endsWith('.yml')) && typeof fillFrontmatterHighlight === 'function') {
                     var yamlWrap = document.createElement('div');

@@ -517,6 +517,27 @@ def scene_cast(scene: SceneStats, names: list[str]) -> set[str]:
     }
 
 
+def _collect_tree_file_paths(nodes: list[dict[str, object]]) -> set[str]:
+    found: set[str] = set()
+    for node in nodes:
+        if node.get("is_file") and isinstance(node.get("path"), str):
+            found.add(node["path"])
+        elif node.get("children"):
+            found.update(_collect_tree_file_paths(node["children"]))  # type: ignore[arg-type]
+    return found
+
+
+def _obsidian_index_for_dashboard(
+    root: Path,
+    *,
+    allowed_paths: set[str] | None = None,
+) -> dict[str, object]:
+    """Compact vault name and alias index for Obsidian link resolution."""
+    from .obsidian import build_vault_index, compact_vault_index
+
+    return compact_vault_index(build_vault_index(root, allowed_paths=allowed_paths))
+
+
 def _without_bodies(nodes: list[dict[str, object]]) -> list[dict[str, object]]:
     """The file tree without each file's text; ``body_omitted`` marks where it was."""
     out = []
@@ -1784,6 +1805,20 @@ def render_html_report(
         "manuscript_missing": manuscript_missing(root, cfg.manuscript_subdir),
         "manuscript_path_text": cfg.manuscript_subdir,
         "repository_tree_json": _js_json(repository_nodes),
+        "obsidian_index_json": _js_json(
+            _obsidian_index_for_dashboard(
+                root,
+                allowed_paths=(
+                    _collect_tree_file_paths(tree_nodes)
+                    | {
+                        (f"{cfg.manuscript_subdir.strip('/')}/{p}" if cfg.manuscript_subdir.strip("/") not in {"", "."} else p)
+                        for p in ordered_paths
+                    }
+                )
+                if static_snapshot
+                else None,
+            )
+        ),
         "repo_preview_max": cfg.repo_tab.preview_max_bytes,
         "images_config_json": _js_json(
             {"mode": cfg.images.mode, "remoteInAgentOutput": cfg.images.remote_in_agent_output}

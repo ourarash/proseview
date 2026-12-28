@@ -111,6 +111,12 @@ def split_paragraphs(text: str) -> list[str]:
     return [block.strip() for block in _PARAGRAPH_SPLIT_RE.split(text) if block.strip()]
 
 
+def _wikilink_display(inner: str) -> str:
+    from .obsidian import _link_text
+
+    return _link_text(inner)
+
+
 def strip_markdown_for_offsets(text: str) -> str:
     """Remove markdown syntax to match ProseMirror's plain text content."""
     # Block markers
@@ -120,12 +126,16 @@ def strip_markdown_for_offsets(text: str) -> str:
     text = re.sub(r'^\d+\.\s+', '', text)
     
     # Inline formatting. An image shows no text, so its alt text is not prose.
+    text = re.sub(r'%%[^\n]*?%%', lambda m: ' ' * len(m.group(0)), text)
+    text = re.sub(r'!\[\[[^\]]*\]\]', '￼', text)
+    text = re.sub(r'\[\[([^\[\]\n]+?)\]\]', lambda m: _wikilink_display(m.group(1)), text)
     text = re.sub(r'!\[[^\]]*\]\([^)]*\)', '￼', text)
     text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
     text = re.sub(r'(\*\*|__)(.*?)\1', r'\2', text)
     text = re.sub(r'(\*|_)(.*?)\1', r'\2', text)
     text = re.sub(r'~~(.*?)~~', r'\1', text)
     text = re.sub(r'`(.*?)`', r'\1', text)
+    text = re.sub(r'(?<!=)==(?=\S)(.+?)(?<=\S)==(?!=)', r'\1', text)
     return text
 
 
@@ -605,14 +615,36 @@ def first_person(paragraphs: list[str], *, pov: object = "") -> tuple[list[Highl
 SENTENCE_BUCKETS: tuple[int, ...] = (5, 10, 15, 20, 30, 40)
 
 
+def _comment_paragraph_flags(paragraphs: list[str]) -> list[bool]:
+    """True for paragraphs that are HTML comments or inside standalone ``%%`` blocks."""
+    flags: list[bool] = []
+    in_percent_block = False
+    for para in paragraphs:
+        stripped = para.strip()
+        if stripped == "%%":
+            flags.append(True)
+            in_percent_block = not in_percent_block
+            continue
+        if in_percent_block:
+            flags.append(True)
+            continue
+        # Handle a single paragraph that opens and closes with standalone %% lines.
+        if stripped.startswith("%%\n") and stripped.endswith("\n%%"):
+            flags.append(True)
+            continue
+        flags.append(para.startswith("<!--") or (para.startswith("%%") and para.endswith("%%")))
+    return flags
+
+
 def sentence_lengths(text: str) -> list[int]:
     """Word count of each sentence in *text*, headings and notes left out.
 
     The same sentences the scene panel's sentence-length strip draws.
     """
     out: list[int] = []
-    for para in split_paragraphs(text):
-        if para.startswith("#") or para.startswith("<!--"):
+    paragraphs = split_paragraphs(text)
+    for para, is_comment in zip(paragraphs, _comment_paragraph_flags(paragraphs)):
+        if para.startswith("#") or is_comment:
             continue
         plain = strip_markdown_for_offsets(para)
         out.extend(n for n in (count_words(plain[a:b]) for a, b in sentence_spans(plain)) if n)
@@ -644,10 +676,11 @@ def compute_scene_highlights(
     stopwords (character names included) the echoes pass skips.
     """
     paragraphs = split_paragraphs(text)
-    # A NOTE/TODO comment is a block the editor shows as a note, not prose,
-    # so no pass marks it.
-    plain_paragraphs = ["" if p.startswith("<!--") else strip_markdown_for_offsets(p)
-                        for p in paragraphs]
+    # A NOTE/TODO comment or %% block is a note, not prose, so no pass marks it.
+    plain_paragraphs = [
+        "" if is_comment else strip_markdown_for_offsets(p)
+        for p, is_comment in zip(paragraphs, _comment_paragraph_flags(paragraphs))
+    ]
     
     tag_marks, tag_total = dialogue_tags(plain_paragraphs)
     first_marks, told_in_first = first_person(plain_paragraphs, pov=pov)

@@ -126,6 +126,8 @@ def readiness(
             "warning", "Add your contact details (email, phone) so an agent can reply. They go on the "
             "title page.", fix="contact",
         ))
+    from .obsidian import multiline_comment_findings
+    findings += multiline_comment_findings(book)
 
     if any(f.level == "error" for f in findings):
         headline, ready = "This file has a problem", False

@@ -58,6 +58,7 @@ from .generator import (
 from .lexical import paragraph_blocks, calculate_lexical_stats, prose_only
 from .repo import (
     CONTEXT_SKIP_DIRS,
+    _entry_name_for_kind,
     backup_dir_for,
     build_sidebar_tree,
     record_file_backup,
@@ -2120,6 +2121,46 @@ class _Handler(BaseHTTPRequestHandler):
             self.publish_event({"type": "privacy", "locked": False})
         self._send_json({"ok": True, **self.privacy.state()})
 
+    def _handle_obsidian_rename_plan(self) -> None:
+        """Preview wikilink and embed updates for a proposed file or folder rename."""
+        try:
+            from .obsidian import plan_link_renames
+
+            body = self._read_json_limited(16 * 1024)
+            root = Path(self.repo_root).resolve()
+            old_path = str(body.get("path") or "")
+            new_name = str(body.get("name") or "")
+            old_target = resolve_visible_repository_path(root, old_path)
+            if not old_target.exists():
+                self._send_json({"ok": False, "error": f"{old_path} does not exist"}, 404)
+                return
+            kind = "file" if old_target.is_file() else "folder"
+            entry_name = _entry_name_for_kind(new_name, kind, old_target)
+            new_rel = (old_target.relative_to(root).parent / entry_name).as_posix()
+            changes = []
+            if new_rel != old_path.strip("/"):
+                raw_changes = plan_link_renames(root, old_path, new_rel, is_dir=(kind == "folder"))
+                changes = [
+                    {
+                        "path": c["path"],
+                        "count": c["count"],
+                        "matches": c["matches"],
+                        "before_hash": c["before_hash"],
+                    }
+                    for c in raw_changes
+                ]
+            self._send_json({
+                "ok": True,
+                "old_path": old_path,
+                "new_path": new_rel,
+                "kind": kind,
+                "changes": changes,
+            })
+        except (PermissionError, FileNotFoundError, ValueError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+        except OSError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 500)
+
     def _handle_file_mutation(self, path: str) -> None:
         """Apply one contained sidebar mutation and return its new route data."""
         try:
@@ -2144,12 +2185,50 @@ class _Handler(BaseHTTPRequestHandler):
                 status = 201
                 changed_paths = (result_path,)
             elif path == "/api/files/rename":
+                from .obsidian import apply_link_renames, plan_link_renames
+
                 old_path = str(body.get("path") or "")
+                new_name = str(body.get("name") or "")
+                update_links = bool(body.get("update_links", False))
+                expected_hashes_raw = body.get("expected_hashes")
+                expected_hashes = (
+                    {str(k): str(v) for k, v in expected_hashes_raw.items()}
+                    if isinstance(expected_hashes_raw, dict) else None
+                )
                 old_target = resolve_visible_repository_path(root, old_path)
                 kind = "file" if old_target.is_file() else "folder"
-                result_path = rename_repository_entry(
-                    root, cfg, old_path, str(body.get("name") or "")
-                )
+                planned_changes: list[dict[str, Any]] = []
+                if update_links:
+                    entry_name = _entry_name_for_kind(new_name, kind, old_target)
+                    preview_rel = (old_target.relative_to(root.resolve()).parent / entry_name).as_posix()
+                    if preview_rel != old_path.strip("/"):
+                        planned_changes = plan_link_renames(root, old_path, preview_rel, is_dir=(kind == "folder"))
+                        # Verify expected hashes BEFORE renaming the file/folder itself.
+                        if expected_hashes:
+                            for change in planned_changes:
+                                cpath = str(change["path"])
+                                want = expected_hashes.get(cpath)
+                                if want and change.get("before_hash") != want:
+                                    self._send_json({
+                                        "ok": False,
+                                        "error": f"{cpath} changed since the rename preview. Try again.",
+                                    }, 409)
+                                    return
+                result_path = rename_repository_entry(root, cfg, old_path, new_name)
+                updated_link_paths: list[str] = []
+                if planned_changes:
+                    # Remap any link edit that lived inside the renamed file or folder.
+                    old_norm = old_path.strip("/")
+                    remapped_changes = []
+                    for change in planned_changes:
+                        orig_path = str(change["path"])
+                        cpath = orig_path
+                        if kind == "folder" and (cpath == old_norm or cpath.startswith(old_norm + "/")):
+                            cpath = result_path + cpath[len(old_norm):]
+                        elif kind == "file" and cpath == old_norm:
+                            cpath = result_path
+                        remapped_changes.append({**change, "path": cpath, "orig_path": orig_path})
+                    updated_link_paths = apply_link_renames(root, remapped_changes, expected_hashes=expected_hashes)
                 payload = {
                     "ok": True,
                     "operation": "rename",
@@ -2157,8 +2236,10 @@ class _Handler(BaseHTTPRequestHandler):
                     "path": result_path,
                     "kind": kind,
                 }
+                if updated_link_paths:
+                    payload["updated_links"] = updated_link_paths
                 status = 200
-                changed_paths = (old_path, result_path)
+                changed_paths = tuple(dict.fromkeys([old_path, result_path, *updated_link_paths]))
             elif path == "/api/files/delete":
                 result = trash_repository_entry(root, cfg, str(body.get("path") or ""))
                 payload = {"ok": True, "operation": "delete", **result}
@@ -2179,6 +2260,8 @@ class _Handler(BaseHTTPRequestHandler):
         except FileNotFoundError as exc:
             self._send_json({"ok": False, "error": str(exc)}, 404)
         except FileExistsError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 409)
+        except RuntimeError as exc:
             self._send_json({"ok": False, "error": str(exc)}, 409)
         except (ContextError, ValueError) as exc:
             self._send_json({"ok": False, "error": str(exc)}, 400)
@@ -3427,6 +3510,31 @@ class _Handler(BaseHTTPRequestHandler):
             # voice stays.
             self._send_json(self.speech_service.capabilities(kokoro=ai_enabled()), cache_control="no-store")
             return
+        if discuss_path == "/api/obsidian/index":
+            from .obsidian import build_vault_index, compact_vault_index
+
+            self._send_json({"ok": True, **compact_vault_index(build_vault_index(Path(self.repo_root)))}, cache_control="no-store")
+            return
+        if discuss_path == "/api/obsidian/backlinks":
+            from .obsidian import find_backlinks_and_mentions
+
+            params = parse_qs(urlparse(self.path).query)
+            target_path = (params.get("path") or [""])[0]
+            try:
+                resolved_target = resolve_visible_repository_path(Path(self.repo_root), target_path)
+            except (PermissionError, FileNotFoundError, ValueError) as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+                return
+            rel = resolved_target.relative_to(Path(self.repo_root).resolve()).as_posix()
+            cfg = Config.load(Path(self.repo_root))
+            items = find_backlinks_and_mentions(
+                Path(self.repo_root),
+                rel,
+                manuscript_subdir=cfg.manuscript_subdir,
+                scenes_only=True,
+            )
+            self._send_json({"ok": True, "path": rel, "items": items}, cache_control="no-store")
+            return
         if self.remote is not None and discuss_path in LAPTOP_ONLY_PATHS:
             self._send_json({"ok": False, "error": "This only works on the Mac."}, 403)
             return
@@ -4210,6 +4318,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if path in {"/api/files/create", "/api/files/rename", "/api/files/delete"}:
             self._handle_file_mutation(path)
+            return
+        if path == "/api/obsidian/rename-plan":
+            self._handle_obsidian_rename_plan()
             return
         if path == "/api/scenes/plan":
             self._handle_scene_plan()

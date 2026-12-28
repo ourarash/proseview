@@ -215,7 +215,7 @@ def test_saving_a_note_leaves_untouched_vault_markdown_as_written(page: Page, no
 
     expect(page.locator("#fileEditBar")).to_be_hidden()
     assert note.read_text(encoding="utf-8") == "---\ntitle: Vault\n---\n\n" + VAULT_BODY.replace(
-        "Jack met [[Jack Mercer]] at the docks.", "Jack met \\[\\[Jack Mercer\\]\\] at the docks. He waved.")
+        "Jack met [[Jack Mercer]] at the docks.", "Jack met [[Jack Mercer]] at the docks. He waved.")
 
 
 def test_images_and_other_files_beside_the_scenes_can_be_opened(page: Page, notes_server: ProseviewServer):

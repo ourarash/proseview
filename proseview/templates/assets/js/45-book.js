@@ -66,7 +66,7 @@
         function _bookProse(section, p, start) {
             var prose = document.createElement('div');
             prose.className = 'book-prose';
-            var ctx = {basePath: _bookBasePath(p), hideComments: true, footnotes: true, footnoteStart: start};
+            var ctx = {basePath: _bookBasePath(p), hideComments: true, footnotes: true, footnoteStart: start, obsidian: true};
             renderSafeMarkdown(prose, contents[p] || '', ctx);
             section.dataset.noteStart = String(start);
             section.dataset.notes = String(ctx.footnoteCount || 0);

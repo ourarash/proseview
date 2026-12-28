@@ -225,7 +225,27 @@
             pill.classList.toggle('is-edit-bar', inEdit);
             const fmt = document.getElementById('sceneEditFormat');
             if (fmt) fmt.hidden = !inEdit;
+            if (inEdit) syncFormatButtonsPressed(fmt);
             return inEdit;
+        }
+
+        // Bold, Italic, Highlight and Code show pressed when the selection has
+        // that mark, so pressing again takes it off, as toggleFormat does.
+        function syncFormatButtonsPressed(fmt) {
+            if (!fmt) return;
+            const view = typeof _pmView !== 'undefined' ? _pmView : null;
+            const state = view && view.state;
+            fmt.querySelectorAll('[data-format-mark]').forEach(function(btn) {
+                const markType = state && state.schema.marks[btn.dataset.formatMark];
+                let on = false;
+                if (markType) {
+                    const sel = state.selection;
+                    on = sel.empty
+                        ? !!markType.isInSet(state.storedMarks || sel.$from.marks())
+                        : state.doc.rangeHasMark(sel.from, sel.to, markType);
+                }
+                btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
         }
 
         function positionSelectionPill() {
@@ -410,12 +430,13 @@
             pill.innerHTML =
                 '<div class="selection-pill-bar" id="selectionPillBar">' +
                     '<span class="scene-edit-format" id="sceneEditFormat" hidden>' +
-                        '<button type="button" class="scene-edit-format-btn" onclick="toggleFormat(\'strong\')" onmousedown="event.preventDefault();" aria-label="Bold" title="Bold (⌘B)"><b>B</b></button>' +
-                        '<button type="button" class="scene-edit-format-btn" onclick="toggleFormat(\'em\')" onmousedown="event.preventDefault();" aria-label="Italic" title="Italic (⌘I)"><i>I</i></button>' +
+                        '<button type="button" class="scene-edit-format-btn" onclick="toggleFormat(\'strong\')" onmousedown="event.preventDefault();" data-format-mark="strong" aria-pressed="false" aria-label="Bold" title="Bold (⌘B)"><b>B</b></button>' +
+                        '<button type="button" class="scene-edit-format-btn" onclick="toggleFormat(\'em\')" onmousedown="event.preventDefault();" data-format-mark="em" aria-pressed="false" aria-label="Italic" title="Italic (⌘I)"><i>I</i></button>' +
+                        '<button type="button" class="scene-edit-format-btn" onclick="toggleFormat(\'highlight\')" onmousedown="event.preventDefault();" data-format-mark="highlight" aria-pressed="false" aria-label="Highlight" title="Highlight, saved as ==text==; press again to remove it"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"></path><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"></path></svg></button>' +
                         '<button type="button" class="scene-edit-format-btn" onclick="toggleBlockquote()" onmousedown="event.preventDefault();" aria-label="Quote" title="Quote (⌘⇧9)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6H3"></path><path d="M21 12H8"></path><path d="M21 18H8"></path><path d="M3 12v6"></path></svg></button>' +
                         '<button type="button" class="scene-edit-format-btn" onclick="toggleCallout()" onmousedown="event.preventDefault();" aria-label="Callout" title="Callout: a box for a letter, a text message or a sidebar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1.5"></rect><path d="M7 9h10"></path><path d="M7 13h7"></path></svg></button>' +
                         '<button type="button" class="scene-edit-format-btn" onclick="insertFootnote()" onmousedown="event.preventDefault();" aria-label="Footnote" title="Footnote (⌘⌥F): a note at the foot of the page"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"></path><path d="M4 12h9"></path><path d="M4 19h6"></path><path d="M17 4v6"></path><path d="M15.5 5.5 17 4"></path></svg></button>' +
-                        '<button type="button" class="scene-edit-format-btn" onclick="toggleFormat(\'code\')" onmousedown="event.preventDefault();" aria-label="Code" title="Code (⌘`)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg></button>' +
+                        '<button type="button" class="scene-edit-format-btn" onclick="toggleFormat(\'code\')" onmousedown="event.preventDefault();" data-format-mark="code" aria-pressed="false" aria-label="Code" title="Code (⌘`)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg></button>' +
                         '<button type="button" class="scene-edit-format-btn" onclick="toggleList(\'bullet_list\')" onmousedown="event.preventDefault();" aria-label="Bullet List" title="Bullet List (⌘⇧8)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg></button>' +
                         '<button type="button" class="scene-edit-format-btn" onclick="toggleList(\'ordered_list\')" onmousedown="event.preventDefault();" aria-label="Numbered List" title="Numbered List (⌘⇧7)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="21" y2="6"></line><line x1="10" y1="12" x2="21" y2="12"></line><line x1="10" y1="18" x2="21" y2="18"></line><path d="M4 6h1v4"></path><path d="M4 10h2"></path><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"></path></svg></button>' +
                         '<span class="scene-edit-divider" aria-hidden="true"></span>' +

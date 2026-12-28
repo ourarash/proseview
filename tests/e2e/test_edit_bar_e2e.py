@@ -245,3 +245,61 @@ def test_quote_at_end_arrow_right_exits_and_types_outside(page: Page, server: Pr
     assert is_gap_down is True
 
 
+
+
+def _highlight_button(page: Page):
+    return page.locator(".scene-edit-format-btn[aria-label='Highlight']")
+
+
+def test_highlight_button_adds_and_removes_a_highlight(page: Page, server: ProseviewServer):
+    """Highlight works like Bold: on, shown pressed, off again, and saved as ==text==."""
+    scene = server.scene_path()
+    before = scene.read_text(encoding="utf-8")
+    open_scene(page, server)
+    enter_edit_mode(page)
+    word = page.evaluate(
+        "() => document.querySelector('#sceneProseHost .ProseMirror p').textContent.trim().split(/\\s+/)[1]"
+    )
+    _select_word(page, word)
+    page.wait_for_selector("#selectionPillBar", state="visible")
+    assert _highlight_button(page).get_attribute("aria-pressed") == "false"
+
+    _highlight_button(page).click()
+    assert page.locator("#sceneProseHost .ProseMirror mark.pv-highlight").inner_text() == word
+    page.wait_for_function(
+        "() => document.querySelector(\".scene-edit-format-btn[aria-label='Highlight']\").getAttribute('aria-pressed') === 'true'"
+    )
+    # Bold is not pressed by a highlight.
+    assert page.locator(".scene-edit-format-btn[aria-label='Bold']").get_attribute("aria-pressed") == "false"
+
+    # Undo takes it off, redo puts it back.
+    page.keyboard.press("ControlOrMeta+z")
+    assert page.locator("#sceneProseHost .ProseMirror mark.pv-highlight").count() == 0
+    page.keyboard.press("ControlOrMeta+Shift+z")
+    assert page.locator("#sceneProseHost .ProseMirror mark.pv-highlight").count() == 1
+
+    page.keyboard.press("ControlOrMeta+s")
+    page.wait_for_function("() => window._pmEditMode === false")
+    saved = scene.read_text(encoding="utf-8")
+    # Only that word changes; the frontmatter and other paragraphs stay as written.
+    head, sep, body = before.partition("\n---\n")
+    assert saved == head + sep + body.replace(word, f"=={word}==", 1)
+
+    # Pressed again on the highlighted word, it takes the highlight off.
+    # A fresh page, so the save's own refresh cannot land mid-selection.
+    page.reload()
+    page.wait_for_selector("#sceneProseHost .ProseMirror")
+    enter_edit_mode(page)
+    _select_word(page, word)
+    page.wait_for_selector("#selectionPillBar", state="visible")
+    page.wait_for_function(
+        "() => document.querySelector(\".scene-edit-format-btn[aria-label='Highlight']\").getAttribute('aria-pressed') === 'true'"
+    )
+    _highlight_button(page).click()
+    assert page.locator("#sceneProseHost .ProseMirror mark.pv-highlight").count() == 0
+    page.wait_for_function(
+        "() => document.querySelector(\".scene-edit-format-btn[aria-label='Highlight']\").getAttribute('aria-pressed') === 'false'"
+    )
+    page.keyboard.press("ControlOrMeta+s")
+    page.wait_for_function("() => window._pmEditMode === false")
+    assert scene.read_text(encoding="utf-8") == before

@@ -16273,6 +16273,11 @@
             color: var(--text-main);
         }
 
+        .scene-edit-format-btn[aria-pressed="true"] {
+            background: var(--surface-muted);
+            color: var(--primary);
+        }
+
         /* ── Editing a note in the file view ─────────────────────────────── */
         .file-edit-btn {
             display: inline-flex;

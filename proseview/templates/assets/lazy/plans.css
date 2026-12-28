@@ -417,7 +417,12 @@
 
 /* The quick plan pop-up: anchored, nonmodal, closes on Escape or a click outside. */
 .plan-quick { z-index: 2300; width: min(380px, calc(100vw - 16px)); padding: 10px; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
-.plan-quick-form { display: grid; gap: 8px; }
+/* One column that never grows past the pop-up: a long plan title or a
+   long quoted passage is cut with an ellipsis or wraps, never widens it. */
+.plan-quick-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.plan-quick-form > *, .plan-quick-body > * { min-width: 0; max-width: 100%; }
+.plan-quick-item .plan-picker-label { flex: 1 1 auto; }
+.plan-quick-item .plan-picker-meta { flex: none; }
 .plan-quick .scene-view-switch { display: flex; width: 100%; }
 .plan-quick .scene-view-switch .scene-view-btn { flex: 1; justify-content: center; }
 .plan-quick-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

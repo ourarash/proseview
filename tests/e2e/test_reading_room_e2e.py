@@ -905,7 +905,7 @@ def test_reading_room_tab_lazy_load_craft_discuss_theme_and_phone_layout(
     assert page.locator("#settingsReadingRoomCurator").input_value() == "auto"
     assert page.locator("#settingsReadingRoomCuratorModel").count() == 1
     page.locator("#settingsReadingRoomCurator").select_option("off")
-    page.wait_for_function("() => (document.querySelector('#settingsReadingRoomCuratorStatus')?.textContent || '').includes('rules only')")
+    page.wait_for_function("() => (document.querySelector('#settingsReadingRoomCuratorStatus')?.textContent || '').includes('Simple rules pick the issue')")
     page.locator("#settingsReadingRoomCurator").select_option("auto")
     page.locator("#settingsReadingRoomCuratorModel").fill("claude-sonnet-4-5")
     page.locator("#settingsReadingRoomCuratorModelSave").click()

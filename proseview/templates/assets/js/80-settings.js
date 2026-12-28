@@ -1,12 +1,55 @@
 // Settings UI Logic
 
 function markSettingsDirty() {
+    clearSettingsError();
     const btn = document.getElementById("settingsSaveBtn");
     if (btn) {
         btn.disabled = false;
         btn.innerText = "Save changes";
+        btn.title = "";
     }
 }
+
+// Inline error banner inside #settingsDialog so failures remain visible above
+// the modal top layer (where #sidebarFileToast would be hidden behind the dialog).
+function _settingsErrorBanner() {
+    let banner = document.getElementById("settingsErrorBanner");
+    if (banner) return banner;
+    const head = document.querySelector("#settingsDialog .settings-head");
+    if (!head || !head.parentNode) return null;
+    banner = document.createElement("div");
+    banner.id = "settingsErrorBanner";
+    banner.className = "settings-error-banner";
+    banner.setAttribute("role", "alert");
+    banner.hidden = true;
+    const text = document.createElement("span");
+    text.className = "settings-error-banner-text";
+    const dismiss = document.createElement("button");
+    dismiss.type = "button";
+    dismiss.className = "settings-error-banner-dismiss";
+    dismiss.setAttribute("aria-label", "Dismiss error");
+    dismiss.textContent = "×";
+    dismiss.addEventListener("click", clearSettingsError);
+    banner.append(text, dismiss);
+    head.after(banner);
+    return banner;
+}
+
+function showSettingsError(message) {
+    const banner = _settingsErrorBanner();
+    if (!banner || !message) return false;
+    const text = banner.querySelector(".settings-error-banner-text");
+    if (text) text.textContent = message;
+    banner.hidden = false;
+    return true;
+}
+
+function clearSettingsError() {
+    const banner = document.getElementById("settingsErrorBanner");
+    if (banner) banner.hidden = true;
+}
+window.showSettingsError = showSettingsError;
+window.clearSettingsError = clearSettingsError;
 
 // Rows such as the goals wait for Save changes. Closing Settings with them
 // unsaved asks once, beside Save, instead of dropping what was typed: a
@@ -59,6 +102,23 @@ function _settingsHoldClose() {
 // writer picks something: a preset is a genre, saved as the genre with no
 // ranges of the book's own; Custom saves both ranges.
 let _varietyEdited = false;
+let _settingsSnapshot = null;
+
+function _captureSettingsSnapshot() {
+    const targetEl = document.getElementById("setting_target_words");
+    const dailyEl = document.getElementById("setting_daily_target");
+    _settingsSnapshot = {
+        target_words: targetEl ? targetEl.value : "",
+        daily_target: dailyEl ? dailyEl.value : "",
+        lexical_bands: (typeof lexicalBands === "object" && lexicalBands)
+            ? {
+                preset: lexicalBands.preset,
+                mattr: Array.isArray(lexicalBands.mattr) ? lexicalBands.mattr.slice() : null,
+                mtld: Array.isArray(lexicalBands.mtld) ? lexicalBands.mtld.slice() : null,
+            }
+            : null,
+    };
+}
 
 function pickVariety() {
     const custom = document.getElementById("setting_variety").value === "custom";
@@ -133,6 +193,8 @@ async function saveSettings() {
     const originalText = btn.innerText;
     btn.innerText = "Saving...";
     btn.disabled = true;
+    clearSettingsError();
+    let savingSection = "General settings";
 
     try {
 
@@ -148,22 +210,31 @@ async function saveSettings() {
         const data = await res.json();
         if (!res.ok || data.ok === false) throw new Error(data.error || "Failed to save settings");
         _showBands(data.lexical_bands);
+        _captureSettingsSnapshot();
         // Suggestions, Group, Beat Map, and Discuss keep their own stores; they save with the same button.
-        if (typeof saveSuggestionSettings === "function") await saveSuggestionSettings();
-        if (typeof saveGroupSettings === "function") await saveGroupSettings();
-        if (typeof saveBeatMapSettings === "function") await saveBeatMapSettings();
-        if (typeof saveSceneImageSettings === "function") await saveSceneImageSettings();
-        if (typeof saveDiscussSettings === "function") await saveDiscussSettings();
+        if (typeof saveSuggestionSettings === "function") { savingSection = "Suggestions"; await saveSuggestionSettings(); }
+        if (typeof saveGroupSettings === "function") { savingSection = "Group"; await saveGroupSettings(); }
+        if (typeof saveBeatMapSettings === "function") { savingSection = "Beat Map"; await saveBeatMapSettings(); }
+        if (typeof saveSceneImageSettings === "function") { savingSection = "Scene Image"; await saveSceneImageSettings(); }
+        if (typeof saveDiscussSettings === "function") { savingSection = "Chat"; await saveDiscussSettings(); }
 
         btn.innerText = "Saved";
+        btn.title = "";
         hideSettingsUnsavedNote();
         const banner = document.getElementById("settingsEmptyBanner");
         if (banner) {
             banner.style.display = "none";
         }
     } catch (err) {
-        console.error("Save settings error:", err);
-        btn.innerText = "Error";
+        console.error("Save settings error:", savingSection, err);
+        const reason = (err && err.message) ? err.message : "unknown error";
+        const msg = "Could not save " + savingSection + ": " + reason;
+        const dialog = document.getElementById("settingsDialog");
+        if (!(dialog && dialog.open && showSettingsError(msg)) && typeof sidebarShowToast === "function") {
+            sidebarShowToast(msg, true);
+        }
+        btn.innerText = "Save failed";
+        btn.title = msg;
         btn.classList.add("danger");
         setTimeout(() => {
             btn.innerText = "Save changes";
@@ -222,6 +293,8 @@ function clearAllBackups(button) {
 function openSettings() {
     const dialog = document.getElementById('settingsDialog');
     if (!dialog || dialog.open) return;
+    clearSettingsError();
+    _captureSettingsSnapshot();
     _showVarietyInfo();
     if (typeof syncReadingRoomSettings === 'function') syncReadingRoomSettings();
     if (typeof syncLabelColorMode === 'function') syncLabelColorMode();
@@ -295,8 +368,41 @@ function closeSettings(options) {
 }
 
 function _discardSettingsChanges() {
+    if (_settingsSnapshot) {
+        const targetEl = document.getElementById("setting_target_words");
+        const dailyEl = document.getElementById("setting_daily_target");
+        if (targetEl) targetEl.value = _settingsSnapshot.target_words;
+        if (dailyEl) dailyEl.value = _settingsSnapshot.daily_target;
+        if (_settingsSnapshot.lexical_bands && _varietyEdited) {
+            const b = _settingsSnapshot.lexical_bands;
+            const sel = document.getElementById("setting_variety");
+            const custom = document.getElementById("settingVarietyCustom");
+            if (sel && b.preset) sel.value = b.preset;
+            if (custom) custom.hidden = b.preset !== "custom";
+            if (b.mattr) {
+                const l = document.getElementById("setting_mattr_low");
+                const h = document.getElementById("setting_mattr_high");
+                if (l) l.value = b.mattr[0];
+                if (h) h.value = b.mattr[1];
+            }
+            if (b.mtld) {
+                const l = document.getElementById("setting_mtld_low");
+                const h = document.getElementById("setting_mtld_high");
+                if (l) l.value = b.mtld[0];
+                if (h) h.value = b.mtld[1];
+            }
+        }
+    }
+    _varietyEdited = false;
+    // Revert dirty AI sub-tab forms by re-loading their persisted state.
+    if (typeof _sgDirty !== "undefined" && _sgDirty && typeof loadSuggestionSettings === "function") loadSuggestionSettings();
+    if (typeof _rmDirty !== "undefined" && _rmDirty && typeof loadGroupSettings === "function") loadGroupSettings();
+    if (typeof _bmDirty !== "undefined" && _bmDirty && typeof loadBeatMapSettings === "function") loadBeatMapSettings();
+    if (typeof _siSettingsDirty !== "undefined" && _siSettingsDirty && typeof loadSceneImageSettings === "function") loadSceneImageSettings();
+    if (typeof _dsDirty !== "undefined" && _dsDirty && typeof loadDiscussSettings === "function") loadDiscussSettings();
     const btn = document.getElementById("settingsSaveBtn");
-    if (btn && !btn.disabled) { btn.disabled = true; btn.innerText = "Save changes"; }
+    if (btn && !btn.disabled) { btn.disabled = true; btn.innerText = "Save changes"; btn.title = ""; }
+    clearSettingsError();
     hideSettingsUnsavedNote();
 }
 

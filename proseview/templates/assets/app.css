@@ -28496,6 +28496,35 @@ li.task-list-item > p:first-of-type { display: inline; }
             color: var(--danger, var(--primary));
             background: var(--surface-danger, var(--surface-card));
         }
+        .settings-error-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 18px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface-danger);
+            color: var(--text-danger, var(--danger));
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .settings-error-banner[hidden] {
+            display: none;
+        }
+        .settings-error-banner-dismiss {
+            appearance: none;
+            border: none;
+            background: transparent;
+            color: inherit;
+            font-size: 16px;
+            line-height: 1;
+            padding: 2px 6px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .settings-error-banner-dismiss:hover {
+            background: color-mix(in srgb, currentColor 12%, transparent);
+        }
 
         /* ── Obsidian Markdown (links, highlights, comments, popovers, backlinks) ── */
         .pv-wikilink {

@@ -191,6 +191,12 @@
             });
     }
 
+    function _rrReportError(msg) {
+        var dialog = document.getElementById('settingsDialog');
+        if (dialog && dialog.open && typeof showSettingsError === 'function' && showSettingsError(msg)) return;
+        if (typeof sidebarShowToast === 'function') sidebarShowToast(msg, true);
+    }
+
     window.setReadingRoomSourceEnabled = function(sourceId, enabled) {
         var box = document.getElementById('settingsReadingRoomSources');
         if (!box) return;
@@ -203,13 +209,21 @@
             headers: pvHeaders(),
             body: JSON.stringify({ disabled_sources: disabledList }),
         })
-            .then(function(r) { return r.ok ? r.json() : null; })
-            .then(function(data) {
-                if (!data || !data.ok) return;
-                _rrRenderSourcesSettings(data.sources, data.enabled === false);
+            .then(function(r) { return r.json().catch(function() { return {}; }).then(function(data) { return { ok: r.ok, data: data }; }); })
+            .then(function(res) {
+                if (!res.ok || !res.data || !res.data.ok) {
+                    _rrReportError((res.data && res.data.error) || 'Could not update feed source.');
+                    window.syncReadingRoomSettings();
+                    return;
+                }
+                if (typeof clearSettingsError === 'function') clearSettingsError();
+                _rrRenderSourcesSettings(res.data.sources, res.data.enabled === false);
                 _rrReloadOpenTab();
             })
-            .catch(function() {});
+            .catch(function() {
+                _rrReportError('Could not update feed source.');
+                window.syncReadingRoomSettings();
+            });
     };
 
     // The Inspiration description says plainly whether an agent made the
@@ -324,13 +338,20 @@
             })
             .then(function(res) {
                 if (!res.ok || !res.data || !res.data.ok) {
-                    if (curNote) curNote.textContent = (res.data && res.data.error) ? res.data.error : 'Invalid curator model.';
+                    var msg = (res.data && res.data.error) ? res.data.error : 'Invalid curator model.';
+                    if (curNote) curNote.textContent = msg;
+                    _rrReportError(msg);
                     return;
                 }
+                if (typeof clearSettingsError === 'function') clearSettingsError();
                 modEl.value = String(res.data.curator_model || '');
                 _rrSyncCuratorControl(res.data, res.data.enabled === false);
             })
-            .catch(function() {});
+            .catch(function() {
+                var msg = 'Could not save curator model.';
+                if (curNote) curNote.textContent = msg;
+                _rrReportError(msg);
+            });
     };
 
     var _rrSettingsLoaded = false;
@@ -406,9 +427,15 @@
             headers: pvHeaders(),
             body: JSON.stringify(payload),
         })
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (!data || !data.ok) return;
+            .then(function(r) { return r.json().catch(function() { return {}; }).then(function(data) { return { ok: r.ok, data: data }; }); })
+            .then(function(res) {
+                if (!res.ok || !res.data || !res.data.ok) {
+                    _rrReportError((res.data && res.data.error) || 'Could not save Inspiration setting.');
+                    window.syncReadingRoomSettings();
+                    return;
+                }
+                if (typeof clearSettingsError === 'function') clearSettingsError();
+                var data = res.data;
                 var navBtn = document.getElementById('navReadingRoomTab');
                 var panel = document.getElementById('tab-reading-room');
                 var aiEl = document.getElementById('settingsReadingRoomAi');
@@ -438,7 +465,10 @@
                     _rrReloadOpenTab(key);
                 }
             })
-            .catch(function() {});
+            .catch(function() {
+                _rrReportError('Could not save Inspiration setting.');
+                window.syncReadingRoomSettings();
+            });
     };
 
 })();

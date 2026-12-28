@@ -608,8 +608,12 @@
                 card.appendChild(createGroupPositionsOption(preset, function(checked) {
                     preset.positions_table = checked; _rmChanged();
                 }));
-                var remove = _sgEl('button', 'settings-plain-btn', 'Delete preset'); remove.type = 'button';
-                remove.onclick = function() { library.presets.splice(index, 1); _rmChanged(); renderGroupSettings(); };
+                var remove = _sgEl('button', 'settings-danger-btn', 'Delete preset'); remove.type = 'button';
+                remove.onclick = function() {
+                    pvConfirmInline(remove, 'Confirm delete ' + (preset.name || 'preset'), function() {
+                        library.presets.splice(index, 1); _rmChanged(); renderGroupSettings();
+                    });
+                };
                 card.appendChild(remove); body.appendChild(card);
             });
             var addPreset = _sgEl('button', 'settings-plain-btn', '+ Add preset'); addPreset.type = 'button'; addPreset.disabled = library.presets.length >= 32;

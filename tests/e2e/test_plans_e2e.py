@@ -947,3 +947,77 @@ def test_mentioning_a_plan_in_chat_shows_its_title(page, server):
     expect(options.locator('.discuss-context-option')).to_have_count(1)
     composer.press('Enter')
     expect(composer).to_have_value('Look at @plans/PL-1001.md ')
+
+
+def test_dashboard_dropdowns_change_priority_type_and_status(page, server):
+    _open_plans(page, server)
+    root = page.locator('#plansRoot')
+
+    # Seed one revision plan and one idea right from the dashboard.
+    root.get_by_role('button', name='New plan').click()
+    root.get_by_label('Title', exact=True).fill('Tighten harbor pacing')
+    root.get_by_role('button', name='Create plan').click()
+    expect(page).to_have_url(re.compile(r"#/plan/PL-1001$"))
+    page.locator('#planPageRoot').get_by_role('button', name='← Plans').click()
+
+    jot = root.get_by_label('Jot an idea')
+    jot.fill('Maybe reveal the map earlier')
+    jot.press('Enter')
+    rev_row = root.locator('.plan-list-row[data-number="PL-1001"]')
+    idea_row = root.locator('.plan-list-row[data-number="PL-1002"]')
+    expect(rev_row).to_be_visible()
+    expect(idea_row).to_be_visible()
+    expect(idea_row.locator('[data-plan-control="priority"]')).to_have_count(0)
+
+    # Priority dropdown: change P1 -> P0 with keyboard and verify focus returns.
+    prio_btn = rev_row.locator('[data-plan-control="priority"]')
+    expect(prio_btn).to_have_attribute('data-value', 'P1')
+    prio_btn.click()
+    prio_menu = page.locator('#plan-row-menu-priority-PL-1001')
+    expect(prio_menu).to_be_visible()
+    page.keyboard.press('Home')
+    page.keyboard.press('Enter')
+    expect(rev_row.locator('[data-plan-control="priority"]')).to_have_attribute('data-value', 'P0')
+    expect(rev_row.locator('[data-plan-control="priority"]')).to_be_focused()
+
+    # Escape closes without changing value and restores focus to the trigger.
+    rev_row.locator('[data-plan-control="status"]').click()
+    expect(page.locator('#plan-row-menu-status-PL-1001')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(page.locator('#plan-row-menu-status-PL-1001')).to_be_hidden()
+    expect(rev_row.locator('[data-plan-control="status"]')).to_be_focused()
+    expect(rev_row.locator('[data-plan-control="status"]')).to_have_attribute('data-value', 'open')
+
+    # Click outside closes the open menu without changing status.
+    rev_row.locator('[data-plan-control="status"]').click()
+    expect(page.locator('#plan-row-menu-status-PL-1001')).to_be_visible()
+    root.locator('.plans-page-header').click()
+    expect(page.locator('#plan-row-menu-status-PL-1001')).to_be_hidden()
+
+    # Type dropdown on an idea: switching Idea -> Research reveals Priority.
+    idea_row.locator('[data-plan-control="type"]').click()
+    type_menu = page.locator('#plan-row-menu-type-PL-1002')
+    expect(type_menu).to_be_visible()
+    type_menu.locator('[data-value="research"]').click()
+    expect(idea_row.locator('[data-plan-control="type"]')).to_have_attribute('data-value', 'research')
+    expect(idea_row.locator('[data-plan-control="priority"]')).to_have_attribute('data-value', 'P1')
+
+    # Status dropdown: close PL-1001 and verify filter counts and disk persistence.
+    rev_row.locator('[data-plan-control="status"]').click()
+    page.locator('#plan-row-menu-status-PL-1001 [data-value="closed"]').click()
+    expect(rev_row.locator('[data-plan-control="status"]')).to_have_attribute('data-value', 'closed')
+    expect(root.get_by_role('button', name='Closed 1')).to_be_visible()
+    expect(root.get_by_role('button', name='Open 1')).to_be_visible()
+
+    pl1 = (server.root / 'plans' / 'PL-1001.md').read_text(encoding='utf-8')
+    pl2 = (server.root / 'plans' / 'PL-1002.md').read_text(encoding='utf-8')
+    assert 'priority: P0' in pl1 and 'status: closed' in pl1
+    assert 'type: research' in pl2 and 'priority: P1' in pl2
+
+    # Active filter hides updated row gracefully with an explanatory toast.
+    root.get_by_role('button', name='Open 1').click()
+    expect(idea_row).to_be_visible()
+    idea_row.locator('[data-plan-control="status"]').click()
+    page.locator('#plan-row-menu-status-PL-1002 [data-value="closed"]').click()
+    expect(idea_row).to_have_count(0)
+    expect(page.locator('#sidebarFileToast')).to_contain_text('hidden by current filter')

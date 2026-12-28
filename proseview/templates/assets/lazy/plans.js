@@ -288,6 +288,7 @@
     }
 
     function go(next) {
+        closeActiveRowMenu(false);
         view = next;
         ui = {editing: null, linking: false};
         saveViewState();
@@ -371,10 +372,15 @@
     }
 
     function drawList() {
-        // A redraw (a plan file changed on disk) keeps a jot being typed, and its focus.
+        // A redraw (a plan file changed on disk) keeps a jot being typed, its
+        // focus, or focus on a row's priority/type/status control.
         var oldJot = root.querySelector('.plan-jot-input');
         var jotTyped = oldJot ? oldJot.value : '';
         var jotFocused = !!oldJot && document.activeElement === oldJot;
+        var activeEl = document.activeElement;
+        var focusedControl = activeEl && root.contains(activeEl) && activeEl.dataset && activeEl.dataset.planControl
+            ? {control: activeEl.dataset.planControl, number: activeEl.dataset.number}
+            : null;
         var search = el('input', {type: 'search', name: 'q', value: filters.q, placeholder: 'Search by number, title or notes…', 'aria-label': 'Search plans'});
         var timer;
         search.addEventListener('input', function() {
@@ -436,6 +442,10 @@
         if (jotTyped) jot.value = jotTyped;
         if (jotFocused) jot.focus({preventScroll: true});
         drawRows();
+        if (focusedControl && !jotFocused) {
+            var restored = root.querySelector('[data-plan-control="' + focusedControl.control + '"][data-number="' + focusedControl.number + '"]');
+            if (restored) restored.focus({preventScroll: true});
+        }
     }
 
     function drawStatusPills() {
@@ -476,6 +486,51 @@
         if (view === 'list' && listRoot && listRoot.isConnected) drawRows();
     }
 
+    // Shared small icons reused across the dashboard and plan page.
+    var CHEVRON = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+    var CHECK_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    var CLOSED_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.2 2.4 2.4 4.6-4.8"></path></svg>';
+    var TYPE_ICONS = {
+        idea: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.3 1.4 1.5 2.4h4.6c.2-1 .8-1.8 1.5-2.4A6 6 0 0 0 12 3Z"/></svg>',
+        revision: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+        research: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    };
+    function typeIcon(kind) {
+        return el('span', {className: 'plan-row-pill-icon plan-row-type-glyph is-' + kind, html: TYPE_ICONS[kind] || TYPE_ICONS.revision, 'aria-hidden': 'true'});
+    }
+    function priorityIcon(level) {
+        var filled = level === 'P0' ? 3 : level === 'P1' ? 2 : 1;
+        return '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">' +
+            '<rect x="1.5" y="7" width="2.1" height="4" rx="0.6" opacity="1"></rect>' +
+            '<rect x="4.95" y="4.5" width="2.1" height="6.5" rx="0.6" opacity="' + (filled >= 2 ? '1' : '0.24') + '"></rect>' +
+            '<rect x="8.4" y="2" width="2.1" height="9" rx="0.6" opacity="' + (filled >= 3 ? '1' : '0.24') + '"></rect>' +
+            '</svg>';
+    }
+    function statusIcon(status) {
+        if (status === 'open') return el('span', {className: 'plan-row-status-dot', 'aria-hidden': 'true'});
+        return el('span', {className: 'plan-row-status-icon', html: CLOSED_ICON, 'aria-hidden': 'true'});
+    }
+
+    // One dashboard row dropdown open at a time.
+    var activeRowMenu = null;
+    var pendingRowsRedraw = false;
+    function closeActiveRowMenu(restoreFocus) {
+        if (!activeRowMenu) return;
+        var state = activeRowMenu;
+        activeRowMenu = null;
+        document.removeEventListener('mousedown', state.outside, true);
+        window.removeEventListener('resize', state.onResize);
+        state.menu.hidden = true;
+        state.menu.classList.remove('is-above', 'is-end');
+        state.button.setAttribute('aria-expanded', 'false');
+        if (state.row) state.row.classList.remove('has-open-menu');
+        if (restoreFocus && state.button.isConnected) state.button.focus({preventScroll: true});
+        if (pendingRowsRedraw && view === 'list' && listRoot && listRoot.isConnected) {
+            pendingRowsRedraw = false;
+            drawRows();
+        }
+    }
+
     // An idea becomes a revision (it takes a priority then), or is dropped:
     // closed, with "Dropped" as its conclusion, so it can be reopened.
     function rowSave(c, fields, done) {
@@ -484,10 +539,286 @@
         }).then(function(data) {
             planChanged(data.plan, 'list');
             if (done) sidebarShowToast(done.replace('{n}', data.plan.number));
-        }, fail);
+            return data.plan;
+        }, function(error) {
+            fail(error);
+            return null;
+        });
+    }
+
+    function focusRowControlAfterSave(number, control, prevIndex, stillVisible) {
+        var list = root && root.querySelector('.plan-list-card');
+        if (!list) return;
+        var selector = '[data-plan-control="' + control + '"][data-number="' + number + '"]';
+        var same = list.querySelector(selector);
+        if (same && stillVisible) { same.focus({preventScroll: true}); return; }
+        var candidates = Array.prototype.slice.call(list.querySelectorAll('[data-plan-control="' + control + '"]'));
+        if (candidates.length) {
+            candidates[Math.min(prevIndex, candidates.length - 1)].focus({preventScroll: true});
+            return;
+        }
+        var fallback = root.querySelector('.plan-filter-pill.active') || root.querySelector('input[name="q"]');
+        if (fallback) fallback.focus({preventScroll: true});
+    }
+
+    function rowDropdown(cfg) {
+        var c = cfg.plan;
+        var menuId = 'plan-row-menu-' + cfg.control + '-' + c.number;
+        var button = el('button', {
+            type: 'button',
+            className: cfg.triggerClass,
+            dataset: {planControl: cfg.control, number: c.number, value: cfg.value},
+            'aria-haspopup': 'listbox',
+            'aria-expanded': 'false',
+            'aria-controls': menuId,
+            'aria-label': cfg.triggerLabel,
+            title: cfg.title,
+        }, [
+            cfg.triggerIcon,
+            el('span', {className: 'plan-row-pill-text', text: cfg.triggerText}),
+            el('span', {className: 'plan-row-pill-chevron', html: CHEVRON, 'aria-hidden': 'true'}),
+        ]);
+        var menu = el('div', {
+            id: menuId,
+            className: 'plan-row-menu plan-row-menu-' + cfg.control,
+            role: 'listbox',
+            'aria-label': cfg.menuLabel,
+            hidden: true,
+        });
+        var wrap = el('span', {className: 'plan-row-menu-wrap' + (cfg.wrapClass ? ' ' + cfg.wrapClass : '')}, [button, menu]);
+
+        function pick(value) {
+            if (value === cfg.value) { closeActiveRowMenu(true); return; }
+            var row = wrap.closest('.plan-list-row');
+            var siblings = root ? Array.prototype.slice.call(root.querySelectorAll('[data-plan-control="' + cfg.control + '"]')) : [];
+            var prevIndex = Math.max(0, siblings.indexOf(button));
+            pendingRowsRedraw = false;
+            closeActiveRowMenu(false);
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+            button.classList.add('is-saving');
+            if (row) row.classList.add('is-saving-field');
+            var fields = {};
+            fields[cfg.control] = value;
+            rowSave(c, fields).then(function(saved) {
+                if (!saved) {
+                    if (button.isConnected) {
+                        button.disabled = false;
+                        button.removeAttribute('aria-busy');
+                        button.classList.remove('is-saving');
+                        if (row) row.classList.remove('is-saving-field');
+                        button.focus({preventScroll: true});
+                    }
+                    return;
+                }
+                var visible = matches(saved);
+                var note = cfg.savedMessage(saved) + (visible ? '' : ' — hidden by current filter');
+                sidebarShowToast(note);
+                focusRowControlAfterSave(saved.number, cfg.control, prevIndex, visible);
+            });
+        }
+
+        cfg.options.forEach(function(opt) {
+            var selected = opt.value === cfg.value;
+            var item = el('button', {
+                type: 'button',
+                role: 'option',
+                tabIndex: '-1',
+                className: 'plan-row-menu-item' + (opt.tone ? ' ' + opt.tone : '') + (selected ? ' is-selected' : ''),
+                dataset: {value: opt.value},
+                'aria-selected': String(selected),
+                onclick: function(event) {
+                    event.stopPropagation();
+                    pick(opt.value);
+                },
+            }, [
+                el('span', {className: 'plan-row-menu-icon'}, [opt.icon()]),
+                el('span', {className: 'plan-row-menu-label', text: opt.label}),
+                opt.code ? el('span', {className: 'plan-row-menu-code', text: opt.code}) : null,
+                el('span', {className: 'plan-row-menu-check', html: selected ? CHECK_ICON : '', 'aria-hidden': 'true'}),
+            ]);
+            menu.appendChild(item);
+        });
+
+        function menuItems() {
+            return Array.prototype.slice.call(menu.querySelectorAll('[role="option"]'));
+        }
+
+        function open(focusEdge) {
+            if (button.disabled) return;
+            closeActiveRowMenu(false);
+            var row = wrap.closest('.plan-list-row');
+            menu.classList.remove('is-above', 'is-end');
+            menu.hidden = false;
+            button.setAttribute('aria-expanded', 'true');
+            if (row) row.classList.add('has-open-menu');
+            var rect = wrap.getBoundingClientRect();
+            var menuH = menu.offsetHeight;
+            var menuW = menu.offsetWidth;
+            if (rect.bottom + menuH + 10 > window.innerHeight && rect.top > menuH + 10) {
+                menu.classList.add('is-above');
+            }
+            if (rect.left + menuW + 8 > window.innerWidth) {
+                menu.classList.add('is-end');
+            }
+            function outside(event) {
+                if (!wrap.isConnected) { closeActiveRowMenu(false); return; }
+                if (!wrap.contains(event.target)) closeActiveRowMenu(false);
+            }
+            function onResize() { closeActiveRowMenu(false); }
+            activeRowMenu = {wrap: wrap, button: button, menu: menu, row: row, outside: outside, onResize: onResize};
+            setTimeout(function() {
+                if (activeRowMenu && activeRowMenu.menu === menu) {
+                    document.addEventListener('mousedown', outside, true);
+                    window.addEventListener('resize', onResize);
+                }
+            });
+            var items = menuItems();
+            var target = focusEdge === 'first' ? items[0]
+                : focusEdge === 'last' ? items[items.length - 1]
+                : menu.querySelector('[aria-selected="true"]') || items[0];
+            if (target) target.focus({preventScroll: true});
+        }
+
+        button.addEventListener('click', function(event) {
+            event.stopPropagation();
+            if (!menu.hidden) closeActiveRowMenu(true);
+            else open();
+        });
+        button.addEventListener('keydown', function(event) {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                event.stopPropagation();
+                open(event.key === 'ArrowDown' ? 'first' : 'last');
+            } else if (event.key === 'Escape' && !menu.hidden) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeActiveRowMenu(true);
+            }
+        });
+        menu.addEventListener('keydown', function(event) {
+            var items = menuItems();
+            var at = items.indexOf(document.activeElement);
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                closeActiveRowMenu(true);
+            } else if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                items[(at + 1) % items.length].focus({preventScroll: true});
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                items[(at - 1 + items.length) % items.length].focus({preventScroll: true});
+            } else if (event.key === 'Home') {
+                event.preventDefault();
+                if (items[0]) items[0].focus({preventScroll: true});
+            } else if (event.key === 'End') {
+                event.preventDefault();
+                if (items[items.length - 1]) items[items.length - 1].focus({preventScroll: true});
+            } else if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                if (items[at]) pick(items[at].dataset.value);
+            } else if (event.key === 'Tab') {
+                closeActiveRowMenu(false);
+            }
+        });
+        // Smooth hover focus without fighting keyboard navigation.
+        menu.addEventListener('mousemove', function(event) {
+            var item = event.target.closest('[role="option"]');
+            if (item && document.activeElement !== item) item.focus({preventScroll: true});
+        });
+
+        return wrap;
+    }
+
+    function priorityDropdown(c) {
+        var level = PRIORITY[c.priority] ? c.priority : 'P1';
+        return rowDropdown({
+            plan: c,
+            control: 'priority',
+            value: level,
+            triggerClass: 'plan-badge plan-badge-priority plan-row-pill is-' + level.toLowerCase(),
+            triggerIcon: el('span', {className: 'plan-row-pill-icon', html: priorityIcon(level), 'aria-hidden': 'true'}),
+            triggerText: level,
+            triggerLabel: 'Priority for ' + c.number + ': ' + level + ' · ' + PRIORITY[level],
+            title: 'Change priority (' + level + ' · ' + PRIORITY[level] + ')',
+            menuLabel: 'Set priority for ' + c.number,
+            options: ['P0', 'P1', 'P2'].map(function(code) {
+                return {
+                    value: code,
+                    code: code,
+                    label: PRIORITY[code],
+                    tone: 'is-' + code.toLowerCase(),
+                    icon: function() { return el('span', {className: 'plan-row-priority-glyph is-' + code.toLowerCase(), html: priorityIcon(code), 'aria-hidden': 'true'}); },
+                };
+            }),
+            savedMessage: function(saved) {
+                return saved.number + ' priority set to ' + saved.priority + ' · ' + (PRIORITY[saved.priority] || saved.priority);
+            },
+        });
+    }
+
+    function typeDropdown(c) {
+        var kind = planType(c);
+        var wasIdea = kind === 'idea';
+        return rowDropdown({
+            plan: c,
+            control: 'type',
+            value: kind,
+            triggerClass: 'plan-badge plan-badge-type plan-row-pill is-' + kind,
+            triggerIcon: typeIcon(kind),
+            triggerText: TYPE_LABEL[kind],
+            triggerLabel: 'Type for ' + c.number + ': ' + TYPE_LABEL[kind],
+            title: 'Change type (' + TYPE_LABEL[kind] + ')',
+            menuLabel: 'Set type for ' + c.number,
+            options: TYPES.map(function(pair) {
+                return {
+                    value: pair[0],
+                    label: pair[1],
+                    tone: 'is-' + pair[0],
+                    icon: function() { return el('span', {className: 'plan-row-type-glyph is-' + pair[0], html: TYPE_ICONS[pair[0]], 'aria-hidden': 'true'}); },
+                };
+            }),
+            savedMessage: function(saved) {
+                var nextKind = planType(saved);
+                var note = saved.number + ' set to ' + TYPE_LABEL[nextKind];
+                if (wasIdea && nextKind !== 'idea') note += ' · ' + saved.priority;
+                return note;
+            },
+        });
+    }
+
+    function statusDropdown(c) {
+        var status = c.status === 'closed' ? 'closed' : 'open';
+        var label = status === 'open' ? 'Open' : 'Closed';
+        return rowDropdown({
+            plan: c,
+            control: 'status',
+            value: status,
+            wrapClass: 'plan-row-status-wrap',
+            triggerClass: 'plan-badge plan-row-pill ' + (status === 'open' ? 'plan-badge-open' : 'plan-badge-neutral'),
+            triggerIcon: statusIcon(status),
+            triggerText: label,
+            triggerLabel: 'Status for ' + c.number + ': ' + label,
+            title: 'Change status (' + label + ')',
+            menuLabel: 'Set status for ' + c.number,
+            options: [['open', 'Open'], ['closed', 'Closed']].map(function(pair) {
+                return {
+                    value: pair[0],
+                    label: pair[1],
+                    tone: 'is-' + pair[0],
+                    icon: function() { return statusIcon(pair[0]); },
+                };
+            }),
+            savedMessage: function(saved) {
+                return saved.number + ' marked ' + saved.status;
+            },
+        });
     }
 
     function drawRows() {
+        pendingRowsRedraw = false;
+        closeActiveRowMenu(false);
         var list = root.querySelector('.plan-list-card');
         if (!list) return;
         drawStatusPills();
@@ -509,16 +840,16 @@
             var idea = kind === 'idea';
             return el('article', {className: 'plan-list-row' + (idea ? ' is-idea' : ''), dataset: {number: c.number, status: c.status, type: kind}}, [
                 el('div', {className: 'plan-row-heading'}, [
-                    // A real link, so ⌘-click or middle-click opens the plan in a new tab.
-                    el('a', {className: 'plan-number plan-number-link', href: '#/plan/' + encodeURIComponent(c.number),
-                             'aria-label': 'Open ' + c.number, onclick: openRowPlan, text: c.number}),
-                    idea ? null : el('span', {className: 'plan-badge plan-badge-priority is-' + String(c.priority || '').toLowerCase(),
-                                title: 'Priority ' + c.priority + ' · ' + PRIORITY[c.priority], text: c.priority}),
-                    el('span', {className: 'plan-badge plan-badge-type is-' + kind, text: TYPE_LABEL[kind]}),
-                    el('a', {className: 'plan-text-button plan-row-title', href: '#/plan/' + encodeURIComponent(c.number), onclick: openRowPlan},
-                       [el('strong', {text: c.title})]),
-                    el('span', {className: 'plan-badge ' + (c.status === 'open' ? 'plan-badge-open' : 'plan-badge-neutral'),
-                                text: c.status === 'open' ? 'Open' : 'Closed'}),
+                    el('div', {className: 'plan-row-heading-main'}, [
+                        // A real link, so ⌘-click or middle-click opens the plan in a new tab.
+                        el('a', {className: 'plan-number plan-number-link', href: '#/plan/' + encodeURIComponent(c.number),
+                                 'aria-label': 'Open ' + c.number, onclick: openRowPlan, text: c.number}),
+                        idea ? null : priorityDropdown(c),
+                        typeDropdown(c),
+                        el('a', {className: 'plan-text-button plan-row-title', href: '#/plan/' + encodeURIComponent(c.number), onclick: openRowPlan},
+                           [el('strong', {text: c.title})]),
+                    ]),
+                    statusDropdown(c),
                 ]),
                 el('p', {className: 'plan-row-summary', text: planSummary(c)}),
                 el('div', {className: 'plan-row-meta'}, [
@@ -530,7 +861,7 @@
                 idea && c.status === 'open' ? el('div', {className: 'plan-row-actions'}, [
                     pill('Make it a revision', function(event) {
                         event.currentTarget.disabled = true;
-                        rowSave(c, {type: 'revision', priority: 'P1'}, '{n} is now a revision. Set its priority on the plan.');
+                        rowSave(c, {type: 'revision', priority: 'P1'}, '{n} is now a revision.');
                     }),
                     pill('Drop', function(event) {
                         event.currentTarget.disabled = true;
@@ -1199,7 +1530,6 @@
         // Copy a reference to a comment: relative path (the default, as on the
         // file toolbar), absolute path, or the URL that opens the plan at it.
         var COPY_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
-        var CHEVRON = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>';
 
         function commentReference(c, m, format) {
             var anchor = 'comment-' + m.n;
@@ -1613,7 +1943,15 @@
             _scenePlans.list = null;
             if (typeof scenePlansSync === 'function') scenePlansSync();
         }
-        if (view === 'list' && listRoot && listRoot.isConnected) drawRows();
+        if (view === 'list' && listRoot && listRoot.isConnected) {
+            // Never rip an open row dropdown out from under the pointer on a background update.
+            if (activeRowMenu && from !== 'list') pendingRowsRedraw = true;
+            else drawRows();
+        }
+    }
+
+    function plansSignature() {
+        return plans.map(function(p) { return p.number + ':' + p.hash; }).sort().join('|') + '#' + errors.length;
     }
 
     function filesChanged(paths) {
@@ -1637,9 +1975,16 @@
                 sidebarShowToast(number + ' was deleted');
             });
         });
-        // The dashboard's rows follow changes made in other windows.
+        // The dashboard's rows follow changes made in other windows. Skip
+        // redundant redraws (e.g. the echo of our own save) so focus and any
+        // open row dropdown stay undisturbed.
         if (Object.keys(wanted).length && view === 'list' && listRoot && listRoot.isConnected) {
-            loadList().then(function() { if (view === 'list') draw(); }, function() {});
+            var beforeSig = plansSignature();
+            loadList().then(function() {
+                if (view !== 'list' || plansSignature() === beforeSig) return;
+                if (activeRowMenu) pendingRowsRedraw = true;
+                else draw();
+            }, function() {});
         }
     }
 

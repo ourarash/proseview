@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from base64 import b64decode
 from pathlib import Path
 from urllib.parse import quote
@@ -21,6 +22,8 @@ from .conftest import (  # noqa: E402
     _stop_server,
 )
 from .test_diff_e2e import _create_history_backup, _open_history_tab  # noqa: E402
+from .test_plans_e2e import _open_plans  # noqa: E402
+from .test_reading_room_e2e import _seed_issue  # noqa: E402
 
 pytestmark = pytest.mark.e2e_browser
 
@@ -41,7 +44,7 @@ def zoom_server(tmp_path_factory: pytest.TempPathFactory, agent_bin: Path, fake_
     rows = [f"key_{i}: {i}" for i in range(400)]
     rows.insert(180, "wrapped: " + " ".join(f"segment{i}" for i in range(240)))
     (root / LONG_YAML).write_text("\n".join(rows) + "\n", encoding="utf-8")
-    (root / "plain.txt").write_text("The signal is steady.\n", encoding="utf-8")
+    (root / "plain.txt").write_text("".join(f"Row {i}. The signal is steady.\n" for i in range(230)), encoding="utf-8")
     (root / "raw.md").write_text("The <i>first</i> boat is leaving.\n", encoding="utf-8")
     (root / "diagram.md").write_text("```mermaid\ngraph TD\n  A[Harbor] --> B[Sea]\n```\n", encoding="utf-8")
     (root / "marker.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>', encoding="utf-8")
@@ -341,22 +344,142 @@ def test_yaml_preview_and_editor_scale_the_rendered_text(page: Page, zoom_server
     assert editor.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > before
 
 
-def test_wheel_leaves_fixed_previews_and_nested_zoom_to_their_own_handlers(page: Page, zoom_server: ProseviewServer):
+def test_plain_text_wheel_zoom_preserves_the_visible_line(page: Page, zoom_server: ProseviewServer):
     init_browser(page)
-    open_view(page, zoom_server, "file", "plain.txt", "#filePreviewBody pre")
-    assert wheel_events(page.locator("#filePreviewBody pre"), {}) == [False]
-    assert wheel_events(page.locator("#filePreviewBody"), {}) == [False]
-    assert wheel_events(page.locator("#file-preview-panel"), {}) == [False]
-    open_view(page, zoom_server, "file", "marker.svg", ".repo-image img")
-    assert wheel_events(page.locator(".repo-image img"), {}) == [False]
+    open_view(page, zoom_server, "file", "plain.txt", ".repo-plain-text")
+    preview = page.locator(".repo-plain-text")
+    expect(preview).to_have_css("font-size", "13px")
+    before, after = preview.evaluate("""pre => {
+        const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (node && !node.data.includes('Row 140.')) node = walker.nextNode();
+        const offset = node.data.indexOf('Row 140.');
+        const marker = document.createRange();
+        marker.setStart(node, offset);
+        marker.setEnd(node, offset + 1);
+        const header = document.querySelector('.file-preview-toolbar');
+        document.scrollingElement.style.overflowAnchor = 'none';
+        window.scrollBy({top: marker.getBoundingClientRect().top - header.getBoundingClientRect().bottom + 3, behavior: 'instant'});
+        const before = marker.getBoundingClientRect().top;
+        for (let i = 0; i < 4; i++) {
+            pre.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, metaKey: true, deltaMode: 1, deltaY: -3}));
+        }
+        return [before, marker.getBoundingClientRect().top];
+    }""")
+    expect(page.locator("#fileFontSize")).to_have_value("22")
+    assert preview.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 13
+    assert after == pytest.approx(before, abs=3)
+
+
+def test_raw_markdown_file_wheel_zoom_preserves_draft_and_selection(page: Page, zoom_server: ProseviewServer):
+    init_browser(page)
     open_view(page, zoom_server, "file", "raw.md", ".repo-markdown-preview")
     page.locator("#filePreviewEditBtn").click()
-    assert wheel_events(page.locator(".file-edit-source"), {}) == [False]
-    assert wheel_events(page.locator("#filePreviewBody"), {}) == [False]
+    source = page.locator(".file-edit-source")
+    expect(source).to_have_css("font-size", "13.5px")
+    draft = "The <i>first</i> boat is leaving.\n" * 35
+    source.fill(draft)
+    source.evaluate("el => el.setSelectionRange(4, 12)")
+    assert wheel_events(source, {}, {}) == [True, True]
+    expect(source).to_have_css("font-size", "15px")
+    expect(source).to_be_focused()
+    expect(source).to_have_value(draft)
+    assert source.evaluate("el => [el.selectionStart, el.selectionEnd, el.scrollHeight - el.clientHeight]") == [4, 12, 0]
+    assert (zoom_server.root / "raw.md").read_text(encoding="utf-8") == "The <i>first</i> boat is leaving.\n"
 
+
+def test_scene_source_preview_and_editor_zoom_together(page: Page, zoom_server: ProseviewServer):
+    init_browser(page)
     open_view(page, zoom_server, "scene", SCENE_REL, SCENE)
     page.locator(".source-wrap-gutter").first.click()
-    assert wheel_events(page.locator(".source-wrap-detail pre").first, {}) == [False]
+    page.wait_for_function("() => _sceneWrap.result && !_sceneWrap.busy")
+    preview = page.get_by_role("button", name="Edit paragraph Markdown", exact=True)
+    expect(preview).to_have_css("font-size", "13.5px")
+    assert wheel_events(preview, {}) == [True]
+    expect(preview).to_have_css("font-size", "14.25px")
+    preview.press("Enter")
+    editor = page.get_by_role("textbox", name="Paragraph Markdown", exact=True)
+    draft = "The *first* boat is leaving.\nThe second will follow."
+    editor.fill(draft)
+    editor.evaluate("el => el.setSelectionRange(4, 11)")
+    assert wheel_events(editor, {}) == [True]
+    expect(editor).to_have_css("font-size", "15px")
+    expect(page.locator(".source-editor-highlight")).to_have_css("font-size", "15px")
+    expect(page.locator(".source-editor-line-numbers")).to_have_css("font-size", "15px")
+    expect(editor).to_be_focused()
+    expect(editor).to_have_value(draft)
+    assert editor.evaluate("el => [el.selectionStart, el.selectionEnd]") == [4, 11]
+    assert wheel_events(page.locator("#paragraphSourceMargin"), {}) == [False]
+
+
+def test_plan_page_wheel_zoom_scales_description_and_markdown(page: Page, server: ProseviewServer):
+    init_browser(page)
+    _open_plans(page, server)
+    dashboard = page.locator("#plansRoot")
+    dashboard.get_by_role("button", name="New plan").click()
+    dashboard.get_by_label("Title", exact=True).fill("Harbor revisions")
+    dashboard.get_by_label("Description", exact=True).fill("Clarify which boat is leaving.")
+    dashboard.get_by_role("button", name="Create plan").click()
+
+    plan = page.locator("#planPageRoot")
+    description = plan.locator(".plan-description .plan-markdown p")
+    expect(description).to_have_css("font-size", "16px")
+    title = plan.get_by_role("heading", name="Harbor revisions")
+    assert wheel_events(title, {}) == [False]
+    assert wheel_events(description, {}, {}) == [True, True]
+    assert description.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 16
+    plan.get_by_role("button", name="Edit plan description").click()
+    notes_field = plan.locator("#planNotes .plan-md-field")
+    notes = notes_field.get_by_role("textbox", name="Description Markdown")
+    before = notes.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+    assert wheel_events(notes, {}) == [True]
+    assert notes.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > before
+    expect(notes_field.locator(".plan-md-highlight")).to_have_css("font-size", notes.evaluate("el => getComputedStyle(el).fontSize"))
+    plan.get_by_role("button", name="Cancel", exact=True).click()
+
+    plan.get_by_role("button", name="Markdown", exact=True).click()
+    source_field = plan.locator(".plan-source .plan-md-field")
+    source = source_field.get_by_role("textbox", name="Markdown of PL-1001")
+    expect(source).to_have_value(re.compile("Clarify which boat is leaving"))
+    before = source.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+    assert wheel_events(source, {}) == [True]
+    assert source.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > before
+    expect(source_field.locator(".plan-md-highlight")).to_have_css("font-size", source.evaluate("el => getComputedStyle(el).fontSize"))
+    expect(page.locator("#modalFontSize")).to_have_value("22")
+
+
+def test_inspiration_article_wheel_zoom_uses_the_reader_scale(page: Page, server: ProseviewServer):
+    _seed_issue(server)
+    init_browser(page)
+    paragraphs = [f"Paragraph {i}. " + "The article considers how writers handle revision. " * 10 for i in range(35)]
+    page.route("**/api/reading-room/article", lambda route: route.fulfill(json={"ok": True, "paragraphs": paragraphs}))
+    page.goto(server.base_url)
+    page.locator("#activityBar [data-tab='reading-room']").click()
+    page.locator(".rr-lead-title .rr-article-link").click()
+    reader = page.locator("#rrReaderDialog[open]")
+    para = reader.locator(".rr-reader-para").nth(12)
+    expect(para).to_have_css("font-size", "17px")
+    before = para.evaluate("""el => {
+        const scroll = el.closest('.rr-reader-body');
+        scroll.style.overflowAnchor = 'none';
+        scroll.scrollBy({top: el.getBoundingClientRect().top - scroll.getBoundingClientRect().top + 5, behavior: 'instant'});
+        return el.getBoundingClientRect().top;
+    }""")
+    assert wheel_events(reader.locator(".rr-reader-head"), {}) == [False]
+    assert wheel_events(para, {}, {}) == [True, True]
+    expect(reader.get_by_role("slider", name="Inspiration text size")).to_have_value("110")
+    expect(page.locator(".rr-masthead .rr-text-size-slider")).to_have_value("110")
+    assert para.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") == pytest.approx(18.7)
+    assert para.evaluate("el => el.getBoundingClientRect().top") == pytest.approx(before, abs=3)
+    assert page.evaluate("localStorage.getItem('proseview-rr-text-scale')") == "110"
+    expect(page.locator("#modalFontSize")).to_have_value("18")
+
+
+def test_wheel_leaves_images_and_nested_zoom_to_their_own_handlers(page: Page, zoom_server: ProseviewServer):
+    init_browser(page)
+    open_view(page, zoom_server, "file", "marker.svg", ".repo-image img")
+    assert wheel_events(page.locator(".repo-image img"), {}) == [False]
+    assert wheel_events(page.locator("#file-preview-panel"), {}) == [False]
 
     open_view(page, zoom_server, "file", "diagram.md", ".md-mermaid-diagram svg")
     diagram = page.locator(".md-mermaid-diagram")

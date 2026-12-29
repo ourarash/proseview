@@ -6,6 +6,7 @@
     --plan-ui: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
     font-family: var(--plan-ui); color: var(--text-main);
 }
+#planPageRoot { --plan-text-scale: var(--reading-text-scale, 1); }
 :is(#plansRoot, #planPageRoot, #planPinHost) .analysis-skeleton { height: 120px; border-radius: 12px; }
 :is(#plansRoot, #planPageRoot, #planPinHost) button, :is(#plansRoot, #planPageRoot, #planPinHost) input, :is(#plansRoot, #planPageRoot, #planPinHost) select, :is(#plansRoot, #planPageRoot, #planPinHost) textarea { font-family: inherit; }
 :is(#plansRoot, #planPageRoot, #planPinHost) :is(input, select, textarea) {
@@ -323,17 +324,18 @@
 #planNotes, #pin-planNotes { display: grid; gap: 12px; padding: 14px; border-radius: 10px; background: var(--surface-note); border: 1px solid var(--border); }
 #planNotes textarea, #pin-planNotes textarea { width: 100%; background: var(--surface-card); font-size: 15px; }
 .plan-markdown { overflow-wrap: anywhere; min-width: 0; }
-.plan-markdown :is(p, li) { font-size: 15px; line-height: 1.6; }
-.plan-description .plan-markdown p { font-size: 16px; }
+#planPageRoot .plan-markdown { font-size: calc(1em * var(--plan-text-scale)); }
+.plan-markdown :is(p, li) { font-size: calc(15px * var(--plan-text-scale, 1)); line-height: 1.6; }
+.plan-description .plan-markdown p { font-size: calc(16px * var(--plan-text-scale, 1)); }
 .plan-markdown p { margin: 0 0 10px; }
 .plan-markdown > :first-child { margin-top: 0; }
 .plan-markdown > :last-child { margin-bottom: 0; }
-.plan-markdown :is(h1, h2) { font-size: 17px; }
-.plan-markdown h3 { font-size: 15.5px; }
+.plan-markdown h2 { font-size: calc(17px * var(--plan-text-scale, 1)); }
+.plan-markdown h3 { font-size: calc(15.5px * var(--plan-text-scale, 1)); }
 .plan-markdown :is(table, pre) { display: block; max-width: 100%; overflow-x: auto; }
 .plan-markdown :is(h1, h2, h3, h4) { margin: 14px 0 6px; line-height: 1.3; font-weight: 600; color: var(--text-main); }
-.plan-markdown h1 { font-size: 19px; }
-.plan-markdown h4 { font-size: 14.5px; }
+.plan-markdown h1 { font-size: calc(19px * var(--plan-text-scale, 1)); }
+.plan-markdown h4 { font-size: calc(14.5px * var(--plan-text-scale, 1)); }
 .plan-markdown :is(ul, ol) { margin: 0 0 10px; padding-left: 22px; }
 .plan-markdown li { margin: 2px 0; }
 .plan-markdown li > p { margin: 0; }
@@ -472,10 +474,11 @@
 .plan-pin.is-full .plan-comment-meta { flex-wrap: wrap; }
 
 /* Markdown fields: highlighted source under a transparent textarea */
-.plan-md-field { position: relative; display: block; min-width: 0; }
+.plan-md-field { position: relative; display: block; min-width: 0; --plan-editor-size: 13.5px; }
+#planPageRoot :is(.plan-description, .plan-source) .plan-md-field { --plan-editor-size: calc(13.5px * var(--plan-text-scale)); }
 .plan-md-field > .plan-md-input {
     position: relative; z-index: 1; display: block; width: 100%;
-    font-family: var(--plan-mono, ui-monospace, SFMono-Regular, Menlo, monospace) !important; font-size: 13.5px !important; line-height: 1.55 !important;
+    font-family: var(--plan-mono, ui-monospace, SFMono-Regular, Menlo, monospace) !important; font-size: var(--plan-editor-size) !important; line-height: 1.55 !important;
     color: transparent !important; -webkit-text-fill-color: transparent; caret-color: var(--text-main); background: transparent !important;
 }
 .plan-md-field > .plan-md-input::placeholder { color: var(--text-muted); -webkit-text-fill-color: var(--text-muted); }
@@ -483,7 +486,7 @@
 .plan-md-highlight {
     position: absolute; inset: 0; z-index: 0; margin: 0; overflow: hidden; pointer-events: none;
     white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; color: var(--text-main);
-    border-radius: inherit;
+    border-radius: inherit; font-size: var(--plan-editor-size); line-height: 1.55;
 }
 .plan-md-field:has(> .plan-md-input) { background: var(--surface-field); border-radius: 8px; }
 .plan-comment-composer .plan-md-field { background: transparent; }

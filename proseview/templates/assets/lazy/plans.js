@@ -163,6 +163,7 @@
     function autoGrow(textarea, max) {
         function fit() { textarea.style.height = 'auto'; textarea.style.height = Math.min(textarea.scrollHeight + 2, max || 480) + 'px'; }
         textarea.addEventListener('input', fit);
+        textarea.addEventListener('proseview:text-size-changed', fit);
         requestAnimationFrame(fit);
         return textarea;
     }
@@ -202,7 +203,7 @@
         }).join('\n');
     }
 
-    var MD_MIRRORED = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'tabSize',
+    var MD_MIRRORED = ['fontFamily', 'fontWeight', 'letterSpacing', 'tabSize',
                        'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
                        'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'boxSizing'];
 

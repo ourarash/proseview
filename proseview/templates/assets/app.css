@@ -5184,6 +5184,10 @@
             line-height: 1.5;
         }
 
+        .repo-preview-body > .repo-plain-text {
+            font-size: calc(13px * var(--reading-text-scale, 1));
+        }
+
         .repo-preview-body code {
             background: var(--surface-code);
             padding: 2px 6px;
@@ -16727,7 +16731,7 @@
             background: var(--surface-field);
             color: var(--text-main);
             font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            font-size: 13.5px;
+            font-size: calc(13.5px * var(--reading-text-scale, 1));
             line-height: 1.55;
             resize: vertical;
         }

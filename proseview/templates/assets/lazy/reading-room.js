@@ -734,13 +734,6 @@
         if (curIdx < 0) { items = [itemPayload]; curIdx = 0; }
 
         var dlg = document.getElementById('rrReaderDialog');
-        if (!dlg) {
-            dlg = document.createElement('dialog');
-            dlg.id = 'rrReaderDialog';
-            dlg.className = 'ledger-dialog rr-reader-dialog';
-            dlg.setAttribute('aria-labelledby', 'rrReaderTitle');
-            document.body.appendChild(dlg);
-        }
         dlg.innerHTML = '';
         try {
             var savedW = parseInt(localStorage.getItem('proseview-rr-reader-width') || '', 10);

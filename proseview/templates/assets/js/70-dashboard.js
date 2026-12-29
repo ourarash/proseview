@@ -2200,6 +2200,7 @@
                 } else {
                     body.innerHTML = '';
                     const pre = document.createElement('pre');
+                    pre.className = 'repo-plain-text';
                     pre.innerText = node.body;
                     body.appendChild(pre);
                 }

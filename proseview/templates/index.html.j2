@@ -1272,7 +1272,7 @@
                 <div class="settings-row">
                     <div>
                         <label class="settings-label" for="settingWheelFontZoom">Mouse wheel text zoom</label>
-                        <span class="settings-hint" id="settingWheelFontZoomHint">Hold ⌘ (Mac) or Ctrl (Windows/Linux) and scroll in Scene, Markdown or YAML files, Book Text mode, or a diff viewer. Saved in this browser.</span>
+                        <span class="settings-hint" id="settingWheelFontZoomHint">Hold ⌘ (Mac) or Ctrl (Windows/Linux) and scroll to resize text in scenes, text files, Book Text mode, diffs, plans, and Inspiration articles. Saved in this browser.</span>
                     </div>
                     <span class="settings-field"><label class="export-switch"><input type="checkbox" id="settingWheelFontZoom" role="switch" aria-describedby="settingWheelFontZoomHint" onchange="setWheelFontZoomEnabled(this.checked)"><span class="export-switch-track" aria-hidden="true"></span></label></span>
                 </div>
@@ -1683,6 +1683,7 @@
         </div>
     </dialog>
 
+    {% if not static_snapshot %}<dialog id="rrReaderDialog" class="ledger-dialog rr-reader-dialog" aria-labelledby="rrReaderTitle"></dialog>{% endif %}
     <datalist id="calloutTypeOptions">{% for kind in callout_types %}<option value="{{ kind }}"></option>{% endfor %}</datalist>
     <script id="proseview-data">
         let contents = {{ contents_json | safe }};

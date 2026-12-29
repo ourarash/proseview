@@ -456,6 +456,7 @@
 
         function syncModalFontSize() {
             const cssSize = modalFontSize + 'px';
+            document.documentElement.style.setProperty('--reading-text-scale', modalFontSize / MODAL_FONT_SIZE_DEFAULT);
             const modalBody = document.getElementById('modalBody');
             if (modalBody) modalBody.style.setProperty('--scene-text-size', cssSize);
             for (const id of ['modalBody', 'filePreviewBody', 'bookBody', 'diffModalContent', 'discussDiffModalContent']) {
@@ -479,6 +480,12 @@
         function updateFontSize(value) {
             modalFontSize = normalizeModalFontSize(value);
             syncModalFontSize();
+            if (document.documentElement.dataset.view === 'file') {
+                const source = document.querySelector('#filePreviewBody .file-edit-source');
+                if (source) fileEditAutosize(source);
+            }
+            const planDescription = document.querySelector('#planNotes textarea');
+            if (planDescription?.getClientRects().length) planDescription.dispatchEvent(new Event('proseview:text-size-changed'));
             try {
                 localStorage.setItem(MODAL_FONT_SIZE_STORAGE_KEY, String(modalFontSize));
             } catch (err) {

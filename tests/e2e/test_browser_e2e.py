@@ -2728,6 +2728,103 @@ def test_settings_restart_asks_first_and_cancel_sends_nothing(page: Page, server
     assert requests == []
 
 
+def test_settings_restart_confirm_sends_request(page: Page, server: ProseviewServer):
+    """Clicking Confirm restart (including its inner label) sends POST /api/restart."""
+    open_dashboard(page, server)
+    requests: list[str] = []
+
+    def handle_restart(route):
+        if route.request.method == "POST":
+            requests.append(route.request.url)
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"ok": false, "error": "Blocked in test"}',
+        )
+
+    page.route("**/api/restart", handle_restart)
+    page.locator("#activitySettingsBtn").click()
+    page.evaluate("document.getElementById('restartProseviewBtn').scrollIntoView()")
+    restart = page.locator("#restartProseviewBtn")
+    confirm = page.locator("#restartConfirm")
+    msg = page.locator("#restartProseviewMsg")
+
+    restart.click()
+    expect(restart).to_have_text("Confirm restart")
+    expect(restart).to_have_class(re.compile(r"\bpv-confirm-armed\b"))
+    expect(confirm).to_be_visible()
+
+    restart.click()
+    expect(msg).to_have_text("Blocked in test")
+    assert confirm.count() == 0
+    assert len(requests) == 1
+    page.unroute("**/api/restart", handle_restart)
+
+
+def test_settings_restart_animation_phases(page: Page, server: ProseviewServer):
+    """Restart shows stopping → starting → back-online states in-row and in the floating pill."""
+    open_dashboard(page, server)
+    phase_gate = {"step": 0}
+
+    def handle_restart(route):
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"ok": true}',
+        )
+
+    def handle_session(route):
+        if phase_gate["step"] == 0:
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body='{"ok": true, "current": true}',
+            )
+        elif phase_gate["step"] == 1:
+            route.abort("connectionrefused")
+        else:
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body='{"ok": true, "current": false}',
+            )
+
+    page.route("**/api/restart", handle_restart)
+    page.route("**/api/session*", handle_session)
+    page.locator("#activitySettingsBtn").click()
+    page.evaluate("document.getElementById('restartProseviewBtn').scrollIntoView()")
+    restart = page.locator("#restartProseviewBtn")
+    msg = page.locator("#restartProseviewMsg")
+    pill = page.locator("#pvRestartPill")
+
+    # Confirm twice to trigger restart.
+    restart.click()
+    restart.click()
+
+    # Phase 1: stopping.
+    expect(restart).to_have_class(re.compile(r"\bpv-restarting\b"))
+    expect(restart).to_contain_text("Restarting")
+    expect(msg).to_have_text("Stopping server…")
+    expect(pill).to_be_visible()
+    expect(pill).to_contain_text("Restarting Proseview")
+    expect(pill).to_contain_text("Stopping server…")
+
+    # Phase 2: starting (old socket dropped).
+    phase_gate["step"] = 1
+    expect(msg).to_have_text("Starting server…")
+    expect(pill).to_contain_text("Starting server…")
+
+    # Phase 3: ready → reload → toast.
+    phase_gate["step"] = 2
+    expect(restart).to_have_class(re.compile(r"\bis-ready\b"))
+    expect(pill).to_have_class(re.compile(r"\bis-ready\b"))
+    expect(pill).to_contain_text("Back online")
+    expect(page.locator("#sidebarFileToast")).to_be_visible(timeout=5000)
+    expect(page.locator("#sidebarFileToast")).to_have_text("Proseview restarted.")
+    page.unroute("**/api/restart", handle_restart)
+    page.unroute("**/api/session*", handle_session)
+
+
 def test_settings_resize_drag_that_is_cancelled_lets_go(page: Page, server: ProseviewServer):
     """A cancelled resize drag ends: no stuck dragging state, no resizing after."""
     open_dashboard(page, server)

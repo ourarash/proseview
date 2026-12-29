@@ -21037,6 +21037,253 @@
             background: var(--button-hover);
         }
 
+        /* Restart Proseview: in-row button animation + non-blocking top-layer pill. */
+        @keyframes pv-restart-rotate {
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes pv-restart-dash {
+            0% { stroke-dasharray: 4 38; stroke-dashoffset: 0; }
+            50% { stroke-dasharray: 24 38; stroke-dashoffset: -10; }
+            100% { stroke-dasharray: 4 38; stroke-dashoffset: -38; }
+        }
+
+        @keyframes pv-restart-shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(300%); }
+        }
+
+        @keyframes pv-restart-check-draw {
+            to { stroke-dashoffset: 0; }
+        }
+
+        @keyframes pv-restart-pill-in {
+            from { opacity: 0; transform: translate(-50%, 10px) scale(0.97); }
+            to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        }
+
+        @keyframes pv-restart-phase-in {
+            from { opacity: 0; transform: translateY(3px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .settings-plain-btn.pv-restarting,
+        .settings-plain-btn.pv-restarting:disabled {
+            position: relative;
+            overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            opacity: 1;
+            border-color: color-mix(in srgb, var(--primary) 52%, var(--border));
+            background: color-mix(in srgb, var(--primary) 10%, var(--surface-card));
+            color: var(--text-main);
+            cursor: progress;
+            transition: border-color 180ms ease, background 180ms ease, color 180ms ease;
+        }
+
+        .settings-plain-btn.pv-restarting::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            height: 2px;
+            width: 38%;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            animation: pv-restart-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            pointer-events: none;
+        }
+
+        .settings-plain-btn.pv-restarting.is-ready,
+        .settings-plain-btn.pv-restarting.is-ready:disabled {
+            border-color: color-mix(in srgb, var(--success) 55%, var(--border));
+            background: color-mix(in srgb, var(--success) 13%, var(--surface-card));
+            color: var(--text-success);
+            cursor: default;
+        }
+
+        .settings-plain-btn.pv-restarting.is-ready::after {
+            width: 100%;
+            background: var(--success);
+            opacity: 0.75;
+            animation: none;
+        }
+
+        .pv-restart-spinner {
+            width: 13px;
+            height: 13px;
+            flex: 0 0 auto;
+            color: var(--primary);
+            animation: pv-restart-rotate 0.85s linear infinite;
+        }
+
+        .pv-restart-track {
+            opacity: 0.22;
+        }
+
+        .pv-restart-arc {
+            stroke-dasharray: 24 38;
+            stroke-linecap: round;
+            animation: pv-restart-dash 1.5s ease-in-out infinite;
+        }
+
+        .pv-restart-check {
+            width: 13px;
+            height: 13px;
+            flex: 0 0 auto;
+            color: var(--text-success);
+        }
+
+        .pv-restart-check-path {
+            stroke-dasharray: 12;
+            stroke-dashoffset: 12;
+            animation: pv-restart-check-draw 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .pv-restart-msg-swap {
+            display: inline-block;
+            animation: pv-restart-phase-in 170ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        }
+
+        .pv-restart-pill {
+            position: fixed;
+            inset: auto;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%);
+            margin: 0;
+            z-index: 1500;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 16px 12px;
+            min-width: 248px;
+            max-width: min(390px, calc(100vw - 32px));
+            border: 1px solid var(--border-strong, var(--border));
+            border-radius: 10px;
+            background: var(--surface-card);
+            color: var(--text-main);
+            font-family: var(--font-ui, system-ui, sans-serif);
+            font-size: 13px;
+            line-height: 1.3;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.12);
+            overflow: hidden;
+            pointer-events: auto;
+            transition: border-color 180ms ease, background 180ms ease;
+        }
+
+        .pv-restart-pill:popover-open,
+        .pv-restart-pill.is-open {
+            display: flex;
+            animation: pv-restart-pill-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        .pv-restart-pill::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            height: 2px;
+            width: 38%;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            animation: pv-restart-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            pointer-events: none;
+        }
+
+        .pv-restart-pill.is-ready {
+            border-color: color-mix(in srgb, var(--success) 55%, var(--border));
+            background: color-mix(in srgb, var(--success) 8%, var(--surface-card));
+        }
+
+        .pv-restart-pill.is-ready::after {
+            width: 100%;
+            background: var(--success);
+            opacity: 0.78;
+            animation: none;
+        }
+
+        .pv-restart-pill-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 15px;
+            height: 15px;
+            flex: 0 0 auto;
+            color: var(--primary);
+        }
+
+        .pv-restart-pill-icon .pv-restart-spinner,
+        .pv-restart-pill-icon .pv-restart-check {
+            width: 15px;
+            height: 15px;
+        }
+
+        .pv-restart-pill.is-ready .pv-restart-pill-icon {
+            color: var(--text-success);
+        }
+
+        .pv-restart-pill-copy {
+            display: flex;
+            align-items: baseline;
+            gap: 7px;
+            min-width: 0;
+            flex-wrap: wrap;
+        }
+
+        .pv-restart-pill-title {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .pv-restart-pill-phase {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        html.pv-reloading body {
+            opacity: 0.9;
+            transition: opacity 220ms ease;
+        }
+
+        html.pv-phone .pv-restart-pill {
+            bottom: calc(76px + env(safe-area-inset-bottom));
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .pv-restart-spinner,
+            .pv-restart-arc,
+            .pv-restart-check-path,
+            .pv-restart-msg-swap,
+            .pv-restart-pill:popover-open,
+            .pv-restart-pill.is-open,
+            .settings-plain-btn.pv-restarting::after,
+            .pv-restart-pill::after {
+                animation: none !important;
+            }
+            .pv-restart-arc {
+                stroke-dasharray: 22 38;
+            }
+            .pv-restart-check-path {
+                stroke-dashoffset: 0;
+            }
+            .settings-plain-btn.pv-restarting::after,
+            .pv-restart-pill::after {
+                width: 100%;
+                transform: none;
+                background: var(--primary);
+                opacity: 0.55;
+            }
+            .settings-plain-btn.pv-restarting.is-ready::after,
+            .pv-restart-pill.is-ready::after {
+                background: var(--success);
+                opacity: 0.78;
+            }
+            html.pv-reloading body {
+                transition: none;
+            }
+        }
+
         .privacy-password-form .settings-input {
             width: 150px;
             text-align: left;

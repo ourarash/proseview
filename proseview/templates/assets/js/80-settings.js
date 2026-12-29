@@ -312,6 +312,16 @@ function openSettings() {
     const aiMsg = document.getElementById('aiFeaturesMsg');
     if (aiMsg) aiMsg.textContent = '';
     dialog.showModal();
+    // Keep an active restart status pill above the reopened dialog in the top layer.
+    const restartPill = document.getElementById('pvRestartPill');
+    if (restartPill && typeof restartPill.showPopover === 'function') {
+        try {
+            if (restartPill.matches(':popover-open')) {
+                restartPill.hidePopover();
+                restartPill.showPopover();
+            }
+        } catch (e) {}
+    }
     // Start on the open section, not on the resize edge that comes first.
     const tab = dialog.querySelector('.settings-tab[aria-selected="true"]');
     if (tab) tab.focus({preventScroll: true});
@@ -667,10 +677,116 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+function restartSpinnerSvg() {
+    return '<svg class="pv-restart-spinner" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+        '<circle class="pv-restart-track" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.75"></circle>' +
+        '<circle class="pv-restart-arc" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.75"></circle>' +
+        '</svg>';
+}
+
+function restartCheckSvg() {
+    return '<svg class="pv-restart-check" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+        '<path class="pv-restart-check-path" d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>' +
+        '</svg>';
+}
+
+function setRestartButtonVisual(btn, state) {
+    if (!btn) return;
+    if (state === 'restarting') {
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        btn.classList.add('pv-restarting');
+        btn.classList.remove('is-ready');
+        btn.innerHTML = restartSpinnerSvg() + '<span>Restarting</span>';
+        return;
+    }
+    if (state === 'ready') {
+        btn.disabled = true;
+        btn.removeAttribute('aria-busy');
+        btn.classList.add('pv-restarting', 'is-ready');
+        btn.innerHTML = restartCheckSvg() + '<span>Back online</span>';
+        return;
+    }
+    btn.disabled = false;
+    btn.removeAttribute('aria-busy');
+    btn.classList.remove('pv-restarting', 'is-ready');
+    btn.textContent = 'Restart';
+}
+
+function _pvSwapText(el, text) {
+    if (!el || el.textContent === text) return;
+    el.textContent = text;
+    el.classList.remove('pv-restart-msg-swap');
+    void el.offsetWidth;
+    el.classList.add('pv-restart-msg-swap');
+}
+
+function showRestartPill(state, title, phase) {
+    let pill = document.getElementById('pvRestartPill');
+    if (!pill) {
+        pill = document.createElement('div');
+        pill.id = 'pvRestartPill';
+        pill.className = 'pv-restart-pill';
+        pill.setAttribute('role', 'status');
+        pill.setAttribute('aria-live', 'polite');
+        if (typeof pill.showPopover === 'function') {
+            pill.setAttribute('popover', 'manual');
+        }
+        pill.innerHTML =
+            '<span class="pv-restart-pill-icon" aria-hidden="true"></span>' +
+            '<span class="pv-restart-pill-copy">' +
+            '<span class="pv-restart-pill-title"></span>' +
+            '<span class="pv-restart-pill-phase"></span>' +
+            '</span>';
+        document.body.appendChild(pill);
+    }
+    const isReady = state === 'ready';
+    const wasReady = pill.dataset.state === 'ready';
+    pill.dataset.state = state;
+    pill.classList.toggle('is-ready', isReady);
+    const icon = pill.querySelector('.pv-restart-pill-icon');
+    if (icon && (icon.childElementCount === 0 || isReady !== wasReady)) {
+        icon.innerHTML = isReady ? restartCheckSvg() : restartSpinnerSvg();
+    }
+    const titleEl = pill.querySelector('.pv-restart-pill-title');
+    if (titleEl && titleEl.textContent !== title) titleEl.textContent = title;
+    const phaseEl = pill.querySelector('.pv-restart-pill-phase');
+    _pvSwapText(phaseEl, phase || '');
+    if (typeof pill.showPopover === 'function') {
+        try {
+            if (!pill.matches(':popover-open')) pill.showPopover();
+        } catch (e) {
+            pill.classList.add('is-open');
+        }
+    } else {
+        pill.classList.add('is-open');
+    }
+}
+
+function hideRestartPill() {
+    const pill = document.getElementById('pvRestartPill');
+    if (!pill) return;
+    if (typeof pill.hidePopover === 'function') {
+        try {
+            if (pill.matches(':popover-open')) pill.hidePopover();
+        } catch (e) {}
+    }
+    pill.classList.remove('is-open', 'is-ready');
+    pill.remove();
+}
+
 window.restartProseview = async function restartProseview() {
     const btn = document.getElementById('restartProseviewBtn');
     const msg = document.getElementById('restartProseviewMsg');
-    const say = (text) => { if (msg) msg.textContent = text; };
+    const say = (text, animate) => {
+        if (!msg) return;
+        if (animate) {
+            _pvSwapText(msg, text);
+        } else {
+            msg.classList.remove('pv-restart-msg-swap');
+            msg.textContent = text;
+        }
+    };
     const probe = new Event('beforeunload', {cancelable: true});
     window.dispatchEvent(probe);
     if (probe.defaultPrevented) {
@@ -678,7 +794,7 @@ window.restartProseview = async function restartProseview() {
         return;
     }
     if (!(await confirmRestartProseview())) return;
-    if (btn) btn.disabled = true;
+    setRestartButtonVisual(btn, 'restarting');
     say('Restarting…');
     let data;
     try {
@@ -688,7 +804,8 @@ window.restartProseview = async function restartProseview() {
         data = {ok: false, error: 'Could not reach Proseview.'};
     }
     if (!data || !data.ok) {
-        if (btn) btn.disabled = false;
+        setRestartButtonVisual(btn, 'idle');
+        hideRestartPill();
         say((data && data.error) || 'Could not restart.');
         return;
     }
@@ -696,26 +813,47 @@ window.restartProseview = async function restartProseview() {
     // page's token while it winds down, the new one has its own.
     const started = Date.now();
     const sessionUrl = '/api/session?token=' + encodeURIComponent(pageSessionToken);
+    let phase = '';
+    const setPhase = (nextPhase, rowMsg, pillTitle, pillPhase) => {
+        if (phase === nextPhase) return;
+        phase = nextPhase;
+        say(rowMsg, true);
+        showRestartPill(nextPhase === 'ready' ? 'ready' : 'restarting', pillTitle, pillPhase);
+    };
+    setPhase('stopping', 'Stopping server…', 'Restarting Proseview', 'Stopping server…');
+    const reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const poll = async () => {
+        let disconnected = false;
         try {
             const response = await fetch(sessionUrl, {cache: 'no-store'});
             const state = response.ok ? await response.json() : null;
             if (state && state.ok && state.current === false) {
+                setRestartButtonVisual(btn, 'ready');
+                setPhase('ready', 'Back online — reloading…', 'Back online', 'Reloading…');
                 try { sessionStorage.setItem(RESTART_DONE_KEY, String(Date.now())); } catch (e) {}
-                location.reload();
+                setTimeout(() => {
+                    document.documentElement.classList.add('pv-reloading');
+                    setTimeout(() => location.reload(), reducedMotion ? 0 : 120);
+                }, reducedMotion ? 160 : 380);
                 return;
             }
-        } catch (e) {}
+        } catch (e) {
+            disconnected = true;
+        }
+        if ((disconnected || Date.now() - started >= 1200) && phase === 'stopping') {
+            setPhase('starting', 'Starting server…', 'Restarting Proseview', 'Starting server…');
+        }
         if (Date.now() - started > 60000) {
-            if (btn) btn.disabled = false;
+            setRestartButtonVisual(btn, 'idle');
+            hideRestartPill();
             say(document.documentElement.dataset.remote === 'phone'
                 ? 'Proseview did not come back. Start it again on your Mac.'
                 : 'Proseview did not come back. Check the Terminal it runs in.');
             return;
         }
-        setTimeout(poll, 500);
+        setTimeout(poll, 350);
     };
-    setTimeout(poll, 500);
+    setTimeout(poll, 300);
 };
 
 // Settings > General > AI features. App-wide and saved on this computer, so

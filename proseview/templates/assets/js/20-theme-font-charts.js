@@ -490,7 +490,7 @@
                 const source = document.querySelector('#filePreviewBody .file-edit-source');
                 if (source) fileEditAutosize(source);
             }
-            resizePlanMarkdownFields(document.getElementById('planNotes'));
+            resizePlanMarkdownFields(document.getElementById('planPageRoot'));
             try {
                 localStorage.setItem(MODAL_FONT_SIZE_STORAGE_KEY, String(modalFontSize));
             } catch (err) {

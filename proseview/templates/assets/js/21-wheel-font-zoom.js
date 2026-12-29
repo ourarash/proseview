@@ -236,9 +236,9 @@
                 if (target.closest('.md-mermaid-card, .pdf-pages, .repo-image')) return;
                 const sceneSource = view === 'scene' && target.closest('.source-wrap-column-box');
                 const plan = view === 'plan' || view === 'pinnedPlan';
-                const pinnedPlanText = view === 'pinnedPlan' && target.closest('.plan-markdown, textarea.plan-md-input');
+                const planText = plan && target.closest('.plan-markdown, textarea.plan-md-input');
                 const transcript = view === 'transcript' && target.closest('.discuss-message, .group-message-preview');
-                if (!sceneSource && !pinnedPlanText && !transcript && target.closest('.source-wrap-detail, .source-editor, pre:not(.fm-block, .repo-plain-text)')) return;
+                if (!sceneSource && !planText && !transcript && target.closest('.source-wrap-detail, .source-editor, pre:not(.fm-block, .repo-plain-text)')) return;
 
                 let scroller = surface;
                 let content = sceneSource || null;
@@ -268,11 +268,11 @@
                     if (!diffContent) return;
                 }
                 if (plan) {
+                    if (!planText || planText.disabled || target.closest('button, input, select')) return;
                     if (view === 'plan' && (root.dataset.view || !root.hasAttribute('data-plan-page'))) return;
-                    content = view === 'plan' ? target.closest('.plan-markdown, .plan-source-input, #planNotes textarea') : pinnedPlanText;
-                    if (!content || content.disabled || target.closest('button, input, select')) return;
                     scroller = view === 'plan' ? pageScrollContainer() : target.closest('.plan-pin.is-full');
                     if (!scroller || (view === 'pinnedPlan' && !scroller.getClientRects().length)) return;
+                    content = planText;
                 }
                 if (view === 'transcript') {
                     if (!transcript || target.closest('button, input, textarea, select, summary, [contenteditable="true"], .chat-message-header, img, figure')) return;

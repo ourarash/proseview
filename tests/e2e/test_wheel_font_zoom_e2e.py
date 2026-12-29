@@ -461,16 +461,20 @@ def test_plan_page_wheel_zoom_scales_description_and_markdown(page: Page, server
     dashboard = page.locator("#plansRoot")
     dashboard.get_by_role("button", name="New plan").click()
     dashboard.get_by_label("Title", exact=True).fill("Harbor revisions")
-    dashboard.get_by_label("Description", exact=True).fill("Clarify which boat is leaving.")
+    dashboard.get_by_label("Description", exact=True).fill("Clarify which boat is leaving.\n\n- Name the boat.")
     dashboard.get_by_role("button", name="Create plan").click()
 
     plan = page.locator("#planPageRoot")
-    description = plan.locator(".plan-description .plan-markdown p")
+    description = plan.locator(".plan-description .plan-markdown > p")
+    item = plan.locator(".plan-description .plan-markdown li")
     expect(description).to_have_css("font-size", "16px")
+    expect(item).to_have_css("font-size", "15.5px")
     title = plan.get_by_role("heading", name="Harbor revisions")
     assert wheel_events(title, {}) == [False]
-    assert wheel_events(description, {}, {}) == [True, True]
+    assert wheel_events(description, {}) == [True]
+    assert wheel_events(item, {}) == [True]
     assert description.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 16
+    assert item.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 15.5
     plan.get_by_role("button", name="Edit plan description").click()
     notes_field = plan.locator("#planNotes .plan-md-field")
     notes = notes_field.get_by_role("textbox", name="Description Markdown")
@@ -489,6 +493,66 @@ def test_plan_page_wheel_zoom_scales_description_and_markdown(page: Page, server
     assert source.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > before
     expect(source_field.locator(".plan-md-highlight")).to_have_css("font-size", source.evaluate("el => getComputedStyle(el).fontSize"))
     expect(page.locator("#modalFontSize")).to_have_value("22")
+
+
+def test_plan_comment_wheel_zoom_scales_reading_and_editing(page: Page, server: ProseviewServer):
+    init_browser(page)
+    _open_plans(page, server)
+    dashboard = page.locator("#plansRoot")
+    dashboard.get_by_role("button", name="New plan").click()
+    dashboard.get_by_label("Title", exact=True).fill("Departure notes")
+    dashboard.get_by_role("button", name="Create plan").click()
+
+    plan = page.locator("#planPageRoot")
+    body = (
+        "## Itinerary\n\nThe tide is rising.\n\n- Check the ferry.\n\n"
+        "| Boat | Time |\n| --- | --- |\n| Ferry | Noon |\n\n```text\nChannel 12\n```"
+    )
+    composer = plan.get_by_role("textbox", name="New comment")
+    composer.fill(body)
+    expect(composer).to_have_css("font-size", "13.5px")
+    plan.get_by_role("button", name="Add comment").click()
+
+    comment = plan.locator(".plan-comment-card")
+    paragraph = comment.get_by_text("The tide is rising.")
+    cell = comment.get_by_role("cell", name="Noon")
+    code = comment.locator(".plan-markdown pre code")
+    rendered = [
+        comment.get_by_role("heading", name="Itinerary"), paragraph,
+        comment.locator(".plan-markdown li"), comment.get_by_role("columnheader", name="Time"), cell, code,
+    ]
+
+    def font_size(target: Locator) -> float:
+        return target.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+
+    before = [font_size(target) for target in rendered]
+    cell.hover()
+    page.keyboard.down("Meta")
+    try:
+        page.mouse.wheel(0, -90)
+        expect(page.locator("#wheelFontZoomFeedback")).to_have_text("20px")
+    finally:
+        page.keyboard.up("Meta")
+    for target, previous in zip(rendered, before):
+        assert font_size(target) > previous
+    assert wheel_events(code, {}) == [True]
+    expect(page.locator("#modalFontSize")).to_have_value("21")
+
+    draft = "The pilot is waiting."
+    composer.fill(draft)
+    before_size = font_size(composer)
+    assert wheel_events(composer, {}) == [True]
+    assert font_size(composer) > before_size
+    expect(composer).to_have_value(draft)
+
+    comment.get_by_role("button", name="Edit comment #1").click()
+    editor = comment.locator(".plan-md-field").get_by_role("textbox", name="Edit comment #1")
+    expect(editor).to_have_value(body)
+    before_size = font_size(editor)
+    assert wheel_events(editor, {}) == [True]
+    assert font_size(editor) > before_size
+    expect(editor).to_have_value(body)
+    expect(comment.locator(".plan-md-highlight")).to_have_css("font-size", editor.evaluate("el => getComputedStyle(el).fontSize"))
 
 
 def test_file_explorer_wheel_zoom_requires_focus_and_saves_its_own_size(page: Page, zoom_server: ProseviewServer):

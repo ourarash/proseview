@@ -352,7 +352,6 @@
 #planNotes textarea, #pin-planNotes textarea { width: 100%; background: var(--surface-card); font-size: 15px; }
 .plan-markdown { overflow-wrap: anywhere; min-width: 0; }
 #planPageRoot .plan-markdown { font-size: calc(1em * var(--plan-text-scale)); }
-.plan-markdown :is(p, li) { font-size: calc(15px * var(--plan-text-scale, 1)); line-height: 1.6; }
 .plan-description .plan-markdown p { font-size: calc(16px * var(--plan-text-scale, 1)); }
 .plan-markdown p { margin: 0 0 10px; }
 .plan-markdown > :first-child { margin-top: 0; }
@@ -370,10 +369,10 @@
 .plan-markdown a { color: var(--accent, var(--primary)); text-underline-offset: 2px; }
 .plan-markdown code { font-family: var(--plan-mono, ui-monospace, monospace); font-size: .88em; padding: 1px 5px; border-radius: 4px; background: var(--surface-muted); border: 1px solid var(--border); }
 .plan-markdown pre { margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; background: var(--surface-muted); border: 1px solid var(--border); }
-.plan-markdown pre code { padding: 0; border: 0; background: none; font-size: 12.5px; line-height: 1.5; }
+.plan-markdown pre code { padding: 0; border: 0; background: none; font-size: calc(12.5px * var(--plan-text-scale, 1)); line-height: 1.5; }
 /* Plan text matches agent replies: looser lines, room between bullets,
    softer bold and a faint link underline, in the UI font. */
-.plan-markdown :is(p, li) { font-size: 15.5px; line-height: 1.7; }
+.plan-markdown :is(p, li) { font-size: calc(15.5px * var(--plan-text-scale, 1)); line-height: 1.7; }
 .plan-markdown p { margin: 0 0 12px; }
 .plan-markdown :is(ul, ol) { margin: 0 0 12px; padding-left: 1.4em; }
 .plan-markdown li { margin: 0 0 9px; }
@@ -499,14 +498,12 @@
 .plan-pin.is-full .plan-description .plan-markdown p { font-size: calc(14px * var(--plan-text-scale)); }
 .plan-pin.is-full .plan-markdown h5 { font-size: calc(.83em * var(--plan-text-scale)); }
 .plan-pin.is-full .plan-markdown h6 { font-size: calc(.67em * var(--plan-text-scale)); }
-.plan-pin.is-full .plan-markdown pre code { font-size: calc(12.5px * var(--plan-text-scale)); }
 .plan-pin.is-full .plan-comment-card { padding: 10px 12px; }
 .plan-pin.is-full .plan-comment-meta { flex-wrap: wrap; }
 
 /* Markdown fields: highlighted source under a transparent textarea */
 .plan-md-field { position: relative; display: block; min-width: 0; --plan-editor-size: 13.5px; }
-#planPageRoot :is(.plan-description, .plan-source) .plan-md-field,
-#planPinHost .plan-md-field { --plan-editor-size: calc(13.5px * var(--plan-text-scale)); }
+:is(#planPageRoot, #planPinHost) .plan-md-field { --plan-editor-size: calc(13.5px * var(--plan-text-scale)); }
 .plan-md-field > .plan-md-input {
     position: relative; z-index: 1; display: block; width: 100%;
     font-family: var(--plan-mono, ui-monospace, SFMono-Regular, Menlo, monospace) !important; font-size: var(--plan-editor-size) !important; line-height: 1.55 !important;

@@ -838,6 +838,7 @@ let currentTab = 'overview';
         };
         const FONT_STORAGE_KEY = 'proseview-font';
         const MODAL_FONT_SIZE_STORAGE_KEY = 'proseview-modal-font-size';
+        const WHEEL_FONT_ZOOM_STORAGE_KEY = 'proseview-wheel-font-zoom';
         const MODAL_FONT_SIZE_DEFAULT = 18;
         const MODAL_FONT_SIZE_MIN = 12;
         const MODAL_FONT_SIZE_MAX = 36;

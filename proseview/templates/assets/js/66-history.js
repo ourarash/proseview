@@ -1,10 +1,4 @@
 
-function updateHistoryDiffFontSize(size) {
-    var contentDiv = document.getElementById('diffModalContent');
-    if (contentDiv) contentDiv.style.fontSize = size + 'px';
-    var slider = document.getElementById('historyDiffFontSize');
-    if (slider) slider.value = size;
-}
 // The file the History tab is about: the open scene, or the note or other
 // file being previewed. Hidden files such as .proseview.yaml keep no history.
 function sceneHistoryTarget() {
@@ -563,12 +557,7 @@ function _showDiffModal(options) {
     const rawBox = document.getElementById("diffRaw");
     if (rawBox) rawBox.checked = currentDiffRaw;
     
-    var initialSize = 18;
-    try {
-        var stored = localStorage.getItem(MODAL_FONT_SIZE_STORAGE_KEY);
-        if (stored) initialSize = parseInt(stored, 10);
-    } catch(e) {}
-    updateHistoryDiffFontSize(initialSize);
+    syncModalFontSize();
 
     
     // Stepping through files quickly must not let a slow one land on a later one.

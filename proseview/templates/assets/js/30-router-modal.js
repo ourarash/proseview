@@ -356,33 +356,6 @@
             syncSceneDisclosureState(true);
         }
 
-        function updateFontSize(v) {
-            const size = normalizeModalFontSize(v);
-            const modalBody = document.getElementById('modalBody');
-            const slider = document.getElementById('modalFontSize');
-            if (modalBody) {
-                modalBody.style.fontSize = size + 'px';
-                modalBody.style.setProperty('--scene-text-size', size + 'px');
-            }
-            if (slider) slider.value = String(size);
-            // The book reads at the same size, from the same menu.
-            const bookBody = document.getElementById('bookBody');
-            const bookSlider = document.getElementById('bookFontSize');
-            if (bookBody) bookBody.style.fontSize = size + 'px';
-            if (bookSlider) bookSlider.value = String(size);
-            // And so does a file outside the manuscript.
-            const fileBody = document.getElementById('filePreviewBody');
-            const fileSlider = document.getElementById('fileFontSize');
-            if (fileBody) fileBody.style.fontSize = size + 'px';
-            if (fileSlider) fileSlider.value = String(size);
-            try {
-                localStorage.setItem(MODAL_FONT_SIZE_STORAGE_KEY, String(size));
-            } catch (err) {
-                // Ignore storage errors and keep the current session size.
-            }
-            if (typeof syncReadingMeasure === 'function') syncReadingMeasure();
-        }
-
         // ── Compact scene toolbar ───────────────────────────────────────
         // This is presentation state only. It never changes a manuscript,
         // and the persisted preference deliberately has a small allow-list so

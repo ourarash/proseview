@@ -452,20 +452,44 @@
             }
         }
 
+        let modalFontSize = loadModalFontSize();
+
         function syncModalFontSize() {
-            const size = loadModalFontSize();
+            const cssSize = modalFontSize + 'px';
             const modalBody = document.getElementById('modalBody');
-            const slider = document.getElementById('modalFontSize');
-            if (modalBody) {
-                modalBody.style.fontSize = size + 'px';
-                modalBody.style.setProperty('--scene-text-size', size + 'px');
+            if (modalBody) modalBody.style.setProperty('--scene-text-size', cssSize);
+            for (const id of ['modalBody', 'filePreviewBody', 'bookBody', 'diffModalContent', 'discussDiffModalContent']) {
+                const body = document.getElementById(id);
+                if (body) body.style.fontSize = cssSize;
             }
-            if (slider) slider.value = String(size);
-            const fileBody = document.getElementById('filePreviewBody');
-            const fileSlider = document.getElementById('fileFontSize');
-            if (fileBody) fileBody.style.fontSize = size + 'px';
-            if (fileSlider) fileSlider.value = String(size);
-            return size;
+            document.querySelectorAll('.scene-toolbar-text-size').forEach(row => {
+                const slider = row.querySelector('input');
+                slider.value = String(modalFontSize);
+                slider.setAttribute('aria-valuetext', modalFontSize + ' pixels');
+                row.querySelector('.text-size-value').textContent = cssSize;
+                row.querySelector('button').disabled = modalFontSize === MODAL_FONT_SIZE_DEFAULT;
+            });
+            const diffSlider = document.getElementById('discussDiffFontSize');
+            if (diffSlider) {
+                diffSlider.value = String(modalFontSize);
+                diffSlider.setAttribute('aria-valuetext', modalFontSize + ' pixels');
+            }
+        }
+
+        function updateFontSize(value) {
+            modalFontSize = normalizeModalFontSize(value);
+            syncModalFontSize();
+            try {
+                localStorage.setItem(MODAL_FONT_SIZE_STORAGE_KEY, String(modalFontSize));
+            } catch (err) {
+                // Keep the live preference when storage is unavailable.
+            }
+            syncReadingMeasure();
+        }
+
+        function resetModalFontSize(button) {
+            button.closest('.scene-toolbar-text-size').querySelector('input').focus({preventScroll: true});
+            updateFontSize(MODAL_FONT_SIZE_DEFAULT);
         }
 
         // ── Reading measure ─────────────────────────────────────────────────
@@ -522,8 +546,7 @@
         function _charsPerLine(px) {
             // Rough but honest: average glyph advance is ~0.5em for the reading
             // faces here, so characters ~= width / (fontSize * 0.5).
-            const size = (typeof loadModalFontSize === 'function' ? loadModalFontSize() : 18) || 18;
-            return Math.round(px / (size * 0.5));
+            return Math.round(px / (modalFontSize * 0.5));
         }
 
         function _wideEffectiveMeasure(ratio) {

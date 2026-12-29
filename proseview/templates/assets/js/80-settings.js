@@ -320,6 +320,7 @@ function openSettings() {
     _showVarietyInfo();
     if (typeof syncReadingRoomSettings === 'function') syncReadingRoomSettings();
     if (typeof syncLabelColorMode === 'function') syncLabelColorMode();
+    syncWheelFontZoomSetting();
     if (typeof renderSettingsLabelColors === 'function') renderSettingsLabelColors();
     syncAiLocalAgents();
     // A question or refusal left from last time starts over.

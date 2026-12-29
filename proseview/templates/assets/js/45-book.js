@@ -142,11 +142,6 @@
                 frag.appendChild(wrap);
             });
             body.replaceChildren(frag);
-            var size = null;
-            try { size = parseInt(localStorage.getItem(MODAL_FONT_SIZE_STORAGE_KEY), 10); } catch (e) {}
-            body.style.fontSize = size ? normalizeModalFontSize(size) + 'px' : '';
-            var sizeSlider = document.getElementById('bookFontSize');
-            if (sizeSlider && size) sizeSlider.value = String(normalizeModalFontSize(size));
             var editBtn = document.getElementById('bookEditBtn');
             if (editBtn) editBtn.hidden = !canEdit;
             _bookRenderToc(chapters);
@@ -213,21 +208,33 @@
             });
         }
 
+        function _bookReadingAnchor() {
+            // Where the reader is: the first block of the scene at the top
+            // that is still on screen.
+            var reading = _bookPagesScroll === null ? _bookCurrentSection() : null;
+            if (!reading) return null;
+            var line = _bookHeaderBottom() + 24;
+            var blocks = reading.querySelector('.book-prose').children;
+            var index = 0;
+            while (index < blocks.length - 1 && blocks[index].getBoundingClientRect().bottom < line) index++;
+            var target = blocks[index] || reading;
+            return {path: reading.dataset.path, index: index, top: target.getBoundingClientRect().top};
+        }
+
+        function _restoreBookReadingAnchor(mark) {
+            if (!mark) return;
+            var section = _bookSections.find(function(s) { return s.dataset.path === mark.path; });
+            if (!section) return;
+            var blocks = section.querySelector('.book-prose').children;
+            var block = blocks[Math.min(mark.index, blocks.length - 1)] || section;
+            window.scrollBy({top: block.getBoundingClientRect().top - mark.top, behavior: 'instant'});
+            _bookLastScroll = window.scrollY;
+        }
+
         function _bookRedraw(changed) {
             var body = document.getElementById('bookBody');
             if (!body) return;
-            // Where the reader is: the first block of the scene at the top
-            // that is still on screen.
-            var line = _bookHeaderBottom() + 24;
-            var reading = _bookPagesScroll === null ? _bookCurrentSection() : null;
-            var mark = null;
-            if (reading) {
-                var blocks = reading.querySelector('.book-prose').children;
-                var index = 0;
-                while (index < blocks.length - 1 && blocks[index].getBoundingClientRect().bottom < line) index++;
-                var target = blocks[index] || reading;
-                mark = {path: reading.dataset.path, index: index, top: target.getBoundingClientRect().top};
-            }
+            var mark = _bookReadingAnchor();
             var html = document.documentElement;
             html.style.overflowAnchor = 'none';
             var rendered = _bookSections.map(function(s) { return s.dataset.path; });
@@ -249,14 +256,7 @@
                 });
                 syncBookLabels();
             }
-            if (mark) {
-                var section = _bookSections.filter(function(s) { return s.dataset.path === mark.path; })[0];
-                if (section) {
-                    var after = section.querySelector('.book-prose').children;
-                    var el = after[Math.min(mark.index, after.length - 1)] || section;
-                    window.scrollBy({top: el.getBoundingClientRect().top - mark.top, left: 0, behavior: 'instant'});
-                }
-            }
+            _restoreBookReadingAnchor(mark);
             html.style.overflowAnchor = '';
             _bookCurrent = null;
             _bookTrack();

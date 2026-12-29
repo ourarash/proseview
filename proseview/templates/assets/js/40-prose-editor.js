@@ -572,10 +572,12 @@
             var scrollEl = document.querySelector('#sceneModal .modal-content');
             if (!scrollEl || !_pmView) return null;
             var top = scrollEl.getBoundingClientRect().top;
+            var header = scrollEl.querySelector(':scope > .modal-header:not([data-toolbar-hidden="true"])');
+            var visibleTop = header ? Math.max(top, header.getBoundingClientRect().bottom) : top;
             var blocks = _sceneBlocks();
             for (var i = 0; i < blocks.length; i++) {
                 var rect = blocks[i].dom.getBoundingClientRect();
-                if (rect.bottom > top + 1) return {scrollEl: scrollEl, index: blocks[i].index, offset: rect.top - top};
+                if (rect.bottom > visibleTop + 1) return {scrollEl: scrollEl, index: blocks[i].index, offset: rect.top - top};
             }
             return null;
         }
@@ -590,7 +592,7 @@
             // correction is itself the jump this exists to prevent.
             if (delta) {
                 _sceneScrollIsOursUntil = performance.now() + 100;
-                anchor.scrollEl.scrollTo({top: anchor.scrollEl.scrollTop + delta, behavior: 'instant'});
+                anchor.scrollEl.scrollBy({top: delta / workspaceZoomFactor(), behavior: 'instant'});
             }
         }
 

@@ -2049,6 +2049,49 @@
             color: var(--primary);
         }
 
+        .scene-toolbar-text-size {
+            grid-template-columns: 72px minmax(0, 1fr) auto;
+        }
+
+        .text-size-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .text-size-value {
+            font-variant-numeric: tabular-nums;
+            color: var(--text-muted);
+        }
+
+        .text-size-reset {
+            width: auto;
+            min-height: 28px;
+            padding: 3px 6px;
+        }
+
+        .text-size-reset:disabled {
+            /* Keep the slider's hit area stable as it crosses the default. */
+            visibility: hidden;
+        }
+
+        .wheel-font-zoom-feedback {
+            position: fixed;
+            inset-block-end: 76px;
+            inset-inline-start: 50%;
+            transform: translateX(-50%);
+            z-index: 3300;
+            pointer-events: none;
+            padding: 4px 10px;
+            border: 1px solid var(--border-strong);
+            border-radius: 20px;
+            background: var(--surface-card);
+            color: var(--text-main);
+            box-shadow: var(--shadow-card);
+            font-size: 12px;
+            font-variant-numeric: tabular-nums;
+        }
+
         .scene-toolbar-compact-action {
             display: none;
         }
@@ -4158,7 +4201,7 @@
             display: none;
         }
 
-        #book-panel.is-pages #bookAppearanceMenu label[for="bookFontSize"],
+        #book-panel.is-pages #bookAppearanceMenu .scene-toolbar-text-size,
         #book-panel.is-pages #bookAppearanceMenu label[for="bookMeasure"],
         #book-panel.is-pages #bookAppearanceMenu label[for="bookFontSelect"] {
             display: none;
@@ -23895,8 +23938,13 @@
             box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
         }
 
-        #discussDiffModalContent table.diff {
+        :is(#diffModalContent, #discussDiffModalContent) table.diff,
+        :is(#diffModalContent, #discussDiffModalContent) table.diff td:not(.diff_header) {
             font-size: inherit;
+        }
+
+        #diffModalContent table.diff .diff_header {
+            font-size: min(.8em, 13px);
         }
 
         #discussDiffModalContent .discuss-review-table {
@@ -30831,7 +30879,7 @@ li.task-list-item > p:first-of-type { display: inline; }
         .pd-md { opacity: .45; font-style: normal; font-weight: 400; }
         .pd-same { color: var(--text-muted); }
         .pd:not(.pd-full) > .pd-same .pd-cell { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-        .pd-meta { position: relative; display: grid; gap: 8px 44px; margin: 0 0 20px; padding: 10px 18px; border-radius: 8px; font: 13px/1.7 var(--font-ui, Inter, system-ui, sans-serif); }
+        .pd-meta { position: relative; display: grid; gap: 8px 44px; margin: 0 0 20px; padding: 10px 18px; border-radius: 8px; font: .72em/1.7 var(--font-ui, Inter, system-ui, sans-serif); }
         .pd-split .pd-meta { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
         .pd-field { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 14px; min-width: 0; }
         .pd-field > .pd-key { overflow-wrap: anywhere; }

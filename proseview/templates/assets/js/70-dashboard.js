@@ -2182,6 +2182,7 @@
                         var parts = typeof splitNoteHeader === 'function' ? splitNoteHeader(node.body) : {header: '', body: node.body};
                         if (parts.header) body.appendChild(renderFrontmatterBlock(frontmatterInner(parts.header)));
                         var prose = document.createElement('div');
+                        prose.className = 'repo-markdown-preview';
                         body.appendChild(prose);
                         // Notes such as beat maps draw their ```mermaid fences, as chats do.
                         renderSafeMarkdown(prose, parts.body, {basePath: node.path, mermaid: true, obsidian: true});

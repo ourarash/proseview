@@ -1,5 +1,15 @@
 <!DOCTYPE html>
 {% from 'read-aloud.html.j2' import read_aloud_controls %}
+{% macro text_size_controls(slider_id) %}
+    <div class="scene-toolbar-field scene-toolbar-size-field scene-toolbar-text-size">
+        <label for="{{ slider_id }}">Text size</label>
+        <input id="{{ slider_id }}" type="range" min="12" max="36" value="18" oninput="updateFontSize(this.value)">
+        <span class="text-size-actions">
+            <span class="text-size-value" aria-hidden="true">18px</span>
+            <button type="button" class="scene-toolbar-menu-action text-size-reset" aria-controls="{{ slider_id }}" onclick="resetModalFontSize(this)" disabled>Reset</button>
+        </span>
+    </div>
+{% endmacro %}
 <html lang="en" data-theme="graphite-light"{% if static_snapshot %} data-static-snapshot="{{ static_snapshot }}"{% endif %}{% if manuscript_missing %} data-manuscript="missing"{% endif %}{% if not ai %} data-ai="off"{% endif %}>
 <head>
     <meta charset="UTF-8">
@@ -156,6 +166,8 @@
     </style>
 </head>
 <body>
+    <div id="wheelFontZoomFeedback" class="wheel-font-zoom-feedback" aria-hidden="true" hidden></div>
+    <div id="wheelFontZoomStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     {#- The privacy screen (Cmd+J J): a dull, unbranded household budget.
         Plain numbers, nothing to read; 03-privacy.js shows it. #}
     {%- set budget_months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'] %}
@@ -958,7 +970,7 @@
                 <button type="button" id="filePreviewEditBtn" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleFileEdit()" aria-keyshortcuts="E" aria-label="Edit" title="Edit file in place (E)" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button>
                 <div class="scene-toolbar-menu-wrap"><button id="fileAppearanceBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleSceneToolbarMenu('fileAppearanceMenu', this)" aria-label="Reading appearance" aria-haspopup="dialog" aria-controls="fileAppearanceMenu" aria-expanded="false" title="Reading appearance (text size, line width, font, theme)">Aa</button><section id="fileAppearanceMenu" class="scene-toolbar-popover scene-appearance-menu" role="dialog" aria-label="Reading appearance" hidden>
                     <div class="scene-toolbar-menu-heading">Reading appearance</div>
-                    <label class="scene-toolbar-field scene-toolbar-size-field" for="fileFontSize"><span>Text size</span><input id="fileFontSize" type="range" min="12" max="36" value="18" oninput="updateFontSize(this.value)"></label>
+                    {{ text_size_controls('fileFontSize') }}
                     <label class="scene-toolbar-field scene-toolbar-size-field" for="fileMeasure"><span>Line width</span><input id="fileMeasure" type="range" min="480" max="1300" step="20" value="760" oninput="updateReadingMeasure(this.value)"><output id="fileMeasureOut" for="fileMeasure"></output></label>
                     <label class="scene-toolbar-field" for="filePreviewFontSelect"><span>Font</span><select class="font-select-inline" id="filePreviewFontSelect" onchange="selectFont(this.value)"><option value="reader">Reader</option><option value="literary">Literary</option><option value="inter">Inter</option><option value="georgia">Georgia</option><option value="baskerville">Baskerville</option><option value="sans">Sans</option><option value="mono">Mono</option></select></label>
                     <label class="scene-toolbar-field" for="filePreviewThemeSelect"><span>Theme</span><select class="font-select-inline" id="filePreviewThemeSelect" onchange="selectTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option><option value="docsify">Docsify</option><option value="hopscotch">Hopscotch</option><option value="graphite-light">Graphite Light</option><option value="graphite-dark">Graphite Dark</option></select></label>
@@ -1000,7 +1012,7 @@
                 <button type="button" id="bookFocusBtn" class="back-btn book-focus-btn" onclick="toggleBookFocus()" aria-pressed="false" aria-keyshortcuts="F" aria-label="Focus" title="Hide the bars to see the pages larger (F; Shift+F for full screen)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path></svg></button>
                 <div class="scene-toolbar-menu-wrap"><button id="bookAppearanceBtn" type="button" class="back-btn book-appearance-btn" onclick="toggleSceneToolbarMenu('bookAppearanceMenu', this)" aria-label="Reading appearance" aria-haspopup="dialog" aria-controls="bookAppearanceMenu" aria-expanded="false" title="Text size, line width, font and theme">Aa</button><section id="bookAppearanceMenu" class="scene-toolbar-popover scene-appearance-menu" role="dialog" aria-label="Reading appearance" hidden>
                     <div class="scene-toolbar-menu-heading">Reading appearance</div>
-                    <label class="scene-toolbar-field scene-toolbar-size-field" for="bookFontSize"><span>Text size</span><input id="bookFontSize" type="range" min="12" max="36" value="18" oninput="updateFontSize(this.value)"></label>
+                    {{ text_size_controls('bookFontSize') }}
                     <label class="scene-toolbar-field scene-toolbar-size-field" for="bookMeasure"><span>Line width</span><input id="bookMeasure" type="range" min="480" max="1300" step="20" value="760" oninput="updateReadingMeasure(this.value)"><output id="bookMeasureOut" for="bookMeasure"></output></label>
                     <label class="scene-toolbar-field" for="bookFontSelect"><span>Font</span><select class="font-select-inline" id="bookFontSelect" onchange="selectFont(this.value)"><option value="reader">Reader</option><option value="literary">Literary</option><option value="inter">Inter</option><option value="georgia">Georgia</option><option value="baskerville">Baskerville</option><option value="sans">Sans</option><option value="mono">Mono</option></select></label>
                     <div id="bookPrintFields" class="book-print-fields">
@@ -1257,6 +1269,13 @@
                         </select>
                     </span>
                 </div>
+                <div class="settings-row">
+                    <div>
+                        <label class="settings-label" for="settingWheelFontZoom">Mouse wheel text zoom</label>
+                        <span class="settings-hint" id="settingWheelFontZoomHint">Hold ⌘ (Mac) or Ctrl (Windows/Linux) and scroll in Scene, Markdown or YAML files, Book Text mode, or a diff viewer. Saved in this browser.</span>
+                    </div>
+                    <span class="settings-field"><label class="export-switch"><input type="checkbox" id="settingWheelFontZoom" role="switch" aria-describedby="settingWheelFontZoomHint" onchange="setWheelFontZoomEnabled(this.checked)"><span class="export-switch-track" aria-hidden="true"></span></label></span>
+                </div>
                 {% if not static_snapshot %}
                 <div class="settings-row settings-label-palette-row" id="settingsLabelPaletteRow">
                     <span class="settings-label">Labels<span class="info-tip" tabindex="0" role="img" aria-label="Add, rename, remove or recolor your labels. Saved in .proseview.yaml. Renaming or removing also updates matching scene frontmatter." data-tip="Add, rename, remove or recolor your labels.&#10;- Saved in .proseview.yaml.&#10;- Renaming or removing also updates matching scene frontmatter.">i</span></span>
@@ -1417,7 +1436,7 @@
                 <button id="sceneEditBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleSceneEdit()" aria-label="Edit scene" aria-keyshortcuts="E" title="Edit scene in place (E)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button>
                 <div class="scene-toolbar-menu-wrap"><button id="sceneAppearanceBtn" type="button" class="scene-toolbar-button scene-toolbar-icon-button" onclick="toggleSceneToolbarMenu('sceneAppearanceMenu', this)" aria-label="Appearance and toolbar settings" aria-haspopup="dialog" aria-controls="sceneAppearanceMenu" aria-expanded="false" title="Reading appearance and toolbar settings (font, text size, theme)">Aa</button><section id="sceneAppearanceMenu" class="scene-toolbar-popover scene-appearance-menu" role="dialog" aria-label="Appearance and toolbar settings" hidden>
                     <div class="scene-toolbar-menu-heading">Reading appearance</div>
-                    <label class="scene-toolbar-field scene-toolbar-size-field" for="modalFontSize"><span>Text size</span><input id="modalFontSize" type="range" min="12" max="36" value="18" oninput="updateFontSize(this.value)"></label>
+                    {{ text_size_controls('modalFontSize') }}
                     <label class="scene-toolbar-field scene-toolbar-size-field" for="modalMeasure"><span>Reading width</span><input id="modalMeasure" type="range" min="480" max="1300" step="20" value="760" oninput="updateReadingMeasure(this.value)"><output id="modalMeasureOut" for="modalMeasure"></output></label>
                     <label class="scene-toolbar-field" for="modalFontSelect"><span>Font</span><select class="font-select-inline" id="modalFontSelect" onchange="selectFont(this.value)"><option value="reader">Reader</option><option value="literary">Literary</option><option value="inter">Inter</option><option value="georgia">Georgia</option><option value="baskerville">Baskerville</option><option value="sans">Sans</option><option value="mono">Mono</option></select></label>
                     <label class="scene-toolbar-field" for="modalThemeSelect"><span>Theme</span><select class="font-select-inline" id="modalThemeSelect" onchange="selectTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option><option value="docsify">Docsify</option><option value="hopscotch">Hopscotch</option><option value="graphite-light">Graphite Light</option><option value="graphite-dark">Graphite Dark</option></select></label>
@@ -2956,7 +2975,7 @@
                 <div style="display: flex; gap: 16px; align-items: center;">
                     <label class="scene-toolbar-field" for="discussDiffFontSize" style="margin:0; border:none; padding:0; background:none;">
                         <span style="font-size:13px; color:var(--text-muted);">Aa</span>
-                        <input id="discussDiffFontSize" type="range" min="12" max="36" value="18" oninput="updateDiscussDiffFontSize(this.value)" style="width: 80px;">
+                        <input id="discussDiffFontSize" type="range" min="12" max="36" value="18" aria-label="Text size" oninput="updateFontSize(this.value)" style="width: 80px;">
                     </label>
                     <button type="button" class="diff-wrap-toggle-btn" id="discussDiffHideWrapBtn" aria-pressed="false" onclick="toggleDiscussDiffHideWrapping()" hidden>Hide formatting</button>
                     <div class="diff-toggle-group">

@@ -8804,13 +8804,6 @@ function createDiscussDiffViewer(diffString) {
     return wrapper;
 }
 
-function updateDiscussDiffFontSize(size) {
-    var contentDiv = document.getElementById('discussDiffModalContent');
-    if (contentDiv) contentDiv.style.fontSize = size + 'px';
-    var slider = document.getElementById('discussDiffFontSize');
-    if (slider) slider.value = size;
-}
-
 // The expanded view of one reviewed file: the same blocks and the same ticks,
 // with room to read them and the split view a long paragraph needs.
 var _currentDiscussReviewPath = null;
@@ -8900,8 +8893,7 @@ function openDiscussReviewModal(path, review) {
     overlay.hidden = false;
     _discussReturnFocus = document.activeElement;
     setDiscussDiffMode(review ? review.mode : _discussReviewMode);
-    var initialSize = document.getElementById('discussDiffFontSize').value;
-    updateDiscussDiffFontSize(initialSize);
+    syncModalFontSize();
 }
 
 function openDiscussDiffModal(diffString, options) {
@@ -8919,13 +8911,7 @@ function openDiscussDiffModal(diffString, options) {
     // Set initial mode UI
     setDiscussDiffMode(_currentDiscussDiffMode);
     
-    // Initialize font size
-    var initialSize = 18;
-    try {
-        var stored = localStorage.getItem(MODAL_FONT_SIZE_STORAGE_KEY);
-        if (stored) initialSize = parseInt(stored, 10);
-    } catch(e) {}
-    updateDiscussDiffFontSize(initialSize);
+    syncModalFontSize();
 }
 
 function closeDiscussDiffModal() {

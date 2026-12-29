@@ -592,19 +592,25 @@ function confirmRestartProseview() {
         confirm.className = 'settings-inline-confirm';
         confirm.append(cancel);
         btn.before(confirm);
-        btn.textContent = 'Confirm restart';
-        btn.classList.add('is-confirming');
+        var viaPointer = typeof _pvLastInputWasPointer !== 'undefined' && _pvLastInputWasPointer;
+        btn.innerHTML = '<span class="pv-confirm-label">Confirm restart</span>';
+        btn.classList.add('is-confirming', 'pv-confirm-armed');
+        if (viaPointer) btn.classList.add('pv-confirm-pointer');
         if (msg) msg.textContent = 'The page reloads when the server is back.';
         const onclick = btn.onclick;
         btn.onclick = null;
+        const autoTimer = setTimeout(() => close(false, false), 8000);
+        const onBlur = () => btn.classList.remove('pv-confirm-pointer');
         const close = (ok, refocus) => {
+            clearTimeout(autoTimer);
+            btn.removeEventListener('blur', onBlur);
             document.removeEventListener('keydown', onKey, true);
             document.removeEventListener('pointerdown', onOutside, true);
             btn.removeEventListener('click', onConfirm);
             cancel.removeEventListener('click', onCancel);
             confirm.remove();
             btn.textContent = label;
-            btn.classList.remove('is-confirming');
+            btn.classList.remove('is-confirming', 'pv-confirm-armed', 'pv-confirm-pointer');
             btn.onclick = onclick;
             if (msg && !ok) msg.textContent = '';
             if (refocus) btn.focus({preventScroll: true});
@@ -613,15 +619,20 @@ function confirmRestartProseview() {
         const onConfirm = (e) => { e.stopPropagation(); close(true, false); };
         const onCancel = () => close(false, true);
         const onKey = (e) => {
+            if (e.key === 'Tab') {
+                btn.classList.remove('pv-confirm-pointer');
+                return;
+            }
             if (e.key !== 'Escape') return;
             // Capture phase, so Settings itself stays open.
             e.preventDefault(); e.stopPropagation();
             close(false, true);
         };
         const onOutside = (e) => {
-            if (e.target === btn || confirm.contains(e.target)) return;
+            if (btn.contains(e.target) || confirm.contains(e.target)) return;
             close(false, false);
         };
+        btn.addEventListener('blur', onBlur);
         btn.addEventListener('click', onConfirm);
         cancel.addEventListener('click', onCancel);
         document.addEventListener('keydown', onKey, true);

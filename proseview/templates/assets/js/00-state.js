@@ -43,29 +43,205 @@ let currentTab = 'overview';
         }
         window.sidebarShowToast = sidebarShowToast;
 
-        // Two-step confirm on the button itself, in place of window.confirm():
-        // the first press turns it into "Confirm …"; a second press runs the
-        // action. Escape, a click elsewhere or eight seconds put it back.
-        function pvConfirmInline(button, label, onConfirm) {
+        // Track whether the most recent interaction was pointer or keyboard so
+        // inline confirmations can suppress the double focus ring on mouse
+        // clicks while keeping a crisp ring for keyboard navigation.
+        var _pvLastInputWasPointer = false;
+        var _pvActiveConfirmReset = null;
+        document.addEventListener('pointerdown', function() { _pvLastInputWasPointer = true; }, true);
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Tab' || event.key === 'Enter' || event.key === ' ') {
+                _pvLastInputWasPointer = false;
+            }
+        }, true);
+
+        // Option B of the hybrid confirmation pattern: an anchored mini-popover
+        // for compact icon-only controls where expanding text would squeeze the
+        // row. Uses the top-layer Popover API so it never clips inside scroll
+        // containers or narrow sidebars.
+        function pvConfirmPopover(trigger, options) {
+            if (!trigger) return;
+            options = options || {};
+            if (trigger._pvConfirmPop) {
+                trigger._pvConfirmPop.close(false);
+                return;
+            }
+            if (_pvActiveConfirmReset) _pvActiveConfirmReset();
+
+            var pop = document.createElement('div');
+            pop.className = 'pv-confirm-popover';
+            pop.setAttribute('role', 'dialog');
+            pop.setAttribute('aria-modal', 'false');
+            if (typeof pop.showPopover === 'function') pop.setAttribute('popover', 'manual');
+
+            var body = document.createElement('div');
+            var titleEl = document.createElement('p');
+            titleEl.className = 'pv-confirm-pop-title';
+            titleEl.textContent = options.title || 'Are you sure?';
+            body.appendChild(titleEl);
+            if (options.hint) {
+                var hintEl = document.createElement('p');
+                hintEl.className = 'pv-confirm-pop-hint';
+                hintEl.textContent = options.hint;
+                body.appendChild(hintEl);
+            }
+
+            var actions = document.createElement('div');
+            actions.className = 'pv-confirm-pop-actions';
+            var cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'pv-confirm-pop-btn';
+            cancelBtn.dataset.pvPopCancel = '1';
+            cancelBtn.textContent = options.cancelLabel || 'Cancel';
+            var okBtn = document.createElement('button');
+            okBtn.type = 'button';
+            okBtn.className = 'pv-confirm-pop-btn is-danger';
+            okBtn.dataset.pvPopOk = '1';
+            okBtn.textContent = options.confirmLabel || 'Confirm';
+            actions.append(cancelBtn, okBtn);
+            pop.append(body, actions);
+
+            var prevExpanded = trigger.getAttribute('aria-expanded');
+            var viaPointer = _pvLastInputWasPointer;
+            var closed = false;
+
+            function position() {
+                if (closed || !trigger.isConnected) { close(false); return; }
+                var rect = trigger.getBoundingClientRect();
+                var pw = pop.offsetWidth || 220;
+                var ph = pop.offsetHeight || 88;
+                var margin = 8;
+                var gap = 8;
+                var left = rect.right - pw;
+                left = Math.max(margin, Math.min(left, window.innerWidth - pw - margin));
+                var below = rect.top - ph - gap < margin;
+                var top = below ? rect.bottom + gap : rect.top - ph - gap;
+                top = Math.max(margin, Math.min(top, window.innerHeight - ph - margin));
+                pop.style.left = Math.round(left) + 'px';
+                pop.style.top = Math.round(top) + 'px';
+                pop.classList.toggle('is-below', below);
+                var triggerCenter = rect.left + rect.width / 2;
+                var arrowRight = Math.max(10, Math.min(pw - 18, Math.round((left + pw) - triggerCenter - 4)));
+                pop.style.setProperty('--pv-pop-arrow-right', arrowRight + 'px');
+            }
+
+            function close(restoreFocus) {
+                if (closed) return;
+                closed = true;
+                if (trigger._pvConfirmPop === api) trigger._pvConfirmPop = null;
+                if (_pvActiveConfirmReset === resetFn) _pvActiveConfirmReset = null;
+                trigger.classList.remove('is-confirming', 'pv-confirm-pop-open');
+                if (prevExpanded === null) trigger.removeAttribute('aria-expanded');
+                else trigger.setAttribute('aria-expanded', prevExpanded);
+                document.removeEventListener('keydown', onKey, true);
+                document.removeEventListener('pointerdown', onOutside, true);
+                document.removeEventListener('scroll', onScroll, true);
+                window.removeEventListener('resize', onScroll);
+                if (typeof pop.hidePopover === 'function') {
+                    try { if (pop.matches(':popover-open')) pop.hidePopover(); } catch (e) {}
+                }
+                pop.remove();
+                if (restoreFocus && trigger.isConnected) {
+                    try { trigger.focus({preventScroll: true}); } catch (e) {}
+                }
+            }
+
+            function resetFn() { close(false); }
+            var api = {close: close};
+            trigger._pvConfirmPop = api;
+            _pvActiveConfirmReset = resetFn;
+
+            function onKey(event) {
+                if (event.key !== 'Escape') return;
+                event.preventDefault();
+                event.stopPropagation();
+                close(true);
+                if (typeof options.onCancel === 'function') options.onCancel();
+            }
+            function onOutside(event) {
+                if (pop.contains(event.target) || trigger.contains(event.target)) return;
+                close(false);
+                if (typeof options.onCancel === 'function') options.onCancel();
+            }
+            function onScroll() {
+                position();
+            }
+
+            cancelBtn.addEventListener('click', function(event) {
+                event.stopPropagation();
+                close(true);
+                if (typeof options.onCancel === 'function') options.onCancel();
+            });
+            okBtn.addEventListener('click', function(event) {
+                event.stopPropagation();
+                close(false);
+                if (typeof options.onConfirm === 'function') options.onConfirm();
+            });
+
+            trigger.classList.add('is-confirming', 'pv-confirm-pop-open');
+            trigger.setAttribute('aria-expanded', 'true');
+            document.body.appendChild(pop);
+            if (typeof pop.showPopover === 'function') {
+                try { pop.showPopover(); } catch (e) {}
+            }
+            position();
+            document.addEventListener('keydown', onKey, true);
+            document.addEventListener('pointerdown', onOutside, true);
+            document.addEventListener('scroll', onScroll, true);
+            window.addEventListener('resize', onScroll);
+            if (!viaPointer) {
+                try { cancelBtn.focus({preventScroll: true}); } catch (e) {}
+            }
+        }
+        window.pvConfirmPopover = pvConfirmPopover;
+
+        // Hybrid two-step confirmation, in place of window.confirm():
+        // - Default (Option A): turns text buttons and menu items into a solid
+        //   armed pill with a quiet 8s countdown bar along its bottom edge.
+        // - With {popover: true} (Option B): opens an anchored mini-popover so
+        //   tight icon-only buttons never squeeze their row.
+        function pvConfirmInline(button, label, onConfirm, options) {
             if (!button) return;
+            if (options && options.popover) {
+                pvConfirmPopover(button, {
+                    title: options.title || (label + '?'),
+                    hint: options.hint || '',
+                    confirmLabel: options.confirmLabel || label,
+                    cancelLabel: options.cancelLabel || 'Cancel',
+                    onConfirm: onConfirm,
+                    onCancel: options.onCancel,
+                });
+                return;
+            }
             if (button._pvConfirm) {
                 var armed = button._pvConfirm;
                 armed.reset();
                 onConfirm();
                 return;
             }
+            if (_pvActiveConfirmReset) _pvActiveConfirmReset();
             var before = {html: button.innerHTML, aria: button.getAttribute('aria-label')};
+            var viaPointer = _pvLastInputWasPointer;
             function reset() {
                 if (button._pvConfirm !== state) return;
                 button._pvConfirm = null;
+                if (_pvActiveConfirmReset === reset) _pvActiveConfirmReset = null;
                 button.innerHTML = before.html;
                 if (before.aria === null) button.removeAttribute('aria-label'); else button.setAttribute('aria-label', before.aria);
-                button.classList.remove('is-confirming');
+                button.classList.remove('is-confirming', 'pv-confirm-armed', 'pv-confirm-pointer');
+                button.removeEventListener('blur', onBlur);
                 document.removeEventListener('keydown', onKey, true);
                 document.removeEventListener('pointerdown', onOutside, true);
                 clearTimeout(state.timer);
             }
+            function onBlur() {
+                button.classList.remove('pv-confirm-pointer');
+            }
             function onKey(event) {
+                if (event.key === 'Tab') {
+                    button.classList.remove('pv-confirm-pointer');
+                    return;
+                }
                 if (event.key !== 'Escape') return;
                 event.preventDefault();
                 event.stopPropagation();
@@ -76,12 +252,19 @@ let currentTab = 'overview';
             function onOutside(event) { if (!button.contains(event.target)) reset(); }
             var state = {reset: reset, timer: setTimeout(reset, 8000)};
             button._pvConfirm = state;
-            button.textContent = label;
+            _pvActiveConfirmReset = reset;
+            button.innerHTML = '';
+            var labelSpan = document.createElement('span');
+            labelSpan.className = 'pv-confirm-label';
+            labelSpan.textContent = label;
+            button.appendChild(labelSpan);
             button.setAttribute('aria-label', label + ' (press again to confirm, Escape to cancel)');
-            button.classList.add('is-confirming');
+            button.classList.add('is-confirming', 'pv-confirm-armed');
+            if (viaPointer) button.classList.add('pv-confirm-pointer');
+            button.addEventListener('blur', onBlur);
             document.addEventListener('keydown', onKey, true);
             document.addEventListener('pointerdown', onOutside, true);
-            button.focus();
+            button.focus({preventScroll: true});
         }
         window.pvConfirmInline = pvConfirmInline;
 

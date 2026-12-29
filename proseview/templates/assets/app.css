@@ -6884,11 +6884,6 @@
             margin-right: 6px;
         }
 
-        #restartProseviewBtn.is-confirming {
-            color: var(--danger, var(--primary));
-            border-color: currentColor;
-        }
-
         .settings-unsaved-note {
             display: inline-flex;
             align-items: center;
@@ -13512,13 +13507,6 @@
             color: var(--danger);
             border-color: color-mix(in srgb, var(--danger) 35%, transparent);
             background: color-mix(in srgb, var(--danger) 10%, transparent);
-        }
-
-        .scene-bookmarks-clear-btn.is-confirming {
-            color: var(--danger);
-            font-weight: 600;
-            border-color: color-mix(in srgb, var(--danger) 55%, transparent);
-            background: color-mix(in srgb, var(--danger) 14%, transparent);
         }
 
         .scene-bookmarks-clear-cancel:hover {
@@ -20671,15 +20659,209 @@
         }
 
         /* The armed half of a two-step confirm (pvConfirmInline). */
+        @keyframes pv-confirm-pop {
+            0% { transform: scale(0.95); }
+            65% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes pv-confirm-label-in {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pv-confirm-drain {
+            from { transform: scaleX(1); }
+            to { transform: scaleX(0); }
+        }
+
+        @keyframes pv-confirm-popover-in {
+            from { opacity: 0; transform: translateY(5px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .pv-confirm-armed,
         .settings-danger-btn.is-confirming,
         .editor-btn.is-confirming,
         .discuss-secondary.is-confirming,
         .file-edit-action.is-confirming,
         .replace-apply-btn.is-confirming,
         .sidebar-context-menu button.is-confirming {
+            position: relative;
+            overflow: hidden;
+            border-color: var(--danger) !important;
+            background: var(--danger) !important;
+            color: #ffffff !important;
+            font-weight: 600;
+            animation: pv-confirm-pop 170ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+        }
+
+        .pv-confirm-armed:hover:not(:disabled) {
+            border-color: color-mix(in srgb, var(--danger) 88%, #000) !important;
+            background: color-mix(in srgb, var(--danger) 88%, #000) !important;
+        }
+
+        .pv-confirm-armed.pv-confirm-pointer:focus,
+        .pv-confirm-armed.pv-confirm-pointer:focus-visible {
+            outline: none;
+        }
+
+        .pv-confirm-armed:not(.pv-confirm-pointer):focus-visible {
+            outline: 2px solid color-mix(in srgb, var(--danger) 70%, transparent);
+            outline-offset: 2px;
+        }
+
+        .pv-confirm-armed .pv-confirm-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            pointer-events: none;
+            animation: pv-confirm-label-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        }
+
+        .pv-confirm-armed::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.62);
+            transform-origin: left center;
+            animation: pv-confirm-drain 8s linear forwards;
+            pointer-events: none;
+        }
+
+        .pv-confirm-armed.pv-confirm-no-drain::after {
+            display: none;
+        }
+
+        .sidebar-action-menu button.pv-confirm-armed {
+            border-radius: 6px;
+        }
+
+        /* Option B: anchored mini-popover for compact icon-only controls. */
+        .pv-confirm-popover {
+            position: fixed;
+            inset: auto;
+            margin: 0;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            min-width: 210px;
+            max-width: 280px;
+            padding: 11px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-strong, var(--border));
+            background: var(--surface-card);
+            color: var(--text-main);
+            font-family: var(--font-ui, system-ui, sans-serif);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(255, 255, 255, 0.04);
+            transform-origin: bottom right;
+            animation: pv-confirm-popover-in 145ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+        }
+
+        .pv-confirm-popover.is-below {
+            transform-origin: top right;
+        }
+
+        .pv-confirm-popover::after {
+            content: "";
+            position: absolute;
+            right: var(--pv-pop-arrow-right, 12px);
+            bottom: -5px;
+            width: 8px;
+            height: 8px;
+            background: var(--surface-card);
+            border-right: 1px solid var(--border-strong, var(--border));
+            border-bottom: 1px solid var(--border-strong, var(--border));
+            transform: rotate(45deg);
+            pointer-events: none;
+        }
+
+        .pv-confirm-popover.is-below::after {
+            bottom: auto;
+            top: -5px;
+            border-right: 0;
+            border-bottom: 0;
+            border-left: 1px solid var(--border-strong, var(--border));
+            border-top: 1px solid var(--border-strong, var(--border));
+        }
+
+        .pv-confirm-pop-title {
+            margin: 0;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.3;
+            color: var(--text-main);
+        }
+
+        .pv-confirm-pop-hint {
+            margin: 2px 0 0;
+            font-size: 11.5px;
+            line-height: 1.35;
+            color: var(--text-muted);
+        }
+
+        .pv-confirm-pop-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 6px;
+        }
+
+        .pv-confirm-pop-btn {
+            padding: 4px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface-card);
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 500;
+            line-height: 1.3;
+            cursor: pointer;
+            transition: background 120ms ease, border-color 120ms ease;
+        }
+
+        .pv-confirm-pop-btn:hover {
+            background: var(--button-hover);
+            border-color: var(--border-strong, var(--border));
+        }
+
+        .pv-confirm-pop-btn:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 1px;
+        }
+
+        .pv-confirm-pop-btn.is-danger {
             border-color: var(--danger);
             background: var(--danger);
-            color: var(--text-inverse);
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        .pv-confirm-pop-btn.is-danger:hover {
+            border-color: color-mix(in srgb, var(--danger) 88%, #000);
+            background: color-mix(in srgb, var(--danger) 88%, #000);
+        }
+
+        .pv-confirm-pop-open {
+            background: color-mix(in srgb, var(--danger) 14%, transparent) !important;
+            color: var(--danger) !important;
+        }
+
+        .git-sc-row:has(.pv-confirm-pop-open) .git-sc-row-actions {
+            display: flex;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .pv-confirm-armed,
+            .pv-confirm-armed .pv-confirm-label,
+            .pv-confirm-armed::after,
+            .pv-confirm-popover {
+                animation: none !important;
+            }
         }
 
         .replace-apply-btn.is-deleting:not(.is-confirming) {
@@ -28515,11 +28697,6 @@ li.task-list-item > p:first-of-type { display: inline; }
         .pv-draft-btn-restore:hover {
             filter: brightness(0.95);
             background: var(--primary);
-        }
-        .pv-draft-btn.is-confirming {
-            border-color: var(--danger, var(--primary));
-            color: var(--danger, var(--primary));
-            background: var(--surface-danger, var(--surface-card));
         }
         .settings-error-banner {
             display: flex;

@@ -79,7 +79,7 @@ def test_create_work_on_and_close_a_plan(page, server):
     comment.get_by_role('button', name='Edit comment #1').click()
     comment.get_by_role('button', name='Delete').click()
     expect(comment.get_by_role('button', name='Confirm delete')).to_be_visible()
-    comment.get_by_role('button', name='Cancel').click()
+    comment.get_by_role('button', name='Cancel', exact=True).click()
     expect(root.locator('.plan-comment')).to_have_count(1)
 
     # Rename from the pencil; status closes the plan.

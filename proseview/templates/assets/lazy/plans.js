@@ -1215,30 +1215,18 @@
         // Proseview's trash, so a slip can be recovered by hand.
         function deletePlanButton() {
             var button = el('button', {type: 'button', className: 'plan-pill-btn plan-file-btn plan-delete-btn', text: 'Delete'});
-            function disarm() {
-                delete button.dataset.armed;
-                button.textContent = 'Delete';
-            }
-            button.addEventListener('blur', disarm);
-            button.addEventListener('keydown', function(event) {
-                if (event.key === 'Escape' && button.dataset.armed) { event.preventDefault(); event.stopPropagation(); disarm(); }
-            });
             button.addEventListener('click', function() {
-                if (!button.dataset.armed) {
-                    button.dataset.armed = '1';
-                    button.textContent = 'Confirm delete';
-                    return;
-                }
-                var number = cv.current.number;
-                button.disabled = true;
-                api('/api/plans/delete', {number: number, hash: cv.current.hash}).then(function(data) {
-                    plans = plans.filter(function(c) { return c.number !== number; });
-                    sidebarShowToast(number + ' deleted · moved to ' + data.plan.trash_path);
-                    planDeleted(number);
-                }, function(error) {
-                    button.disabled = false;
-                    disarm();
-                    fail(error);
+                window.pvConfirmInline(button, 'Confirm delete', function() {
+                    var number = cv.current.number;
+                    button.disabled = true;
+                    api('/api/plans/delete', {number: number, hash: cv.current.hash}).then(function(data) {
+                        plans = plans.filter(function(c) { return c.number !== number; });
+                        sidebarShowToast(number + ' deleted · moved to ' + data.plan.trash_path);
+                        planDeleted(number);
+                    }, function(error) {
+                        button.disabled = false;
+                        fail(error);
+                    });
                 });
             });
             return button;
@@ -1597,7 +1585,7 @@
             var wrap = el('span', {className: 'plan-comment-delete-wrap'});
             var icon = el('button', {type: 'button', className: 'plan-icon-btn plan-comment-delete', html: TRASH_ICON,
                                      'aria-label': 'Delete comment #' + m.n, 'data-tip': 'Delete comment'});
-            var confirm = el('button', {type: 'button', className: 'plan-confirm-delete', text: 'Confirm delete',
+            var confirm = el('button', {type: 'button', className: 'plan-confirm-delete pv-confirm-armed pv-confirm-no-drain', text: 'Confirm delete',
                                         'aria-label': 'Confirm delete comment #' + m.n});
             var cancel = el('button', {type: 'button', className: 'plan-text-button plan-confirm-cancel', text: 'Cancel'});
             function outside(event) { if (!wrap.contains(event.target)) disarm(false); }
@@ -1637,28 +1625,17 @@
             text.value = text.dataset.saved = m.body;
             function cancel() { cv.ui.editing = null; cv.draw(); }
             var remove = el('button', {type: 'button', className: 'plan-text-button plan-comment-delete', text: 'Delete'});
-            function disarmRemove() {
-                if (!remove.dataset.armed || form.dataset.submitting) return;
-                delete remove.dataset.armed;
-                remove.textContent = 'Delete';
-            }
-            remove.addEventListener('blur', disarmRemove);
-            remove.addEventListener('keydown', function(event) {
-                if (event.key === 'Escape' && remove.dataset.armed) { event.preventDefault(); event.stopPropagation(); disarmRemove(); }
-            });
             remove.addEventListener('click', function() {
-                if (!remove.dataset.armed) {
-                    remove.dataset.armed = '1';
-                    remove.textContent = 'Confirm delete';
-                    return;
-                }
-                submitting(form, true);
-                api('/api/plans/comment/delete', {number: cv.current.number, n: m.n, expected: m.body}).then(function(data) {
-                    cv.set(data.plan);
-                    cv.ui.editing = null;
-                    cv.draw();
-                    sidebarShowToast('Comment deleted');
-                }, function(error) { submitting(form, false); fail(error); });
+                window.pvConfirmInline(remove, 'Confirm delete', function() {
+                    if (form.dataset.submitting) return;
+                    submitting(form, true);
+                    api('/api/plans/comment/delete', {number: cv.current.number, n: m.n, expected: m.body}).then(function(data) {
+                        cv.set(data.plan);
+                        cv.ui.editing = null;
+                        cv.draw();
+                        sidebarShowToast('Comment deleted');
+                    }, function(error) { submitting(form, false); fail(error); });
+                });
             });
             var form = el('form', {className: 'plan-comment-edit-form'}, [text, el('div', {className: 'plan-composer-bar'}, [
                 remove,

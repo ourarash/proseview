@@ -900,21 +900,34 @@
                 cancelClearBtn.textContent = 'Cancel';
                 cancelClearBtn.hidden = true;
 
+                var clearTimer = null;
+                function disarmClear() {
+                    if (clearTimer) { clearTimeout(clearTimer); clearTimer = null; }
+                    clearBtn.classList.remove('is-confirming', 'pv-confirm-armed', 'pv-confirm-pointer');
+                    clearBtn.textContent = 'Remove all';
+                    cancelClearBtn.hidden = true;
+                }
                 clearBtn.onclick = function(ev) {
                     ev.stopPropagation();
                     if (!clearBtn.classList.contains('is-confirming')) {
-                        clearBtn.classList.add('is-confirming');
-                        clearBtn.textContent = 'Remove all ' + items.length + '?';
+                        var viaPointer = typeof _pvLastInputWasPointer !== 'undefined' && _pvLastInputWasPointer;
+                        clearBtn.innerHTML = '';
+                        var span = document.createElement('span');
+                        span.className = 'pv-confirm-label';
+                        span.textContent = 'Remove all ' + items.length + '?';
+                        clearBtn.appendChild(span);
+                        clearBtn.classList.add('is-confirming', 'pv-confirm-armed');
+                        if (viaPointer) clearBtn.classList.add('pv-confirm-pointer');
                         cancelClearBtn.hidden = false;
+                        clearTimer = setTimeout(disarmClear, 8000);
                         return;
                     }
+                    disarmClear();
                     clearSceneBookmarks();
                 };
                 cancelClearBtn.onclick = function(ev) {
                     ev.stopPropagation();
-                    clearBtn.classList.remove('is-confirming');
-                    clearBtn.textContent = 'Remove all';
-                    cancelClearBtn.hidden = true;
+                    disarmClear();
                 };
                 foot.append(clearBtn, cancelClearBtn);
                 menu.appendChild(foot);

@@ -668,7 +668,7 @@ window.proseviewArcs = (function() {
     function deleteControl(a) {
         if (view.confirm === a.id) {
             return el('span', {className: 'setup-links-actions'}, [
-                button('Confirm delete', function() { view.confirm = ''; act('edit', {action: 'delete', id: a.id}); }, {className: 'setup-links-btn is-danger', 'data-key': 'confirm'}),
+                button('Confirm delete', function() { view.confirm = ''; act('edit', {action: 'delete', id: a.id}); }, {className: 'setup-links-btn is-danger pv-confirm-armed pv-confirm-no-drain', 'data-key': 'confirm'}),
                 button('Cancel', function() { view.confirm = ''; drawHead(); refocus('delete'); })]);
         }
         return button('Delete arc', function() { view.confirm = a.id; drawHead(); refocus('confirm'); }, {'data-key': 'delete'});

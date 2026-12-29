@@ -16,7 +16,7 @@ from __future__ import annotations
 import difflib
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .callouts import CalloutColours
@@ -62,6 +62,7 @@ class SceneDocument:
     scene_number: int = 0
     key: str = ""
     folder: str = ""
+    chapter_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -203,8 +204,9 @@ def number_documents(documents: list[SceneDocument]) -> list[SceneDocument]:
     previous: str | None = None
     regular_seen = False
     for doc in documents:
-        if doc.chapter != previous:
-            previous = doc.chapter
+        identity = doc.chapter_id or doc.chapter
+        if identity != previous:
+            previous = identity
             # A prologue ahead of the first chapter is chapter 0, so the
             # chapter after it is Chapter One, as its ch01 folder says.
             if special_chapter(doc.folder) == "Prologue" and not regular_seen:
@@ -215,11 +217,7 @@ def number_documents(documents: list[SceneDocument]) -> list[SceneDocument]:
             scene_number = 0
         scene_number += 1
         numbered.append(
-            SceneDocument(
-                path=doc.path, chapter=doc.chapter, title=doc.title, markdown=doc.markdown,
-                chapter_number=chapter_number, scene_number=scene_number,
-                key=doc.key, folder=doc.folder,
-            )
+            replace(doc, chapter_number=chapter_number, scene_number=scene_number)
         )
     return numbered
 

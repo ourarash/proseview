@@ -65,7 +65,7 @@ from .ai_mode import AI_OFF_ERROR, ai_enabled, is_ai_route, set_ai_enabled
 from .speech import SpeechError, SpeechService
 from .generator import (
     TEMPLATE_DIR, _load_app_css, _load_asset, build_analysis_payload, build_dashboard,
-    build_revision_payload,
+    build_longform_outline, build_revision_payload,
     build_scene_data, scene_highlights,
 )
 from .lexical import paragraph_blocks, calculate_lexical_stats, prose_only
@@ -82,7 +82,6 @@ from .repo import (
     require_utf8_file,
     rename_repository_entry,
     resolve_visible_repository_path,
-    scene_relative_path,
     sidebar_file_changes,
     sidebar_files,
     trash_repository_entry,
@@ -93,7 +92,8 @@ from .scenes import (
     collect_scene_stats,
     extract_scene_text,
     filter_scenes,
-    iter_scene_paths,
+    load_spine,
+    spine_scene_keys,
     replace_frontmatter,
     resolve_manuscript_dir,
     scene_header,
@@ -2049,10 +2049,9 @@ def _rewrite_manuscript_label(root: Path, cfg: Config, old_label: str, new_label
     field_name = cfg.story.label_field
     source = f"Label renamed to {new_label}" if new_label else f"Label removed: {old_label}"
     updated = 0
-    for path in iter_scene_paths(man_dir):
-        raw = read_repo_text(path)
-        fm, _body = split_frontmatter(raw)
-        current, _is_list = _extract_scene_label(fm, field_name)
+    for entry in load_spine(root, cfg):
+        path, raw = entry.path, entry.raw
+        current, _is_list = _extract_scene_label(entry.frontmatter, field_name)
         if current != old_label:
             continue
         new_raw = update_frontmatter_scalar(raw, field_name, new_label)
@@ -2316,24 +2315,28 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _handle_file_mutation(self, path: str) -> None:
         """Apply one contained sidebar mutation and return its new route data."""
+        from .longform_edit import ObsidianRunning, before_file_change, create_scene
+
         try:
             body = self._read_json_limited(16 * 1024)
             root = Path(self.repo_root).resolve()
             cfg = Config.load(root)
             if path == "/api/files/create":
-                result_path = create_repository_entry(
-                    root,
-                    cfg,
-                    str(body.get("parent") or ""),
-                    str(body.get("name") or ""),
-                    str(body.get("kind") or ""),
-                )
+                parent = str(body.get("parent") or "")
                 kind = str(body.get("kind") or "")
+                name = str(body.get("name") or "")
+                longform_scene = {}
+                if cfg.longform_index and kind == "file" and (parent.strip("/") or ".") == cfg.manuscript_subdir:
+                    longform_scene = create_scene(root, cfg, name)
+                    result_path = longform_scene["path"]
+                else:
+                    result_path = create_repository_entry(root, cfg, parent, name, kind)
                 payload: dict[str, Any] = {
                     "ok": True,
                     "operation": "create",
                     "path": result_path,
                     "kind": kind,
+                    **longform_scene,
                 }
                 status = 201
                 changed_paths = (result_path,)
@@ -2367,7 +2370,15 @@ class _Handler(BaseHTTPRequestHandler):
                                         "error": f"{cpath} changed since the rename preview. Try again.",
                                     }, 409)
                                     return
-                result_path = rename_repository_entry(root, cfg, old_path, new_name)
+                destination = _entry_name_for_kind(new_name, kind, old_target)
+                if destination == old_target.name:
+                    result_path = old_path
+                else:
+                    with before_file_change(root, cfg, old_path, "rename",
+                                            target=Path(destination).stem,
+                                            confirmed=body.get("obsidian_quit_confirmed") is True,
+                                            expected=str(body.get("index_revision") or "")):
+                        result_path = rename_repository_entry(root, cfg, old_path, new_name)
                 updated_link_paths: list[str] = []
                 if planned_changes:
                     # Remap any link edit that lived inside the renamed file or folder.
@@ -2375,6 +2386,8 @@ class _Handler(BaseHTTPRequestHandler):
                     remapped_changes = []
                     for change in planned_changes:
                         orig_path = str(change["path"])
+                        if orig_path == cfg.longform_index:
+                            continue
                         cpath = orig_path
                         if kind == "folder" and (cpath == old_norm or cpath.startswith(old_norm + "/")):
                             cpath = result_path + cpath[len(old_norm):]
@@ -2394,20 +2407,32 @@ class _Handler(BaseHTTPRequestHandler):
                 status = 200
                 changed_paths = tuple(dict.fromkeys([old_path, result_path, *updated_link_paths]))
             elif path == "/api/files/delete":
-                result = trash_repository_entry(root, cfg, str(body.get("path") or ""))
+                source = str(body.get("path") or "")
+                key = spine_scene_keys(root, cfg).get(source)
+                with before_file_change(root, cfg, source, "delete",
+                                        confirmed=body.get("obsidian_quit_confirmed") is True,
+                                        expected=str(body.get("index_revision") or "")):
+                    result = trash_repository_entry(root, cfg, source)
                 payload = {"ok": True, "operation": "delete", **result}
+                if key is not None:
+                    payload["scene_path"] = key
                 status = 200
                 changed_paths = (str(result["path"]),)
             else:  # defensive: the caller dispatches only the three paths
                 self._send_json({"ok": False, "error": "File endpoint not found"}, 404)
                 return
 
-            if payload["kind"] == "file":
-                scene_path = scene_relative_path(str(payload["path"]), cfg.manuscript_subdir)
+            if payload["kind"] == "file" and payload["operation"] != "delete":
+                scene_path = spine_scene_keys(root, cfg).get(str(payload["path"]))
                 if scene_path is not None:
                     payload["scene_path"] = scene_path
+            if cfg.longform_index:
+                changed_paths = (*changed_paths, cfg.longform_index)
             self.invalidate("content", changed_paths)
             self._send_json(payload, status)
+        except ObsidianRunning as exc:
+            self._send_json({"ok": False, "error": str(exc), "obsidian_running": exc.status,
+                             "requires_quit": True}, 409)
         except PermissionError as exc:
             self._send_json({"ok": False, "error": str(exc)}, 403)
         except FileNotFoundError as exc:
@@ -2427,13 +2452,23 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             body = self._read_json_limited(16 * 1024)
             root = Path(self.repo_root).resolve()
-            result = plan_scene(root, Config.load(root), str(body.get("after") or ""), str(body.get("title") or ""))
-            self.invalidate("content", (result["path"],))
+            cfg = Config.load(root)
+            after, title = str(body.get("after") or ""), str(body.get("title") or "")
+            if cfg.longform_index:
+                from .longform_edit import create_scene
+
+                result = create_scene(root, cfg, title, after=after)
+            else:
+                result = plan_scene(root, cfg, after, title)
+            changed = (result["path"], cfg.longform_index) if cfg.longform_index else (result["path"],)
+            self.invalidate("content", changed)
             self._send_json({"ok": True, **result}, 201)
         except FileNotFoundError as exc:
             self._send_json({"ok": False, "error": str(exc)}, 404)
         except FileExistsError:
             self._send_json({"ok": False, "error": "A file with that name appeared meanwhile; try again"}, 409)
+        except RuntimeError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 409)
         except (ContextError, ValueError) as exc:
             self._send_json({"ok": False, "error": str(exc)}, 400)
         except OSError as exc:
@@ -3780,6 +3815,39 @@ class _Handler(BaseHTTPRequestHandler):
             # voice stays.
             self._send_json(self.speech_service.capabilities(kokoro=ai_enabled()), cache_control="no-store")
             return
+        if discuss_path in ("/api/longform/scenes", "/api/longform/outline"):
+            from .longform_edit import describe
+
+            root = Path(self.repo_root).resolve()
+            cfg = Config.load(root)
+            if not cfg.longform_index:
+                self._send_json({"ok": False, "error": "Choose a Longform book first."}, 404)
+                return
+            try:
+                data = (build_longform_outline(root, cfg) if discuss_path.endswith("/outline")
+                        else describe(root, cfg))
+                self._send_json({"ok": True, **data}, cache_control="no-store")
+            except (OSError, ValueError) as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
+        if discuss_path == "/api/books/open":
+            if self.remote is not None:
+                self._send_json({"ok": False, "error": "Open books from the computer running Proseview."}, 403)
+                return
+            from .books import available_books
+
+            self._send_json({"ok": True, "current": self.repo_root,
+                             "books": [{"name": p.name, "path": str(p)} for p in available_books()]},
+                            cache_control="no-store")
+            return
+        if discuss_path == "/api/book/setup":
+            if self.remote is not None:
+                self._send_json({"ok": False, "error": "Book setup is available on the computer running Proseview."}, 403)
+                return
+            from .vaults import candidates
+
+            self._send_json({"ok": True, **candidates(Path(self.repo_root))}, cache_control="no-store")
+            return
         if discuss_path == "/api/obsidian/index":
             from .obsidian import build_vault_index, compact_vault_index
 
@@ -3802,6 +3870,7 @@ class _Handler(BaseHTTPRequestHandler):
                 rel,
                 manuscript_subdir=cfg.manuscript_subdir,
                 scenes_only=True,
+                scene_paths=spine_scene_keys(Path(self.repo_root), cfg),
             )
             self._send_json({"ok": True, "path": rel, "items": items}, cache_control="no-store")
             return
@@ -4250,7 +4319,7 @@ class _Handler(BaseHTTPRequestHandler):
                 hero_path = ""
                 try:
                     scenes = sort_scenes(
-                        filter_scenes(collect_scene_stats(root, cfg.manuscript_subdir, lexical=False), "all", cfg),
+                        filter_scenes(collect_scene_stats(root, cfg, lexical=False), "all", cfg),
                         "path",
                         False,
                     )
@@ -4321,7 +4390,7 @@ class _Handler(BaseHTTPRequestHandler):
                 root = Path(self.repo_root)
                 cfg = Config.load(root)
                 scenes = sort_scenes(
-                    filter_scenes(collect_scene_stats(root, cfg.manuscript_subdir, lexical=False), "all", cfg),
+                    filter_scenes(collect_scene_stats(root, cfg, lexical=False), "all", cfg),
                     "path",
                     False,
                 )
@@ -4545,6 +4614,7 @@ class _Handler(BaseHTTPRequestHandler):
     #: Set by :func:`serve`; ``None`` where the server cannot restart itself
     #: (the in-browser try-it page, tests).
     request_restart: Callable[[], None] | None = None
+    request_book_switch: Callable[[Path], None] | None = None
 
     def _handle_restart(self) -> None:
         """Settings > Restart Proseview: start this server again in place.
@@ -4591,6 +4661,78 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._authorize_mutation():
             return
         if self._refuse_ai_off():
+            return
+        if path in {"/api/longform/edit", "/api/longform/quit-check"}:
+            from .longform import read_draft
+            from .longform_edit import IndexConflict, describe, edit_index, obsidian_running
+
+            try:
+                root = Path(self.repo_root).resolve()
+                cfg = Config.load(root)
+                body = self._read_json_limited(16 * 1024)
+                if not cfg.longform_index:
+                    raise ValueError("Choose a Longform book first.")
+                if path.endswith("/quit-check"):
+                    draft = read_draft(root, cfg.longform_index)
+                    target = resolve_visible_repository_path(root, str(body.get("path") or ""))
+                    indexed = target.parent == draft.folder and target.suffix == ".md" and any(
+                        target.stem == name for name, _ in draft.order()
+                    )
+                    status = obsidian_running() if indexed else False
+                    self._send_json({"ok": True, "running": status, "requires_quit": status is not False,
+                                     "revision": describe(root, cfg)["revision"] if indexed else ""})
+                else:
+                    edit_index(root, cfg, str(body.get("operation") or ""), str(body.get("name") or ""),
+                               str(body.get("after") or ""), str(body.get("revision") or ""))
+                    self.invalidate("content", (cfg.longform_index,))
+                    self._send_json({"ok": True})
+            except IndexConflict as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 409)
+            except (OSError, ValueError) as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
+        if path == "/api/books/open":
+            switch = type(self).request_book_switch
+            if self.remote is not None or switch is None:
+                self._send_json({"ok": False, "error": "Open books from the computer running Proseview."}, 403)
+                return
+            if self.discuss_manager.any_busy():
+                self._send_json({"ok": False, "error": "Wait for the active conversation to finish."}, 409)
+                return
+            from .books import remember_book, select_book
+
+            try:
+                body = self._read_json_limited(8192)
+                selected = select_book(str(body.get("path") or ""))
+            except (ValueError, OSError) as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+                return
+            if selected is None:
+                self._send_json({"ok": True, "cancelled": True})
+            else:
+                remember_book(selected)
+                self._send_json({"ok": True, "path": str(selected)})
+                if selected != Path(self.repo_root).resolve():
+                    switch(selected)
+            return
+        if path in {"/api/book/setup/preview", "/api/book/setup/save", "/api/book/setup/share"}:
+            if self.remote is not None:
+                self._send_json({"ok": False, "error": "Book setup is available on the computer running Proseview."}, 403)
+                return
+            from .vaults import preview, save_choice
+
+            try:
+                root = Path(self.repo_root)
+                body = self._read_json_limited(16 * 1024)
+                if path.endswith("/preview"):
+                    self._send_json({"ok": True, **preview(root, body)})
+                else:
+                    with _settings_lock:
+                        save_choice(root, body, share=path.endswith("/share"))
+                    self.invalidate()
+                    self._send_json({"ok": True})
+            except (OSError, ValueError) as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
             return
         if path == "/api/app-settings":
             self._handle_app_settings()
@@ -6041,9 +6183,9 @@ def serve(
         - ``"html"`` (or ``"js"``) -> ``reload:html`` so the client surfaces a
           banner offering a full page reload (which the user can defer).
 
-        ``files`` says which sidebar files appeared, went or moved, when any
-        did, with the new ``sidebar`` tree, so the page refreshes its file
-        explorer in place.
+        ``files`` reports sidebar additions, removals and moves with the new
+        tree. It also reports when a Longform note starts or stops counting
+        as a scene, so the page can refresh Outline in place.
         """
         with lock:
             _stale[0] = True
@@ -6096,29 +6238,36 @@ def serve(
         except Exception as exc:  # noqa: BLE001 -- a record is never worth a crash
             print(f"proseview: could not update the daily record: {exc}", file=sys.stderr)
 
-    def build_sidebar() -> list[dict[str, Any]] | None:
+    def build_sidebar() -> tuple[list[dict[str, Any]] | None, bool]:
         try:
-            return build_sidebar_tree(root, Config.load(root))
+            cfg = Config.load(root)
+            return build_sidebar_tree(root, cfg), bool(cfg.longform_index)
         except Exception as exc:  # noqa: BLE001 -- the watcher must keep running
             print(f"proseview: could not list the book's files: {exc}", file=sys.stderr)
-            return None
+            return None, False
 
-    # What the sidebar listed at the last change, to tell when a file was
-    # added, moved or deleted outside Proseview (by an agent, say).
-    first_sidebar = build_sidebar()
-    listed_files = [sidebar_files(first_sidebar) if first_sidebar is not None else None]
+    # Compare sidebar listings to find file moves and changes to the spine.
+    first_sidebar, _ = build_sidebar()
+    listed_files = sidebar_files(first_sidebar) if first_sidebar is not None else None
 
     def on_change(changed: tuple[str, ...]) -> None:
+        nonlocal listed_files
         files = None
-        sidebar = build_sidebar()
+        sidebar, longform = build_sidebar()
         listed = sidebar_files(sidebar) if sidebar is not None else None
-        if listed is not None and listed_files[0] is not None:
-            change = sidebar_file_changes(listed_files[0], listed)
+        if listed is not None and listed_files is not None:
+            change = sidebar_file_changes(listed_files, listed)
             if change["added"] or change["removed"]:
-                # The page refreshes its file explorer in place from this.
                 files = {**change, "sidebar": sidebar}
+            if longform:
+                reclassified = [
+                    path for path in changed
+                    if path in listed_files and path in listed and listed_files[path] != listed[path]
+                ]
+                if reclassified:
+                    files = {**(files or {}), "sceneMembershipChanged": reclassified}
         if listed is not None:
-            listed_files[0] = listed
+            listed_files = listed
         invalidate("content", changed, files)
         threading.Thread(target=record_day_now, daemon=True).start()
 
@@ -6223,6 +6372,7 @@ def serve(
     port = httpd.server_address[1]
 
     restart_requested = threading.Event()
+    restart_root = [root]
 
     def _request_restart() -> None:
         # shutdown() blocks until serve_forever returns, so not on the
@@ -6230,7 +6380,12 @@ def serve(
         restart_requested.set()
         threading.Thread(target=httpd.shutdown, daemon=True).start()
 
+    def _switch_book(selected: Path) -> None:
+        restart_root[0] = selected
+        _request_restart()
+
     handler_cls.request_restart = staticmethod(_request_restart)  # type: ignore[assignment]
+    handler_cls.request_book_switch = staticmethod(_switch_book)  # type: ignore[assignment]
 
     if port != original_port and original_port != 0:
         if port == original_port + 1:
@@ -6314,4 +6469,4 @@ def serve(
         discuss_manager.close()
         _remove_runtime_file(root, port)
     if restart_requested.is_set():
-        _restart_process(_restart_argv(root, port, watch_interval, remote))
+        _restart_process(_restart_argv(restart_root[0], port, watch_interval, remote))

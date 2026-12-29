@@ -634,7 +634,7 @@ def generate_reentry_brief(
 
     cfg = cfg or Config.load(repo_root)
     if scenes is None:
-        raw_scenes = collect_scene_stats(repo_root, cfg.manuscript_subdir, lexical=False)
+        raw_scenes = collect_scene_stats(repo_root, cfg, lexical=False)
         scenes = sort_scenes(filter_scenes(raw_scenes, "all", cfg), "path", False)
 
     content_hash, hero_scene, prev_scene, hero_raw, prev_tail = hero_context_hash(

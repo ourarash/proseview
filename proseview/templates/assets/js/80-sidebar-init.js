@@ -598,7 +598,7 @@
 
         // Each header cycles ascending, descending, then back to book order:
         // the chapters with their scenes under them, as the table was built.
-        function sortTableEl(t, n) {
+        function sortTableEl(t, n, direction) {
             if (!t || !t.tBodies[0]) return;
             var body = t.tBodies[0], rows = Array.from(body.rows);
             if (rows.some(function(row) { return row.dataset.bookOrder === undefined; })) {
@@ -606,8 +606,8 @@
                 rows.forEach(function(row, i) { row.dataset.bookOrder = i; });
                 delete t.dataset.sortCol;
             }
-            var d = 'asc';
-            if (t.dataset.sortCol === String(n)) d = t.dataset.sortDir === 'asc' ? 'desc' : 'none';
+            var d = direction || 'asc';
+            if (!direction && t.dataset.sortCol === String(n)) d = t.dataset.sortDir === 'asc' ? 'desc' : 'none';
             var value = function(row) {
                 var cell = row.getElementsByTagName('TD')[n], text = cell ? cell.innerText.replace(/,/g, '').replace(/%/g, '') : '';
                 var num = parseFloat(text);

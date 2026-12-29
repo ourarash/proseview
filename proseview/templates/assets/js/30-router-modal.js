@@ -540,9 +540,16 @@
             });
         }
 
+        function findCharacterBio(name) {
+            if (typeof bios !== 'object' || !bios) return '';
+            const key = name.trim().toLowerCase();
+            if (Object.prototype.hasOwnProperty.call(bios, key)) return bios[key];
+            const slug = key.replace(/\s+/g, '-');
+            return Object.prototype.hasOwnProperty.call(bios, slug) ? bios[slug] : '';
+        }
+
         function openBio(name) {
-            const slug = name.toLowerCase().replace(/\s+/g, '-');
-            const bio = bios[slug] || "# Bio not found for " + name;
+            const bio = findCharacterBio(name) || "# Bio not found for " + name;
             const b = document.getElementById('modalBody');
             const s = document.getElementById('modalStats');
             const a = document.getElementById('modalAlerts');

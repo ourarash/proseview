@@ -25,7 +25,7 @@ from typing import Any
 
 from .config import Config
 from .repo import atomic_write_text, read_repo_text
-from .scenes import iter_scene_paths, resolve_manuscript_dir, split_frontmatter
+from .scenes import load_spine, resolve_manuscript_dir
 from . import setup_links as links
 
 SCHEMA_VERSION = 1
@@ -219,15 +219,9 @@ class _Place:
 
 
 def _places(root: Path, cfg: Config) -> list[_Place]:
-    base = resolve_manuscript_dir(Path(root), cfg.manuscript_subdir)
-    out: list[_Place] = []
-    for path in iter_scene_paths(base):
-        try:
-            fields, _ = split_frontmatter(read_repo_text(path))
-        except (OSError, UnicodeDecodeError):
-            continue
-        out.append(_Place(len(out), path.relative_to(base).as_posix(), fields if isinstance(fields, dict) else {}))
-    return out
+    base = resolve_manuscript_dir(Path(root).resolve(), cfg.manuscript_subdir)
+    return [_Place(entry.book_index, entry.path.relative_to(base).as_posix(), entry.frontmatter)
+            for entry in load_spine(Path(root), cfg)]
 
 
 def suggestions(places: list[_Place], taken: list[dict[str, Any]]) -> list[dict[str, Any]]:

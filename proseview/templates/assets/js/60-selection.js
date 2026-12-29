@@ -1510,25 +1510,120 @@
                 }
             });
 
-            // The tree renders lazily, on the sidebar's first open.
-            if (window.__sidebarRendered) {
-                var container = document.getElementById('sidebarTree');
-                var scrolled = [];
-                for (var el = container; el; el = el.parentElement) scrolled.push([el, el.scrollTop, el.scrollLeft]);
-                var pageX = window.scrollX, pageY = window.scrollY;
-                sidebarRememberExpanded({});
-                renderSidebarTree();
-                scrolled.forEach(function(entry) {
-                    entry[0].scrollTop = entry[1];
-                    entry[0].scrollLeft = entry[2];
-                });
-                window.scrollTo(pageX, pageY);
-            }
+            refreshSidebarTree();
             return movedScenes;
         }
 
+        function refreshSidebarTree() {
+            // The tree renders lazily, on the sidebar's first open.
+            if (!window.__sidebarRendered) return;
+            var container = document.getElementById('sidebarTree');
+            var scrolled = [];
+            for (var el = container; el; el = el.parentElement) scrolled.push([el, el.scrollTop, el.scrollLeft]);
+            var pageX = window.scrollX, pageY = window.scrollY;
+            sidebarRememberExpanded({});
+            renderSidebarTree();
+            scrolled.forEach(function(entry) {
+                entry[0].scrollTop = entry[1];
+                entry[0].scrollLeft = entry[2];
+            });
+            window.scrollTo(pageX, pageY);
+        }
+
+        let longformOutlineVersion = 0;
+        let longformOutlineApplied = 0;
+        let longformOutlineRequest = 0;
+
+        function refreshLongformOutline() {
+            const version = longformOutlineVersion;
+            // If a scene or file is open, wait until the writer goes back to
+            // the dashboard. Its editor can still be using the old scene list.
+            if (version === longformOutlineApplied || longformOutlineRequest === version || document.documentElement.dataset.view) return;
+            longformOutlineRequest = version;
+            fetch('/api/longform/outline', {cache: 'no-store'}).then(response => {
+                if (response.ok) return response.json();
+            }).then(data => {
+                if (!data || version !== longformOutlineVersion || document.documentElement.dataset.view) return;
+                const table = document.getElementById('sceneTable');
+                if (!table) return;
+                const selected = paths[curIdx];
+                paths.splice(0, paths.length, ...data.paths);
+                curIdx = paths.indexOf(selected);
+                for (const path of Object.keys(meta)) {
+                    if (!Object.hasOwn(data.meta, path)) {
+                        delete contents[path];
+                        delete meta[path];
+                        delete highlightsByPath[path];
+                        delete _scenesChangedOnDisk[path];
+                    }
+                }
+                for (const path of data.paths) {
+                    if (meta[path]?.mtime > data.meta[path].mtime) continue;
+                    if (contents[path] !== data.contents[path]) delete highlightsByPath[path];
+                    contents[path] = data.contents[path];
+                    meta[path] = data.meta[path];
+                }
+                sidebarTree.splice(0, sidebarTree.length, ...data.sidebar);
+                refreshSidebarTree();
+
+                document.getElementById('outlineEmpty').hidden = paths.length !== 0;
+                document.getElementById('outlineSceneList').hidden = paths.length === 0;
+                const {sortCol, sortDir} = table.dataset;
+                table.tBodies[0].innerHTML = data.tableBody;
+                if (sortCol !== undefined) sortTableEl(table, Number(sortCol), sortDir);
+                document.querySelectorAll('#sceneTable .chapter-collapse-btn').forEach(button => {
+                    button.setAttribute('aria-expanded', String(!_collapsedOverviewChapters[button.dataset.chapterKey]));
+                });
+                const mode = document.querySelector('#tab-outline .scene-view-btn[aria-pressed="true"]');
+                if (mode) window.setOverviewSceneView(mode.dataset.sceneView);
+
+                const manager = document.getElementById('longformSceneManager');
+                if (manager?.open) manager.dispatchEvent(new Event('longform-membership-change'));
+                markAnalysisStale();
+                longformOutlineApplied = version;
+            }).catch(() => {
+                // Try again on the next tab or file change if fetching failed.
+            }).finally(() => {
+                if (longformOutlineRequest === version) longformOutlineRequest = 0;
+            });
+        }
+
+        let longformReloadTimer;
+
+        function reloadLongformOrder(changedPaths) {
+            if (typeof longformIndex === 'undefined' || !longformIndex ||
+                !changedPaths || !changedPaths.includes(longformIndex)) return false;
+            clearTimeout(longformReloadTimer);
+            longformReloadTimer = setTimeout(function() {
+                if (window._sidebarReloading) return;
+                const probe = new Event('beforeunload', {cancelable: true});
+                window.dispatchEvent(probe);
+                if (probe.defaultPrevented || guardDirtySceneNavigation()) {
+                    _dashboardStale = true;
+                    showAssetReloadBanner('The Longform scene order changed. Save your edits, then reload.');
+                    return;
+                }
+                const manager = document.getElementById('longformSceneManager');
+                if (manager && manager.open) sessionStorage.setItem('proseview-longform-manager', 'open');
+                if (typeof saveDiscussDraft === 'function') saveDiscussDraft();
+                location.reload();
+            }, 400);
+            return true;
+        }
+
         function reloadOrDefer(changedPaths, files) {
+            if (reloadLongformOrder(changedPaths)) return;
             var movedScenes = files ? refreshFileList(files) : [];
+            const reclassified = files?.sceneMembershipChanged || [];
+            if (reclassified.length || longformOutlineVersion !== longformOutlineApplied) {
+                longformOutlineVersion++;
+                refreshLongformOutline();
+            }
+            const view = document.documentElement.dataset.view;
+            if (changedPaths && reclassified.length && view !== 'file' && view !== 'diff') {
+                // This note may no longer be available from /scene-data.
+                changedPaths = changedPaths.filter(path => !reclassified.includes(path));
+            }
             if (changedPaths && movedScenes.length) {
                 changedPaths = changedPaths.filter(function(changed) {
                     return !movedScenes.some(function(p) { return changed === p || changed.endsWith('/' + p); });

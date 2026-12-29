@@ -29,7 +29,7 @@ from .beatmap import compute_scene_hash
 from .config import Config
 from .lexical import prose_only
 from .repo import atomic_write_text, read_repo_text
-from .scenes import extract_scene_text, iter_scene_paths, resolve_manuscript_dir, split_frontmatter
+from .scenes import extract_scene_text, load_spine, resolve_manuscript_dir, split_frontmatter
 
 SCHEMA_VERSION = 1
 #: Shorter scenes are outlines; there is no prose to quote yet.
@@ -197,15 +197,11 @@ class _Scene:
 
 
 def _read_scenes(root: Path, cfg: Config) -> dict[str, _Scene]:
-    base = resolve_manuscript_dir(Path(root), cfg.manuscript_subdir)
-    scenes: dict[str, _Scene] = {}
-    for path in iter_scene_paths(base):
-        rel = path.relative_to(base).as_posix()
-        try:
-            scenes[rel] = _Scene(rel, read_repo_text(path), cfg)
-        except (OSError, UnicodeDecodeError):
-            continue
-    return scenes
+    base = resolve_manuscript_dir(Path(root).resolve(), cfg.manuscript_subdir)
+    return {
+        entry.path.relative_to(base).as_posix(): _Scene(entry.path.relative_to(base).as_posix(), entry.raw, cfg)
+        for entry in load_spine(Path(root), cfg)
+    }
 
 
 def read_passages(root: Path, link_id: str) -> dict[str, Any]:

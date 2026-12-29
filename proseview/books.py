@@ -63,7 +63,130 @@ def remember_book(path: Path) -> None:
 
 
 def looks_like_book(path: Path) -> bool:
-    return (path / ".proseview.yaml").is_file() or (path / "manuscript").is_dir()
+    return (path / ".proseview.yaml").is_file() or (path / "manuscript").is_dir() or (path / ".obsidian").is_dir()
+
+
+def obsidian_vaults() -> list[Path]:
+    if sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    elif os.name == "nt":
+        base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    try:
+        registry = json.loads((base / "obsidian" / "obsidian.json").read_text(encoding="utf-8-sig"))
+        records = registry.get("vaults", {})
+    except (OSError, ValueError, AttributeError):
+        return []
+    if not isinstance(records, dict):
+        return []
+    paths = set()
+    for record in records.values():
+        if not isinstance(record, dict) or not isinstance(record.get("path"), str):
+            continue
+        path = Path(record["path"]).expanduser()
+        if path.is_absolute() and path.is_dir():
+            paths.add(path.resolve())
+    return sorted(paths, key=lambda path: (path.name.casefold(), str(path)))
+
+
+def available_books() -> list[Path]:
+    recent = last_book()
+    return list(dict.fromkeys(([recent] if recent is not None else []) + obsidian_vaults()))
+
+
+def select_book(value: str) -> Path | None:
+    if not value:
+        return choose_folder()
+    root = Path(value).resolve()
+    if root not in available_books():
+        raise ValueError("Choose a listed vault or use Open folder.")
+    return root
+
+
+def choose_book_in_browser(port: int) -> tuple[Path, int] | None:
+    """Open the first-run chooser without starting a server against a default directory."""
+    from html import escape
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from secrets import token_urlsafe
+    import threading
+    from urllib.parse import parse_qs
+    import webbrowser
+
+    token = token_urlsafe()
+    result: list[Path] = []
+
+    class Picker(BaseHTTPRequestHandler):
+        def render(self, message: str = "", status: int = 200) -> None:
+            actions = "".join(
+                f'<button name="path" value="{escape(str(path), quote=True)}">{escape(path.name)}</button>'
+                for path in available_books()
+            )
+            html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+              <meta name="viewport" content="width=device-width">
+              <title>Open a book · Proseview</title>
+              <style>body{{font:1rem system-ui;max-width:36rem;margin:8vh auto;padding:0 1.5rem;
+              color-scheme:light dark}} form{{display:grid;gap:.75rem}} button{{font:inherit;padding:.55rem}}</style>
+              <h1>Open a book</h1><p role="status">{escape(message)}</p>
+              <form method="post"><input type="hidden" name="token" value="{token}">
+              {"<h2>Your Obsidian vaults</h2>" if actions else ""}{actions}
+              <button name="path" value="">Open folder…</button></form></html>"""
+            data = html.encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.headers.get("Host") not in {f"localhost:{local_port}", f"127.0.0.1:{local_port}"}:
+                self.send_error(403)
+                return
+            self.render()
+
+        def do_POST(self):
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                if self.headers.get("Host") not in {f"localhost:{local_port}", f"127.0.0.1:{local_port}"} or not 0 < length <= 8192:
+                    self.send_error(403)
+                    return
+                form = parse_qs(self.rfile.read(length).decode(), keep_blank_values=True)
+                if form.get("token") != [token]:
+                    self.send_error(403)
+                    return
+                selected = select_book(form.get("path", [""])[0])
+            except (ValueError, OSError) as exc:
+                self.render(str(exc), 400)
+                return
+            if selected is None:
+                self.render("Choose a vault or open a folder.")
+                return
+            result.append(selected)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b'<!doctype html><title>Opening Proseview</title><p>Opening the book...</p><script>setTimeout(function retry(){fetch("/").then(function(r){return r.text()}).then(function(t){if(t.includes("proseview-data"))location.replace("/");else setTimeout(retry,400)}).catch(function(){setTimeout(retry,400)})},500)</script>')
+            threading.Thread(target=server.shutdown, daemon=True).start()
+
+    import errno
+
+    try:
+        picker = ThreadingHTTPServer(("localhost", port), Picker)
+    except OSError as exc:
+        if exc.errno != errno.EADDRINUSE:
+            raise
+        picker = ThreadingHTTPServer(("localhost", 0), Picker)
+    with picker as server:
+        local_port = server.server_address[1]
+        url = f"http://localhost:{local_port}/"
+        print(f"Choose a book at {url}", flush=True)
+        webbrowser.open(url)
+        server.serve_forever()
+    if result:
+        remember_book(result[0])
+        return result[0], local_port
+    return None
 
 
 def seed_book(root: Path) -> bool:

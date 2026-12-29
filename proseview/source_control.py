@@ -20,7 +20,6 @@ from .repo import (
     decode_repo_bytes,
     record_file_backup,
     resolve_visible_repository_path,
-    scene_relative_path,
     trash_checked_path,
 )
 from .scenes import collect_scene_stats
@@ -221,7 +220,8 @@ def _scene_lookup(root: Path, cfg: Config) -> dict[str, tuple[str, str]]:
         return lookup
     for scene in scenes:
         repo_rel = scene.path.as_posix()
-        s_rel = scene_relative_path(repo_rel, cfg.manuscript_subdir) or ""
+        prefix = cfg.manuscript_subdir.strip("/")
+        s_rel = scene.path.relative_to(prefix).as_posix() if prefix and prefix != "." else repo_rel
         lookup[repo_rel] = (scene.title or Path(repo_rel).name, s_rel)
     return lookup
 

@@ -69,21 +69,46 @@ def test_a_folder_path_alone_opens_that_book(tmp_path: Path, served):
     assert books.last_book() == book.resolve()
 
 
-def test_home_with_no_remembered_book_asks_for_a_folder(tmp_path: Path, monkeypatch, served):
+def test_home_with_no_remembered_book_opens_the_browser_picker(tmp_path: Path, monkeypatch, served):
     chosen = _book(tmp_path / "Picked")
     monkeypatch.chdir(Path.home())
-    monkeypatch.setattr(books, "choose_folder", lambda *a, **k: chosen)
+    ports = []
+    monkeypatch.setattr(books, "choose_book_in_browser", lambda port: (ports.append(port) or chosen, port))
     assert cli.main([]) == 0
     assert served == [chosen.resolve()]
-    assert books.last_book() == chosen.resolve()
+    assert len(ports) == 1
 
 
 def test_a_cancelled_picker_explains_what_to_run(monkeypatch, served, capsys):
     monkeypatch.chdir(Path.home())
     monkeypatch.setattr(books, "choose_folder", lambda *a, **k: None)
-    assert cli.main([]) == 1
+    assert cli.main(["open"]) == 1
     assert "proseview open" in capsys.readouterr().err
     assert served == []
+
+
+def test_browser_picker_opens_the_selected_folder(tmp_path, monkeypatch):
+    import re
+    import threading
+    from urllib.parse import urlencode
+    from urllib.request import urlopen
+
+    chosen = _book(tmp_path / "Browser choice")
+    monkeypatch.setattr(books, "choose_folder", lambda: chosen)
+
+    def open_browser(url):
+        def submit():
+            with urlopen(url, timeout=3) as page:
+                token = re.search(r'name="token" value="([^"]+)"', page.read().decode())[1]
+            with urlopen(url, data=urlencode({"token": token, "path": ""}).encode(), timeout=3) as page:
+                assert b"Opening the book" in page.read()
+        threading.Thread(target=submit, daemon=True).start()
+
+    monkeypatch.setattr("webbrowser.open", open_browser)
+    root, port = books.choose_book_in_browser(0)
+    assert root == chosen.resolve()
+    assert port > 0
+    assert books.last_book() == root
 
 
 def test_open_without_a_path_uses_the_picker(tmp_path: Path, monkeypatch, served):

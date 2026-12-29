@@ -240,7 +240,7 @@ def _scene_craft_context(repo_root: Path, scene_rel: str, cfg: object | None = N
         raise FileNotFoundError("Missing scene path.")
     cfg_obj = cfg if isinstance(cfg, Config) else Config.load(repo_root)
     scenes = sort_scenes(
-        filter_scenes(collect_scene_stats(repo_root, cfg_obj.manuscript_subdir, lexical=False), "all", cfg_obj),
+        filter_scenes(collect_scene_stats(repo_root, cfg_obj, lexical=False), "all", cfg_obj),
         "path",
         False,
     )

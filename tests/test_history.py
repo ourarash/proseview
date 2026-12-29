@@ -133,6 +133,14 @@ def test_load_history_uses_cache_on_second_call(tiny_book: Path):
     assert called == [], "warm-start load should not recompute any SHA"
 
 
+def test_different_manuscript_layouts_have_separate_history_caches(tmp_path: Path):
+    regular = HistoryCache(tmp_path, Config())
+    flat = HistoryCache(tmp_path, Config(chapter_per_file=True))
+    parts = HistoryCache(tmp_path, Config(parts=True))
+    assert len({regular.path, flat.path, parts.path}) == 3
+    assert HistoryCache(tmp_path, Config(parts=True)).path == parts.path
+
+
 def test_history_cache_roundtrip(tmp_path: Path):
     cache = HistoryCache(tmp_path)
     row = history.HistoryRow(

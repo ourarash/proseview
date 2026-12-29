@@ -23,7 +23,7 @@ import yaml
 
 from .config import Config
 from .repo import read_repo_text
-from .scenes import iter_scene_paths, resolve_manuscript_dir, split_frontmatter
+from .scenes import load_spine, natural_path_key, resolve_manuscript_dir, split_frontmatter
 
 MAX_TITLE = 120
 _LETTERS = "abcdefghijklmnopqrstuvwxyz"
@@ -75,7 +75,7 @@ def plan_scene(root: Path, cfg: Config, after: str, title: str) -> dict[str, Any
         raise ValueError(f"Keep the title under {MAX_TITLE} characters")
 
     manuscript = resolve_manuscript_dir(root, cfg.manuscript_subdir).resolve()
-    scenes = iter_scene_paths(manuscript)
+    scenes = [entry.path for entry in load_spine(root.resolve(), cfg)]
     by_key = {p.relative_to(manuscript).as_posix(): p for p in scenes}
     before = by_key.get(str(after or "").strip())
     if before is None:
@@ -88,9 +88,14 @@ def plan_scene(root: Path, cfg: Config, after: str, title: str) -> dict[str, Any
 
     slug = _slug(title)
     name = None
-    for prefix in _candidates(before.stem, at_end):
+    order_key = natural_path_key if cfg.natural_scene_order else Path
+    prefixes = _candidates(before.stem, at_end)
+    if cfg.natural_scene_order and not before.stem[:1].isdigit():
+        prefixes = [before.stem + letter for letter in _LETTERS] + prefixes
+    for prefix in prefixes:
         candidate = f"{prefix}-{slug}.md" if prefix else f"{slug}.md"
-        if candidate <= before.name or (following is not None and candidate >= following.name):
+        key = order_key(Path(candidate))
+        if key <= order_key(Path(before.name)) or (following is not None and key >= order_key(Path(following.name))):
             continue
         if (before.parent / candidate).exists():
             continue
@@ -103,8 +108,10 @@ def plan_scene(root: Path, cfg: Config, after: str, title: str) -> dict[str, Any
 
     before_fm, _ = split_frontmatter(read_repo_text(before))
     fm: dict[str, Any] = {}
-    if before_fm.get("chapter") not in (None, ""):
-        fm["chapter"] = _number(before_fm["chapter"])
+    chapter = before_fm.get("chapter")
+    if not cfg.chapter_per_file and chapter not in (None, ""):
+        number = _number(chapter)
+        fm["chapter"] = number if str(number) == chapter else chapter
     number = _number(before_fm.get("scene"))
     if at_end and isinstance(number, int) and not isinstance(number, bool):
         fm["scene"] = number + 1

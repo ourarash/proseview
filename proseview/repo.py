@@ -22,9 +22,12 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
-from typing import Any
+from typing import TYPE_CHECKING, Any
 import unicodedata
 import uuid
+
+if TYPE_CHECKING:
+    from .scenes import SpineScene
 
 from .config import Config
 
@@ -552,7 +555,7 @@ def _dir_node(path: Path, root: Path, preview_max: int, excluded: set[str]) -> d
 
 
 def _file_node_scene(
-    path: Path, root: Path, manuscript_subdir: str, scene_keys: set[str] | None = None,
+    path: Path, root: Path, scene_keys: dict[str, str],
 ) -> dict[str, Any]:
     """Lightweight node for a manuscript Markdown file (body omitted).
 
@@ -561,10 +564,7 @@ def _file_node_scene(
     click handler previews them instead of opening an absent scene.
     """
     rel = path.relative_to(root).as_posix()
-    if scene_keys is not None:
-        scene_path = rel if rel in scene_keys else None
-    else:
-        scene_path = scene_relative_path(rel, manuscript_subdir)
+    scene_path = scene_keys.get(rel)
     return {
         "name": path.name,
         "path": rel,
@@ -581,27 +581,25 @@ def _file_node_scene(
 
 
 def _dir_node_manuscript(
-    path: Path, root: Path, manuscript_subdir: str, scene_keys: set[str] | None = None,
+    path: Path, root: Path, scene_keys: dict[str, str], ranks: dict[str, int],
 ) -> dict[str, Any] | None:
-    """Walk the manuscript directory, marking .md files as scene nodes.
-
-    *scene_keys*, when given, says exactly which files are scenes; it is used
-    when the whole folder is the manuscript and there is no subfolder prefix.
-    """
+    """Keep manuscript files in book order within the file tree."""
     children: list[dict[str, Any]] = []
     try:
-        entries = sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
+        entries = sorted(path.iterdir(), key=lambda p: (
+            ranks.get(p.relative_to(root).as_posix(), len(ranks)), p.is_file(), p.name.lower(),
+        ))
     except OSError:
         entries = []
     for child in entries:
-        if _is_hidden(child.name) or child.name in CONTEXT_SKIP_DIRS:
+        if _is_hidden(child.name) or child.name in CONTEXT_SKIP_DIRS or child.is_symlink():
             continue
         if child.is_dir():
-            sub = _dir_node_manuscript(child, root, manuscript_subdir, scene_keys)
+            sub = _dir_node_manuscript(child, root, scene_keys, ranks)
             if sub is not None:
                 children.append(sub)
         elif child.is_file() and child.suffix.lower() in {".md", ".markdown"}:
-            children.append(_file_node_scene(child, root, manuscript_subdir, scene_keys))
+            children.append(_file_node_scene(child, root, scene_keys))
         elif child.is_file():
             # Images and other files beside the prose are listed so they can
             # be found and opened, but they are never scenes.
@@ -682,7 +680,9 @@ def _listed_folders(root: Path, cfg: Config) -> list[str]:
     return folders
 
 
-def build_sidebar_tree(root: Path, cfg: Config) -> list[dict[str, Any]]:
+def build_sidebar_tree(
+    root: Path, cfg: Config, *, spine: list[SpineScene] | None = None,
+) -> list[dict[str, Any]]:
     """Return tree nodes for the persistent sidebar.
 
     Manuscript directory is listed first with ``is_scene`` markers so the
@@ -690,23 +690,23 @@ def build_sidebar_tree(root: Path, cfg: Config) -> list[dict[str, Any]]:
     follow as metadata-only nodes; their file bodies live in ``repoTree`` /
     ``repoFileByPath`` and are looked up there at click time.
     """
-    from .scenes import iter_scene_paths, manuscript_missing, resolve_manuscript_dir
+    from .scenes import resolve_manuscript_dir, spine_scene_keys
 
     nodes: list[dict[str, Any]] = []
+    scene_keys = spine_scene_keys(root, cfg, spine)
+    ranks: dict[str, int] = {}
+    for index, key in enumerate(scene_keys):
+        relative = Path(key)
+        for path in (relative, *relative.parents):
+            ranks.setdefault(path.as_posix(), index)
 
-    ms = root / cfg.manuscript_subdir
+    ms = resolve_manuscript_dir(root, cfg.manuscript_subdir)
     whole_folder = lists_whole_folder(root, cfg)
     if whole_folder:
-        # The whole folder is the manuscript (``manuscript_path: .``), or there
-        # is no manuscript folder and Proseview is a Markdown viewer: list all
-        # of it, with any scenes marked as scenes.
-        scene_keys = set() if manuscript_missing(root, cfg.manuscript_subdir) else {
-            path.relative_to(root).as_posix() for path in iter_scene_paths(root)
-        }
-        root_node = _dir_node_manuscript(root, root, "", scene_keys)
+        root_node = _dir_node_manuscript(root, root, scene_keys, ranks)
         nodes.extend(root_node["children"] if root_node else [])
-    elif ms.exists() and ms.is_dir():
-        ms_node = _dir_node_manuscript(ms, root, cfg.manuscript_subdir)
+    elif ms.is_dir():
+        ms_node = _dir_node_manuscript(ms, root, scene_keys, ranks)
         if ms_node is not None:
             nodes.append(ms_node)
 
@@ -804,6 +804,8 @@ def recent_changes(
     root: Path,
     cfg: Config,
     since: timedelta = timedelta(days=7),
+    *,
+    spine: list[SpineScene] | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Files in the book changed on disk within *since*, newest first.
 
@@ -821,14 +823,13 @@ def recent_changes(
       modified_at   ISO time of the file's last modification
       uncommitted   True when git has the file as changed or new
     """
-    from .scenes import iter_scene_paths, resolve_manuscript_dir
+    from .scenes import resolve_manuscript_dir, spine_scene_keys
 
+    scene_keys = {
+        (root / path).resolve(): key for path, key in spine_scene_keys(root, cfg, spine).items()
+    }
     resolved = root.resolve()
     manuscript_dir = resolve_manuscript_dir(resolved, cfg.manuscript_subdir)
-    scene_keys = {
-        path.resolve(): path.relative_to(manuscript_dir).as_posix()
-        for path in iter_scene_paths(manuscript_dir)
-    } if manuscript_dir.is_dir() else {}
     if lists_whole_folder(resolved, cfg):
         folders = [resolved]
     else:
@@ -901,6 +902,7 @@ def _repository_file_node(
     root: Path,
     cfg: Config,
     context_max_bytes: int,
+    scene_keys: dict[str, str],
 ) -> dict[str, Any] | None:
     """Return capability metadata for one contained repository file."""
     try:
@@ -913,7 +915,7 @@ def _repository_file_node(
     inspection_limit = max(cfg.repo_tab.preview_max_bytes, context_max_bytes)
     text = _read_utf8_text(resolved, inspection_limit)
     rel = path.relative_to(root).as_posix()
-    scene_rel = scene_relative_path(rel, cfg.manuscript_subdir)
+    scene_rel = scene_keys.get(rel)
     return {
         "name": path.name,
         "path": rel,
@@ -935,6 +937,7 @@ def _repository_dir_node(
     root: Path,
     cfg: Config,
     context_max_bytes: int,
+    scene_keys: dict[str, str],
 ) -> dict[str, Any] | None:
     """Walk one repository directory for the canonical metadata index."""
     if path.name.startswith(".") or path.name in CONTEXT_SKIP_DIRS or path.is_symlink():
@@ -948,9 +951,9 @@ def _repository_dir_node(
         if child.name.startswith(".") or child.name in CONTEXT_SKIP_DIRS:
             continue
         if child.is_dir():
-            node = _repository_dir_node(child, root, cfg, context_max_bytes)
+            node = _repository_dir_node(child, root, cfg, context_max_bytes, scene_keys)
         elif child.is_file():
-            node = _repository_file_node(child, root, cfg, context_max_bytes)
+            node = _repository_file_node(child, root, cfg, context_max_bytes, scene_keys)
         else:
             node = None
         if node is not None:
@@ -971,6 +974,7 @@ def build_repository_tree(
     cfg: Config | None = None,
     *,
     context_max_bytes: int = CONTEXT_FILE_MAX_BYTES,
+    spine: list[SpineScene] | None = None,
 ) -> list[dict[str, Any]]:
     """Return the canonical metadata-only repository inventory.
 
@@ -979,8 +983,11 @@ def build_repository_tree(
     and symlinks remain outside the inventory; no file bodies or absolute paths
     are serialized into the browser.
     """
+    from .scenes import spine_scene_keys
+
     resolved_root = root.resolve()
     cfg = cfg or Config.load(resolved_root)
+    scene_keys = spine_scene_keys(root, cfg, spine)
     try:
         entries = sorted(resolved_root.iterdir(), key=lambda item: (item.is_file(), item.name.lower()))
     except OSError:
@@ -990,9 +997,9 @@ def build_repository_tree(
         if (entry.name.startswith(".") and entry.name != ".proseview.yaml") or entry.name in CONTEXT_SKIP_DIRS:
             continue
         if entry.is_dir():
-            node = _repository_dir_node(entry, resolved_root, cfg, context_max_bytes)
+            node = _repository_dir_node(entry, resolved_root, cfg, context_max_bytes, scene_keys)
         elif entry.is_file():
-            node = _repository_file_node(entry, resolved_root, cfg, context_max_bytes)
+            node = _repository_file_node(entry, resolved_root, cfg, context_max_bytes, scene_keys)
         else:
             node = None
         if node is not None:

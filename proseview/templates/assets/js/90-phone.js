@@ -195,16 +195,17 @@
 
             function chapters() {
                 var list = [];
-                var byName = {};
+                var byName = Object.create(null);
                 (typeof paths !== 'undefined' ? paths : []).forEach(function(p) {
                     var m = meta[p] || {};
                     var name = m.chapter || p.split('/').slice(0, -1).join('/') || 'Scenes';
-                    if (!byName[name]) {
+                    var id = m.chapter_id || name;
+                    if (!byName[id]) {
                         // A bare number reads as "Chapter 3", as everywhere else.
-                        byName[name] = {name: /^\d+$/.test(String(name)) ? 'Chapter ' + name : name, scenes: []};
-                        list.push(byName[name]);
+                        byName[id] = {name: /^\d+$/.test(String(name)) ? 'Chapter ' + name : name, scenes: []};
+                        list.push(byName[id]);
                     }
-                    byName[name].scenes.push(p);
+                    byName[id].scenes.push(p);
                 });
                 return list;
             }

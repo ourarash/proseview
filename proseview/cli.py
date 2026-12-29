@@ -1011,7 +1011,23 @@ def main(argv: list[str] | None = None) -> int:
     # Default: serve.
     if args.interval <= 0:
         raise SystemExit("--interval must be greater than zero")
-    root = _resolve_book(args)
+    from . import books
+
+    if args.cmd == "serve" and args.root is None and (not argv or args.open_browser) \
+            and books.last_book() is None and not books.looks_like_book(Path.cwd()):
+        try:
+            selected = books.choose_book_in_browser(args.port)
+        except OSError as exc:
+            print(f"proseview: {exc}", file=sys.stderr)
+            return 2
+        except KeyboardInterrupt:
+            return 0
+        if selected is None:
+            return 1
+        root, args.port = selected
+        args.open_browser = False
+    else:
+        root = _resolve_book(args)
     if root is None:
         return 1
     if not getattr(args, "serve", True):

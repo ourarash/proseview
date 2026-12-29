@@ -35,11 +35,9 @@ from .epub import EPUB_VERSIONS, EpubOptions, write_epub
 from .repo import CONTEXT_SKIP_DIRS, atomic_write_text, resolve_visible_repository_path
 from .repo import read_repo_text
 from .scenes import (
-    _is_scene,
     extract_scene_text,
-    iter_scene_paths,
+    load_spine,
     resolve_manuscript_dir,
-    scene_chapter,
     split_frontmatter,
 )
 
@@ -104,6 +102,7 @@ def collect_scene_documents(
     Files marked ``scene: false`` are left out, as the dashboard leaves them
     out. With no selection this is the whole book.
     """
+    root = root.resolve()
     manuscript_dir = resolve_manuscript_dir(root, cfg.manuscript_subdir)
     if not manuscript_dir.is_dir():
         raise ExportError(
@@ -111,34 +110,18 @@ def collect_scene_documents(
             "dashboard, or set manuscript_path in .proseview.yaml (use . for the whole folder)."
         )
 
-    loaded = []
-    folder_chapters: dict[Path, str] = {}
-    for path in iter_scene_paths(manuscript_dir):
-        raw = read_repo_text(path)
-        fm, body = split_frontmatter(raw)
-        if not _is_scene(fm):
-            continue
-        named = str(fm["chapter"]).strip() if fm.get("chapter") is not None else ""
-        if named:
-            folder_chapters[path.parent] = named
-        loaded.append((path, fm, body, named))
-
-    documents: list[SceneDocument] = []
-    for path, fm, body, named in loaded:
-        relative = path.relative_to(manuscript_dir)
-        # A scene without ``chapter:`` joins its folder's chapter, as the
-        # dashboard groups it, instead of becoming a chapter of its own.
-        chapter = named or folder_chapters.get(path.parent) or scene_chapter(path, manuscript_dir)
-        documents.append(
-            SceneDocument(
-                path=path.relative_to(root),
-                chapter=chapter,
-                title=str(fm.get("title", path.stem.replace("-", " ").title())).strip(),
-                markdown=extract_scene_text(body).strip(),
-                key=relative.with_suffix("").as_posix(),
-                folder=scene_chapter(path, manuscript_dir),
-            )
+    documents = [
+        SceneDocument(
+            path=entry.path.relative_to(root),
+            chapter=entry.chapter_title,
+            chapter_id=entry.chapter_id,
+            title=str(entry.frontmatter.get("title", entry.path.stem.replace("-", " ").title())).strip(),
+            markdown=extract_scene_text(entry.body).strip(),
+            key=entry.path.relative_to(manuscript_dir).with_suffix("").as_posix(),
+            folder=entry.folder,
         )
+        for entry in load_spine(root, cfg)
+    ]
     if not documents:
         raise ExportError(f"No scenes found under {manuscript_dir}")
     return resolve_selection(number_documents(documents), selection)
@@ -441,7 +424,7 @@ def prepare_book(
     book = build_book(
         documents,
         selected,
-        title=title or saved.title or default_title(root),
+        title=title or saved.title or cfg.longform_title or default_title(root),
         subtitle=subtitle or saved.subtitle,
         author=author or saved.author,
         language=language or saved.language or "en-US",

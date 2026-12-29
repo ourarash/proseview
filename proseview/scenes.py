@@ -17,6 +17,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
+
 TODO_RE = re.compile(r'<!--\s*TODO\s*:(.*?)-->', re.DOTALL | re.IGNORECASE)
 NOTE_RE = re.compile(r'<!--\s*NOTE(?:\[(\w+)\])?\s*:(.*?)-->', re.DOTALL | re.IGNORECASE)
 # An Obsidian task: an unticked Markdown checkbox, "- [ ] call the bank".
@@ -87,6 +90,23 @@ class SceneStats:
     label: str = ""
     #: True when the frontmatter field was written as a YAML list.
     label_is_list: bool = False
+    book_index: int | None = None
+    chapter_id: str = ""
+    chapter_title: str = ""
+    part: str = ""
+
+
+@dataclass(frozen=True)
+class SpineScene:
+    path: Path
+    chapter_id: str
+    chapter_title: str
+    folder: str
+    part: str
+    book_index: int
+    frontmatter: dict[str, object]
+    body: str
+    raw: str
 
 
 @dataclass(frozen=True)
@@ -421,7 +441,32 @@ def split_frontmatter(text: str) -> tuple[dict[str, object], str]:
     match = FRONTMATTER_RE.match(text)
     if not match:
         return {}, text
-    return parse_simple_yaml(match.group(1)), text[match.end():]
+    header = match.group(1)
+    yaml = YAML(typ="base")
+    yaml.version = (1, 2)
+    try:
+        parsed = yaml.load(header)
+    except YAMLError:
+        parsed = parse_simple_yaml(header)
+    if not isinstance(parsed, dict):
+        parsed = parse_simple_yaml(header)
+    for key in ("pov", "characters", "where"):
+        value = parsed.get(key)
+        if isinstance(value, list):
+            parsed[key] = [_property_link(item) for item in value]
+        elif isinstance(value, str):
+            parsed[key] = _property_link(value)
+    return parsed, text[match.end():]
+
+
+def _property_link(value: object) -> object:
+    if isinstance(value, str):
+        clean = value.strip()
+        if clean.startswith("[[") and clean.endswith("]]"):
+            from .obsidian import split_wikilink
+
+            return split_wikilink(clean[2:-2])["target"]
+    return value
 
 
 def extract_scene_text(text: str) -> str:
@@ -492,30 +537,99 @@ def manuscript_missing(root: Path, manuscript_subdir: str) -> bool:
     return not resolve_manuscript_dir(root, manuscript_subdir).is_dir()
 
 
-def iter_scene_paths(manuscript_dir: Path) -> list[Path]:
-    """The scenes in *manuscript_dir*: its Markdown files, and those of its
-    chapter folders.
+def natural_path_key(path: Path):
+    """Compare numeric runs within each path component, with a stable tie-break."""
+    components = tuple(
+        tuple((0, int(piece)) if piece.isdecimal() else (1, piece.casefold())
+              for piece in re.split(r"(\d+)", part))
+        for part in path.parts
+    )
+    return components, path.as_posix()
 
-    A scene sits directly in the manuscript or directly in a chapter folder
-    (``manuscript/<chapter>/<scene>.md``). Anything deeper, such as
-    ``ch02/review/notes.md``, is a note about the book and opens as a file,
-    which is also how the file browser treats it. READMEs, hidden files and
-    tool folders are skipped.
-    """
-    if not manuscript_dir.is_dir():
-        return []
 
+def iter_scene_paths(manuscript_dir: Path, cfg: Config | None = None) -> list[Path]:
+    """Find candidate Markdown files within the configured folder layout."""
+    cfg = cfg or Config()
+    excluded = set(cfg.exclude_dirs)
     paths: list[Path] = []
-    for path in sorted(manuscript_dir.rglob("*.md")):
-        relative = path.relative_to(manuscript_dir)
-        if len(relative.parts) > 2:
+
+    def walk(folder: Path, depth: int) -> None:
+        try:
+            entries = tuple(folder.iterdir())
+        except (FileNotFoundError, NotADirectoryError):
+            return
+        for path in entries:
+            if path.name.startswith(".") or path.is_symlink():
+                continue
+            if path.is_dir():
+                if (depth < (2 if cfg.parts else 1) and path.name not in CONTEXT_SKIP_DIRS
+                        and path.relative_to(manuscript_dir).as_posix() not in excluded):
+                    walk(path, depth + 1)
+            elif path.suffix == ".md" and path.name.lower() != "readme.md" and path.is_file():
+                paths.append(path)
+
+    walk(manuscript_dir, 0)
+    return sorted(paths, key=natural_path_key if cfg.natural_scene_order else None)
+
+
+def load_spine(root: Path, cfg: Config) -> list[SpineScene]:
+    """Resolve membership, chapter identity, and reading order together."""
+    root = root.resolve()
+    if cfg.book_setup_required:
+        return []
+    if cfg.longform_index:
+        from .longform import index_spine, read_draft
+
+        try:
+            draft = read_draft(root, cfg.longform_index)
+            return index_spine(root, draft, chapter_per_file=cfg.chapter_per_file)
+        except (OSError, ValueError):
+            return []
+    manuscript = resolve_manuscript_dir(root, cfg.manuscript_subdir)
+    loaded = []
+    folder_chapters: dict[Path, str] = {}
+    for path in iter_scene_paths(manuscript, cfg):
+        try:
+            raw = read_repo_text(path)
+        except FileNotFoundError:
             continue
-        if any(part.startswith(".") or part in CONTEXT_SKIP_DIRS for part in relative.parts[:-1]):
+        fm, body = split_frontmatter(raw)
+        if not _is_scene(fm):
             continue
-        if path.name.startswith(".") or path.name.lower() == "readme.md":
-            continue
-        paths.append(path)
-    return paths
+        named = str(fm.get("chapter") or "").strip()
+        if named:
+            folder_chapters[path.parent] = named
+        loaded.append((path, fm, body, raw, named))
+
+    spine = []
+    previous = None
+    chapter_id = ""
+    for index, (path, fm, body, raw, named) in enumerate(loaded):
+        relative = path.relative_to(manuscript)
+        part = relative.parts[0] if cfg.parts and len(relative.parts) == 3 else ""
+        folder = path.parent.name if part else scene_chapter(path, manuscript)
+        if cfg.chapter_per_file and len(relative.parts) == 1:
+            title = named or path.stem
+            group = relative
+        else:
+            title = named or folder_chapters.get(path.parent) or folder
+            # Legacy exports use contiguous runs of the same chapter label.
+            # Parts distinguish folders even when their chapter labels repeat.
+            group = (path.parent, title) if cfg.parts else title
+        if group != previous:
+            chapter_id = relative.as_posix()
+            previous = group
+        spine.append(SpineScene(path, chapter_id, title, folder, part, index, fm, body, raw))
+    return spine
+
+
+def spine_scene_keys(root: Path, cfg: Config, spine: list[SpineScene] | None = None) -> dict[str, str]:
+    """Map vault-relative paths to the manuscript-relative keys used in routes."""
+    root = root.resolve()
+    manuscript = resolve_manuscript_dir(root, cfg.manuscript_subdir)
+    entries = load_spine(root, cfg) if spine is None else spine
+    return {entry.path.relative_to(root).as_posix(): entry.path.relative_to(manuscript).as_posix()
+            for entry in entries}
 
 
 _SPECIAL_CHAPTER = re.compile(r"(?:^|[-_ ])(prolog|epilog)(?:ue)?(?:$|[-_ ])", re.IGNORECASE)
@@ -576,6 +690,7 @@ def collect_scene_stats(
     *,
     characters_dir: str = "story-bible/characters",
     lexical: bool = True,
+    spine: list[SpineScene] | None = None,
 ) -> list[SceneStats]:
     """Index the manuscript, optionally skipping the MATTR/MTLD pass.
 
@@ -587,21 +702,19 @@ def collect_scene_stats(
     highlight pass are built from it, and both are wanted on every scene the
     reader opens.
     """
-    label_field = "label"
     if isinstance(manuscript_subdir, Config):
         cfg = manuscript_subdir
-        manuscript_subdir = cfg.manuscript_subdir
         characters_dir = cfg.characters_dir
-        label_field = cfg.story.label_field
-    man_dir = resolve_manuscript_dir(root, manuscript_subdir)
+    else:
+        cfg = Config(manuscript_path=manuscript_subdir)
+    root = root.resolve()
+    label_field = cfg.story.label_field
     sw = build_content_stopwords(root, characters_dir)
     scenes: list[SceneStats] = []
     global_counts: Counter[str] = Counter()
     temp_scenes = []
-    for p in iter_scene_paths(man_dir):
-        raw = read_repo_text(p)
-        fm, body = split_frontmatter(raw)
-        txt = extract_scene_text(body)
+    for entry in load_spine(root, cfg) if spine is None else spine:
+        txt = extract_scene_text(entry.body)
         # Measured without the TODOs and notes; *txt* keeps them, because
         # their line anchors and the page itself need the scene as written.
         prose = prose_only(txt)
@@ -614,21 +727,11 @@ def collect_scene_stats(
         ]
         global_counts.update(toks)
         # Lines in the original file before the extracted prose starts
-        txt_line_offset = scene_header(raw).count("\n")
-        # `scene: false` opts a file out of the index. Accepting any Markdown
-        # at any depth means review notes and per-chapter outlines living inside
-        # the manuscript now count toward scene and word totals; this is how a
-        # writer says "that one is not prose".
-        if not _is_scene(fm):
-            continue
-        temp_scenes.append((p, fm, txt, prose, toks, txt_line_offset, frontmatter_text(raw)))
+        offset = scene_header(entry.raw).count("\n")
+        temp_scenes.append((entry, txt, prose, toks, offset))
 
-    folder_chapters: dict[Path, str] = {}
-    for p, fm, *_ in temp_scenes:
-        if fm and fm.get("chapter") is not None and str(fm.get("chapter")).strip():
-            folder_chapters[p.parent] = str(fm["chapter"]).strip()
-
-    for p, fm, txt, prose, toks, txt_line_offset, fm_text in temp_scenes:
+    for entry, txt, prose, toks, txt_line_offset in temp_scenes:
+        p, fm = entry.path, entry.frontmatter
         words = count_words(prose)
         lex = calculate_lexical_stats(prose) if lexical else _EMPTY_LEXICAL
         st = analyze_style_shape(prose, sw)
@@ -643,9 +746,7 @@ def collect_scene_stats(
         if not loc:
             loc = p.parent.name
 
-        ch = str(fm.get("chapter", "")).strip() if (fm and fm.get("chapter") is not None) else ""
-        if not ch:
-            ch = folder_chapters.get(p.parent, scene_chapter(p, man_dir))
+        ch = entry.chapter_title
         # ``chapter: 0`` in a ch00-prolog folder is the prologue, not "Chapter 0".
         special = special_chapter(p.parent.name)
         if special and _BARE_NUMBER_LABEL.fullmatch(ch or p.parent.name):
@@ -671,11 +772,16 @@ def collect_scene_stats(
             float(st["energy_score"]), float(st["repetition_score"]),
             st["repetition_examples"], st["top_dialogue"], flavor,
             loc, fm, scan_todos(fm, txt, txt_line_offset), scan_notes(fm, txt, txt_line_offset), txt_line_offset,
-            fm_text,
+            frontmatter_text(entry.raw),
             label=scene_label,
             label_is_list=label_is_list,
+            book_index=entry.book_index,
+            chapter_id=entry.chapter_id,
+            chapter_title=entry.chapter_title,
+            part=entry.part,
         ))
-    separate_shared_chapters(scenes)
+    if not cfg.parts and not cfg.chapter_per_file and not cfg.longform_index:
+        separate_shared_chapters(scenes)
     return scenes
 
 
@@ -770,10 +876,10 @@ def revision_signal(s: SceneStats, cfg: Config) -> str:
 def chapter_summaries(scenes: list[SceneStats]) -> list[ChapterSummary]:
     grouped: dict[str, list[SceneStats]] = defaultdict(list)
     for s in scenes:
-        grouped[s.chapter].append(s)
+        grouped[s.chapter_id or s.chapter].append(s)
     summaries = []
-    for ch in sorted(grouped):
-        ch_scenes = grouped[ch]
+    for ch_scenes in grouped.values():
+        ch = ch_scenes[0].chapter
         txt = "\n".join(s.text for s in ch_scenes)
         lex = calculate_lexical_stats(txt)
         m_vals = [s.mattr for s in ch_scenes]
@@ -847,8 +953,8 @@ def sort_scenes(scenes: list[SceneStats], key: str, rev: bool,
                 cfg: Config | None = None) -> list[SceneStats]:
     funcs: dict[str, Any] = {
         # Posix so ordering and search behave the same on every platform.
-        "path": lambda s: s.path.as_posix(),
-        "chapter": lambda s: (s.chapter, s.path.as_posix()),
+        "path": lambda s: (s.book_index is None, s.book_index, s.path.as_posix()),
+        "chapter": lambda s: (s.book_index is None, s.book_index, s.chapter, s.path.as_posix()),
         "words": lambda s: s.words,
         "mattr": lambda s: s.mattr,
         "mtld": lambda s: s.mtld,

@@ -21,6 +21,20 @@ images:
 # not exist, Proseview opens everything as plain Markdown until you choose.
 manuscript_path: manuscript/
 
+# Optional folder layouts and ordering. Exclusions are exact directory paths
+# relative to the manuscript folder, such as Part 2/Research.
+parts: false
+chapter_per_file: false
+natural_sort: false
+exclude_dirs: []
+
+# To share a Longform draft, save its vault-relative index path.
+# Proseview remembers choices made in the book chooser on this computer.
+# A layout or draft specified in this file takes precedence over a remembered
+# local choice. When this file only sets individual options, those options win.
+# Use Save to .proseview.yaml when you want to share the chooser's setup.
+# longform_index: Writing/My Book/Index.md
+
 # Where character bios live. Default: story-bible/characters
 characters_path: story-bible/characters
 

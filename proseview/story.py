@@ -54,6 +54,7 @@ class StoryScene:
     #: False when the scene file has no frontmatter block at all, which the
     #: Timeline lists so the writer can see why a scene is missing from it.
     has_frontmatter: bool = True
+    chapter_id: str = ""
 
     @property
     def blurb(self) -> str:
@@ -219,6 +220,7 @@ def build_story_model(scenes: list[SceneStats], cfg: Config) -> StoryModel:
                 path=_scene_path(scene.path, cfg),
                 title=scene.title,
                 chapter=scene.chapter,
+                chapter_id=scene.chapter_id,
                 words=scene.words,
                 when=str(fm.get("when", "") or "").strip(),
                 where=str(fm.get("where", "") or "").strip() or scene.location,
@@ -251,8 +253,10 @@ def build_story_model(scenes: list[SceneStats], cfg: Config) -> StoryModel:
 
     bands: list[ChapterBand] = []
     descending = _counts_down([r.day for r in rows if r.day is not None])
+    previous_chapter = None
     for row in rows:
-        if bands and bands[-1].chapter == row.chapter:
+        chapter = row.chapter_id or row.chapter
+        if bands and previous_chapter == chapter:
             prev = bands[-1]
             days = [d for d in (prev.day_high, prev.day_low, row.day) if d is not None]
             bands[-1] = ChapterBand(
@@ -274,6 +278,7 @@ def build_story_model(scenes: list[SceneStats], cfg: Config) -> StoryModel:
                 day_low=row.day,
                 descending=descending,
             ))
+        previous_chapter = chapter
 
     return StoryModel(
         scenes=rows,

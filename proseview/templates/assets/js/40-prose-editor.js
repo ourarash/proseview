@@ -1295,8 +1295,7 @@
                 } : null,
                 charMentions: charMentions,
                 canLinkCharacter: function(name) {
-                    var slug = String(name || '').toLowerCase().replace(/\s+/g, '-');
-                    return !!(typeof bios === 'object' && bios && bios[slug]) || !!charMentions[name];
+                    return !!findCharacterBio(name) || !!charMentions[name];
                 },
                 onCharacter: function(name) {
                     if (typeof openBio === 'function') openBio(name);

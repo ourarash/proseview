@@ -605,6 +605,7 @@
         </div>
     </header>
 
+    {% if not static_snapshot %}
     {% if manuscript_missing %}
     <section id="manuscriptSetup" class="manuscript-setup" aria-labelledby="manuscriptSetupTitle">
         <h2 id="manuscriptSetupTitle">This folder is open as Markdown files</h2>
@@ -615,16 +616,39 @@
     02-meeting.md
   ch02/
     01-aftermath.md</pre>
-        <p class="manuscript-setup-note">No <code>{{ manuscript_path_text }}/</code> folder was found here. Choose the folder that holds the book, or create one.</p>
+        <p class="manuscript-setup-note">{% if book_setup_issue %}{{ book_setup_issue }}{% else %}Choose the folder or Longform draft that holds the book.{% endif %}</p>
         <button type="button" id="manuscriptSetupBtn" class="manuscript-setup-btn" onclick="openManuscriptChooser()">Choose manuscript folder…</button>
     </section>
+    {% endif %}
     <dialog id="manuscriptChooser" class="sidebar-file-dialog" aria-labelledby="manuscriptChooserTitle">
-        <form method="dialog" onsubmit="event.preventDefault(); saveManuscriptChoice();">
+        <form method="dialog" onsubmit="event.preventDefault(); saveManuscriptChoice(event.submitter?.value === 'share');">
             <h2 id="manuscriptChooserTitle">Where is the book?</h2>
-            <p>Each folder inside it is a chapter, and each Markdown file in a chapter is a scene. This is saved as <code>manuscript_path</code> in <code>.proseview.yaml</code>.</p>
-            <div id="manuscriptChooserOptions" class="manuscript-chooser-options" role="radiogroup" aria-label="Manuscript folder"></div>
+            <p>Proseview remembers your book setup on this computer.</p>
+            <label>Book folder or draft <select id="vaultBookChoice" class="settings-input"></select></label>
+            <label id="vaultManualFolder" hidden>Folder relative to the vault <input class="settings-input" id="vaultCustomPath" value="."></label>
+            <details id="vaultLayoutOptions">
+                <summary>Layout options</summary>
+                <label><input type="checkbox" id="vaultParts"> Part / Chapter / Scene folders</label><br>
+                <label><input type="checkbox" id="vaultChapterPerFile"> One chapter per file</label><br>
+                <label><input type="checkbox" id="vaultNaturalSort"> Sort numbers in file and folder names</label><br>
+                <label>Excluded folders <input class="settings-input" id="vaultExcludedDirs" placeholder="Characters, Notes"></label><br>
+                <label>Character notes folder <input class="settings-input" id="vaultCharactersPath"></label>
+            </details>
+            <p id="vaultBookPreview" role="status"></p>
             <p id="manuscriptChooserError" class="sidebar-dialog-error" role="alert" hidden></p>
-            <div class="sidebar-dialog-actions"><button type="button" value="cancel" onclick="document.getElementById('manuscriptChooser').close()">Cancel</button><button type="submit" class="sidebar-dialog-primary">Use this folder</button></div>
+            <div class="sidebar-dialog-actions">
+                <button type="button" value="cancel" onclick="document.getElementById('manuscriptChooser').close()">Cancel</button>
+                <button id="vaultUseBook" type="submit" class="sidebar-dialog-primary" disabled>Use this book</button>
+                <button id="vaultShareBook" type="submit" value="share" disabled>Save to .proseview.yaml</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="vaultOpenDialog" class="sidebar-file-dialog" aria-labelledby="vaultOpenTitle">
+        <form method="dialog">
+            <h2 id="vaultOpenTitle">Open a book</h2>
+            <div id="vaultOpenList"></div>
+            <p id="vaultOpenError" role="alert"></p>
+            <div class="sidebar-dialog-actions"><button>Cancel</button><button type="button" onclick="switchVaultBook('')">Open folder…</button></div>
         </form>
     </dialog>
     {% endif %}
@@ -672,14 +696,39 @@
 
     <div id="tab-outline" class="tab-panel">
         {{ view_header('Outline', 'Every chapter and scene in order, with summaries and word counts. Switch between Table and Cards to see the book different ways.' if static_snapshot else 'Every chapter and scene in order, with summaries and word counts. Switch between Table, Cards, Board, and Grid to see the book different ways.', id='sceneListTitle') }}
-        {% if scene_count == 0 and not manuscript_missing %}
-        <section class="card empty-book" aria-labelledby="outlineEmptyTitle">
+        {% if longform_title and not static_snapshot %}
+        <details class="card" id="longformSceneManager">
+            <summary>Manage Longform scenes</summary>
+            <p id="longformSceneStatus" role="status"></p>
+            <form id="longformNewScene">
+                <label>New scene name <input class="settings-input" id="longformNewSceneName" required></label>
+                <button type="submit">Create scene</button>
+            </form>
+            <form id="longformReorder">
+                <label>Scene <select class="settings-input" id="longformMoveScene"></select></label>
+                <label>Placement
+                    <select class="settings-input" id="longformMovePlacement">
+                        <option value="move">Move after</option>
+                        <option value="move_into_chapter" disabled>Move into chapter</option>
+                    </select>
+                </label>
+                <label>Destination <select class="settings-input" id="longformMoveAfter"></select></label>
+                <button id="longformMoveButton" type="submit" disabled>Move scene</button>
+            </form>
+            <ul id="longformUnlisted"></ul>
+        </details>
+        {% endif %}
+        {% set outline_empty = scene_count == 0 and not manuscript_missing %}
+        {% set live_longform = longform_title and not static_snapshot %}
+        {% if outline_empty or live_longform %}
+        <section id="outlineEmpty" class="card empty-book" aria-labelledby="outlineEmptyTitle"{% if not outline_empty %} hidden{% endif %}>
             <h2 id="outlineEmptyTitle" class="card-title">Your book has no scenes yet</h2>
             <p>Add a chapter folder and a scene file, and the outline appears here.</p>
             <button type="button" class="primary-button" onclick="setSidebarOpen(true)">Open Files</button>
         </section>
-        {% else %}
-        <section class="card scene-list-card" aria-labelledby="sceneListTitle">
+        {% endif %}
+        {% if not outline_empty or live_longform %}
+        <section id="outlineSceneList" class="card scene-list-card" aria-labelledby="sceneListTitle"{% if outline_empty %} hidden{% endif %}>
             <div class="card-header">
             <div class="scene-list-controls">
             <div class="scene-view-switch" role="group" aria-label="Scene list view">
@@ -1134,6 +1183,16 @@
             </section>
 
             <h3 class="settings-section">Your book</h3>
+            {% if not static_snapshot %}
+            <div class="settings-row">
+                <span class="settings-label">{% if longform_title %}Using Longform project · {{ longform_title }}{% else %}Book setup{% endif %}</span>
+                <span class="settings-field">
+                    <button type="button" onclick="openManuscriptChooser()">Change</button>
+                    {% if not manuscript_missing %}<button type="button" onclick="shareVaultBookSetup()">Save to .proseview.yaml</button>{% endif %}
+                    <button type="button" onclick="openVaultBookPicker()">Open another book…</button>
+                </span>
+            </div>
+            {% endif %}
             <div class="settings-row">
                 <label for="setting_target_words">Book goal<span class="info-tip" tabindex="0" role="img" aria-label="How many words you want the finished book to have. Progress on the Overview is measured against it." data-tip="How many words you want the finished book to have. Progress on the Overview is measured against it.">i</span></label>
                 <span class="settings-field"><input type="number" id="setting_target_words" class="settings-input" min="0" step="1000" value="{{ cfg.target_words }}" oninput="markSettingsDirty()"> <span class="settings-unit">words</span></span>
@@ -1707,6 +1766,7 @@
         const repoPreviewMax = {{ repo_preview_max }};
         const imagesConfig = {{ images_config_json | safe }};
         const manuscriptSubdir = {{ manuscript_path_text | tojson }};
+        const longformIndex = {{ longform_index_json | default('""') | safe }};
         const sourceWrappingConfig = {width: {{ cfg.wrap_width }}, on_save: {{ 'true' if cfg.wrap_on_save else 'false' }}, line_numbers: {{ 'true' if cfg.source_line_numbers | default(true) else 'false' }}, number_style: {{ cfg.source_line_number_style | default("range") | tojson }}, line_breaks: {{ 'true' if cfg.source_line_breaks | default(false) else 'false' }}};
         window.commentSyntax = {{ cfg.comment_syntax | default("html") | tojson }};
         const discussSelectionPresets = {{ discuss_presets_json | safe }};

@@ -928,6 +928,13 @@
                 return;
             }
             var data = _scState.data;
+            if (data && data.is_git_repo === false) {
+                var empty = document.createElement('p');
+                empty.className = 'git-sc-empty';
+                empty.textContent = 'This folder has no Git history. Open a scene’s History to see local save backups.';
+                host.appendChild(empty);
+                return;
+            }
             if (!data) {
                 var loading = document.createElement('p');
                 loading.className = 'git-sc-empty';
@@ -992,7 +999,7 @@
                         _scState.data = null;
                         _scUpdateBadges(0);
                     } else if (!data.is_git_repo) {
-                        _scState.error = 'This book is not a Git repository.';
+                        _scState.error = '';
                         _scState.data = data;
                         _scUpdateBadges(0);
                     } else {

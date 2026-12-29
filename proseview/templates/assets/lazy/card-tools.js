@@ -134,8 +134,9 @@
             });
         }).then(function(data) {
             try {
-                sessionStorage.setItem('proseview-planned-scene', data.scene_path);
-                sessionStorage.setItem('proseview-file-flash', 'Added ' + data.path + '.');
+                if (data.scene_path) sessionStorage.setItem('proseview-planned-scene', data.scene_path);
+                if (data.unlisted) sessionStorage.setItem('proseview-longform-manager', 'open');
+                sessionStorage.setItem('proseview-file-flash', data.warning || ('Added ' + data.path + '.'));
             } catch (e) {}
             window._sidebarReloading = true;
             location.reload();

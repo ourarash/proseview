@@ -398,6 +398,19 @@ class Config:
     callouts: CalloutColours = ()
     beatmap: BeatMapConfig = field(default_factory=BeatMapConfig)
     scene_image: SceneImageConfig = field(default_factory=SceneImageConfig)
+    parts: bool = False
+    chapter_per_file: bool = False
+    natural_sort: bool = False
+    exclude_dirs: tuple[str, ...] = ()
+    longform_index: str = ""
+    longform_title: str = ""
+    inferred_characters_path: str | None = None
+    book_setup_issue: str = ""
+    book_setup_required: bool = False
+
+    @property
+    def natural_scene_order(self) -> bool:
+        return self.natural_sort or self.parts or self.chapter_per_file
 
     @property
     def manuscript_subdir(self) -> str:
@@ -412,7 +425,7 @@ class Config:
         return self.skills_path.rstrip("/")
 
     @classmethod
-    def load(cls, repo_root: Path) -> "Config":
+    def load(cls, repo_root: Path, *, resolve_book: bool = True) -> "Config":
         """Load ``.proseview.yaml`` from ``repo_root``, falling back to defaults.
 
         Missing file: silently returns defaults. Unknown top-level keys: warned
@@ -421,10 +434,13 @@ class Config:
         rendering wrong numbers.
         """
         path = repo_root / ".proseview.yaml"
-        if not path.exists():
-            return cls()
-        raw = _parse_yaml(path.read_text(encoding="utf-8-sig"))
-        return cls._from_raw(raw, source=path)
+        raw = _parse_yaml(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
+        cfg = cls._from_raw(raw, source=path)
+        if resolve_book:
+            from .vaults import book_config
+
+            return book_config(repo_root, cfg, raw)
+        return cfg
 
     @classmethod
     def _from_raw(cls, raw: dict[str, Any], *, source: Path | None = None) -> "Config":
@@ -484,6 +500,11 @@ class Config:
             callouts=_coerce_callouts(raw.get("callouts")),
             beatmap=_coerce_beatmap(raw.get("beatmap")),
             scene_image=_coerce_scene_image(raw.get("scene_image")),
+            parts=_coerce_source_bool(raw.get("parts", False), "parts"),
+            chapter_per_file=_coerce_source_bool(raw.get("chapter_per_file", False), "chapter_per_file"),
+            natural_sort=_coerce_source_bool(raw.get("natural_sort", False), "natural_sort"),
+            exclude_dirs=manuscript_exclusions(raw.get("exclude_dirs")),
+            longform_index=_coerce_str(raw.get("longform_index", ""), "longform_index"),
         )
 
     def with_overrides(self, **kwargs: Any) -> "Config":
@@ -517,12 +538,26 @@ class Config:
             data = {}
 
         defaults = Config()
+        if self.longform_index and not self.longform_title:
+            data["longform_index"] = self.longform_index
         unset = set(unset)
         for key in unset:
             data.pop(key, None)
 
-        if self.manuscript_path != defaults.manuscript_path or "manuscript_path" in data:
-            data["manuscript_path"] = self.manuscript_path
+        from .vaults import _read_choice
+
+        local = _read_choice(repo_root, data)
+        for key in ("manuscript_path", "parts", "chapter_per_file", "natural_sort", "exclude_dirs", "characters_path"):
+            value = getattr(self, key)
+            # Unrelated settings saves must not publish local or inferred book settings.
+            if (
+                (key in local and (list(value) if isinstance(value, tuple) else value) == local[key])
+                or (self.longform_title and key == "manuscript_path")
+                or (key == "characters_path" and value == self.inferred_characters_path)
+            ):
+                continue
+            if value != getattr(defaults, key) or key in data:
+                data[key] = list(value) if isinstance(value, tuple) else value
         if self.target_words != defaults.target_words or "target_words" in data:
             data["target_words"] = self.target_words
         if self.daily_target != defaults.daily_target or "daily_target" in data:
@@ -813,6 +848,7 @@ def _coerce_comment_syntax(value: Any) -> str:
 def _config_field_names() -> tuple[str, ...]:
     return (
         "manuscript_path", "characters_path", "skills_path",
+        "parts", "chapter_per_file", "natural_sort", "exclude_dirs", "longform_index",
         "target_words", "daily_target", "wrap_width", "wrap_on_save",
         "source_line_numbers", "source_line_number_style", "source_line_breaks",
         "comment_syntax",
@@ -984,6 +1020,19 @@ def _coerce_str_tuple(v: Any, key: str) -> tuple[str, ...]:
     if v is None:
         return ()
     raise ConfigError(f"{key!r} must be a list of strings, got {type(v).__name__}: {v!r}")
+
+
+def manuscript_exclusions(value: Any) -> tuple[str, ...]:
+    """Normalize directory paths relative to the manuscript."""
+    paths = []
+    for item in _coerce_str_tuple(value, "exclude_dirs"):
+        path = item.strip().replace("\\", "/").rstrip("/")
+        if not path or path.startswith("/") or ":" in path or any(
+            part in {"", ".", ".."} for part in path.split("/")
+        ):
+            raise ConfigError("exclude_dirs entries must be relative directory paths within the manuscript")
+        paths.append(path)
+    return tuple(dict.fromkeys(paths))
 
 
 def _coerce_editor(v: Any) -> EditorConfig:

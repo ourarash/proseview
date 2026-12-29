@@ -706,8 +706,9 @@
             var chapter = null, into = grid, cardsInto = grid;
             paths.forEach(function(p, i) {
                 var ch = String((meta[p] && meta[p].chapter) || '');
-                if (ch !== chapter) {
-                    chapter = ch;
+                var chapterId = _cardChapterId(p);
+                if (chapterId !== chapter) {
+                    chapter = chapterId;
                     if (board) {
                         into = document.createElement('section');
                         into.className = 'scene-board-col';
@@ -722,7 +723,7 @@
                         cardsInto.className = 'scene-cards-lane-body';
                         grid.appendChild(into);
                     }
-                    var mine = paths.filter(function(q) { return String((meta[q] && meta[q].chapter) || '') === ch; });
+                    var mine = paths.filter(function(q) { return _cardChapterId(q) === chapterId; });
                     var head = document.createElement('div');
                     head.className = 'scene-cards-chapter';
                     var dot = document.createElement('i');
@@ -749,7 +750,7 @@
                 cardsInto.appendChild(_buildOverviewSceneCard(p));
                 // On the Board, adding a scene sits at the foot of its column.
                 var next = paths[i + 1];
-                if (board && into._addButton && (!next || String((meta[next] && meta[next].chapter) || '') !== ch)) into.appendChild(into._addButton);
+                if (board && into._addButton && (!next || _cardChapterId(next) !== chapterId)) into.appendChild(into._addButton);
             });
             applyIssueFilter();
             _cardPlansLoad(grid);
@@ -757,6 +758,11 @@
 
         // Each chapter's color, as on the Timeline's book map: the chapters
         // in book order, cycling through the eight story colors.
+        function _cardChapterId(path) {
+            var scene = meta[path] || {};
+            return String(scene.chapter_id || scene.chapter || '');
+        }
+
         function _cardChapterColor(ch) {
             var key = String(ch || ''), seen = [];
             for (var i = 0; i < paths.length; i++) {

@@ -33,12 +33,13 @@
             var last = null;
             paths.forEach(function(p) {
                 var m = meta[p] || {};
-                var key = String(m.chapter || '');
+                var key = String(m.chapter_id || m.chapter || '');
                 if (!out.length || key !== last) {
-                    var named = m.fm && m.fm.chapter !== undefined && m.fm.chapter !== null ? String(m.fm.chapter).trim() : '';
+                    var named = m.chapter_heading || (m.fm && m.fm.chapter !== undefined && m.fm.chapter !== null ? String(m.fm.chapter).trim() : '');
                     // `chapter: 3` names the chapter by its number, unless the
                     // folder is a prologue or epilogue, which the server names.
-                    if (/^\d+$/.test(named)) named = /^(prologue|epilogue)$/i.test(key) ? key : 'Chapter ' + named;
+                    var label = String(m.chapter || '');
+                    if (/^\d+$/.test(named)) named = /^(prologue|epilogue)$/i.test(label) ? label : 'Chapter ' + named;
                     out.push({key: key, named: named, scenes: []});
                     last = key;
                 }

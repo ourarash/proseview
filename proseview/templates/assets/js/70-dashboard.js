@@ -1889,6 +1889,7 @@
                 keepTabInView(btn);
             }
             currentTab = name;
+            refreshLongformOutline();
             if (name === 'overview' && typeof buildWritingRhythmChart === 'function') buildWritingRhythmChart();
             if (name === 'analysis') buildAnalysisTab();
             if (name === 'timeline') buildTimelineTab();

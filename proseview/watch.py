@@ -24,6 +24,7 @@ DEFAULT_DEBOUNCE = 0.5
 _CONFIG_KEY = ".proseview.yaml"
 _IGNORED_DIR_NAMES: frozenset[str] = frozenset({
     ".git",
+    ".obsidian",
     ".hg",
     ".mypy_cache",
     ".pytest_cache",

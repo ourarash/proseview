@@ -185,16 +185,205 @@ def test_without_a_manuscript_folder_the_folder_opens_as_markdown(page: Page, vi
     page.goto(viewer_server.url("/"))
     page.get_by_role("button", name="Choose manuscript folder…").click()
     chooser = page.get_by_role("dialog", name="Where is the book?")
-    # Each folder says what it holds, and the one with chapters is chosen.
-    expect(chooser.locator("label", has_text="Book/")).to_contain_text("1 chapter folder, 1 scene")
-    expect(chooser.locator("label", has_text="Characters/")).to_contain_text("No chapter folders: 1 note")
-    expect(chooser.get_by_label("Book/")).to_be_checked()
-    chooser.get_by_role("button", name="Use this folder").click()
+    expect(chooser.locator("#vaultBookPreview")).to_contain_text("Book · 1 scene · 1 chapter")
+    chooser.get_by_role("button", name="Use this book").click()
     expect(page.locator('#activityBar .activity-btn[data-tab="outline"]')).to_be_visible()
     expect(page.locator("#bookOpenBtn")).to_be_visible()
     expect(setup).to_have_count(0)
-    assert "manuscript_path: Book/" in (viewer_server.root / ".proseview.yaml").read_text(encoding="utf-8")
+    assert not (viewer_server.root / ".proseview.yaml").exists()
     assert page.evaluate("paths") == ["ch01/01.md"]
+    page.reload()
+    assert page.evaluate("paths") == ["ch01/01.md"]
+    page.locator("#activitySettingsBtn").click()
+    page.get_by_role("button", name="Save to .proseview.yaml").click()
+    page.wait_for_function("document.querySelector('#sidebarFileToast').textContent.includes('Saved book setup')")
+    assert "manuscript_path: Book/" in (viewer_server.root / ".proseview.yaml").read_text(encoding="utf-8")
+
+
+def test_chooser_shares_a_new_book_only_through_the_explicit_save(tmp_path, page, agent_bin, fake_home):
+    root = tmp_path / "vault"
+    for name in ("Shared", "Alternate"):
+        folder = root / name
+        folder.mkdir(parents=True)
+        (folder / f"{name}.md").write_text("Some prose.\n", encoding="utf-8")
+    shared = root / ".proseview.yaml"
+    shared.write_text("manuscript_path: Shared/\n# Shared book\n", encoding="utf-8")
+    before = shared.read_bytes()
+    server = _start_server(root, agent_bin, fake_home)
+    try:
+        page.goto(server.url("/"))
+        assert page.evaluate("paths") == ["Shared.md"]
+        page.locator("#activitySettingsBtn").click()
+        page.get_by_role("button", name="Change", exact=True).click()
+        chooser = page.get_by_role("dialog", name="Where is the book?")
+        chooser.locator("#vaultBookChoice").select_option(label="Alternate")
+        expect(chooser.locator("#vaultBookPreview")).to_contain_text("This vault uses the layout in .proseview.yaml")
+        expect(chooser.get_by_role("button", name="Use this book")).to_be_disabled()
+        assert shared.read_bytes() == before
+        chooser.get_by_role("button", name="Save to .proseview.yaml").click()
+        page.wait_for_function("paths[0] === 'Alternate.md'")
+        assert "manuscript_path: Alternate/" in shared.read_text(encoding="utf-8")
+        assert "# Shared book" in shared.read_text(encoding="utf-8")
+    finally:
+        _close_open_pages()
+        _stop_server(server)
+
+
+def test_longform_outline_can_reorder_and_add_unlisted_files(tmp_path, page, agent_bin, fake_home):
+    root = tmp_path / "longform"
+    (root / ".obsidian").mkdir(parents=True)
+    folder = root / "Draft"
+    folder.mkdir()
+    for title in ("First", "Second", "Scratch"):
+        (folder / f"{title}.md").write_text(f"{title} has prose.\n", encoding="utf-8")
+    index = folder / "Project.md"
+    index.write_text("---\nlongform:\n  format: scenes\n  scenes:\n    - First\n    - Second\n---\n", encoding="utf-8")
+    server = _start_server(root, agent_bin, fake_home)
+    try:
+        page.goto(server.url("/#/tab/outline"))
+        assert page.evaluate("paths") == ["First.md", "Second.md"]
+        manager = page.locator("#longformSceneManager")
+        manager.get_by_text("Manage Longform scenes").click()
+        expect(manager.get_by_text("Not in index")).to_be_visible()
+        expect(manager.locator('option[value="move_into_chapter"]')).to_have_js_property("disabled", True)
+        manager.locator("#longformMoveScene").select_option("Second")
+        manager.locator("#longformMoveAfter").select_option("")
+        manager.get_by_role("button", name="Move scene").click()
+        page.wait_for_function("paths[0] === 'Second.md'")
+        expect(manager.get_by_role("button", name="Add to index")).to_be_visible()
+        manager.get_by_role("button", name="Add to index").click()
+        page.wait_for_function("paths.includes('Scratch.md')")
+        assert page.evaluate("paths") == ["Second.md", "First.md", "Scratch.md"]
+        source = index.read_text(encoding="utf-8")
+        index.write_text(source.replace("    - Second\n    - First\n", "    - First\n    - Second\n"), encoding="utf-8")
+        page.wait_for_function("paths[0] === 'First.md'")
+        assert page.evaluate("paths") == ["First.md", "Second.md", "Scratch.md"]
+        assert not (root / ".proseview.yaml").exists()
+    finally:
+        _close_open_pages()
+        _stop_server(server)
+
+
+def test_longform_outline_updates_when_a_divider_gains_or_loses_prose(
+    tmp_path, page, agent_bin, fake_home
+):
+    root = tmp_path / "longform"
+    (root / ".obsidian").mkdir(parents=True)
+    draft = root / "Draft"
+    draft.mkdir()
+    index_body = "---\nlongform:\n  format: scenes\n  scenes:\n    - Divider\n    - - Child\n    - Ending\n---\n"
+    index = draft / "Index.md"
+    index.write_text(index_body, encoding="utf-8")
+    divider = draft / "Divider.md"
+    heading = "# Divider\n"
+    divider.write_text(heading, encoding="utf-8")
+    (draft / "Child.md").write_text("It started to rain.\n", encoding="utf-8")
+    (draft / "Ending.md").write_text("The rain stopped.\n", encoding="utf-8")
+    server = _start_server(root, agent_bin, fake_home)
+    try:
+        with page.expect_response(lambda response: "/events?" in response.url and response.ok):
+            page.goto(server.url("/#/tab/outline"))
+        page.evaluate("window.dividerRefreshProbe = true")
+        table = page.locator("#sceneTable")
+        divider_row = table.locator('[data-scene-path="Divider.md"]')
+        chapter = table.locator(".chapter-collapse-btn", has_text="Divider")
+        manager = page.locator("#longformSceneManager")
+        manager.get_by_text("Manage Longform scenes").click()
+        hint = manager.locator("#longformUnlisted").get_by_text("Chapter divider")
+        expect(divider_row).to_have_count(0)
+        expect(chapter).to_contain_text("1 scene")
+        expect(hint).to_be_visible()
+
+        divider.write_text(heading + "\nThe morning was cold.\n", encoding="utf-8")
+        expect(divider_row).to_be_visible()
+        expect(chapter).to_contain_text("2 scenes")
+        expect(hint).to_have_count(0)
+        assert page.evaluate("paths") == ["Divider.md", "Child.md", "Ending.md"]
+
+        # Keep the scene open while it changes, then return to the updated Outline.
+        divider_row.click()
+        expect(page.locator("#sceneProseHost")).to_contain_text("The morning was cold.")
+        divider.write_text(heading, encoding="utf-8")
+        page.wait_for_function("longformOutlineVersion > longformOutlineApplied")
+        page.locator('#activityBar .activity-btn[data-tab="outline"]').click()
+        expect(divider_row).to_have_count(0)
+        expect(chapter).to_contain_text("1 scene")
+        expect(hint).to_be_visible()
+        assert page.evaluate("paths") == ["Child.md", "Ending.md"]
+        assert page.evaluate("window.dividerRefreshProbe") is True
+        assert index.read_text(encoding="utf-8") == index_body
+    finally:
+        _close_open_pages()
+        _stop_server(server)
+
+
+def test_longform_outline_can_move_a_scene_into_an_empty_chapter(tmp_path, page, agent_bin, fake_home):
+    root = tmp_path / "longform"
+    (root / ".obsidian").mkdir(parents=True)
+    folder = root / "Draft"
+    folder.mkdir()
+    for title in ("First", "Child", "Sibling", "Second"):
+        (folder / f"{title}.md").write_text(f"{title} has prose.\n", encoding="utf-8")
+    index = folder / "Project.md"
+    index.write_text(
+        "---\nlongform:\n  format: scenes\n  scenes:\n"
+        "    - First\n    - - Child\n      - Sibling\n    - Second\n---\n",
+        encoding="utf-8",
+    )
+    server = _start_server(root, agent_bin, fake_home)
+    try:
+        page.set_viewport_size({"width": 940, "height": 900})
+        page.goto(server.url("/#/tab/outline"))
+        manager = page.locator("#longformSceneManager")
+        manager.get_by_text("Manage Longform scenes").click()
+        placement = manager.locator("#longformMovePlacement")
+        expect(placement.locator('option[value="move_into_chapter"]')).to_have_js_property("disabled", False)
+        manager.locator("#longformMoveScene").select_option("Child")
+        placement.select_option(label="Move into chapter")
+        destination = manager.locator("#longformMoveAfter")
+        assert destination.locator("option").all_text_contents() == ["First", "Second"]
+        destination.select_option("Second")
+        manager.get_by_role("button", name="Move scene").click()
+
+        page.wait_for_function("meta['Child.md'].chapter_id === meta['Second.md'].chapter_id")
+        assert page.evaluate("paths") == ["First.md", "Sibling.md", "Second.md", "Child.md"]
+        assert "    - First\n    - - Sibling\n    - Second\n    - - Child\n" in index.read_text(encoding="utf-8")
+    finally:
+        _close_open_pages()
+        _stop_server(server)
+
+
+def test_longform_character_links_open_spaced_and_hyphenated_bios(tmp_path, page, agent_bin, fake_home):
+    root = tmp_path / "longform"
+    (root / ".obsidian").mkdir(parents=True)
+    draft = root / "Draft"
+    draft.mkdir()
+    (draft / "Index.md").write_text(
+        "---\nlongform:\n  format: scenes\n  scenes:\n    - Opening\n---\n", encoding="utf-8"
+    )
+    (draft / "Opening.md").write_text(
+        "---\ncharacters: [White Rabbit, White-Rabbit, Cheshire Cat]\n---\n\nThe garden was quiet.\n",
+        encoding="utf-8",
+    )
+    bios = root / "Characters"
+    bios.mkdir()
+    (bios / "White Rabbit.md").write_text("The pocket watch has stopped.", encoding="utf-8")
+    (bios / "white-rabbit.md").write_text("The watch is running again.", encoding="utf-8")
+    (bios / "cheshire-cat.md").write_text("Only the grin is visible.", encoding="utf-8")
+    server = _start_server(root, agent_bin, fake_home)
+    try:
+        page.goto(server.url("/#/scene/Opening.md"))
+        for name, text in (
+            ("White Rabbit", "The pocket watch has stopped."),
+            ("White-Rabbit", "The watch is running again."),
+            ("Cheshire Cat", "Only the grin is visible."),
+        ):
+            page.locator("#sceneFrontmatter").get_by_role("button", name=name, exact=True).click()
+            expect(page.locator(".bio-card")).to_have_text(text)
+            page.get_by_role("button", name="Back to scene").click()
+    finally:
+        _close_open_pages()
+        _stop_server(server)
 
 
 def test_picking_an_alias_from_the_link_list_saves_the_file_name_too(

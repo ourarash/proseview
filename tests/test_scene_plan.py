@@ -44,6 +44,13 @@ def test_middle_scene_sorts_between_its_neighbours_without_renaming(root: Path):
     assert created.read_text(encoding="utf-8").endswith("\n# The Call\n")
 
 
+def test_plan_keeps_a_zero_padded_chapter_label(root: Path):
+    source = root / "manuscript" / "ch03" / "01-inbox.md"
+    source.write_text(source.read_text(encoding="utf-8").replace("chapter: 3", "chapter: 03"), encoding="utf-8")
+    result = plan_scene(root, Config.load(root), "ch03/01-inbox.md", "The Door")
+    assert _fm(root / result["path"])["chapter"] == "03"
+
+
 def test_storyline_is_copied_only_when_both_neighbours_share_it(root: Path):
     plan_scene(root, Config.load(root), "ch03/02-twelve-minutes.md", "Between Lines")
     assert "timeline" not in _fm(root / "manuscript" / "ch03" / "02a-between-lines.md")

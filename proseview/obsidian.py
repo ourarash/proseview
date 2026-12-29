@@ -786,6 +786,7 @@ def find_backlinks_and_mentions(
     *,
     manuscript_subdir: str = "manuscript",
     scenes_only: bool = True,
+    scene_paths: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Return a plain list of scenes (or files) that link to or mention *target_rel*.
 
@@ -825,7 +826,10 @@ def find_backlinks_and_mentions(
     for rel in index["files"]:
         if rel == norm_target or not rel.lower().endswith((".md", ".markdown")):
             continue
-        if scenes_only:
+        if scenes_only and scene_paths is not None:
+            if rel not in scene_paths:
+                continue
+        elif scenes_only:
             if not rel.startswith(scene_prefix):
                 continue
             inner = rel[len(scene_prefix):]

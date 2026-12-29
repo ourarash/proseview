@@ -508,7 +508,7 @@
                 } else if (data.kind === 'file') {
                     hash = '#/file/' + encodeURIComponent(data.path);
                 }
-                sidebarStoreFlash('Created ' + data.path + '.');
+                sidebarStoreFlash(data.warning || ('Created ' + data.path + '.'));
             } else if (data.operation === 'rename') {
                 var affected = activeBefore && (activeBefore === data.old_path || activeBefore.indexOf(data.old_path + '/') === 0);
                 if (affected) {
@@ -598,7 +598,8 @@
                         payload.update_links = true;
                         if (expectedHashes) payload.expected_hashes = expectedHashes;
                     }
-                    sidebarApi('/api/files/rename', payload).then(function(data) {
+                    longformQuitGate(node.path, input, function(check) {
+                    sidebarApi('/api/files/rename', Object.assign(payload, check)).then(function(data) {
                         sidebarFinishMutation(data, activeBefore, routeBefore);
                         if (typeof obsidianRefreshVaultIndex === 'function') obsidianRefreshVaultIndex();
                         if (data.updated_links && data.updated_links.length && typeof sidebarShowToast === 'function') {
@@ -610,6 +611,7 @@
                         sidebarShowToast(errorValue.message, true);
                         input.focus();
                     });
+                    }, function() { finished = false; cancel(); });
                 }
                 function hasUnsavedPath(rel) {
                     var prefix = (typeof manuscriptSubdir === 'string' && manuscriptSubdir ? manuscriptSubdir.replace(/\/+$/, '') : 'manuscript');
@@ -714,10 +716,13 @@
         function sidebarSubmitDelete(node) {
             var activeBefore = sidebarCurrentPath();
             var routeBefore = typeof parseHashRoute === 'function' ? parseHashRoute() : null;
-            sidebarApi('/api/files/delete', {path: node.path}).then(function(data) {
-                sidebarFinishMutation(data, activeBefore, routeBefore);
-            }).catch(function(errorValue) {
-                sidebarShowToast(errorValue.message, true);
+            var anchor = document.querySelector('#sidebarTree [data-path="' + CSS.escape(node.path) + '"]');
+            longformQuitGate(node.path, anchor, function(check) {
+                sidebarApi('/api/files/delete', Object.assign({path: node.path}, check)).then(function(data) {
+                    sidebarFinishMutation(data, activeBefore, routeBefore);
+                }).catch(function(errorValue) {
+                    sidebarShowToast(errorValue.message, true);
+                });
             });
         }
 

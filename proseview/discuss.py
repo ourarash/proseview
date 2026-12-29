@@ -59,7 +59,7 @@ from .repo import (
 )
 from .highlights import compute_scene_highlights, strip_markdown_for_offsets
 from .lexical import build_content_stopwords, glue_share_pct, prose_only, top_repeated_content_words
-from .scenes import extract_scene_text, iter_scene_paths, resolve_manuscript_dir, split_frontmatter
+from .scenes import extract_scene_text, load_spine, resolve_manuscript_dir, spine_scene_keys, split_frontmatter
 from . import suggestions as suggestions_module
 from .suggestions import GroupAppSettings, GroupHistoryStore, SuggestionAppSettings
 
@@ -137,10 +137,14 @@ def _scene_source_revision(raw: str) -> str:
 
 
 def _is_reviewable_scene_source(
-    raw: str, file_path: str, manuscript_subdir: str, start: int, end: int
+    raw: str, file_path: str, manuscript_subdir: str, start: int, end: int,
+    scene_paths: list[str] | None = None,
 ) -> bool:
     """Match the proposal bridge's scene/prose boundary before showing Review."""
-    if not scene_relative_path(file_path, manuscript_subdir):
+    if scene_paths is not None:
+        if file_path not in scene_paths:
+            return False
+    elif not scene_relative_path(file_path, manuscript_subdir):
         return False
     _frontmatter, body = split_frontmatter(raw)
     body_start = len(raw) - len(body)
@@ -2351,6 +2355,7 @@ def validate_action_result(raw: str, task: dict[str, Any]) -> dict[str, Any]:
                         str(task.get("manuscript_subdir") or "manuscript"),
                         start,
                         end,
+                        task.get("manuscript_scene_paths"),
                     )
                 ),
             })
@@ -4200,7 +4205,7 @@ class DiscussManager:
                 man_dir = resolve_manuscript_dir(self.root, self.context.cfg.manuscript_subdir).resolve()
                 resolved_target = target_path.resolve()
                 if resolved_target.is_relative_to(man_dir):
-                    scene_files = [p.resolve() for p in iter_scene_paths(man_dir)]
+                    scene_files = [entry.path.resolve() for entry in load_spine(self.root, self.context.cfg)]
                     if resolved_target in scene_files:
                         idx = scene_files.index(resolved_target)
                         if idx > 0:
@@ -4823,6 +4828,11 @@ class DiscussManager:
             "verify_of": verify_of or None,
             "manuscript_subdir": self.refactor_context.cfg.manuscript_subdir,
         }
+        cfg = self.refactor_context.cfg
+        if cfg.parts or cfg.chapter_per_file or cfg.longform_index:
+            task["manuscript_scene_paths"] = [
+                path for path in spine_scene_keys(self.root, cfg) if path in context_files
+            ]
         self._task_context[task_id] = context_files
         return task, bundle, action_output_schema("continuity_report", REFACTOR_FINDINGS_MAX)
 
@@ -9275,7 +9285,9 @@ class DiscussManager:
                 raise ContextError("this finding has no reviewable replacement")
             cfg = self.context.cfg
             source_file = str(finding["file"])
-            scene_rel = scene_relative_path(source_file, cfg.manuscript_subdir)
+            scene_rel = spine_scene_keys(self.root, cfg).get(source_file)
+            if not (cfg.parts or cfg.chapter_per_file or cfg.longform_index):
+                scene_rel = scene_rel and scene_relative_path(source_file, cfg.manuscript_subdir)
             if not scene_rel:
                 raise ContextError("only manuscript scene findings can become inline proposals")
             if not finding.get("proposal_eligible"):

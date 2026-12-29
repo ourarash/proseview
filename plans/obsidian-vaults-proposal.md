@@ -52,9 +52,9 @@ zero-signing vault startup.
   vault.
 - **Manage Longform scenes in Proseview in the first release.** Phase 1B
   builds reading, prose editing, and live reload. Phase 1C adds scene
-  reordering and other index edits that preserve unrelated bytes. Proseview
-  shows the close-Obsidian warning before a rename or delete unless a verified
-  macOS check confirms that the vault is closed.
+  reordering and other index edits that preserve unrelated bytes. Renaming
+  or deleting a Longform scene requires quitting Obsidian. On macOS,
+  Proseview skips the prompt when it confirms Obsidian is no longer running.
 - **No multi-step setup wizard.** One confirmation screen when a choice is
   needed.
 - **One shared spine with chapter identity.** Scene membership, `book_index`,
@@ -66,17 +66,23 @@ zero-signing vault startup.
 
 ## Status
 
-**Open proposal (`proposal`) — ready to implement Phase 1A.** Phases 1A
-through 1C are implementation milestones for the first release. Phase 1B
-builds Longform reading, prose editing, and live external reload. Phase 1C
-completes scene management with **Reorder / New scene / Rename / Delete /
-Add to index / Ignore**. The repeatable test-vault generator
-([make_obsidian_test_vaults.py](../scripts/make_obsidian_test_vaults.py)) and
-four *Alice's Adventures in Wonderland* test vaults are already built and
-verified, including live verification against Obsidian's Longform 2.2.2
-plugin. **Repo hygiene note:** commit `scripts/make_obsidian_test_vaults.py`
-alongside this proposal so the test harness is versioned rather than
-local-only.
+**Core vault support is implemented in the working tree.** The shared
+spine, vault chooser, Longform reading and reload, and native scene
+management are in place. Outline now counts a Longform divider as a
+scene when it gains prose, without a page reload. The clean-Mac
+install and double-click launch are verified, completing the release
+checks in this proposal. See the
+[release sweep results](#batched-release-verification-on-macos).
+
+A layout or draft in `.proseview.yaml` takes precedence over a remembered
+local choice. Explicit shared options also apply when the vault uses a
+local layout. Sharing from the chooser remains optional. Before changing
+the index, Proseview checks that scenes outside the edit keep their
+resolved chapter assignments.
+
+The versioned test-vault generator
+([make_obsidian_test_vaults.py](../scripts/make_obsidian_test_vaults.py))
+creates the four *Alice's Adventures in Wonderland* test vaults.
 
 ## Why Obsidian vaults first
 
@@ -147,6 +153,108 @@ important real-world details:
    objects; on first load with `selectedDraftVaultPath: null`, users run
    `Longform: Open current note’s project` to activate the **Scenes** tab.
 
+### macOS open and quit check
+
+On macOS 26.5.2 with Obsidian 1.12.7, `obsidian.json` still marked the test
+vault `open: true` after its only window closed and after the app quit. Use
+the vault list for discovery and check whether the Obsidian app is running
+when deciding if a rename or delete can proceed.
+
+**Live rename and delete are verified in both flows.** Both operations ran
+through Proseview's browser UI on temporary copies of `01-longform-vault`.
+
+- **Obsidian already quit.** Both operations skipped the quit prompt.
+  Delete still required its normal inline confirmation.
+- **Quit prompt and Continue.** Both operations started with the copied
+  vault open in Obsidian. After closing only the vault window, clicking
+  **Continue** reported that Obsidian was still running. The prompt stayed
+  open, and the scene and index files were untouched. After quitting
+  Obsidian, clicking **Continue** again completed each operation.
+
+In both flows, renaming `Drink Me.md` to `Drink Me verification.md` preserved
+the scene file byte for byte and changed exactly one line in the Longform
+index. Delete removed only the scene's index entry, kept the other 38 scenes
+in order, and moved the intact file to `.proseview/trash`.
+
+A follow-up run used an isolated Obsidian profile and a fresh vault copy.
+
+- **Cancel verified for rename and delete.** In each quit prompt, **Cancel**
+  dismissed the prompt without sending a file operation or changing the
+  scene or index files.
+- **Stale `open: true` flag verified.** After Obsidian quit normally, its
+  registry still marked the copied vault open. Proseview found the vault
+  in the list and completed both actions without showing the quit prompt.
+- **Longform scene list verified after reopening.** Longform 2.2.2 showed
+  all 38 expected scenes in order. `Drink Me verification` occupied the
+  original `Drink Me` slot, and the deleted `The Pool of Tears` was absent.
+
+The original vault was untouched, and the temporary copies were removed.
+
+### macOS rename and delete failure recovery
+
+All four cases were verified through Proseview's browser UI on macOS
+26.5.2 using copies of `01-longform-vault`. Each test paused after the
+index write and briefly made the copied scene immutable so macOS rejected
+the actual rename or trash operation.
+
+- **No newer edit.** Both operations restored the original Longform index
+  byte for byte, kept the scene at its original path, and displayed the
+  permissions error.
+- **Newer external index edit.** Both operations preserved the newer index
+  byte for byte, kept the scene and original index backup, reported the
+  conflict, and refreshed Outline. The newer index retained the staged
+  rename or removal. The scene file remained at its original path.
+
+### macOS character bios and chapter moves
+
+Both checks ran on macOS 26.5.2 through Proseview's browser UI using
+temporary copies of `01-longform-vault`.
+
+- **All five character bios verified.** Proseview detected the vault's
+  `Characters/` folder. A copied scene's frontmatter listed Alice,
+  Cheshire Cat, Mad Hatter, Queen of Hearts, and White Rabbit. Each link
+  opened its matching bio and displayed the expected text, including
+  filenames with spaces.
+- **Move into a childless chapter verified live in Longform.** A temporary
+  top-level chapter opener started with no children. In Outline,
+  **Move into chapter** placed `Drink Me` immediately below that opener at
+  depth 1. Longform 2.2.2 showed the new position and indentation while
+  Obsidian stayed open. The move changed only the Longform index.
+
+The temporary copies were removed.
+
+### macOS shared setup and chapter guard
+
+Both checks ran on macOS 26.5.2 through Proseview's browser UI using
+temporary copies of `01-longform-vault`.
+
+- **Shared setup wins after relaunch.** The chooser opened a two-scene
+  draft and remembered it locally without writing `.proseview.yaml`.
+  After the copy's `.proseview.yaml` was set to the original `Index.md` and
+  Proseview was fully relaunched, the 39-scene draft opened. The saved
+  local choice was still present and unchanged.
+- **Chapter guard blocks changes to untouched scenes.** A temporary
+  chapter override made moving `Down, Down, Down` into
+  `Curiouser and Curiouser` affect the grouping of other scenes. Outline
+  refused the move and identified `A French Mouse` as an affected scene.
+  The index, scene files, and displayed outline stayed unchanged. No
+  index backup was written.
+
+### macOS two-vault relaunch and sharing
+
+The flat-chapters and nested-parts vault copies passed these checks on
+macOS 26.5.2 through Proseview's browser UI.
+
+- **Two-vault relaunch verified.** After confirming both layouts and
+  restarting Proseview, `02-flat-chapters-vault` reopened `Book/` with
+  12 scenes across 12 chapters. `03-nested-parts-vault` reopened `Novel/`
+  with 39 scenes across 12 chapters. Each used its own remembered
+  choice without creating `.proseview.yaml`.
+- **Optional Save and fresh-profile reopening verified.** **Save to
+  `.proseview.yaml`** wrote the active vault's file without changing the
+  other vault's configuration. Each file restored its vault's layout
+  and scene order in a fresh Proseview profile with no remembered choices.
+
 ### Baseline performance
 
 Even on the 1,064-note vault (`04-big-everything-vault`),
@@ -154,7 +262,7 @@ Even on the 1,064-note vault (`04-big-everything-vault`),
 **104.9 ms**, and `collect_scene_stats(..., lexical=False)` completed in
 **~175–180 ms** on each readable book. Raw indexing speed is already strong.
 
-## Where things stand today
+## Baseline before implementation
 
 ### Existing zero-signing startup pieces
 
@@ -163,8 +271,7 @@ Even on the 1,064-note vault (`04-big-everything-vault`),
   `uv` and Proseview from PyPI without requiring pre-installed Python or admin
   rights, and create a local Desktop launcher (`~/Desktop/Proseview.command` on
   macOS, `.desktop` on Linux). Files fetched via Terminal do not carry macOS's
-  browser quarantine flag; the local macOS launcher should still be verified on
-  a clean Mac.
+  browser quarantine flag.
 - **Native folder picker already exists in Python:** `choose_folder()` in
   [books.py](../proseview/books.py) uses `osascript` on macOS, PowerShell
   `FolderBrowserDialog` on Windows, and `zenity`/`kdialog` on Linux. It is
@@ -407,8 +514,8 @@ Build the shared foundation before adding Longform support and the chooser.
    - Continue using the existing one-line `uv` installers
      ([site/install.sh](../site/install.sh),
      [site/install.ps1](../site/install.ps1)) and existing local Desktop
-     launcher; verify the locally generated `Proseview.command` launcher on a
-     clean Mac.
+     launcher. The generated `Proseview.command` passed the
+     [clean-Mac launcher check](#batched-release-verification-on-macos).
 
 ### Phase 1C — Native scene reordering and Longform index edits
 
@@ -453,36 +560,31 @@ editing, and external reload work end to end.
   - **Verify the resulting spine before saving.** Re-parse the patch in
     memory and check the intended scene order and chapter assignments,
     including chapter membership for scenes outside the edit.
-- **Check whether the vault is closed before renaming or deleting.** On
-  macOS, inspect the local `obsidian.json` entry for the resolved vault path
-  before each **Rename** or **Delete**. The registry on the test Mac includes
-  `open: true` for one vault and omits `open` for others. Verify what the
-  field records when a vault opens, its window closes, and Obsidian quits
-  before using it to skip the warning.
-  - Skip the warning only when the verified macOS check confirms this vault
-    is closed. Show it if the vault is open, the check is unavailable, or
-    the result is uncertain. An absent field or unmatched vault entry is
-    uncertain unless the Mac test establishes what it means.
-  - Use the existing inline confirmation to show *"Close this vault in
-    Obsidian before continuing. You can keep managing scenes here in
-    Proseview."* Check again on **Continue**. If the vault still reports
-    open, keep the warning visible. If the state is uncertain, let the
-    writer confirm they closed the vault or cancel.
-  - Reordering, creating a scene, adding to the index, and ignoring a file
-    can proceed with Obsidian open.
+- **Require quitting Obsidian before renaming or deleting a Longform
+  scene.** On macOS, check whether the Obsidian app is running before every
+  **Rename** or **Delete**. Skip the quit prompt when macOS confirms the app
+  has stopped. Keep the normal inline delete confirmation.
+  - If Obsidian is running or its state is unknown, show *"Quit Obsidian
+    before continuing. You can keep managing scenes here in Proseview."*
+    On **Continue**, check again. If Obsidian is still running, keep the
+    prompt visible and leave both files untouched. Closing the vault window
+    leaves the requirement to quit the app in place.
+  - If Proseview cannot check the app's state, require the writer to confirm
+    they quit Obsidian or cancel.
+  - Reading, prose editing, reordering, creating a scene, adding to the
+    index, and ignoring a file can proceed with Obsidian open.
 - **Backup first.** Before Proseview's first edit to a Longform index in a
   vault, save a copy to `.proseview/backups/`.
 - **Check freshness and replace the index atomically.** Before writing any
   edit, re-read the index. If it changed since it was loaded, reload it and
   ask the writer to retry. This also applies to changes synced from another
-  device after the writer closes Obsidian.
+  device after the writer quits Obsidian.
 - **Recover from a partial rename or delete.** Save the index change before
-  renaming or trashing the scene file. Longform 2.2.2 can see a missing scene
-  if it reloads between those steps, which is the reason for the close-vault
-  prompt. If the index save fails, leave the scene file in place. If the
-  file operation fails, restore the earlier index only if the on-disk bytes
-  still match what Proseview wrote. Otherwise keep the external edit,
-  reload, and tell the writer what failed.
+  renaming or trashing the scene file. While Obsidian is quit, Longform
+  cannot reload between those changes. If the index save fails, leave the
+  scene file in place. If the file operation fails, restore the earlier
+  index only if the on-disk bytes still match what Proseview wrote.
+  Otherwise keep the external edit, reload, and tell the writer what failed.
 
 ### Phase 2 — Non-Git vault UX & large-vault hygiene
 
@@ -506,39 +608,114 @@ editing, and external reload work end to end.
 
 ## Verification plan
 
+### Batched release verification on macOS
+
+The sweep used copies of all four test vaults on macOS 26.5.2. It reused
+the live Longform, quit prompt, recovery, relaunch, and sharing checks
+documented above. **114 existing tests passed**, covering exports, goals,
+history, Source Control, search, and Timeline. Read-only checks also
+covered valid, missing, and malformed vault registries, unsupported or
+invalid Longform indexes, and Continue and Cancel with a simulated
+unknown app state.
+
+- **YAML compatibility verified.** Compared 39 demo scenes and 65 scenes
+  from a real manuscript with the pre-change parser and scene loader.
+  Scene membership, path order, chapter assignments, prose, word counts,
+  and checked metadata matched. Separate checks confirmed quoted list
+  commas, blank keys, string scalars, and `chapter: 0`.
+- **Four-vault workflow and export checks passed.** Reading, Outline, and
+  Sidebar agreed on scene order in all four vaults. Reading and Outline
+  agreed on chapter boundaries. Editing, saving, reopening a scene, and
+  History worked in each vault. Timeline, Analysis, and Tasks rendered.
+  EPUB, DOCX, and shareable PDF from every vault contained the expected
+  scene sequence. The export model retained all 12 chapter groups for
+  each format, and the EPUB chapter files also matched those groups.
+- **Non-Git and large-vault checks passed.** Overview displayed word
+  counts and the book goal on both non-Git copies, and scene History
+  showed local backups. Git controls were absent. The large vault ranked
+  `Writing/Alice Novel/` first in 56 ms and opened 39 scenes after excluding
+  `Characters/`. Unrelated notes remained searchable and resolvable by
+  wikilink, and stayed outside manuscript counts, Tasks, Analysis, and
+  exports. The search check took 256 ms including browser latency.
+- **Clean-Mac install and launcher verified.** The installer ran against
+  a wheel built from the working tree in a fresh macOS 15.7.7 Tart VM.
+  The guest started without uv or Proseview. The installer requested
+  Python 3.11 or newer, and uv selected Python 3.15.3. It created the
+  starter book and put `Proseview.command` on the Desktop. After stopping
+  the installer's server, double-clicking the shortcut in Finder ran
+  Proseview with `--open`. macOS asked to let Terminal access Documents.
+  After **Allow**, the shortcut started a new server and Safari displayed
+  the starter scene. The earlier isolated-state smoke check opened the
+  remembered test vault.
+- **Live divider refresh verified.** In Chrome on macOS 26.5.2, adding
+  prose to a heading-only divider in a copy of `01-longform-vault` took
+  Outline from 39 to 40 scenes. Removing the prose returned it to 39.
+  Both changes reached the open page without a reload or an index edit.
+  Cards counted 40 scenes, the sidebar and divider message updated, and
+  the new scene opened. The unlisted note still showed **Not in index**.
+  The browser regression test also verifies that Outline catches up
+  when the writer returns from an open scene.
+
 ### Acceptance tests (non-Git vault)
 
 Before shipping Phases 1A–1C together, run the shared checks on
 `01-longform-vault` and `04-big-everything-vault`. Use `01-longform-vault` for
 the Longform-specific checks.
 
-1. **Identical scene sequence and chapter boundaries** across Reading, Outline,
-   Sidebar, and Export (EPUB, PDF, DOCX).
-2. **Unrelated vault notes remain searchable** while excluded from manuscript
-   counts and exports.
-3. **Live dual-app reload:** keep Obsidian open on the same vault, reorder
-   scenes in Longform's **Scenes** tab, and confirm Proseview reloads and
-   reflects the new order cleanly.
-
-4. **Native scene management:** with Obsidian and Longform 2.2.2 open, reorder
-   scenes in Outline and create a scene in Proseview. Check that both apps
-   show the expected order and membership. Test a move within a chapter and
-   a move across chapters with nested scenes.
-5. **Rename and delete on macOS:** record the registry state when opening
-   the test vault, closing its window while another vault is open, and
-   quitting Obsidian. Use only verified closed states to skip the warning.
-   Check that an open or uncertain vault shows the warning and that
-   **Continue** checks again. Cancel once and verify both files are
-   untouched. After closing the vault, complete the operation and reopen
-   it to check the result in Longform.
-6. **Partial failure and external edits:** deliberately pause between the
-   index save and the rename or trash operation. Simulate failure both with
-   and without a newer external index edit. Verify the recovery preserves
-   external changes and reports what happened.
-7. **Remembered setup:** confirm different choices in two vaults, quit
-   Proseview, and reopen each vault. Verify that each opens its own confirmed
-   folder or draft without creating `.proseview.yaml`. Use **Save to
-   `.proseview.yaml`** to verify the setup can be shared separately.
+1. **Scene sequence and chapter boundaries verified.** Reading, Outline,
+   Sidebar, and EPUB, PDF, and DOCX agreed on scene order in the release
+   sweep. Chapter grouping was checked in Reading, Outline, and the export
+   model. See the [release sweep results](#batched-release-verification-on-macos).
+2. **Unrelated vault note isolation verified.** The large vault's unrelated
+   notes were searchable and excluded from manuscript counts and exports.
+   See the [release sweep results](#batched-release-verification-on-macos).
+3. **Live dual-app index reload verified.** Reordering in Longform while
+   Obsidian was open refreshed Proseview's scene order. The divider check
+   verifies that Outline counts a divider once it has prose, without
+   a page reload or an index edit.
+4. **Native scene management verified.** Earlier live checks covered
+   reordering and creating a scene from Proseview with Obsidian and Longform
+   2.2.2 open. Existing automated tests cover subtree movement and chapter
+   boundaries.
+   - **Move into a childless chapter verified live.** Proseview and Longform
+     showed the moved scene directly beneath the chapter opener while
+     Obsidian stayed open. See the [Mac move result](#macos-character-bios-and-chapter-moves).
+   - **Chapter guard verified live.** Outline blocked a move that would
+     change an untouched scene's chapter. The index, scene files, and
+     displayed outline stayed unchanged. See the
+     [Mac chapter guard result](#macos-shared-setup-and-chapter-guard).
+5. **Rename and delete on macOS.**
+   - **Verified live with Obsidian already quit.** Both operations skipped
+     the quit prompt, and Delete still required its normal inline
+     confirmation. See the [Mac test results](#macos-open-and-quit-check).
+   - **Continue verified live for both operations.** Closing only the vault
+     window kept the prompt open and both files untouched on **Continue**.
+     Quitting Obsidian and clicking **Continue** again completed the action.
+   - **Cancel verified live for both operations.** The prompt closed
+     without changing the scene or index files.
+   - **Stale open flag verified live.** Both operations skipped the quit
+     prompt after Obsidian quit while the registry still showed `open: true`.
+   - **Longform scene list verified live after reopening.** The Scenes tab
+     showed the renamed scene in its original position and omitted the
+     deleted scene, with all 38 remaining scenes in the expected order.
+6. **Rename and delete failure recovery verified live.** Both operations
+   restored the original index after a file-move failure when it had not
+   changed. Both preserved a newer external index edit, reported the
+   conflict, and refreshed Outline. See the
+   [Mac recovery results](#macos-rename-and-delete-failure-recovery).
+7. **Remembered setup.**
+   - **Shared precedence verified live after relaunch.** Proseview opened
+     the 39-scene draft from `.proseview.yaml` while the two-scene local
+     choice remained saved. See the
+     [Mac shared setup result](#macos-shared-setup-and-chapter-guard).
+   - **Two-vault relaunch and optional Save verified live on macOS.** Both
+     vaults reopened their own local layouts without creating a shared
+     file. Explicit Save wrote each vault's setup, and each setup reopened
+     correctly in a fresh profile. See the
+     [Mac relaunch and sharing results](#macos-two-vault-relaunch-and-sharing).
+8. **Character bios verified live on macOS.** Scene links opened all five
+   matching bios from the test vault's `Characters/` folder. See the
+   [Mac bio results](#macos-character-bios-and-chapter-moves).
 
 ### Unit, integration & live checks
 
@@ -576,13 +753,14 @@ the Longform-specific checks.
     empty/heading-only chapter divider note + UI copy, deeper nesting
     (`indent >= 2` treated as scenes in enclosing chapter), flat `scenes:`
     list, `chapter:` frontmatter override, and multi-draft sibling index files.
-  - External edits refresh the shared spine and unlisted files appear under
-    **"Not in index"**.
+  - External index edits refresh the shared spine and unlisted files appear
+    under **"Not in index"**. Adding or removing prose from a divider
+    updates Outline without a page reload.
   - Candidate scanner ranking across all four vault shapes + **speed test** on
     `04-big-everything-vault` (1,064+ notes, target < 200 ms).
   - Chooser preview accuracy (proposed path, scene/chapter counts, excluded
     folders, and manual fallback). Verify local choices are keyed by vault,
-    survive relaunch, apply after explicit vault configuration, and return
+    survive relaunch, yield to explicit shared configuration, and return
     to the chooser when invalid. Check that **Save to `.proseview.yaml`**
     is the separate action that writes the shared book setup.
   - Read-only `obsidian.json` vault list parsing (valid file, missing file,
@@ -596,10 +774,11 @@ the Longform-specific checks.
     after reordering, including when deleting the last indented scene would
     change the book's grouping. Verify that a scene with children can be
     deleted after moving the children in Outline.
-  - Verify the rename and delete warning for open and uncertain vaults and
-    the skip for a verified closed vault on macOS. Cover a missing or
-    unreadable registry and an unmatched vault. Test cancel and the recheck
-    on **Continue**, and confirm other scene actions skip the warning.
+  - Verify that rename and delete require Obsidian to quit. On macOS,
+    confirm the prompt is skipped when the app has stopped and remains
+    visible on **Continue** while it is running. Cover an unavailable app
+    check, manual confirmation, and cancel. Verify that other scene actions
+    skip the quit prompt.
   - Verify stale-index handling, the initial backup, and atomic index writes.
     A failed create index update leaves a recoverable **"Not in index"** file.
     A failed index update for rename or delete leaves the scene file in
@@ -609,21 +788,28 @@ the Longform-specific checks.
   - `01-longform-vault`: opens in **0 clicks** with **39 scenes / 12 chapters**
     in exact Longform order, `Index.md` and `ignoredFiles` excluded, quiet
     *"Using Longform project · Change"* note, no
-    `.proseview.yaml` written. Verify **"Not in index"**, the divider note
-    prose toggle, and live reload after edits in Longform 2.2.2. Reorder and
-    create scenes in Proseview with Obsidian open, then check rename and
-    delete through the close-vault warning and the partial failure cases.
+    `.proseview.yaml` written. Live checks covered **"Not in index"**, reload
+    after Longform index edits, and scene reordering and creation with
+    Obsidian open. Adding and removing prose changed the divider's
+    scene membership in the open Outline.
+    See the [Mac rename and delete checks](#macos-open-and-quit-check),
+    [failure recovery](#macos-rename-and-delete-failure-recovery), and
+    [character bios and chapter movement](#macos-character-bios-and-chapter-moves).
   - `02-flat-chapters-vault`: chooser previews path, counts, and
     `chapter_per_file: true`. Shows **12 chapters** in `1..12` order with
-    Git history/streaks. Relaunch without saving `.proseview.yaml` and
-    verify the confirmed layout opens directly.
+    Git history/streaks. The local layout restored after relaunch, and
+    the explicitly saved file restored it in a fresh profile. See the
+    [Mac relaunch and sharing results](#macos-two-vault-relaunch-and-sharing).
   - `03-nested-parts-vault`: chooser previews `parts: true` and
     `characters_path: Characters/`; shows **39 scenes** across **3 parts /
     12 chapters** in `1..12` order with `[[Alice]]` Properties resolved.
+    Its local layout and explicitly saved setup passed the same relaunch
+    and fresh-profile checks.
   - `04-big-everything-vault`: chooser ranks `Writing/Alice Novel/` first,
     previews `exclude_dirs: [Characters]` and `characters_path`; shows
     **39 scenes / 12 chapters**, keeps unrelated notes searchable yet out of
     book views and exports, and stays fast.
-  - Test the locally created macOS `Proseview.command` launcher on a clean Mac.
-  - Run Reading, Edit/Save, Outline, Timeline, Analysis, Tasks, and
-    PDF/EPUB/DOCX export on each vault.
+  - Reading, Edit/Save, Outline, Timeline, Analysis, Tasks, and PDF/EPUB/DOCX
+    export were checked on all four vaults. The clean-Mac install and
+    Finder double-click passed. See the
+    [release sweep results](#batched-release-verification-on-macos).

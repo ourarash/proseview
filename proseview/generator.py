@@ -957,7 +957,10 @@ def build_dashboard(
     cfg = cfg or Config.load(root)
     # MATTR/MTLD are read only by the Analysis tab, which fetches them on
     # demand, so a dashboard rebuild no longer pays for that pass.
-    scenes = collect_scene_stats(root, cfg.manuscript_subdir, lexical=False)
+    from .scenes import load_spine
+
+    spine = load_spine(root, cfg)
+    scenes = collect_scene_stats(root, cfg, lexical=False, spine=spine)
     display_scenes = sort_scenes(filter_scenes(scenes, "all", cfg), "path", False)
     history = load_history(root, cfg) if history_rows is None else history_rows
     delta = working_copy_delta(root, cfg, history, scenes)
@@ -965,15 +968,15 @@ def build_dashboard(
         compute_goals(
             history, cfg, delta,
             total_words=sum(s.words for s in scenes),
-            chapter_count=len({s.chapter for s in scenes}),
+            chapter_count=len({s.chapter_id or s.chapter for s in scenes}),
         )
         if (history or delta.words_added_today or delta.worked_days
                 or delta.day_totals or delta.day_changes) else None
     )
     tree_nodes = build_tree(root, cfg)
-    sidebar_nodes = build_sidebar_tree(root, cfg)
-    repository_nodes = build_repository_tree(root, cfg)
-    recent_entries, recent_git = recent_changes(root, cfg)
+    sidebar_nodes = build_sidebar_tree(root, cfg, spine=spine)
+    repository_nodes = build_repository_tree(root, cfg, spine=spine)
+    recent_entries, recent_git = recent_changes(root, cfg, spine=spine)
     return render_html_report(
         scenes,
         display_scenes,
@@ -1149,6 +1152,8 @@ def build_scene_data(
         clean_path(scene.path): {
             "title": scene.title,
             "chapter": scene.chapter,
+            "chapter_id": scene.chapter_id,
+            **({"chapter_heading": scene.chapter} if cfg.natural_scene_order or cfg.longform_index else {}),
             "label": scene.label,
             "label_slot": label_slots.get(scene.label) if scene.label else None,
             "repeats": scene.repetition_examples,
@@ -1238,7 +1243,7 @@ def _scene_table_body(
     max_words = max((s.words for s in display_scenes), default=0)
     chapter_meta: dict[str, dict[str, int]] = {}
     for s in display_scenes:
-        st = chapter_meta.setdefault(s.chapter, {"words": 0, "scenes": 0, "todos": 0, "done": 0})
+        st = chapter_meta.setdefault(s.chapter_id or s.chapter, {"words": 0, "scenes": 0, "todos": 0, "done": 0})
         st["words"] += s.words
         st["scenes"] += 1
         st["todos"] += len(s.todos)
@@ -1251,9 +1256,9 @@ def _scene_table_body(
     # of every scene up to and including it, in book order.
     running = 0
     for scene in display_scenes:
-        ch_key = re.sub(r"[^a-z0-9]+", "-", (scene.chapter or "").lower()).strip("-") or "chapter"
-        if scene.chapter != last_chapter:
-            c_info = chapter_meta.get(scene.chapter, {"words": 0, "scenes": 0, "todos": 0, "done": 0})
+        ch_key = scene.chapter_id or scene.chapter or "chapter"
+        if ch_key != last_chapter:
+            c_info = chapter_meta.get(ch_key, {"words": 0, "scenes": 0, "todos": 0, "done": 0})
             chapter_total = c_info["words"]
             chapter_label = f"Chapter {scene.chapter}" if scene.chapter.isdigit() else scene.chapter
             if analysis:
@@ -1284,7 +1289,7 @@ def _scene_table_body(
                     f'<td class="num-col running-col">{running + chapter_total:,}</td>'
                     "</tr>"
                 )
-            last_chapter = scene.chapter
+            last_chapter = ch_key
 
         display_path = clean_path(scene.path)
         display_path_attr = html.escape(display_path, quote=True)
@@ -1513,11 +1518,30 @@ def _analysis_findings(scenes: list[SceneStats], cfg: Config, clean_path) -> lis
     return findings
 
 
+def build_longform_outline(root: Path, cfg: Config) -> dict[str, object]:
+    """Rebuild Outline after an indexed note starts or stops counting as a scene."""
+    from .scenes import load_spine
+
+    spine = load_spine(root, cfg)
+    scenes = collect_scene_stats(root, cfg, lexical=False, spine=spine)
+    display_scenes = sort_scenes(filter_scenes(scenes, "all", cfg), "path", False)
+    data = build_scene_data(display_scenes, root, cfg)
+    return {
+        "contents": data["contents"],
+        "meta": data["meta"],
+        "paths": list(data["contents"]),
+        "tableBody": _scene_table_body(
+            display_scenes, root, cfg, _editor_label(cfg), analysis=False
+        ),
+        "sidebar": build_sidebar_tree(root, cfg, spine=spine),
+    }
+
+
 def build_revision_payload(root: Path, cfg: Config | None = None) -> dict[str, object]:
     """The Analysis tab's "Where you've revised the most", which reads git
     history and so arrives on its own, after the rest of the tab."""
     cfg = cfg or Config.load(root)
-    scenes = collect_scene_stats(root, cfg.manuscript_subdir)
+    scenes = collect_scene_stats(root, cfg)
     return {"revisionHeatmap": revision_heatmap_data(root, cfg, scenes)}
 
 
@@ -1531,7 +1555,7 @@ def build_analysis_payload(
     the Overview tab reads any of it, so it is no longer paid on every rebuild.
     """
     cfg = cfg or Config.load(root)
-    scenes = collect_scene_stats(root, cfg.manuscript_subdir, lexical=True)
+    scenes = collect_scene_stats(root, cfg, lexical=True)
     display_scenes = sort_scenes(filter_scenes(scenes, "all", cfg), "path", False)
 
     manuscript_prefix = cfg.manuscript_subdir + "/"
@@ -1544,7 +1568,7 @@ def build_analysis_payload(
         text = path.as_posix()
         return text[len(manuscript_prefix):] if text.startswith(manuscript_prefix) else text
 
-    chapters = sorted({scene.chapter for scene in scenes})
+    chapters = list({s.chapter_id or s.chapter: s.chapter for s in display_scenes}.values())
 
 
 
@@ -1721,7 +1745,7 @@ def render_html_report(
 
     # Reading order, not alphabetical: chapter names such as "IX. ..." sort
     # before "V. ..." as text, which put the presence chart out of order.
-    chapters = list(dict.fromkeys(s.chapter for s in display_scenes))
+    chapter_labels = {s.chapter_id or s.chapter: s.chapter for s in display_scenes}
     if cfg.characters:
         char_names = [c.strip() for c in cfg.characters if c.strip()]
     elif char_dir.exists():
@@ -1733,8 +1757,8 @@ def render_html_report(
     presence_data: list[dict[str, object]] = []
     for name in char_names:
         chapter_scenes = [
-            sum(1 for s in scenes if s.chapter == chapter and name in casts[id(s)])
-            for chapter in chapters
+            sum(1 for s in scenes if (s.chapter_id or s.chapter) == chapter and name in casts[id(s)])
+            for chapter in chapter_labels
         ]
         if sum(chapter_scenes) > 0:
             presence_data.append({"label": name, "data": chapter_scenes, "fill": False, "tension": 0})
@@ -1814,8 +1838,11 @@ def render_html_report(
         "sidebar_whole_folder_json": _js_json(lists_whole_folder(root, cfg)),
         # No manuscript folder: the folder opens as plain Markdown, and the
         # book features wait for the writer to say where the book is.
-        "manuscript_missing": manuscript_missing(root, cfg.manuscript_subdir),
+        "manuscript_missing": cfg.book_setup_required or manuscript_missing(root, cfg.manuscript_subdir),
         "manuscript_path_text": cfg.manuscript_subdir,
+        "book_setup_issue": cfg.book_setup_issue,
+        "longform_title": cfg.longform_title,
+        "longform_index_json": _js_json(cfg.longform_index),
         "repository_tree_json": _js_json(repository_nodes),
         "obsidian_index_json": _js_json(
             _obsidian_index_for_dashboard(
@@ -1843,7 +1870,7 @@ def render_html_report(
         "pass_order_json": _js_json(list(PASS_NAMES)),
         "presence_chart_json": _js_json({
             # The axis already says Chapter.
-            "labels": [c.removeprefix("Chapter ") for c in chapters], "datasets": presence_data,
+            "labels": [c.removeprefix("Chapter ") for c in chapter_labels.values()], "datasets": presence_data,
         }),
         "location_chart_json": _js_json(
             {"labels": [name for name, _ in top_locs], "datasets": [{"data": [words for _, words in top_locs]}]}

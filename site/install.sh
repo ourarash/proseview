@@ -31,7 +31,8 @@ command -v uv >/dev/null 2>&1 || fail "uv was installed but cannot be found. Ope
 
 # 2. Proseview itself. Running this again updates it.
 say "Installing Proseview..."
-uv tool install --quiet --upgrade "$PACKAGE" || fail "uv could not install Proseview."
+uv tool install --quiet --upgrade --python '>=3.11' "$PACKAGE" \
+    || fail "uv could not install Proseview."
 uv tool update-shell >/dev/null 2>&1 || true  # So `proseview` works in new terminals.
 BIN_DIR="$(uv tool dir --bin)"
 PROSEVIEW="$BIN_DIR/proseview"
@@ -77,7 +78,7 @@ case "$(uname -s)" in
             cat >"$launcher" <<EOF
 #!/bin/sh
 # Opens Proseview on your last book. Keep this window open while you write.
-exec "$PROSEVIEW"
+exec "$PROSEVIEW" --open
 EOF
             chmod +x "$launcher"
             say "Added Proseview to your Desktop. Double-click it to open your book."

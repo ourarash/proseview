@@ -16,6 +16,7 @@ Public surface:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -53,7 +54,7 @@ DAY_LOG_KEEP_DAYS = 400
 #: another measure are counted again, so a history never mixes two rules --
 #: bump this whenever the measuring changes. 2: TODO and NOTE comments are not
 #: prose.
-HISTORY_MEASURE = 2
+HISTORY_MEASURE = 3
 
 _GIT_WARNED = False
 
@@ -273,6 +274,22 @@ def commit_scene_paths(root: Path, cfg: Config, sha: str) -> list[str] | None:
     if code != 0:
         return None
 
+    if cfg.longform_index:
+        from .longform import flatten_scene_list
+        from .scenes import split_frontmatter
+
+        index = git_blob_text(root, sha, cfg.longform_index)
+        if index is None:
+            return []
+        fields, _ = split_frontmatter(index)
+        draft = fields.get("longform")
+        scenes = draft.get("scenes") if isinstance(draft, dict) else None
+        if not isinstance(scenes, list):
+            return []
+        allowed = set(out.splitlines())
+        paths = [str(Path(cfg.manuscript_subdir) / f"{name}.md") for name, _ in flatten_scene_list(scenes)
+                 if isinstance(name, str)]
+        return list(dict.fromkeys(path for path in paths if path in allowed))
     is_scene_path = _scene_path_filter(root, cfg)
     return [p for p in out.splitlines() if is_scene_path(p)]
 
@@ -286,18 +303,23 @@ def _scene_path_filter(root: Path, cfg: Config):
     manuscript_dir = resolve_manuscript_dir(root, cfg.manuscript_subdir)
     at_root = manuscript_dir.resolve() == root.resolve()
     manuscript_prefix = "" if at_root else cfg.manuscript_subdir + "/"
-    strip_parts = 0 if at_root else len(Path(manuscript_prefix.rstrip("/")).parts)
+    from .scenes import spine_scene_keys
+
+    listed = set(spine_scene_keys(root, cfg)) if cfg.longform_index else None
+    excluded = set(cfg.exclude_dirs)
 
     def is_scene_path(p: str) -> bool:
+        if listed is not None:
+            return p in listed
+        if not p.startswith(manuscript_prefix):
+            return False
+        relative = Path(p[len(manuscript_prefix):])
         return (
-            p.endswith(".md")
-            and len(Path(p).parts) - strip_parts <= 2
-            and Path(p).name.lower() != "readme.md"
-            and not Path(p).name.startswith(".")
-            and p.startswith(manuscript_prefix)
-            and not any(
-                part.startswith(".") or part in CONTEXT_SKIP_DIRS for part in Path(p).parts[:-1]
-            )
+            relative.suffix == ".md"
+            and len(relative.parts) <= (3 if cfg.parts else 2)
+            and relative.name.lower() != "readme.md"
+            and not any(part.startswith(".") or part in CONTEXT_SKIP_DIRS for part in relative.parts)
+            and not any(parent.as_posix() in excluded for parent in relative.parents)
         )
     return is_scene_path
 
@@ -313,7 +335,7 @@ def stats_for_commit(root: Path, sha: str, cfg: Config) -> HistoryRow:
     """
     # Import locally to avoid a scenes <- history cycle and to keep this module
     # importable even if scenes changes shape later.
-    from .scenes import extract_scene_text, split_frontmatter
+    from .scenes import _is_scene, extract_scene_text, split_frontmatter
 
     manuscript_dir = resolve_manuscript_dir(root, cfg.manuscript_subdir)
     at_root = manuscript_dir.resolve() == root.resolve()
@@ -331,12 +353,20 @@ def stats_for_commit(root: Path, sha: str, cfg: Config) -> HistoryRow:
         content = git_blob_text(root, sha, p)
         if content is None:
             continue
-        _, body = split_frontmatter(content)
+        fields, body = split_frontmatter(content)
+        if not _is_scene(fields):
+            continue
         text = prose_only(extract_scene_text(body))
         total_words += count_words(text)
         scene_count += 1
-        rel_parts = Path(p).parts[strip:]
-        chapters.add(rel_parts[0] if len(rel_parts) > 1 else manuscript_dir.name)
+        relative = Path(*Path(p).parts[strip:])
+        if cfg.chapter_per_file and len(relative.parts) == 1:
+            chapter = relative.as_posix()
+        elif cfg.parts and len(relative.parts) == 3:
+            chapter = relative.parent.as_posix()
+        else:
+            chapter = relative.parts[0] if len(relative.parts) > 1 else manuscript_dir.name
+        chapters.add(chapter)
         pieces.append(text)
 
     lex = calculate_lexical_stats("\n".join(pieces)) if pieces else None
@@ -389,8 +419,15 @@ class HistoryCache:
     file is treated as an empty cache (and will be rewritten on save).
     """
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, cfg: Config | None = None) -> None:
         self.path = root / HISTORY_CACHE_PATH
+        if cfg is not None and (cfg.manuscript_subdir != "manuscript" or cfg.parts or cfg.chapter_per_file
+                                or cfg.exclude_dirs or cfg.longform_index or cfg.characters
+                                or cfg.characters_dir != Config().characters_dir):
+            layout = (cfg.manuscript_subdir, cfg.parts, cfg.chapter_per_file, cfg.exclude_dirs,
+                      cfg.longform_index, cfg.characters, cfg.characters_dir)
+            key = hashlib.sha256(json.dumps(layout).encode()).hexdigest()[:16]
+            self.path = self.path.with_name(f"history-cache-{key}.json")
         self._data: dict[str, HistoryRow] = {}
         self._dirty = False
         self._loaded = False
@@ -462,7 +499,7 @@ def load_history(root: Path, cfg: Config, *, since: str | None = None,
     if not commits:
         return []
 
-    cache = HistoryCache(root)
+    cache = HistoryCache(root, cfg)
     cache.load()
 
     to_compute: list[CommitInfo] = [c for c in commits if cache.get(c.sha) is None]
@@ -529,7 +566,7 @@ def record_today(root: Path, cfg: Config, scenes: list[SceneStats] | None = None
         if scenes is None:
             from .scenes import collect_scene_stats
 
-            scenes = collect_scene_stats(root, cfg.manuscript_subdir, lexical=False)
+            scenes = collect_scene_stats(root, cfg, lexical=False)
         current_total = sum(s.words for s in scenes)
 
         today = date.today().isoformat()

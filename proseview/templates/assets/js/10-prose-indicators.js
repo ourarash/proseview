@@ -145,6 +145,7 @@
                 clearTimeout(_pmSavedFlashTimer);
                 _pmSavedFlashTimer = null;
             }
+            if (typeof scUpdateUnsavedBanner === 'function') scUpdateUnsavedBanner();
         }
 
         function setPmSaving() {
@@ -169,6 +170,7 @@
             if (statusEl) statusEl.title = 'Saved';
             if (title) title.classList.remove('is-modified');
             _pmDirty = false;
+            if (typeof scUpdateUnsavedBanner === 'function') scUpdateUnsavedBanner();
             var saveBtn = bar ? bar.querySelector('.scene-edit-save') : null;
             if (saveBtn) saveBtn.disabled = true;
             var cancelBtn = bar ? bar.querySelector('.scene-edit-cancel') : null;

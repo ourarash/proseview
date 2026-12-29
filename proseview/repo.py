@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import re
+import shutil
 import tempfile
 from typing import Any
 import unicodedata
@@ -183,16 +184,28 @@ def _is_hidden(name: str) -> bool:
     return name.startswith(".")
 
 
+_SAFE_ROOT_DOTFILES: frozenset[str] = frozenset({
+    ".proseview.yaml",
+    ".gitignore",
+    ".gitattributes",
+    ".editorconfig",
+})
+
+
 def resolve_visible_repository_path(root: Path, value: str) -> Path:
     """Resolve a path shared by repository-facing browser capabilities."""
     resolved_root = root.resolve()
     raw = str(value or "").strip().replace("\\", "/")
     relative = Path(raw)
+    is_safe_root_dotfile = len(relative.parts) == 1 and relative.parts[0] in _SAFE_ROOT_DOTFILES
     if (
         not raw
         or relative.is_absolute()
         or ".." in relative.parts
-        or any((part.startswith(".") and part != ".proseview.yaml") or part in CONTEXT_SKIP_DIRS for part in relative.parts)
+        or (
+            not is_safe_root_dotfile
+            and any(part.startswith(".") or part in CONTEXT_SKIP_DIRS for part in relative.parts)
+        )
     ):
         raise ValueError("path must be a safe visible repository-relative path")
 
@@ -385,6 +398,60 @@ def _move_backups(root: Path, source: Path, destination: Path) -> None:
             continue  # the rename itself worked; what is left stays on disk
 
 
+def trash_checked_path(
+    root: Path,
+    source: Path,
+    *,
+    copy_only: bool = False,
+) -> dict[str, Any]:
+    """Move or copy a validated repository path into ``.proseview/trash/``.
+
+    Unlike :func:`trash_repository_entry`, this works for any path already
+    checked to live inside *root* and outside ``.git/`` and ``.proseview/``,
+    so Source Control can safely discard untracked or binary files anywhere in
+    the repository.
+    """
+    resolved_root = root.resolve()
+    resolved_source = source.resolve()
+    if not resolved_source.is_relative_to(resolved_root) or resolved_source == resolved_root:
+        raise ValueError("path resolves outside the repository")
+    rel_parts = resolved_source.relative_to(resolved_root).parts
+    if not rel_parts or rel_parts[0] in {".git", ".proseview"}:
+        raise PermissionError("internal repository paths cannot be trashed")
+    if not resolved_source.exists():
+        raise FileNotFoundError(f"{resolved_source.relative_to(resolved_root).as_posix()} does not exist")
+    if not (resolved_source.is_file() or resolved_source.is_dir()):
+        raise ValueError("path must name a regular file or folder")
+
+    kind = "file" if resolved_source.is_file() else "folder"
+    entry_count = 1 if kind == "file" else sum(1 for _entry in resolved_source.rglob("*"))
+    stamp = datetime.now(tz=timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    internal = resolved_root / ".proseview"
+    trash = internal / "trash"
+    if internal.is_symlink() or trash.is_symlink():
+        raise PermissionError("Proseview Trash must not be a symlink")
+    trash.mkdir(parents=True, exist_ok=True)
+    if not trash.resolve().is_relative_to(resolved_root):
+        raise PermissionError("Proseview Trash resolves outside the repository")
+    bucket = trash / f"{stamp}-{uuid.uuid4().hex[:8]}"
+    rel = resolved_source.relative_to(resolved_root)
+    destination = bucket / rel
+    destination.parent.mkdir(parents=True, exist_ok=False)
+    if copy_only:
+        if kind == "file":
+            shutil.copy2(resolved_source, destination)
+        else:
+            shutil.copytree(resolved_source, destination)
+    else:
+        resolved_source.rename(destination)
+    return {
+        "path": rel.as_posix(),
+        "kind": kind,
+        "entry_count": entry_count,
+        "trash_path": destination.relative_to(resolved_root).as_posix(),
+    }
+
+
 def trash_repository_entry(root: Path, cfg: Config, path: str) -> dict[str, Any]:
     """Move a visible file or nested folder into Proseview's local trash.
 
@@ -398,29 +465,7 @@ def trash_repository_entry(root: Path, cfg: Config, path: str) -> dict[str, Any]
         raise FileNotFoundError(f"{path} does not exist")
     if source in managed:
         raise PermissionError("top-level managed folders cannot be deleted")
-    if not (source.is_file() or source.is_dir()):
-        raise ValueError("path must name a regular file or folder")
-
-    kind = "file" if source.is_file() else "folder"
-    entry_count = 1 if kind == "file" else sum(1 for _entry in source.rglob("*"))
-    stamp = datetime.now(tz=timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    internal = resolved_root / ".proseview"
-    trash = internal / "trash"
-    if internal.is_symlink() or trash.is_symlink():
-        raise PermissionError("Proseview Trash must not be a symlink")
-    trash.mkdir(parents=True, exist_ok=True)
-    if not trash.resolve().is_relative_to(resolved_root):
-        raise PermissionError("Proseview Trash resolves outside the repository")
-    bucket = trash / f"{stamp}-{uuid.uuid4().hex[:8]}"
-    destination = bucket / source.relative_to(resolved_root)
-    destination.parent.mkdir(parents=True, exist_ok=False)
-    source.rename(destination)
-    return {
-        "path": source.relative_to(resolved_root).as_posix(),
-        "kind": kind,
-        "entry_count": entry_count,
-        "trash_path": destination.relative_to(resolved_root).as_posix(),
-    }
+    return trash_checked_path(resolved_root, source, copy_only=False)
 
 
 def scene_relative_path(rel: str, manuscript_subdir: str) -> str | None:

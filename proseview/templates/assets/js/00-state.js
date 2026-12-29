@@ -631,7 +631,20 @@ let currentTab = 'overview';
             // the dock opens and closes. The bar holds navigation above 700px.
             root.classList.remove('pv-bar-retracted');
             const openNow = !hidden;
-            ['activityFilesBtn', 'sidebarOpenBtn', 'modalSidebarBtn', 'fileSidebarBtn', 'bookSidebarBtn'].forEach(function(id) {
+            const mode = root.dataset.sidebarMode || 'files';
+            const filesBtn = document.getElementById('activityFilesBtn');
+            if (filesBtn) {
+                const active = openNow && mode === 'files';
+                filesBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                filesBtn.classList.toggle('is-active', active);
+            }
+            const scBtn = document.getElementById('activitySourceControlBtn');
+            if (scBtn) {
+                const active = openNow && mode === 'source-control';
+                scBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                scBtn.classList.toggle('is-active', active);
+            }
+            ['sidebarOpenBtn', 'modalSidebarBtn', 'fileSidebarBtn', 'bookSidebarBtn'].forEach(function(id) {
                 const btn = document.getElementById(id);
                 if (!btn) return;
                 btn.setAttribute('aria-pressed', openNow ? 'true' : 'false');
@@ -649,7 +662,7 @@ let currentTab = 'overview';
             });
             new MutationObserver(syncSidebarInteractiveState).observe(document.documentElement, {
                 attributes: true,
-                attributeFilter: ['data-sidebar', 'data-css-zoom'],
+                attributeFilter: ['data-sidebar', 'data-sidebar-mode', 'data-css-zoom'],
             });
         })();
 

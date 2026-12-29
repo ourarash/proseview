@@ -74,6 +74,25 @@ def test_load_app_js_concatenates_in_lexical_order():
         assert head == first_decl
 
 
+def test_css_indentation_preserves_quoted_values_and_comments():
+    from proseview.generator import _without_css_indent
+
+    css = (
+        '    /* Keep this comment, including its example:\n        .example {}\n    */\n'
+        '    .example {\n'
+        '        content: "first\\\n        second";\n'
+        "        --label: 'a \\\'quoted\\\' value';\n"
+        '        background: url("data:image/svg+xml,<svg/> ");\n'
+        '    }\n'
+    )
+    compact = _without_css_indent(css)
+    assert compact.startswith('/* Keep this comment, including its example:\n        .example {}\n    */\n.example {\n')
+    assert 'content: "first\\\n        second";' in compact
+    assert "--label: 'a \\\'quoted\\\' value';" in compact
+    assert 'background: url("data:image/svg+xml,<svg/> ");' in compact
+    assert len(compact) < len(css)
+
+
 def test_dashboard_inlines_concatenated_bundle():
     """Markers from multiple split files must end up in the rendered HTML
     so a single ``<script>`` tag carries the whole front-end.

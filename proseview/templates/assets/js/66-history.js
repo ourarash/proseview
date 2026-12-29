@@ -108,6 +108,7 @@ let currentDiffContext = 'changes';
 //: Re-opens whatever the modal is currently showing, so the inline/split and
 //: "show entire file" toggles work the same for history and for a conflict.
 let currentDiffReopen = null;
+let _diffModalOpener = null;
 
 function toggleDiffContext() {
     const showFull = document.getElementById("diffShowFull").checked;
@@ -125,13 +126,59 @@ function setDiffMode(mode) {
     if (currentDiffReopen) currentDiffReopen();
 }
 
+function _renderDiffModalActions(actions) {
+    const customBox = document.getElementById("diffModalCustomActions");
+    const cancelBtn = document.getElementById("diffModalCancelBtn");
+    const restoreBtn = document.getElementById("diffModalRestoreBtn");
+    const overwriteBtn = document.getElementById("diffModalOverwriteBtn");
+    if (!customBox) return;
+    if (Array.isArray(actions)) {
+        if (cancelBtn) cancelBtn.hidden = true;
+        if (restoreBtn) restoreBtn.hidden = true;
+        if (overwriteBtn) overwriteBtn.hidden = true;
+        customBox.hidden = false;
+        customBox.innerHTML = '';
+        actions.forEach(function(spec) {
+            if (!spec) return;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = spec.className || 'editor-btn';
+            btn.textContent = spec.label || '';
+            btn.disabled = !!spec.disabled;
+            if (spec.title) btn.title = spec.title;
+            btn.addEventListener('click', function() {
+                if (typeof spec.onClick === 'function') spec.onClick(btn);
+            });
+            customBox.appendChild(btn);
+        });
+    } else {
+        customBox.hidden = true;
+        customBox.innerHTML = '';
+        if (cancelBtn) cancelBtn.hidden = false;
+    }
+}
+
 function _showDiffModal(options) {
+    const overlay = document.getElementById("diffModalOverlay");
+    const wasHidden = overlay && overlay.hidden;
+    if (wasHidden) {
+        _diffModalOpener = options.opener || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
+    }
     document.getElementById("diffModalTitle").textContent = options.title;
     document.getElementById("diffModalSubtitle").textContent = options.subtitle;
-    document.getElementById("diffModalRestoreBtn").hidden = !options.restore;
-    document.getElementById("diffModalOverwriteBtn").hidden = !options.overwrite;
+    if (Array.isArray(options.actions)) {
+        _renderDiffModalActions(options.actions);
+    } else {
+        _renderDiffModalActions(null);
+        document.getElementById("diffModalRestoreBtn").hidden = !options.restore;
+        document.getElementById("diffModalOverwriteBtn").hidden = !options.overwrite;
+    }
     document.getElementById("diffModalContent").innerHTML = '<div style="padding: 24px; text-align: center; color: var(--text-muted);">Loading diff...</div>';
-    document.getElementById("diffModalOverlay").hidden = false;
+    if (overlay) overlay.hidden = false;
+    document.getElementById("diffToggleInline")?.classList.toggle("active", currentDiffMode === "inline");
+    document.getElementById("diffToggleSideBySide")?.classList.toggle("active", currentDiffMode === "side-by-side");
+    const showFullBox = document.getElementById("diffShowFull");
+    if (showFullBox) showFullBox.checked = (currentDiffContext === 'full');
     
     var initialSize = 18;
     try {
@@ -145,11 +192,9 @@ function _showDiffModal(options) {
         .then(res => res.json())
         .then(data => {
             if (!data.ok) {
-                if (typeof sidebarShowToast === 'function') {
-                    sidebarShowToast("Could not load diff: " + data.error, true);
-                } else {
-                    sidebarShowToast("Could not load diff: " + data.error, true);
-                }
+                const msg = "Could not load diff: " + (data.error || "unknown error");
+                if (typeof sidebarShowToast === 'function') sidebarShowToast(msg, true);
+                document.getElementById("diffModalContent").innerHTML = '<div style="padding: 24px; text-align: center; color: var(--text-muted);">' + msg.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</div>';
                 return;
             }
             document.getElementById("diffModalContent").innerHTML = data.diff_html;
@@ -195,15 +240,23 @@ function openConflictDiffModal(absPath, draft) {
 }
 
 function closeDiffModal() {
-    const wasConflict = !document.getElementById("diffModalOverwriteBtn").hidden;
+    const overwriteBtn = document.getElementById("diffModalOverwriteBtn");
+    const wasConflict = overwriteBtn && !overwriteBtn.hidden;
     document.getElementById("diffModalOverlay").hidden = true;
+    _renderDiffModalActions(null);
     currentDiffScene = null;
     currentDiffTs = null;
     currentDiffReopen = null;
+    const opener = _diffModalOpener;
+    _diffModalOpener = null;
     // Reading the diff is not a decision. Hand an unresolved conflict back to
     // the dialog rather than dropping the writer into an editor they still
     // cannot save from.
-    if (wasConflict && typeof openSceneConflictDialog === 'function') openSceneConflictDialog();
+    if (wasConflict && typeof openSceneConflictDialog === 'function') {
+        openSceneConflictDialog();
+    } else if (opener && document.contains(opener)) {
+        try { opener.focus({preventScroll: true}); } catch (e) {}
+    }
 }
 
 document.addEventListener("keydown", (e) => {

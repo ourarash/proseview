@@ -1787,6 +1787,7 @@
                 } else if ((payload && (payload.type === 'reload' || payload.type === 'reload:content')) ||
                     e.data === 'reload' || e.data === 'reload:content') {
                     if (payload && Array.isArray(payload.paths) && typeof plansFilesChanged === 'function') plansFilesChanged(payload.paths);
+                    if (typeof scScheduleRefresh === 'function') scScheduleRefresh(300);
                     reloadOrDefer(
                         payload && Array.isArray(payload.paths) ? payload.paths : null,
                         payload && payload.files ? payload.files : null

@@ -1477,6 +1477,7 @@
                     return;
                 }
                 setPmSaved();
+                if (typeof scScheduleRefresh === 'function') scScheduleRefresh(250);
                 _clearSceneDraft(p);
                 clearSceneConflictState();
                 if (typeof aiMarkAppliedProposalsSaved === 'function') aiMarkAppliedProposalsSaved();

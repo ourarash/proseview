@@ -339,11 +339,16 @@ _ABSOLUTE_OUTSIDE = "C:/Windows/secret.txt" if os.name == "nt" else "/tmp/secret
 
 @pytest.mark.parametrize(
     "relative",
-    [".private/token.txt", "docs/.private/token.txt", ".git/config", _ABSOLUTE_OUTSIDE, "../secret.txt"],
+    [".private/token.txt", "docs/.private/token.txt", ".git/config", ".env", "sub/.gitignore", _ABSOLUTE_OUTSIDE, "../secret.txt"],
 )
 def test_visible_repository_path_rejects_internal_or_non_relative_paths(tmp_path: Path, relative: str):
     with pytest.raises(ValueError, match="safe visible repository"):
         resolve_visible_repository_path(tmp_path, relative)
+
+
+@pytest.mark.parametrize("relative", [".proseview.yaml", ".gitignore", ".gitattributes", ".editorconfig"])
+def test_visible_repository_path_allows_safe_root_dotfiles(tmp_path: Path, relative: str):
+    assert resolve_visible_repository_path(tmp_path, relative) == tmp_path.resolve() / relative
 
 
 def test_visible_repository_path_rejects_symlinks_even_when_the_target_is_contained(tmp_path: Path):

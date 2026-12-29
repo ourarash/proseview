@@ -146,7 +146,7 @@
         document.addEventListener('keydown', function(event) {
             if (event.key !== 'Escape' || event.defaultPrevented) return;
             if (!sidebarCoversPage() || document.documentElement.dataset.sidebar === 'closed') return;
-            if (document.querySelector('#repoSidebar .sidebar-action-menu:not([hidden]), #sidebarContextMenu:not([hidden])')) return;
+            if (document.querySelector('#repoSidebar .sidebar-action-menu:not([hidden]), #sidebarContextMenu:not([hidden]), #scCommitMenu:not([hidden])')) return;
             if (event.target && event.target.closest && event.target.closest('#repoSidebar input, #repoSidebar textarea')) return;
             event.preventDefault();
             event.stopPropagation();

@@ -227,7 +227,8 @@
     {%- set work_views = [('plans', 'Plans', '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>')] + work_views + [('reading-room', 'Inspiration', '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/>')] -%}
     {%- endif %}
     <nav id="activityBar" class="activity-bar" aria-label="Views">
-        <button type="button" id="activityFilesBtn" class="activity-btn" onclick="setSidebarOpen(document.documentElement.dataset.sidebar==='closed')" aria-pressed="false" aria-keyshortcuts="B" aria-label="Files" aria-description="Your book's folders and files" data-tip="Your book's folders and files" data-tip-key="B"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg></button>
+        <button type="button" id="activityFilesBtn" class="activity-btn" onclick="toggleSidebarMode('files')" aria-pressed="false" aria-keyshortcuts="B" aria-label="Files" aria-description="Your book's folders and files" data-tip="Your book's folders and files" data-tip-key="B"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg></button>
+        {% if is_git_repo %}<button type="button" id="activitySourceControlBtn" class="activity-btn" onclick="toggleSidebarMode('source-control')" aria-pressed="false" aria-label="Source Control" aria-description="Uncommitted changes, diffs and commits" data-tip="Uncommitted changes, diffs and commits"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 8.2c0 4-4 4.8-12 5.3"/></svg><span id="activityScBadge" class="activity-badge" hidden></span></button>{% endif %}
         <div class="activity-group activity-book-views" role="group" aria-label="Book views">
         {%- for tab, label, icon in story_views %}
             <button type="button" class="activity-btn{% if tab == 'overview' %} active{% endif %}" data-tab="{{ tab }}" onclick="openWorkView('{{ tab }}')" aria-label="{{ label }}" aria-description="{{ view_tips[tab] }}" data-tip="{{ view_tips[tab] }}"{% if tab == 'overview' %} aria-current="page"{% endif %}><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ icon | safe }}</svg></button>
@@ -244,11 +245,16 @@
     </nav>
     <nav id="repoSidebar" class="repo-sidebar" aria-label="Repository files">
         <div class="sidebar-header">
-            <span class="sidebar-title">Files</span>
+            <span id="sidebarTitle" class="sidebar-title">Files</span>
+            {% if is_git_repo %}<div id="sidebarModeSwitch" class="sidebar-mode-switch" role="tablist" aria-label="Sidebar view">
+                <button type="button" role="tab" data-sidebar-switch="files" aria-selected="true" onclick="setSidebarMode('files', {open: true})">Files</button>
+                <button type="button" role="tab" data-sidebar-switch="source-control" aria-selected="false" onclick="setSidebarMode('source-control', {open: true})">Source Control<span id="sidebarSwitchScBadge" class="sidebar-switch-badge" hidden></span></button>
+            </div>{% endif %}
             <div class="sidebar-header-actions">
                 <button id="sidebarCollapseAllBtn" class="sidebar-chrome-btn has-tip" type="button" onclick="collapseAllSidebarFolders()" aria-label="Collapse all folders" data-tip="Collapse all folders. Press again to close the current one too. Alt-click a folder to open or close everything in it." aria-disabled="true"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 20 5-5 5 5"></path><path d="m7 4 5 5 5-5"></path></svg></button>
-                <div class="sidebar-create-wrap"><button id="sidebarCreateBtn" class="sidebar-chrome-btn" type="button" aria-label="Create a file or folder" aria-haspopup="menu" aria-controls="sidebarCreateMenu" aria-expanded="false" title="Create a file or folder"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg></button><div id="sidebarCreateMenu" class="sidebar-action-menu sidebar-create-menu" role="menu" hidden><button type="button" role="menuitem" data-create-kind="file">New file</button><button type="button" role="menuitem" data-create-kind="folder">New folder</button></div></div>
-                <button class="sidebar-close-btn" type="button" onclick="setSidebarOpen(false)" title="Hide file browser (B)" aria-label="Hide file browser"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path><path d="m15 9-3 3 3 3"></path></svg></button>
+                <div id="sidebarCreateWrap" class="sidebar-create-wrap"><button id="sidebarCreateBtn" class="sidebar-chrome-btn" type="button" aria-label="Create a file or folder" aria-haspopup="menu" aria-controls="sidebarCreateMenu" aria-expanded="false" title="Create a file or folder"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg></button><div id="sidebarCreateMenu" class="sidebar-action-menu sidebar-create-menu" role="menu" hidden><button type="button" role="menuitem" data-create-kind="file">New file</button><button type="button" role="menuitem" data-create-kind="folder">New folder</button></div></div>
+                {% if is_git_repo %}<button id="sidebarScRefreshBtn" class="sidebar-chrome-btn has-tip" type="button" onclick="refreshSourceControl({manual: true})" aria-label="Refresh local Git status" data-tip="Re-check local Git status on disk (git status)&#10;Does not fetch or pull from a remote." data-tip-always data-tip-fast hidden><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>{% endif %}
+                <button class="sidebar-close-btn" type="button" onclick="setSidebarOpen(false)" title="Hide sidebar (B)" aria-label="Hide sidebar"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M9 4v16"></path><path d="m15 9-3 3 3 3"></path></svg></button>
             </div>
         </div>
         <div id="sidebarTree" class="repo-tree sidebar-tree"></div>
@@ -259,6 +265,32 @@
             </div>
             <div id="sidebarFooterCaption" class="sidebar-footer-caption">Configured in <code>repo_tab.folders</code></div>
         </div>
+        {% if is_git_repo %}<section id="sidebarSourceControl" class="git-sc-panel" aria-label="Source Control" hidden>
+            <div id="scBranchBar" class="git-sc-branch-bar" hidden>
+                <span id="scBranchLabel" class="git-sc-branch-pill has-tip" data-tip-always data-tip-fast>
+                    <svg class="git-sc-branch-icon" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="4.5" cy="3.5" r="1.75"/><circle cx="11.5" cy="4.5" r="1.75"/><circle cx="4.5" cy="12.5" r="1.75"/><path d="M4.5 5.25v5.5M11.5 6.25c0 2.6-2.5 3.2-7 3.5"/></svg>
+                    <span id="scBranchName" class="git-sc-branch-name"></span>
+                </span>
+            </div>
+            <div id="scBanners" class="git-sc-banners"></div>
+            <div class="git-sc-composer">
+                <textarea id="scCommitMsg" class="git-sc-textarea" rows="1" aria-label="Commit message" placeholder="Message (⌘Enter)"></textarea>
+                <div class="git-sc-commit-wrap">
+                    <div class="git-sc-commit-split">
+                        <button type="button" id="scCommitBtn" class="git-sc-commit-btn has-tip" data-tip-always disabled>Commit</button>
+                        <button type="button" id="scCommitMenuBtn" class="git-sc-commit-menu-btn has-tip" aria-haspopup="menu" aria-expanded="false" aria-controls="scCommitMenu" aria-label="Choose commit action" data-tip="Choose Commit or Commit &amp; Push" data-tip-always data-tip-fast disabled><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+                    </div>
+                    <div id="scCommitMenu" class="sidebar-action-menu git-sc-commit-menu" role="menu" hidden>
+                        <button type="button" role="menuitem" data-sc-commit-mode="commit">Commit</button>
+                        <button type="button" role="menuitem" data-sc-commit-mode="commit-push">Commit &amp; Push</button>
+                    </div>
+                </div>
+                <button type="button" id="scPushBtn" class="git-sc-push-btn" hidden>Push</button>
+                <p id="scSyncNote" class="git-sc-sync-note" hidden></p>
+                <p id="scFeedback" class="git-sc-feedback" role="status" aria-live="polite" hidden></p>
+            </div>
+            <div id="scLists" class="git-sc-lists"></div>
+        </section>{% endif %}
         <div class="sidebar-resize-handle" id="sidebarResizeHandle" role="separator" tabindex="0" aria-label="Resize file browser" aria-orientation="vertical" aria-valuemin="160" aria-valuemax="520" aria-valuenow="280" title="Drag to resize · Double-click to hide"></div>
     </nav>
     <div id="sidebarContextMenu" class="sidebar-action-menu sidebar-context-menu" role="menu" hidden></div>
@@ -1615,6 +1647,7 @@
         // A snapshot has no server behind it; see 01-static-snapshot.js.
         window.PROSEVIEW_STATIC = {{ 'true' if static_snapshot else 'false' }};
         window.PROSEVIEW_STATIC_EDITS = {{ 'true' if static_snapshot == 'demo' else 'false' }};
+        const IS_GIT_REPO = {{ 'true' if is_git_repo else 'false' }};
         const storyModel = {{ story_json | safe }};
         const lexicalBands = {{ lexical_bands_json | safe }};
         const medians = {{ medians_json | safe }};
@@ -2928,7 +2961,8 @@
                 <!-- Diff HTML injected here -->
             </div>
             <div class="diff-modal-footer">
-                <button type="button" class="editor-btn" onclick="closeDiffModal()">Cancel</button>
+                <div id="diffModalCustomActions" class="diff-modal-custom-actions" hidden></div>
+                <button type="button" class="editor-btn" id="diffModalCancelBtn" onclick="closeDiffModal()">Cancel</button>
                 <button type="button" class="primary-button" id="diffModalRestoreBtn">Confirm Restore</button>
                 <button type="button" class="primary-button" id="diffModalOverwriteBtn" onclick="overwriteDiskWithConflictDraft()" hidden>Overwrite disk version</button>
             </div>

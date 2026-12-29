@@ -1,0 +1,719 @@
+"""Lightweight Git Source Control backend for Proseview's left sidebar.
+
+Drives the local ``git`` CLI directly (no third-party Git library) so hooks,
+``git-crypt`` smudge/clean filters, SSH keys, and OS keychains all behave as
+the writer expects. Every invocation disables interactive terminal prompts and
+enforces a timeout so a request can never hang waiting for credentials.
+"""
+
+from __future__ import annotations
+
+import html
+import os
+from pathlib import Path
+import subprocess
+from typing import Any, Callable
+
+from .config import Config
+from .repo import (
+    decode_repo_bytes,
+    record_file_backup,
+    resolve_visible_repository_path,
+    scene_relative_path,
+    trash_checked_path,
+)
+from .scenes import collect_scene_stats
+
+#: Default timeout (seconds) for local git commands.
+LOCAL_TIMEOUT_S = 15.0
+#: Longer timeout (seconds) for commits (hooks may be slow).
+COMMIT_TIMEOUT_S = 60.0
+#: Longer timeout (seconds) for network-bound ``git push``.
+PUSH_TIMEOUT_S = 60.0
+#: Magic header emitted by git-crypt when a blob is still encrypted.
+_GIT_CRYPT_MAGIC = b"\x00GITCRYPT"
+
+_STATUS_MAP = {
+    "?": "U",
+    "A": "A",
+    "D": "D",
+    "R": "R",
+    "C": "R",
+    "M": "M",
+    "T": "M",
+}
+
+
+def _git_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env.setdefault("GCM_INTERACTIVE", "never")
+    # Treat ?, *, and [ ] in repository file paths literally so discarding or
+    # staging a file like `ch[1].md` can never match `ch1.md`.
+    env["GIT_LITERAL_PATHSPECS"] = "1"
+    return env
+
+
+def _run_git_sc(
+    root: Path,
+    args: list[str],
+    *,
+    timeout: float = LOCAL_TIMEOUT_S,
+) -> tuple[int, bytes, bytes]:
+    """Run ``git`` in *root* with no interactive prompts and a strict timeout."""
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            cwd=root,
+            env=_git_env(),
+            capture_output=True,
+            check=False,
+            timeout=timeout,
+        )
+        return result.returncode, result.stdout, result.stderr
+    except subprocess.TimeoutExpired:
+        return 124, b"", b"Git command timed out."
+    except OSError:
+        return 127, b"", b"git executable not found"
+
+
+def _clean_git_error(err: bytes, out: bytes = b"", *, kind: str = "") -> str:
+    """Return a plain, actionable error message suitable for the sidebar UI."""
+    err_text = (err or b"").decode("utf-8", errors="replace").strip()
+    out_text = (out or b"").decode("utf-8", errors="replace").strip()
+    combined = "\n".join(part for part in (err_text, out_text) if part).strip()
+    if not combined:
+        return "Git command failed."
+
+    lower_all = combined.lower()
+    if kind == "push":
+        if any(tok in lower_all for tok in ("non-fast-forward", "fetch first", "updates were rejected", "[rejected]")):
+            return "Push rejected: the remote has newer commits. Pull in a terminal first."
+        if any(tok in lower_all for tok in ("could not read username", "authentication failed", "permission denied (publickey)")):
+            return "Push failed: Git could not authenticate with the remote. Push once in a terminal to sign in."
+        if any(tok in lower_all for tok in ("could not resolve host", "unable to access", "failed to connect", "network is unreachable")):
+            return "Push failed: could not reach the remote."
+
+    if kind == "commit":
+        raw_lines = [line.rstrip() for line in (err_text or out_text).splitlines() if line.strip()]
+        if err_text and out_text:
+            seen = set(raw_lines)
+            for line in out_text.splitlines():
+                stripped = line.rstrip()
+                if stripped.strip() and stripped not in seen:
+                    raw_lines.append(stripped)
+                    seen.add(stripped)
+        lines = [line for line in raw_lines if not line.lstrip().lower().startswith("hint:")] or raw_lines
+        clipped = lines[:12]
+        message = "\n".join(clipped)
+        if len(message) > 800:
+            message = message[:799].rstrip() + "\u2026"
+        elif len(lines) > 12:
+            message += "\n\u2026"
+        return message
+
+    lines = [line.strip() for line in (err_text or out_text).splitlines() if line.strip()]
+    for line in lines:
+        lower = line.lower()
+        if lower.startswith(("fatal:", "error:", "remote:")):
+            return line
+    return lines[0]
+
+
+def _is_internal_path(rel: str) -> bool:
+    norm = str(rel or "").replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    norm = norm.strip("/")
+    if not norm:
+        return False
+    first = norm.split("/", 1)[0]
+    return first in {".git", ".proseview"}
+
+
+def _is_repo_root(root: Path) -> bool:
+    code, out, _ = _run_git_sc(root, ["rev-parse", "--show-toplevel"])
+    if code != 0:
+        return False
+    try:
+        return Path(out.decode("utf-8", errors="replace").strip()).resolve() == root.resolve()
+    except OSError:
+        return False
+
+
+def _has_head(root: Path) -> bool:
+    code, _, _ = _run_git_sc(root, ["rev-parse", "--verify", "-q", "HEAD"])
+    return code == 0
+
+
+def resolve_git_path(root: Path, rel: str) -> tuple[str, Path]:
+    """Validate *rel* as a safe path inside *root* and outside internal dirs.
+
+    Unlike ``resolve_visible_repository_path``, dotfiles such as ``.gitignore``
+    and ``.proseview.yaml`` are allowed because Source Control must show and
+    manage them.
+    """
+    if not isinstance(rel, str) or "\x00" in rel:
+        raise ValueError("invalid path")
+    norm = rel.strip().replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    if not norm or norm.startswith("/"):
+        raise ValueError("path must be repository-relative")
+    parts = norm.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        raise ValueError("path must be a clean repository-relative path")
+    if parts[0] in {".git", ".proseview"}:
+        raise PermissionError("internal repository paths are not allowed")
+
+    resolved_root = root.resolve()
+    candidate = resolved_root
+    for part in parts:
+        candidate = candidate / part
+        if candidate.is_symlink():
+            if not candidate.resolve().is_relative_to(resolved_root):
+                raise ValueError("symlink escapes repository")
+    resolved = candidate.resolve()
+    if not resolved.is_relative_to(resolved_root) or resolved == resolved_root:
+        raise ValueError("path resolves outside the repository")
+    return "/".join(parts), candidate
+
+
+def git_in_progress(root: Path) -> str | None:
+    """Return the active multi-step Git operation name, or ``None``."""
+    code, out, _ = _run_git_sc(root, ["rev-parse", "--git-dir"])
+    if code != 0:
+        return None
+    raw_dir = out.decode("utf-8", errors="replace").strip()
+    if not raw_dir:
+        return None
+    git_dir = Path(raw_dir)
+    if not git_dir.is_absolute():
+        git_dir = (root / git_dir).resolve()
+    if (git_dir / "MERGE_HEAD").exists():
+        return "merge"
+    if (git_dir / "rebase-merge").exists() or (git_dir / "rebase-apply").exists():
+        return "rebase"
+    if (git_dir / "CHERRY_PICK_HEAD").exists():
+        return "cherry-pick"
+    if (git_dir / "REVERT_HEAD").exists():
+        return "revert"
+    return None
+
+
+def _in_progress_error(op: str) -> dict[str, Any]:
+    return {"ok": False, "error": f"A Git {op} is in progress. Finish it in a terminal."}
+
+
+def _scene_lookup(root: Path, cfg: Config) -> dict[str, tuple[str, str]]:
+    """Map repo-relative POSIX scene path -> ``(title, scene_rel_path)``."""
+    lookup: dict[str, tuple[str, str]] = {}
+    try:
+        scenes = collect_scene_stats(root, cfg)
+    except Exception:  # noqa: BLE001 -- status must still work if scene metadata is broken
+        return lookup
+    for scene in scenes:
+        repo_rel = scene.path.as_posix()
+        s_rel = scene_relative_path(repo_rel, cfg.manuscript_subdir) or ""
+        lookup[repo_rel] = (scene.title or Path(repo_rel).name, s_rel)
+    return lookup
+
+
+def _is_previewable_repo_file(root: Path, rel: str) -> bool:
+    try:
+        target = resolve_visible_repository_path(root, rel)
+    except ValueError:
+        return False
+    return target.is_file()
+
+
+def _parse_porcelain_v2_z(raw: bytes) -> dict[str, Any]:
+    """Parse output of ``git status --porcelain=v2 -z --branch -uall``."""
+    branch = ""
+    unborn = False
+    upstream = ""
+    ahead = 0
+    behind = 0
+    has_unmerged = False
+    entries: list[dict[str, str]] = []
+
+    tokens = raw.split(b"\x00")
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        i += 1
+        if not tok:
+            continue
+        text = tok.decode("utf-8", errors="surrogateescape")
+        if text.startswith("# "):
+            if text.startswith("# branch.oid "):
+                if text[len("# branch.oid "):].strip() == "(initial)":
+                    unborn = True
+            elif text.startswith("# branch.head "):
+                head_name = text[len("# branch.head "):].strip()
+                branch = "DETACHED" if head_name == "(detached)" else head_name
+            elif text.startswith("# branch.upstream "):
+                upstream = text[len("# branch.upstream "):].strip()
+            elif text.startswith("# branch.ab "):
+                parts = text[len("# branch.ab "):].split()
+                for part in parts:
+                    if part.startswith("+"):
+                        try:
+                            ahead = int(part[1:])
+                        except ValueError:
+                            ahead = 0
+                    elif part.startswith("-"):
+                        try:
+                            behind = int(part[1:])
+                        except ValueError:
+                            behind = 0
+        elif text.startswith("1 "):
+            parts = text.split(" ", 8)
+            if len(parts) == 9:
+                xy, path = parts[1], parts[8]
+                entries.append({"xy": xy, "path": path, "orig_path": ""})
+        elif text.startswith("2 "):
+            parts = text.split(" ", 9)
+            orig = ""
+            if i < len(tokens):
+                orig = tokens[i].decode("utf-8", errors="surrogateescape")
+                i += 1
+            if len(parts) == 10:
+                xy, path = parts[1], parts[9]
+                entries.append({"xy": xy, "path": path, "orig_path": orig})
+        elif text.startswith("u "):
+            parts = text.split(" ", 10)
+            has_unmerged = True
+            if len(parts) == 11:
+                entries.append({"xy": parts[1], "path": parts[10], "orig_path": ""})
+        elif text.startswith("? "):
+            entries.append({"xy": "??", "path": text[2:], "orig_path": ""})
+
+    return {
+        "branch": branch,
+        "unborn": unborn,
+        "upstream": upstream,
+        "ahead": ahead,
+        "behind": behind,
+        "has_unmerged": has_unmerged,
+        "entries": entries,
+    }
+
+
+def _row_dict(
+    root: Path,
+    rel: str,
+    orig_path: str,
+    code: str,
+    scenes: dict[str, tuple[str, str]],
+) -> dict[str, Any]:
+    status_letter = _STATUS_MAP.get(code, code or "M")
+    scene_info = scenes.get(rel)
+    title = scene_info[0] if scene_info else Path(rel).name
+    scene_path = scene_info[1] if scene_info else ""
+    folder = Path(rel).parent.as_posix() if "/" in rel else ""
+    openable = (status_letter != "D") and (bool(scene_path) or _is_previewable_repo_file(root, rel))
+    return {
+        "path": rel,
+        "orig_path": orig_path,
+        "status": status_letter,
+        "title": title,
+        "folder": folder,
+        "scene_path": scene_path,
+        "openable": openable,
+    }
+
+
+def git_status(root: Path, cfg: Config) -> dict[str, Any]:
+    """Return structured working-tree status for the Source Control sidebar."""
+    if not _is_repo_root(root):
+        return {"ok": True, "is_git_repo": False}
+
+    code, out, err = _run_git_sc(
+        root,
+        ["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"],
+    )
+    if code != 0:
+        return {"ok": False, "is_git_repo": True, "error": _clean_git_error(err, out)}
+
+    parsed = _parse_porcelain_v2_z(out)
+    in_progress = git_in_progress(root)
+    if not in_progress and parsed["has_unmerged"]:
+        in_progress = "merge"
+
+    scenes = _scene_lookup(root, cfg)
+    staged: list[dict[str, Any]] = []
+    changes: list[dict[str, Any]] = []
+
+    for entry in parsed["entries"]:
+        rel = entry["path"]
+        orig_path = entry["orig_path"]
+        if _is_internal_path(rel) or (orig_path and _is_internal_path(orig_path)):
+            continue
+        xy = entry["xy"]
+        if xy == "??":
+            changes.append(_row_dict(root, rel, "", "?", scenes))
+            continue
+        x = xy[0] if len(xy) > 0 else "."
+        y = xy[1] if len(xy) > 1 else "."
+        if x != ".":
+            staged.append(_row_dict(root, rel, orig_path, x, scenes))
+        if y != ".":
+            changes.append(_row_dict(root, rel, "", y, scenes))
+
+    staged.sort(key=lambda r: r["path"])
+    changes.sort(key=lambda r: r["path"])
+    unique_paths = {r["path"] for r in staged} | {r["path"] for r in changes}
+    return {
+        "ok": True,
+        "is_git_repo": True,
+        "branch": parsed["branch"],
+        "unborn": parsed["unborn"],
+        "upstream": parsed["upstream"],
+        "ahead": parsed["ahead"],
+        "behind": parsed["behind"],
+        "in_progress": in_progress,
+        "staged": staged,
+        "changes": changes,
+        "count": len(unique_paths),
+    }
+
+
+def _read_blob_bytes(root: Path, spec: str) -> bytes | None:
+    """Read a blob through repository filters (``--filters`` decrypts git-crypt)."""
+    code, out, _ = _run_git_sc(root, ["cat-file", "--filters", spec])
+    if code != 0:
+        return None
+    return out
+
+
+def _is_binary(raw: bytes | None) -> bool:
+    if raw is None:
+        return False
+    return raw.startswith(_GIT_CRYPT_MAGIC) or b"\x00" in raw[:8000]
+
+
+def _fmt_size(size: int) -> str:
+    if size < 1024:
+        return f"{size} B"
+    if size < 1024 * 1024:
+        return f"{size / 1024:.1f} KB"
+    return f"{size / (1024 * 1024):.1f} MB"
+
+
+def _find_staged_orig_path(root: Path, rel: str) -> str:
+    # Do not pass `-- <rel>` here: filtering out the old path prevents Git
+    # from detecting the staged rename and emitting orig_path.
+    code, out, _ = _run_git_sc(
+        root,
+        ["status", "--porcelain=v2", "-z", "--untracked-files=all"],
+    )
+    if code != 0:
+        return ""
+    parsed = _parse_porcelain_v2_z(out)
+    for entry in parsed["entries"]:
+        if entry["path"] == rel and entry["orig_path"]:
+            return entry["orig_path"]
+    return ""
+
+
+def _decode_text(raw: bytes | None) -> str:
+    if raw is None:
+        return ""
+    text, _is_utf8 = decode_repo_bytes(raw)
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def git_diff(
+    root: Path,
+    cfg: Config,
+    path: str,
+    *,
+    staged: bool = False,
+    mode: str = "inline",
+    context: str = "changes",
+    orig_path: str = "",
+    render_diff: Callable[..., str] | None = None,
+) -> dict[str, Any]:
+    """Return rendered diff HTML (or binary metadata) for one changed file."""
+    del cfg  # reserved for future diff settings
+    rel, target = resolve_git_path(root, path)
+    clean_orig = ""
+    if orig_path:
+        clean_orig, _ = resolve_git_path(root, orig_path)
+
+    has_head = _has_head(root)
+    if staged:
+        if not clean_orig:
+            clean_orig = _find_staged_orig_path(root, rel)
+            if clean_orig and _is_internal_path(clean_orig):
+                clean_orig = ""
+        old_bytes = _read_blob_bytes(root, f"HEAD:{clean_orig or rel}") if has_head else None
+        new_bytes = _read_blob_bytes(root, f":{rel}")
+    else:
+        old_bytes = _read_blob_bytes(root, f":{rel}")
+        new_bytes = target.read_bytes() if target.is_file() else None
+
+    if _is_binary(old_bytes) or _is_binary(new_bytes):
+        old_size = len(old_bytes) if old_bytes is not None else 0
+        new_size = len(new_bytes) if new_bytes is not None else 0
+        encrypted = (
+            (old_bytes is not None and old_bytes.startswith(_GIT_CRYPT_MAGIC))
+            or (new_bytes is not None and new_bytes.startswith(_GIT_CRYPT_MAGIC))
+        )
+        title = "Encrypted file changed" if encrypted else "Binary file changed"
+        detail = (
+            "This file is still encrypted by git-crypt."
+            if encrypted
+            else f"Before: {_fmt_size(old_size)} &rarr; After: {_fmt_size(new_size)}"
+        )
+        diff_html = (
+            f'<div class="git-sc-binary-diff">'
+            f'<strong>{html.escape(title)}</strong>'
+            f'<p>{detail}</p>'
+            f'</div>'
+        )
+        return {
+            "ok": True,
+            "path": rel,
+            "staged": staged,
+            "binary": True,
+            "old_size": old_size,
+            "new_size": new_size,
+            "diff_html": diff_html,
+        }
+
+    old_text = _decode_text(old_bytes)
+    new_text = _decode_text(new_bytes)
+    diff_mode = "side-by-side" if mode == "side-by-side" else "inline"
+    show_full = context == "full"
+    diff_html = render_diff(old_text, new_text, diff_mode, show_full) if render_diff else ""
+    return {
+        "ok": True,
+        "path": rel,
+        "orig_path": clean_orig,
+        "staged": staged,
+        "binary": False,
+        "diff_html": diff_html,
+    }
+
+
+def git_stage(
+    root: Path,
+    paths: list[str] | None = None,
+    *,
+    all_files: bool = False,
+) -> dict[str, Any]:
+    """Stage specific repository paths or all non-``.proseview/`` changes."""
+    in_progress = git_in_progress(root)
+    if in_progress:
+        return _in_progress_error(in_progress)
+
+    if all_files:
+        # Stage the exact non-internal dirty/untracked paths instead of
+        # `git add -A -- . :!.proseview`: when `.gitignore` ignores
+        # `.proseview/`, Git exits non-zero complaining that the negative
+        # pathspec matched an ignored path.
+        s_code, s_out, s_err = _run_git_sc(
+            root,
+            ["status", "--porcelain=v2", "-z", "--untracked-files=all"],
+        )
+        if s_code != 0:
+            return {"ok": False, "error": _clean_git_error(s_err, s_out)}
+        parsed = _parse_porcelain_v2_z(s_out)
+        clean_paths: list[str] = []
+        for entry in parsed["entries"]:
+            rel = entry["path"]
+            if _is_internal_path(rel):
+                continue
+            xy = entry["xy"]
+            if xy == "??" or (len(xy) > 1 and xy[1] != "."):
+                clean_paths.append(rel)
+        if not clean_paths:
+            return {"ok": True}
+        for i in range(0, len(clean_paths), 200):
+            chunk = clean_paths[i:i + 200]
+            code, out, err = _run_git_sc(root, ["add", "-A", "--", *chunk])
+            if code != 0:
+                return {"ok": False, "error": _clean_git_error(err, out)}
+        return {"ok": True}
+    else:
+        if not paths:
+            return {"ok": False, "error": "No paths provided."}
+        clean_paths = [resolve_git_path(root, p)[0] for p in paths]
+        code, out, err = _run_git_sc(root, ["add", "-A", "--", *clean_paths])
+        if code != 0:
+            return {"ok": False, "error": _clean_git_error(err, out)}
+        return {"ok": True}
+
+
+def git_unstage(
+    root: Path,
+    paths: list[str] | None = None,
+    *,
+    all_files: bool = False,
+) -> dict[str, Any]:
+    """Unstage specific repository paths or all staged files."""
+    in_progress = git_in_progress(root)
+    if in_progress:
+        return _in_progress_error(in_progress)
+
+    has_head = _has_head(root)
+    if all_files:
+        args = ["reset", "-q", "HEAD", "--", "."] if has_head else ["rm", "--cached", "-r", "-q", "--", "."]
+    else:
+        if not paths:
+            return {"ok": False, "error": "No paths provided."}
+        clean_paths = [resolve_git_path(root, p)[0] for p in paths]
+        args = (["reset", "-q", "HEAD", "--", *clean_paths] if has_head
+                else ["rm", "--cached", "-q", "--", *clean_paths])
+
+    code, out, err = _run_git_sc(root, args)
+    if code != 0:
+        return {"ok": False, "error": _clean_git_error(err, out)}
+    return {"ok": True}
+
+
+def git_discard(root: Path, cfg: Config, path: str) -> dict[str, Any]:
+    """Safely discard working-tree changes for *path*.
+
+    - Untracked files move into ``.proseview/trash/`` via ``trash_checked_path``.
+    - Deleted tracked files are restored directly (nothing on disk to back up).
+    - Modified binary tracked files are copied into ``.proseview/trash/`` first.
+    - Modified text tracked files are saved via ``record_file_backup`` first.
+    """
+    del cfg
+    in_progress = git_in_progress(root)
+    if in_progress:
+        return _in_progress_error(in_progress)
+
+    rel, target = resolve_git_path(root, path)
+    code, out, err = _run_git_sc(
+        root,
+        ["status", "--porcelain=v2", "-z", "--untracked-files=all", "--", rel],
+    )
+    if code != 0:
+        return {"ok": False, "error": _clean_git_error(err, out)}
+    parsed = _parse_porcelain_v2_z(out)
+    entry = next((e for e in parsed["entries"] if e["path"] == rel), None)
+    if entry is None:
+        return {"ok": False, "error": "No uncommitted changes for this file."}
+
+    if entry["xy"] == "??":
+        trashed = trash_checked_path(root, target, copy_only=False)
+        return {"ok": True, "action": "trashed", "path": rel, "trash_path": trashed["trash_path"]}
+
+    if not target.exists():
+        c_code, c_out, c_err = _run_git_sc(root, ["checkout", "--", rel])
+        if c_code != 0:
+            return {"ok": False, "error": _clean_git_error(c_err, c_out)}
+        return {"ok": True, "action": "restored", "path": rel}
+
+    raw = target.read_bytes()
+    backup_path = ""
+    trash_path = ""
+    if _is_binary(raw):
+        trash_path = trash_checked_path(root, target, copy_only=True)["trash_path"]
+    else:
+        text, _is_utf8 = decode_repo_bytes(raw)
+        backup = record_file_backup(root, target, text, "Pre-Discard State")
+        if backup is not None:
+            try:
+                backup_path = backup.resolve().relative_to(root.resolve()).as_posix()
+            except ValueError:
+                backup_path = ""
+        else:
+            # max_backups <= 0 (or backup skipped): still keep a copy in trash.
+            trash_path = trash_checked_path(root, target, copy_only=True)["trash_path"]
+
+    c_code, c_out, c_err = _run_git_sc(root, ["checkout", "--", rel])
+    if c_code != 0:
+        return {"ok": False, "error": _clean_git_error(c_err, c_out)}
+
+    result: dict[str, Any] = {"ok": True, "action": "restored", "path": rel}
+    if backup_path:
+        result["backup_path"] = backup_path
+    if trash_path:
+        result["trash_path"] = trash_path
+    return result
+
+
+def _unstage_internal_paths(root: Path) -> None:
+    """Unstage ``.proseview/`` if it was staged outside Proseview."""
+    if _has_head(root):
+        _run_git_sc(root, ["reset", "-q", "HEAD", "--", ".proseview"])
+    else:
+        _run_git_sc(root, ["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", ".proseview"])
+
+
+def git_commit(
+    root: Path,
+    cfg: Config,
+    message: str,
+    *,
+    push: bool = False,
+) -> dict[str, Any]:
+    """Commit staged changes, or all non-``.proseview/`` changes if none staged."""
+    in_progress = git_in_progress(root)
+    if in_progress:
+        return _in_progress_error(in_progress)
+
+    msg = str(message or "").strip()
+    if not msg:
+        return {"ok": False, "error": "Commit message cannot be empty."}
+
+    status = git_status(root, cfg)
+    if not status.get("ok"):
+        return status
+    if not status.get("is_git_repo"):
+        return {"ok": False, "error": "Not a Git repository."}
+
+    # Ensure internal files staged in a terminal never slip into a commit.
+    _unstage_internal_paths(root)
+
+    status = git_status(root, cfg)
+    if not status.get("ok"):
+        return status
+
+    if not status["staged"]:
+        if not status["changes"]:
+            return {"ok": False, "error": "Nothing to commit."}
+        stage_res = git_stage(root, all_files=True)
+        if not stage_res["ok"]:
+            return stage_res
+
+    code, out, err = _run_git_sc(root, ["commit", "-m", msg], timeout=COMMIT_TIMEOUT_S)
+    if code != 0:
+        return {"ok": False, "error": _clean_git_error(err, out, kind="commit")}
+
+    if push:
+        push_res = git_push(root)
+        if not push_res["ok"]:
+            return {
+                "ok": True,
+                "committed": True,
+                "pushed": False,
+                "push_error": push_res["error"],
+            }
+        return {"ok": True, "committed": True, "pushed": True}
+
+    return {"ok": True, "committed": True, "pushed": False}
+
+
+def git_push(root: Path) -> dict[str, Any]:
+    """Push the current branch to its upstream remote with no prompts."""
+    in_progress = git_in_progress(root)
+    if in_progress:
+        return _in_progress_error(in_progress)
+
+    u_code, _, _ = _run_git_sc(
+        root,
+        ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
+    )
+    if u_code != 0:
+        return {"ok": False, "error": "No upstream branch."}
+
+    code, out, err = _run_git_sc(root, ["push"], timeout=PUSH_TIMEOUT_S)
+    if code != 0:
+        return {"ok": False, "error": _clean_git_error(err, out, kind="push")}
+    return {"ok": True}

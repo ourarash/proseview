@@ -30,7 +30,7 @@ GRAPHITE = ("graphite-light", "graphite-dark")
 
 
 def _tokens(css: str, selector: str) -> dict[str, str]:
-    body = css.split(selector + " {", 1)[1].split("\n        }", 1)[0]
+    body = re.split(r"\n[ \t]*}", css.split(selector + " {", 1)[1], maxsplit=1)[0]
     return dict(re.findall(r"(--[\w-]+):\s*([^;]+);", body))
 
 
@@ -111,7 +111,7 @@ def test_graphite_banner_text_is_readable_on_its_accent(name: str):
 def test_graphite_declares_its_colour_scheme(name: str):
     """Without color-scheme the browser paints form controls for the wrong mode."""
     css = _load_app_css()
-    body = css.split(f'[data-theme="{name}"] {{', 1)[1].split("\n        }", 1)[0]
+    body = re.split(r"\n[ \t]*}", css.split(f'[data-theme="{name}"] {{', 1)[1], maxsplit=1)[0]
 
     expected = "dark" if name.endswith("dark") else "light"
     assert f"color-scheme: {expected};" in body

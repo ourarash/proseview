@@ -51,6 +51,9 @@
             // the right of the bar after a short hover, at once on keyboard
             // focus.
             const BAR = '.activity-btn[data-tip]';
+            const isFast = function(el) {
+                return !!(el && (el.matches(BAR) || el.hasAttribute('data-tip-fast')));
+            };
             // Controls whose tip is a sentence use this bubble too, not the
             // browser's small title tooltip: shown after a short hover, at
             // once on keyboard focus, below the control.
@@ -169,10 +172,16 @@
                             return r.left < c.x + box.width && r.right > c.x && r.top < c.y + box.height && r.bottom > c.y;
                         });
                     })[0];
-                    if (!place && !byKeyboard) { hide(); return; }
+                    if (!place && !byKeyboard && !anchor.hasAttribute('data-tip-always')) { hide(); return; }
                     if (!place) {
-                        let y = target.bottom + 7;
-                        if (y + box.height > top + height) y = target.top - box.height - 7;
+                        let y;
+                        if (anchor.hasAttribute('data-tip-always') && !byKeyboard) {
+                            y = target.top - box.height - 7;
+                            if (y < top) y = target.bottom + 7;
+                        } else {
+                            y = target.bottom + 7;
+                            if (y + box.height > top + height) y = target.top - box.height - 7;
+                        }
                         place = {x: cx, y: clampY(y)};
                     }
                 } else {
@@ -243,10 +252,10 @@
                     if (anchor === mark) { clearTimeout(hideTimer); return; }
                     if (mark === pressed) return;
                     clearTimeout(showTimer);
-                    // Moving along the bar with a tip open swaps it at once.
-                    if (anchor && anchor.matches(BAR) && mark.matches(BAR)) show(mark);
+                    // Moving along fast-tip controls with a tip open swaps it at once.
+                    if (anchor && isFast(anchor) && isFast(mark)) show(mark);
                     // A control's own tip waits longer: it is for a pause, not a pass.
-                    else showTimer = setTimeout(function() { if (mark !== pressed) show(mark); }, mark.matches(BAR) ? 300 : 700);
+                    else showTimer = setTimeout(function() { if (mark !== pressed) show(mark); }, isFast(mark) ? 300 : 700);
                 } else if (mark) show(mark);
                 else if (bubble && bubble.contains(event.target)) clearTimeout(hideTimer);
             });

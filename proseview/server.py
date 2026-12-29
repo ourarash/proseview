@@ -43,6 +43,15 @@ from .export_dashboard import (
 )
 from .highlights import strip_markdown_for_offsets
 from .history import is_git_repo as _is_git_repo, record_today, what_changed
+from .source_control import (
+    git_commit as _git_commit,
+    git_diff as _git_diff,
+    git_discard as _git_discard,
+    git_push as _git_push,
+    git_stage as _git_stage,
+    git_status as _git_status,
+    git_unstage as _git_unstage,
+)
 from .hunks import Block, changed_blocks, classify_whitespace_change, split_lines
 from .patches import Hunk, parse_hunks
 from .qr import svg as qr_svg
@@ -2972,6 +2981,43 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _handle_git_post(self, path: str) -> None:
+        """Handle lightweight Source Control mutations for the left sidebar."""
+        try:
+            body = self._read_json_limited(64 * 1024)
+            root = Path(self.repo_root).resolve()
+            cfg = Config.load(root)
+            if path == "/api/git/stage":
+                res = _git_stage(
+                    root,
+                    paths=body.get("paths") if isinstance(body.get("paths"), list) else None,
+                    all_files=bool(body.get("all")),
+                )
+            elif path == "/api/git/unstage":
+                res = _git_unstage(
+                    root,
+                    paths=body.get("paths") if isinstance(body.get("paths"), list) else None,
+                    all_files=bool(body.get("all")),
+                )
+            elif path == "/api/git/discard":
+                rel = str(body.get("path") or "")
+                res = _git_discard(root, cfg, rel)
+                if res.get("ok"):
+                    self.invalidate("content", (res["path"],))
+            elif path == "/api/git/commit":
+                res = _git_commit(root, cfg, str(body.get("message") or ""), push=bool(body.get("push")))
+                if res.get("ok") and res.get("committed"):
+                    self.invalidate("content")
+            elif path == "/api/git/push":
+                res = _git_push(root)
+            else:
+                res = {"ok": False, "error": "Unknown Git action"}
+            self._send_json(res, 200, cache_control="no-store")
+        except (ValueError, PermissionError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400, cache_control="no-store")
+        except Exception as exc:  # noqa: BLE001
+            self._send_json({"ok": False, "error": str(exc)}, 500, cache_control="no-store")
+
     def _handle_repo_file(self) -> None:
         """Return a fresh single-file node so the client can refresh a preview
         without reloading the whole page. Mirrors the shape produced by
@@ -3749,6 +3795,41 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 self._send_json({"ok": False, "error": str(exc)}, 500)
             return
+        if urlparse(self.path).path == "/api/git/status":
+            if not self._authorize_mutation():
+                return
+            try:
+                root = Path(self.repo_root).resolve()
+                self._send_json(_git_status(root, Config.load(root)), cache_control="no-store")
+            except Exception as exc:  # noqa: BLE001
+                self._send_json({"ok": False, "error": str(exc)}, 500, cache_control="no-store")
+            return
+        if urlparse(self.path).path == "/api/git/diff":
+            if not self._authorize_mutation():
+                return
+            query = parse_qs(urlparse(self.path).query)
+            pick = lambda key, default="": (query.get(key) or [default])[0]  # noqa: E731
+            try:
+                root = Path(self.repo_root).resolve()
+                staged = pick("staged", "0") in {"1", "true", "yes"}
+                self._send_json(
+                    _git_diff(
+                        root,
+                        Config.load(root),
+                        pick("path"),
+                        staged=staged,
+                        mode=pick("mode", "inline"),
+                        context=pick("context", "changes"),
+                        orig_path=pick("orig_path"),
+                        render_diff=render_scene_diff_html,
+                    ),
+                    cache_control="no-store",
+                )
+            except (ValueError, PermissionError) as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400, cache_control="no-store")
+            except Exception as exc:  # noqa: BLE001
+                self._send_json({"ok": False, "error": str(exc)}, 500, cache_control="no-store")
+            return
         if self.path.split("?", 1)[0] == "/analysis.json":
             # ?part=core is everything but the git-history card, quick to
             # build; ?part=revisions is that card. No part is both at once.
@@ -4391,6 +4472,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/files/save":
             self._handle_note_save()
+            return
+        if path in {"/api/git/stage", "/api/git/unstage", "/api/git/discard", "/api/git/commit", "/api/git/push"}:
+            self._handle_git_post(path)
             return
         if path in {"/api/replace/preview", "/api/replace/apply", "/api/replace/undo"}:
             self._handle_book_replace(path)

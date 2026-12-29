@@ -112,6 +112,7 @@
             fileEditStatus(dirty ? 'Unsaved changes' : (fileEdit.mode === 'source'
                 ? 'Editing the Markdown as text' : 'Editing'));
             if (dirty) scheduleFileDraftSave();
+            if (typeof scUpdateUnsavedBanner === 'function') scUpdateUnsavedBanner();
         }
 
         var _fileDraftTimer = null;
@@ -597,6 +598,8 @@
                     return;
                 }
                 renderRepoFile(cached, {route: false});
+                if (typeof scUpdateUnsavedBanner === 'function') scUpdateUnsavedBanner();
+                if (typeof scScheduleRefresh === 'function') scScheduleRefresh(250);
                 if (typeof sidebarShowToast === 'function') sidebarShowToast('Saved ' + path + '.');
                 if (onSaved) onSaved();
             }).catch(function() {

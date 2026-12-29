@@ -96,6 +96,17 @@ def _load_asset(relative_path: str) -> str:
     return (TEMPLATE_DIR / relative_path).read_text(encoding="utf-8")
 
 
+_CSS_LAYOUT_RE = re.compile(
+    r"""/\*[\s\S]*?\*/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?P<indent>^[ \t]+)""",
+    re.MULTILINE,
+)
+
+
+def _without_css_indent(css: str) -> str:
+    """Drop line indentation while preserving quoted values and comments."""
+    return _CSS_LAYOUT_RE.sub(lambda match: "" if match.lastgroup == "indent" else match.group(), css)
+
+
 def _load_app_css() -> str:
     """Concatenate ``assets/app.css`` with every theme in ``assets/themes``.
 
@@ -111,7 +122,7 @@ def _load_app_css() -> str:
     if themes_dir.is_dir():
         for path in sorted(themes_dir.glob("*.css")):
             parts.append(_load_asset(f"assets/themes/{path.name}"))
-    return "\n".join(parts)
+    return _without_css_indent("\n".join(parts))
 
 
 # Features served from ``assets/lazy/`` and loaded on first use. A static copy
@@ -1758,6 +1769,7 @@ def render_html_report(
     # comes from; Settings shows and edits the same values.
     bands = lexical_bands(cfg, root)
 
+    from .history import is_git_repo as _dashboard_is_git_repo
     from .reading_room import load_settings as load_reading_room_settings
     rr_enabled = bool(not static_snapshot and load_reading_room_settings().get("enabled", True))
     story_model_payload = story_payload(scenes, cfg)
@@ -1849,6 +1861,7 @@ def render_html_report(
         "session_token_json": json.dumps(session_token),
         "static_snapshot": static_snapshot,
         "snapshot_meta": snapshot_meta,
+        "is_git_repo": False if static_snapshot else _dashboard_is_git_repo(root),
         # The tab names the book: the title last exported under, else its folder.
         "page_book_title": (cfg.export.title or "").strip() or root.name.replace("-", " ").replace("_", " ").title(),
         "config_json": _js_json(dataclasses.asdict(cfg)),

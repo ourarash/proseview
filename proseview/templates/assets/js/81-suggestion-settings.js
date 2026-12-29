@@ -806,14 +806,16 @@
             (_ds.skills || []).forEach(function(skill) {
                 var fallback = (defaults.skill_prompts || {})[skill.id] || '';
                 var current = (book.skill_prompts || {})[skill.id];
-                skillDetails.appendChild(_dsPromptField(
+                var field = _dsPromptField(
                     skill.label + ' (' + skill.id + ')',
                     current !== undefined ? current : fallback,
                     fallback,
                     function(v) { book.skill_prompts[skill.id] = v; },
                     skill.description || '',
                     skill.source
-                ));
+                );
+                field.dataset.skillId = skill.id;
+                skillDetails.appendChild(field);
             });
             body.appendChild(skillDetails);
 

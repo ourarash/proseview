@@ -45,13 +45,16 @@ _STATUS_MAP = {
 }
 
 
-def _git_env() -> dict[str, str]:
+def _git_env(*, literal_paths: bool = True) -> dict[str, str]:
     env = os.environ.copy()
     env["GIT_TERMINAL_PROMPT"] = "0"
     env.setdefault("GCM_INTERACTIVE", "never")
     # Treat ?, *, and [ ] in repository file paths literally so discarding or
-    # staging a file like `ch[1].md` can never match `ch1.md`.
-    env["GIT_LITERAL_PATHSPECS"] = "1"
+    # staging a file like `ch[1].md` can never match `ch1.md`. Hooks inherit
+    # this environment, so commands that run them leave it out: with it, a
+    # hook's own `git diff -- '*.md'` would silently match nothing.
+    if literal_paths:
+        env["GIT_LITERAL_PATHSPECS"] = "1"
     return env
 
 
@@ -60,13 +63,16 @@ def _run_git_sc(
     args: list[str],
     *,
     timeout: float = LOCAL_TIMEOUT_S,
+    literal_paths: bool = True,
+    stdin_bytes: bytes | None = None,
 ) -> tuple[int, bytes, bytes]:
     """Run ``git`` in *root* with no interactive prompts and a strict timeout."""
     try:
         result = subprocess.run(
             ["git", *args],
             cwd=root,
-            env=_git_env(),
+            env=_git_env(literal_paths=literal_paths),
+            input=stdin_bytes,
             capture_output=True,
             check=False,
             timeout=timeout,
@@ -686,6 +692,283 @@ def _unstage_internal_paths(root: Path) -> None:
         _run_git_sc(root, ["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", ".proseview"])
 
 
+def _head_commit_info(root: Path) -> tuple[str, str]:
+    """Return ``(short_hash, subject)`` for HEAD, or ``("", "")``."""
+    code, out, _ = _run_git_sc(root, ["log", "-1", "--format=%h%x00%s"])
+    if code != 0:
+        return "", ""
+    parts = out.decode("utf-8", errors="replace").strip().split("\x00", 1)
+    if not parts:
+        return "", ""
+    return parts[0], (parts[1] if len(parts) > 1 else "")
+
+
+#: Per-file and total character caps for diffs sent to Smart Commit planning.
+_MAX_FILE_DIFF = 6_000
+_MAX_TOTAL_DIFF = 48_000
+
+
+def _clip_diff_text(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return text[:limit].rstrip() + "\n... [truncated]"
+
+
+def git_smart_commit_context(
+    root: Path,
+    cfg: Config,
+    *,
+    staged_only: bool = False,
+) -> dict[str, Any]:
+    """Collect status metadata and bounded diffs for Smart Commit planning."""
+    if not _is_repo_root(root):
+        return {"ok": False, "error": "Not a Git repository."}
+
+    in_progress = git_in_progress(root)
+    if in_progress:
+        return _in_progress_error(in_progress)
+
+    status = git_status(root, cfg)
+    if not status.get("ok"):
+        return status
+
+    if staged_only:
+        rows = list(status["staged"])
+        if not rows:
+            return {"ok": False, "error": "No staged changes."}
+    else:
+        seen: dict[str, dict[str, Any]] = {}
+        for row in status["staged"]:
+            seen[row["path"]] = dict(row, staged=True)
+        for row in status["changes"]:
+            if row["path"] in seen:
+                seen[row["path"]]["unstaged"] = True
+            else:
+                seen[row["path"]] = dict(row, staged=False)
+        rows = sorted(seen.values(), key=_row_order)
+        if not rows:
+            return {"ok": False, "error": "No uncommitted changes."}
+
+    has_head = _has_head(root)
+    sections: list[str] = []
+    remaining = _MAX_TOTAL_DIFF
+    files_meta: list[dict[str, Any]] = []
+
+    for row in rows:
+        rel = row["path"]
+        orig_path = row.get("orig_path") or ""
+        letter = row.get("status") or "M"
+        files_meta.append({
+            "path": rel,
+            "orig_path": orig_path,
+            "status": letter,
+            "title": row.get("title") or Path(rel).name,
+            "folder": row.get("folder") or "",
+        })
+        if remaining <= 0:
+            sections.append(f"### {rel} [{letter}]\n(diff omitted to fit budget)")
+            continue
+
+        cap = min(_MAX_FILE_DIFF, remaining)
+        diff_text = ""
+        if letter == "U" and not staged_only:
+            try:
+                _clean, target = resolve_git_path(root, rel)
+                raw = target.read_bytes() if target.is_file() else b""
+            except (ValueError, PermissionError, OSError):
+                raw = b""
+            if _is_binary(raw):
+                diff_text = f"New binary file ({_fmt_size(len(raw))})."
+            else:
+                decoded = _decode_text(raw)
+                body_lines = "\n".join(f"+{line}" for line in decoded.splitlines()[:200])
+                diff_text = f"--- /dev/null\n+++ b/{rel}\n{body_lines}"
+        else:
+            diff_args = ["--no-pager", "diff", "--no-color", "--no-ext-diff"]
+            if staged_only:
+                diff_args.append("--staged")
+            elif has_head:
+                diff_args.append("HEAD")
+            else:
+                diff_args.append("--cached")
+            diff_args.append("--")
+            if orig_path:
+                diff_args.append(orig_path)
+            diff_args.append(rel)
+            d_code, d_out, _ = _run_git_sc(root, diff_args)
+            if d_code == 0 and d_out:
+                if _is_binary(d_out):
+                    diff_text = "Binary file changed."
+                else:
+                    diff_text = d_out.decode("utf-8", errors="replace").strip()
+            else:
+                # Fall back to working-tree diff when an unborn repo has unstaged edits.
+                if not staged_only and not has_head:
+                    w_code, w_out, _ = _run_git_sc(root, ["--no-pager", "diff", "--no-color", "--no-ext-diff", "--", rel])
+                    if w_code == 0 and w_out and not _is_binary(w_out):
+                        diff_text = w_out.decode("utf-8", errors="replace").strip()
+                if not diff_text:
+                    diff_text = f"Status: {letter} (no textual diff available)"
+
+        clipped = _clip_diff_text(diff_text, cap)
+        header = f"### {rel} [{letter}]" + (f" (renamed from {orig_path})" if orig_path else "")
+        section = f"{header}\n{clipped}"
+        sections.append(section)
+        remaining -= len(section)
+
+    meta_header = [
+        f"Branch: {status.get('branch') or '(unknown)'}",
+        f"Scope: {'staged changes only' if staged_only else 'all uncommitted changes'} ({len(rows)} files)",
+        f"Eligible paths ({len(rows)}):",
+        *[f"- {f['path']} [{f['status']}]" for f in files_meta],
+        "",
+        "Diffs:",
+        "",
+    ]
+    return {
+        "ok": True,
+        "branch": status.get("branch", ""),
+        "upstream": status.get("upstream", ""),
+        "ahead": status.get("ahead", 0),
+        "behind": status.get("behind", 0),
+        "unborn": status.get("unborn", False),
+        "staged_only": staged_only,
+        "files": files_meta,
+        "prompt_context": "\n".join(meta_header) + "\n\n".join(sections),
+    }
+
+
+def git_commit_paths(
+    root: Path,
+    cfg: Config,
+    paths: list[str],
+    message: str,
+    *,
+    staged_only: bool = False,
+) -> dict[str, Any]:
+    """Commit a specific subset of *paths* (or the staged index when *staged_only*).
+
+    Leaves unrelated dirty and unrelated already-staged files untouched so
+    grouped Smart Commit execution is atomic per group.
+    """
+    del cfg
+    in_progress = git_in_progress(root)
+    if in_progress:
+        return _in_progress_error(in_progress)
+
+    if not _is_repo_root(root):
+        return {"ok": False, "error": "Not a Git repository."}
+
+    msg = str(message or "").strip()
+    if not msg:
+        return {"ok": False, "error": "Commit message cannot be empty."}
+
+    _unstage_internal_paths(root)
+
+    if staged_only:
+        c_code, _, _ = _run_git_sc(root, ["diff", "--cached", "--quiet"])
+        if c_code == 0:
+            return {"ok": False, "error": "No staged changes."}
+        code, out, err = _run_git_sc(
+            root,
+            ["commit", "-F", "-"],
+            timeout=COMMIT_TIMEOUT_S,
+            literal_paths=False,
+            stdin_bytes=(msg + "\n").encode("utf-8"),
+        )
+        if code != 0:
+            return {"ok": False, "error": _clean_git_error(err, out, kind="commit")}
+        short_hash, subject = _head_commit_info(root)
+        return {"ok": True, "committed": True, "hash": short_hash, "subject": subject}
+
+    if not paths:
+        return {"ok": False, "error": "No paths provided for commit group."}
+
+    clean_paths: list[str] = []
+    seen_paths: set[str] = set()
+    for raw_p in paths:
+        rel, _ = resolve_git_path(root, raw_p)
+        if rel not in seen_paths:
+            seen_paths.add(rel)
+            clean_paths.append(rel)
+
+    s_code, s_out, s_err = _run_git_sc(
+        root,
+        ["status", "--porcelain=v2", "-z", "--untracked-files=all"],
+    )
+    if s_code != 0:
+        return {"ok": False, "error": _clean_git_error(s_err, s_out)}
+    parsed = _parse_porcelain_v2_z(s_out)
+
+    commit_paths = list(clean_paths)
+    commit_set = set(commit_paths)
+    already_staged_orig: set[str] = set()
+    orig_staged: list[str] = []
+    for entry in parsed["entries"]:
+        rel = entry["path"]
+        orig = entry["orig_path"]
+        if _is_internal_path(rel) or (orig and _is_internal_path(orig)):
+            continue
+        xy = entry["xy"]
+        if xy != "??" and len(xy) > 0 and xy[0] != ".":
+            if rel not in orig_staged:
+                orig_staged.append(rel)
+            if orig and orig not in orig_staged:
+                orig_staged.append(orig)
+        if orig and rel in commit_set and orig not in commit_set:
+            commit_set.add(orig)
+            commit_paths.append(orig)
+            already_staged_orig.add(orig)
+
+    add_paths = [p for p in commit_paths if p not in already_staged_orig]
+
+    if _has_head(root):
+        if add_paths:
+            add_code, add_out, add_err = _run_git_sc(root, ["add", "-A", "--", *add_paths])
+            if add_code != 0:
+                return {"ok": False, "error": _clean_git_error(add_err, add_out)}
+        # Use explicit :(literal) pathspecs so hooks keep globbing normally
+        # while paths containing [, ], *, or ? are matched literally.
+        literal_specs = [f":(literal){p}" for p in commit_paths]
+        code, out, err = _run_git_sc(
+            root,
+            ["commit", "-F", "-", "--only", "--", *literal_specs],
+            timeout=COMMIT_TIMEOUT_S,
+            literal_paths=False,
+            stdin_bytes=(msg + "\n").encode("utf-8"),
+        )
+        if code != 0:
+            return {"ok": False, "error": _clean_git_error(err, out, kind="commit")}
+        short_hash, subject = _head_commit_info(root)
+        return {"ok": True, "committed": True, "hash": short_hash, "subject": subject}
+
+    # Unborn repository (initial commit): temporarily stage only this group.
+    _run_git_sc(root, ["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", "."])
+    add_code, add_out, add_err = _run_git_sc(root, ["add", "-A", "--", *commit_paths])
+    if add_code != 0:
+        if orig_staged:
+            _run_git_sc(root, ["add", "-A", "--", *orig_staged])
+        return {"ok": False, "error": _clean_git_error(add_err, add_out)}
+    code, out, err = _run_git_sc(
+        root,
+        ["commit", "-F", "-"],
+        timeout=COMMIT_TIMEOUT_S,
+        literal_paths=False,
+        stdin_bytes=(msg + "\n").encode("utf-8"),
+    )
+    if code != 0:
+        _run_git_sc(root, ["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", "."])
+        if orig_staged:
+            _run_git_sc(root, ["add", "-A", "--", *orig_staged])
+        return {"ok": False, "error": _clean_git_error(err, out, kind="commit")}
+
+    restore_staged = [p for p in orig_staged if p not in commit_set]
+    if restore_staged:
+        _run_git_sc(root, ["add", "-A", "--", *restore_staged])
+    short_hash, subject = _head_commit_info(root)
+    return {"ok": True, "committed": True, "hash": short_hash, "subject": subject}
+
+
 def git_commit(
     root: Path,
     cfg: Config,
@@ -722,7 +1005,13 @@ def git_commit(
         if not stage_res["ok"]:
             return stage_res
 
-    code, out, err = _run_git_sc(root, ["commit", "-m", msg], timeout=COMMIT_TIMEOUT_S)
+    code, out, err = _run_git_sc(
+        root,
+        ["commit", "-F", "-"],
+        timeout=COMMIT_TIMEOUT_S,
+        literal_paths=False,
+        stdin_bytes=(msg + "\n").encode("utf-8"),
+    )
     if code != 0:
         return {"ok": False, "error": _clean_git_error(err, out, kind="commit")}
 
@@ -753,7 +1042,7 @@ def git_push(root: Path) -> dict[str, Any]:
     if u_code != 0:
         return {"ok": False, "error": "No upstream branch."}
 
-    code, out, err = _run_git_sc(root, ["push"], timeout=PUSH_TIMEOUT_S)
+    code, out, err = _run_git_sc(root, ["push"], timeout=PUSH_TIMEOUT_S, literal_paths=False)
     if code != 0:
         return {"ok": False, "error": _clean_git_error(err, out, kind="push")}
     return {"ok": True}

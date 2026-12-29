@@ -34,6 +34,7 @@ AI_ROUTE_PREFIXES: tuple[str, ...] = (
 
 #: Single AI routes whose neighbours are not AI.
 AI_ROUTES: frozenset[str] = frozenset({
+    "/api/git/smart-plan",
     "/api/reentry/generate",
     "/api/reading-room/craft-example",
 })

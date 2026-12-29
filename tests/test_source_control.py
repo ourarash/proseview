@@ -26,9 +26,11 @@ from proseview.server import _make_handler, render_scene_diff_html  # noqa: E402
 from proseview.source_control import (  # noqa: E402
     _run_git_sc,
     git_commit,
+    git_commit_paths,
     git_diff,
     git_discard,
     git_push,
+    git_smart_commit_context,
     git_stage,
     git_status,
     git_unstage,
@@ -370,6 +372,18 @@ def test_hook_failure_and_missing_user_email_return_plain_errors(book: Path):
         assert "email" in res_email["error"].lower()
 
 
+def test_commit_hooks_can_still_use_wildcards(book: Path):
+    """Literal pathspecs protect Discard, but must not leak into hooks."""
+    (book / "h.md").write_text("hello\n", encoding="utf-8")
+    hook = book / ".git" / "hooks" / "pre-commit"
+    hook.write_text(
+        "#!/bin/sh\necho \"checked: $(git diff --cached --name-only -- '*.md')\" >&2\nexit 1\n",
+        encoding="utf-8",
+    )
+    hook.chmod(hook.stat().st_mode | stat.S_IXUSR)
+    res = git_commit(book, Config.load(book), "try commit")
+    assert res["ok"] is False
+    assert "checked: h.md" in res["error"]
 
 
 def test_rows_put_writing_first_and_name_plans(book: Path):
@@ -736,3 +750,287 @@ def test_unstage_rename_clears_both_paths(tmp_path: Path):
 
     assert git_unstage(repo, [row["path"], row["orig_path"]])["ok"] is True
     assert git_status(repo, cfg)["staged"] == []
+
+
+def test_smart_commit_context_and_modes(book: Path):
+    cfg = Config.load(book)
+    # Clean repo fails gracefully
+    empty = git_smart_commit_context(book, cfg)
+    assert empty["ok"] is False and "no uncommitted" in empty["error"].lower()
+
+    # Dirty repo with modified, untracked, binary, and ignored .proseview/
+    opening = book / "manuscript" / "ch01" / "01-opening.md"
+    opening.write_text(opening.read_text(encoding="utf-8") + "\nExtra beat.\n", encoding="utf-8")
+    new_note = book / "docs" / "notes.md"
+    new_note.parent.mkdir(parents=True, exist_ok=True)
+    new_note.write_text("# Notes\n\nA new note.\n", encoding="utf-8")
+    bin_file = book / "cover.bin"
+    bin_file.write_bytes(b"\x00\x01\x02\x03binary")
+    pv_dir = book / ".proseview"
+    pv_dir.mkdir(exist_ok=True)
+    (pv_dir / "state.json").write_text("{}", encoding="utf-8")
+
+    # staged_only with nothing staged
+    st_empty = git_smart_commit_context(book, cfg, staged_only=True)
+    assert st_empty["ok"] is False and "no staged" in st_empty["error"].lower()
+
+    ctx = git_smart_commit_context(book, cfg, staged_only=False)
+    assert ctx["ok"] is True
+    paths = [f["path"] for f in ctx["files"]]
+    assert "manuscript/ch01/01-opening.md" in paths
+    assert "docs/notes.md" in paths
+    assert "cover.bin" in paths
+    assert not any(p.startswith(".proseview/") for p in paths)
+    assert "binary file" in ctx["prompt_context"].lower()
+    assert "--- /dev/null" in ctx["prompt_context"]
+
+    # Stage only opening.md -> staged_only returns only opening.md
+    assert git_stage(book, ["manuscript/ch01/01-opening.md"])["ok"] is True
+    st_ctx = git_smart_commit_context(book, cfg, staged_only=True)
+    assert st_ctx["ok"] is True
+    assert [f["path"] for f in st_ctx["files"]] == ["manuscript/ch01/01-opening.md"]
+
+
+def test_git_commit_paths_preserves_unrelated_staged_and_dirty_files(book: Path):
+    cfg = Config.load(book)
+
+    opening = book / "manuscript" / "ch01" / "01-opening.md"
+    opening.write_text(opening.read_text(encoding="utf-8") + "\nLine A.\n", encoding="utf-8")
+    # Bracket filename tests literal pathspec handling
+    bracket = book / "manuscript" / "ch01" / "ch[1].md"
+    bracket.write_text("# Bracket\n\nSafe literal path.\n", encoding="utf-8")
+    sibling = book / "manuscript" / "ch01" / "ch1.md"
+    sibling.write_text("# Sibling\n\nMust stay dirty.\n", encoding="utf-8")
+    other_staged = book / "notes.md"
+    other_staged.write_text("# Staged elsewhere\n", encoding="utf-8")
+    _git(["add", "notes.md"], book)
+
+    # Commit a group containing modified + bracket untracked file only
+    msg = "feat: revise opening and add bracket note\n\nKeep sibling and notes.md untouched.\n\nBREAKING CHANGE: No breaking change."
+    res = git_commit_paths(
+        book,
+        cfg,
+        ["manuscript/ch01/01-opening.md", "manuscript/ch01/ch[1].md"],
+        msg,
+    )
+    assert res["ok"] is True and res["committed"] is True
+    assert res["hash"] and res["subject"] == "feat: revise opening and add bracket note"
+
+    # Full multi-line body preserved
+    body = _git(["log", "-1", "--format=%B"], book).stdout
+    assert "Keep sibling and notes.md untouched." in body
+    assert "BREAKING CHANGE: No breaking change." in body
+
+    # Committed files are gone from status; unrelated staged + dirty remain intact
+    st = git_status(book, cfg)
+    assert [r["path"] for r in st["staged"]] == ["notes.md"]
+    assert [r["path"] for r in st["changes"]] == ["manuscript/ch01/ch1.md"]
+
+    # Staged rename commits cleanly together
+    _git(["mv", "manuscript/ch01/ch[1].md", "manuscript/ch01/ch-renamed.md"], book)
+    res_ren = git_commit_paths(book, cfg, ["manuscript/ch01/ch-renamed.md"], "refactor: rename bracket file")
+    assert res_ren["ok"] is True
+    ren_files = _git(["show", "--name-status", "--format=", "HEAD"], book).stdout
+    assert "ch[1].md" in ren_files and "ch-renamed.md" in ren_files
+
+    # Still preserves unrelated staged notes.md and untracked ch1.md
+    st2 = git_status(book, cfg)
+    assert [r["path"] for r in st2["staged"]] == ["notes.md"]
+    assert [r["path"] for r in st2["changes"]] == ["manuscript/ch01/ch1.md"]
+
+
+def test_git_commit_paths_unborn_repo_and_hook_failure(tmp_path: Path):
+    repo = tmp_path / "unborn"
+    repo.mkdir()
+    _git(["init", "-q", "-b", "main"], repo)
+    _git(["config", "user.name", "Test Writer"], repo)
+    _git(["config", "user.email", "writer@example.com"], repo)
+    (repo / "a.md").write_text("alpha\n", encoding="utf-8")
+    (repo / "b.md").write_text("beta\n", encoding="utf-8")
+    _git(["add", "b.md"], repo)
+    cfg = Config.load(repo)
+
+    res = git_commit_paths(repo, cfg, ["a.md"], "feat: add alpha")
+    assert res["ok"] is True and res["hash"]
+    st = git_status(repo, cfg)
+    assert [r["path"] for r in st["staged"]] == ["b.md"]
+
+    # Pre-commit hook failure returns clean error and leaves b.md staged
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\necho 'Blocked by hook' >&2\nexit 1\n", encoding="utf-8")
+    hook.chmod(hook.stat().st_mode | stat.S_IXUSR)
+    fail = git_commit_paths(repo, cfg, ["b.md"], "feat: add beta")
+    assert fail["ok"] is False and "Blocked by hook" in fail["error"]
+    assert [r["path"] for r in git_status(repo, cfg)["staged"]] == ["b.md"]
+
+
+def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
+    import queue
+    import urllib.error
+    from proseview.discuss import DiscussManager, action_instruction, _attach_skill_input
+    from .transport_fakes import CodexFakeClient
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(book.parent / "state"))
+
+    class SmartCommitFakeClient(CodexFakeClient):
+        def __init__(self, callback, _agent=None):
+            super().__init__(callback, agent="codex")
+            self.reply_payload = {}
+
+        def request(self, method, params, *, timeout=None):
+            if method == "turn/start" and params.get("outputSchema"):
+                tid = params["threadId"]
+                turn_id = "turn-smart-1"
+                text = json.dumps(self.reply_payload)
+                def emit():
+                    time.sleep(0.01)
+                    self.callback({
+                        "method": "item/completed",
+                        "params": {
+                            "threadId": tid,
+                            "turnId": turn_id,
+                            "item": {"id": f"answer-{turn_id}", "type": "agentMessage", "phase": "final_answer", "text": text},
+                        },
+                    })
+                    self.callback({
+                        "method": "turn/completed",
+                        "params": {"threadId": tid, "turn": {"id": turn_id, "status": "completed"}},
+                    })
+                threading.Thread(target=emit, daemon=True).start()
+                return {"turn": {"id": turn_id, "status": "inProgress"}}
+            return super().request(method, params, timeout=timeout)
+
+    import time
+    fake_holder: dict[str, object] = {
+        "reply_payload": {
+            "groups": [{
+                "paths": ["manuscript/ch01/01-opening.md", "does/not/exist.md"],
+                "message": "feat: add beat to opening\n\nExpand opening.\n\nBREAKING CHANGE: No breaking change.",
+            }]
+        }
+    }
+
+    def make_client(callback, _agent=None):
+        c = SmartCommitFakeClient(callback, _agent)
+        c.reply_payload = fake_holder["reply_payload"]
+        fake_holder["client"] = c
+        return c
+
+    dm = DiscussManager(book, client_factory=make_client)
+    try:
+        # Skill is exposed in list_skills() with scope Proseview and in discuss_settings()
+        skills = dm.list_skills(agent="codex")
+        gc_skill = next((s for s in skills if s["name"] == "git_commit"), None)
+        assert gc_skill is not None
+        assert gc_skill["path"] == "proseview:git_commit"
+        assert gc_skill["scope"] == "Proseview"
+        settings_ids = [s["id"] for s in dm.discuss_settings()["skills"]]
+        assert "git_commit" in settings_ids
+
+        # Override via discuss.skill_prompts works in action_instruction & _attach_skill_input
+        dm.save_discuss_settings({"book": {"skill_prompts": {"git_commit": "Custom commit rule for this book."}}})
+        assert action_instruction(book, "git_commit") == "Custom commit rule for this book."
+        inp = [{"type": "text", "text": "Commit please"}]
+        _attach_skill_input(inp, {"name": "git_commit", "path": "proseview:git_commit"}, root=book)
+        assert "Custom commit rule for this book." in inp[0]["text"]
+
+        # Create 2 dirty files; fake returns 1 group + 1 hallucinated path (leaving 1 file omitted)
+        opening = book / "manuscript" / "ch01" / "01-opening.md"
+        opening.write_text(opening.read_text(encoding="utf-8") + "\nNew beat.\n", encoding="utf-8")
+        extra = book / "notes-extra.md"
+        extra.write_text("Extra notes.\n", encoding="utf-8")
+
+        # Trigger plan via HTTP route /api/git/smart-plan and execute via /api/git/commit-group
+        token = "test-smart-token"
+        handler_cls = _make_handler(
+            get_html=lambda: "<html></html>",
+            get_analysis_json=lambda part="": b"{}",
+            invalidate=lambda kind="content", changed_paths=(): None,
+            subscribe=lambda: queue.Queue(),
+            unsubscribe=lambda q: None,
+            publish_event=lambda ev: None,
+            repo_root=str(book),
+            discuss_manager=dm,
+            session_token=token,
+        )
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            def post(path: str, body: dict) -> tuple[int, dict]:
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}{path}",
+                    data=json.dumps(body).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "X-Proseview-Session": token},
+                    method="POST",
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        return resp.status, json.loads(resp.read().decode("utf-8"))
+                except urllib.error.HTTPError as err:
+                    return err.code, json.loads(err.read().decode("utf-8"))
+
+            code, plan = post("/api/git/smart-plan", {"mode": "group", "agent": "codex"})
+            assert code == 200 and plan["ok"] is True
+            # Hallucinated path dropped; omitted .proseview.yaml (edited by save_discuss_settings)
+            # and notes-extra.md are captured in the fallback group.
+            assert len(plan["groups"]) == 2
+            assert plan["groups"][0]["paths"] == ["manuscript/ch01/01-opening.md"]
+            assert sorted(plan["groups"][1]["paths"]) == [".proseview.yaml", "notes-extra.md"]
+
+            # Execute group 1 via /api/git/commit-group
+            c_code, c_res = post("/api/git/commit-group", {
+                "paths": plan["groups"][0]["paths"],
+                "message": plan["groups"][0]["message"],
+            })
+            assert c_code == 200 and c_res["ok"] is True and c_res["hash"]
+            assert sorted(r["path"] for r in git_status(book, Config.load(book))["changes"]) == [
+                ".proseview.yaml",
+                "notes-extra.md",
+            ]
+
+            # Draft mode
+            fake_holder["client"].reply_payload = {"message": "docs: add extra notes\n\nBREAKING CHANGE: No breaking change."}
+            d_code, d_res = post("/api/git/smart-plan", {"mode": "draft", "agent": "codex"})
+            assert d_code == 200 and d_res["ok"] is True
+            assert d_res["message"].startswith("docs: add extra notes")
+        finally:
+            server.shutdown()
+            server.server_close()
+    finally:
+        dm.close()
+
+    # AI-off server returns 400 cleanly
+    no_ai_cls = _make_handler(
+        get_html=lambda: "<html></html>",
+        get_analysis_json=lambda part="": b"{}",
+        invalidate=lambda kind="content", changed_paths=(): None,
+        subscribe=lambda: queue.Queue(),
+        unsubscribe=lambda q: None,
+        publish_event=lambda ev: None,
+        repo_root=str(book),
+        discuss_manager=None,
+        session_token="no-ai-token",
+    )
+    srv2 = ThreadingHTTPServer(("127.0.0.1", 0), no_ai_cls)
+    port2 = srv2.server_address[1]
+    t2 = threading.Thread(target=srv2.serve_forever, daemon=True)
+    t2.start()
+    try:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port2}/api/git/smart-plan",
+            data=json.dumps({"mode": "group"}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "X-Proseview-Session": "no-ai-token"},
+            method="POST",
+        )
+        try:
+            urllib.request.urlopen(req, timeout=10)
+            assert False, "Expected 400 when AI is off"
+        except urllib.error.HTTPError as err:
+            assert err.code == 400
+            payload = json.loads(err.read().decode("utf-8"))
+            assert payload["ok"] is False and "off" in payload["error"].lower()
+    finally:
+        srv2.shutdown()
+        srv2.server_close()

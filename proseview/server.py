@@ -46,6 +46,7 @@ from .highlights import strip_markdown_for_offsets
 from .history import is_git_repo as _is_git_repo, record_today, what_changed
 from .source_control import (
     git_commit as _git_commit,
+    git_commit_paths as _git_commit_paths,
     git_diff as _git_diff,
     git_in_progress as _git_in_progress,
     git_index_text as _git_index_text,
@@ -3126,7 +3127,8 @@ class _Handler(BaseHTTPRequestHandler):
     def _handle_git_post(self, path: str) -> None:
         """Handle lightweight Source Control mutations for the left sidebar."""
         try:
-            body = self._read_json_limited(64 * 1024)
+            body_limit = 256 * 1024 if path == "/api/git/commit-group" else 64 * 1024
+            body = self._read_json_limited(body_limit)
             root = Path(self.repo_root).resolve()
             cfg = Config.load(root)
             if path == "/api/git/stage":
@@ -3150,12 +3152,40 @@ class _Handler(BaseHTTPRequestHandler):
                 res = _git_commit(root, cfg, str(body.get("message") or ""), push=bool(body.get("push")))
                 if res.get("ok") and res.get("committed"):
                     self.invalidate("content")
+            elif path == "/api/git/commit-group":
+                raw_paths = body.get("paths")
+                res = _git_commit_paths(
+                    root,
+                    cfg,
+                    [str(p) for p in raw_paths] if isinstance(raw_paths, list) else [],
+                    str(body.get("message") or ""),
+                    staged_only=bool(body.get("staged_only")),
+                )
+                if res.get("ok") and res.get("committed"):
+                    self.invalidate("content")
+            elif path == "/api/git/smart-plan":
+                dm = getattr(self, "discuss_manager", None)
+                if dm is None:
+                    self._send_json({"ok": False, "error": "AI features are off."}, 400, cache_control="no-store")
+                    return
+                agent = str(body.get("agent") or "").strip().lower()
+                if not agent:
+                    agents = dm.agents()
+                    available = [a["id"] for a in agents if a.get("available")]
+                    agent = cfg.discuss.agent if cfg.discuss.agent in available else (available[0] if available else "")
+                if not agent:
+                    self._send_json({"ok": False, "error": "No AI agent is available."}, 400, cache_control="no-store")
+                    return
+                mode = str(body.get("mode") or "group").strip().lower()
+                model = str(body.get("model") or "").strip()
+                effort = str(body.get("effort") or "").strip()
+                res = dm.plan_smart_commits(agent, mode=mode, model=model, effort=effort)
             elif path == "/api/git/push":
                 res = _git_push(root)
             else:
                 res = {"ok": False, "error": "Unknown Git action"}
             self._send_json(res, 200, cache_control="no-store")
-        except (ValueError, PermissionError) as exc:
+        except (ContextError, ValueError, PermissionError) as exc:
             self._send_json({"ok": False, "error": str(exc)}, 400, cache_control="no-store")
         except Exception as exc:  # noqa: BLE001
             self._send_json({"ok": False, "error": str(exc)}, 500, cache_control="no-store")
@@ -4618,7 +4648,7 @@ class _Handler(BaseHTTPRequestHandler):
         if path in {"/api/diff/take", "/api/diff/undo"}:
             self._handle_diff_take(path)
             return
-        if path in {"/api/git/stage", "/api/git/unstage", "/api/git/discard", "/api/git/commit", "/api/git/push"}:
+        if path in {"/api/git/stage", "/api/git/unstage", "/api/git/discard", "/api/git/commit", "/api/git/commit-group", "/api/git/smart-plan", "/api/git/push"}:
             self._handle_git_post(path)
             return
         if path in {"/api/replace/preview", "/api/replace/apply", "/api/replace/undo"}:

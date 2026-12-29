@@ -330,9 +330,11 @@ DEFAULT_SKILLS_DIR = Path(__file__).resolve().parent / "skills"
 
 #: Packaged Proseview skills exposed directly in every chat's skill picker
 #: without writing anything to the book repo or the user's global skills folder.
-PROSEVIEW_CHAT_SKILLS: tuple[str, ...] = ("flat_working_diagram", "beat_map")
+PROSEVIEW_CHAT_SKILLS: tuple[str, ...] = ("flat_working_diagram", "beat_map", "git_commit")
 #: The chat skill that builds and revises the open scene's beat map.
 BEAT_MAP_SKILL = "beat_map"
+#: The chat skill that groups uncommitted changes or drafts commit messages.
+GIT_COMMIT_SKILL = "git_commit"
 _PACKAGED_SKILL_PREFIX = "proseview:"
 
 
@@ -367,7 +369,12 @@ def _packaged_chat_skills() -> list[dict[str, Any]]:
     return rows
 
 
-def _attach_skill_input(turn_input: list[dict[str, Any]], skill_item: dict[str, str] | None) -> None:
+def _attach_skill_input(
+    turn_input: list[dict[str, Any]],
+    skill_item: dict[str, str] | None,
+    *,
+    root: Path | None = None,
+) -> None:
     """Attach a selected skill to *turn_input*.
 
     Packaged ``proseview:`` skills are injected directly into the prompt text so
@@ -377,9 +384,9 @@ def _attach_skill_input(turn_input: list[dict[str, Any]], skill_item: dict[str, 
     if not skill_item:
         return
     if skill_item.get("also"):
-        _attach_skill_input(turn_input, {k: v for k, v in skill_item.items() if k != "also"})
+        _attach_skill_input(turn_input, {k: v for k, v in skill_item.items() if k != "also"}, root=root)
         for extra in skill_item["also"]:
-            _attach_skill_input(turn_input, extra)
+            _attach_skill_input(turn_input, extra, root=root)
         return
     path = str(skill_item.get("path") or "")
     name = str(skill_item.get("name") or "")
@@ -387,7 +394,10 @@ def _attach_skill_input(turn_input: list[dict[str, Any]], skill_item: dict[str, 
         pkg_name = path[len(_PACKAGED_SKILL_PREFIX):]
         if pkg_name not in PROSEVIEW_CHAT_SKILLS:
             return
-        body = _skill_body(DEFAULT_SKILLS_DIR / pkg_name / "SKILL.md").strip()
+        if root is not None:
+            body = action_instruction(root, pkg_name).strip()
+        else:
+            body = _skill_body(DEFAULT_SKILLS_DIR / pkg_name / "SKILL.md").strip()
         if not body:
             return
         block = f"\n\nBEGIN PROSEVIEW SKILL ({name or pkg_name})\n{body}\nEND PROSEVIEW SKILL"
@@ -5519,7 +5529,7 @@ class DiscussManager:
             steer_client, steer_thread_id, steer_turn_id = steer_target
             steer_input: list[dict[str, Any]] = [{"type": "text", "text": bundle.prompt}]
             steer_input.extend(self._chat_image_inputs(bundle.question))
-            _attach_skill_input(steer_input, skill_item)
+            _attach_skill_input(steer_input, skill_item, root=self.root)
             steer_params = {
                 "threadId": steer_thread_id,
                 "expectedTurnId": steer_turn_id,
@@ -5888,7 +5898,7 @@ class DiscussManager:
             })
         turn_input: list[dict[str, Any]] = [{"type": "text", "text": prompt_text}]
         turn_input.extend(self._chat_image_inputs(question))
-        _attach_skill_input(turn_input, skill_item)
+        _attach_skill_input(turn_input, skill_item, root=self.root)
         return self._run_ephemeral_attempt(client=client, one_off=one_off, agent=agent,
             method=method, thread_params=thread_params, timeout=self.SIDE_TIMEOUT, on_started=on_started,
             turn_params={"input": turn_input, "approvalPolicy": CODEX_APPROVAL_POLICY,
@@ -6136,7 +6146,7 @@ class DiscussManager:
         if steer_target is not None:
             steer_client, steer_thread_id, steer_turn_id = steer_target
             steer_input: list[dict[str, Any]] = [{"type": "text", "text": promoted.bundle.prompt}]
-            _attach_skill_input(steer_input, promoted.skill)
+            _attach_skill_input(steer_input, promoted.skill, root=self.root)
             steer_params = {
                 "threadId": steer_thread_id,
                 "expectedTurnId": steer_turn_id,
@@ -6815,7 +6825,7 @@ class DiscussManager:
                     turn_input.extend(self._chat_image_inputs(queued.bundle.question))
                     if queued.local_image_path and conversation.agent == "codex" and Path(queued.local_image_path).is_file():
                         turn_input.append({"type": "localImage", "path": queued.local_image_path})
-                    _attach_skill_input(turn_input, queued.skill)
+                    _attach_skill_input(turn_input, queued.skill, root=self.root)
                     turn_params = {
                         "threadId": thread_id,
                         "input": turn_input,
@@ -7576,6 +7586,299 @@ class DiscussManager:
         }
         return result
 
+    def plan_smart_commits(
+        self,
+        agent: str,
+        *,
+        mode: str = "group",
+        model: str = "",
+        effort: str = "",
+        timeout: float = 90.0,
+    ) -> dict[str, Any]:
+        """Plan grouped Conventional Commits (or draft one message) via a read-only turn."""
+        from .source_control import git_smart_commit_context
+
+        clean_mode = str(mode or "group").strip().lower()
+        if clean_mode not in {"group", "staged", "draft"}:
+            raise ContextError("unknown smart commit mode")
+        agent = self.normalized_agent(agent)
+        cfg = Config.load(self.root)
+
+        if clean_mode == "staged":
+            staged_only = True
+        elif clean_mode == "draft":
+            from .source_control import git_status
+            st = git_status(self.root, cfg)
+            if not st.get("ok"):
+                raise ContextError(st.get("error") or "Could not read Git status.")
+            staged_only = bool(st.get("staged"))
+        else:
+            staged_only = False
+
+        ctx = git_smart_commit_context(self.root, cfg, staged_only=staged_only)
+        if not ctx.get("ok"):
+            raise ContextError(ctx.get("error") or "Nothing to commit.")
+
+        eligible_paths = [f["path"] for f in ctx["files"]]
+        eligible_set = set(eligible_paths)
+        skill_text = action_instruction(self.root, GIT_COMMIT_SKILL).strip()
+
+        if clean_mode == "draft":
+            task_instruction = (
+                "Draft ONE complete Conventional Commit message in TEXT_ONLY format covering "
+                f"the {'staged' if staged_only else 'uncommitted'} changes below.\n"
+                "Return JSON matching the schema with a single `message` string."
+            )
+            schema: dict[str, Any] = {
+                "type": "object",
+                "properties": {
+                    "message": {"type": "string", "minLength": 1, "maxLength": 12000},
+                },
+                "required": ["message"],
+                "additionalProperties": False,
+            }
+        elif clean_mode == "staged":
+            task_instruction = (
+                "Return ONE commit group covering ONLY the staged paths listed below. "
+                "Include every eligible path exactly once. Write the complete TEXT_ONLY "
+                "Conventional Commit message in `message`."
+            )
+            schema = {
+                "type": "object",
+                "properties": {
+                    "groups": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "paths": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                                "message": {"type": "string", "minLength": 1, "maxLength": 12000},
+                            },
+                            "required": ["paths", "message"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["groups"],
+                "additionalProperties": False,
+            }
+        else:
+            task_instruction = (
+                "Group ALL eligible paths below into logical, single-purpose Conventional Commits "
+                "in a sensible commit order (for example, manuscript edits together, supporting "
+                "docs/plans/story-bible together, config/workflow edits together). "
+                "Include every eligible path in exactly one group. Use only exact paths from "
+                "the Eligible paths list. Do not warn or pause about TODO comments."
+            )
+            schema = {
+                "type": "object",
+                "properties": {
+                    "groups": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "paths": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                                "message": {"type": "string", "minLength": 1, "maxLength": 12000},
+                            },
+                            "required": ["paths", "message"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["groups"],
+                "additionalProperties": False,
+            }
+
+        prompt = (
+            f"BEGIN PROSEVIEW SKILL ({GIT_COMMIT_SKILL})\n{skill_text}\nEND PROSEVIEW SKILL\n\n"
+            f"{task_instruction}\n\n"
+            "Respond ONLY with valid JSON matching the required schema.\n\n"
+            f"{ctx['prompt_context']}"
+        )
+
+        thread_params: dict[str, Any] = {
+            "cwd": str(self.root),
+            "approvalPolicy": "never",
+            "developerInstructions": (
+                "You are planning Git commits for Proseview, a local writing studio. "
+                "You must never edit files or run shell commands. Reply only with the structured JSON requested."
+            ),
+            "ephemeral": True,
+        }
+        if agent == "codex":
+            thread_params["config"] = {"web_search": "disabled"}
+        elif agent == "claude":
+            thread_params["tools"] = []
+            thread_params["settingSources"] = ["user"]
+            thread_params["mcpServers"] = {}
+
+        client = self._client_for(agent)
+        started = client.request("thread/start", thread_params)
+        thread = started.get("thread") if isinstance(started.get("thread"), dict) else {}
+        thread_id = str(thread.get("id") or "")
+        if not thread_id:
+            raise RuntimeError("The agent did not return a thread id")
+
+        key = self._thread_key(agent, thread_id)
+        one_off = _OneOff()
+        self._one_offs[key] = one_off
+        try:
+            turn_params: dict[str, Any] = {
+                "threadId": thread_id,
+                "input": [{"type": "text", "text": prompt}],
+                "cwd": str(self.root),
+                "approvalPolicy": "never",
+                "sandboxPolicy": {"type": "readOnly", "networkAccess": False},
+                "mayWrite": False,
+                "outputSchema": schema,
+            }
+            if model:
+                turn_params["model"] = model
+            if effort:
+                turn_params["effort"] = effort
+            turn = client.request("turn/start", turn_params)
+            if not one_off.done.wait(timeout=timeout):
+                turn_id = str((turn.get("turn") or {}).get("id") or "")
+                try:
+                    client.request("turn/interrupt", {"threadId": thread_id, "turnId": turn_id})
+                except Exception:
+                    pass
+                raise ContextError("The agent took too long to plan commits; try again.")
+        finally:
+            self._one_offs.pop(key, None)
+            discard = getattr(client, "discard_ephemeral_thread", None)
+            if callable(discard):
+                try:
+                    discard(thread_id)
+                except Exception:
+                    pass
+
+        if one_off.status != "completed" or not one_off.text:
+            raise ContextError(one_off.error or "The agent did not return a commit plan; try again.")
+
+        raw_text = one_off.text.strip()
+        if raw_text.startswith("```"):
+            raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.IGNORECASE | re.DOTALL).strip()
+        try:
+            payload = json.loads(raw_text)
+        except json.JSONDecodeError as exc:
+            raise ContextError(f"Could not parse commit plan JSON: {exc.msg}") from exc
+        if not isinstance(payload, dict):
+            raise ContextError("Commit plan response was not a JSON object.")
+
+        used_model = model
+        used_effort = effort
+        if not used_model or not used_effort:
+            try:
+                default = self.list_models(agent).get("default") or {}
+                used_model = used_model or str(default.get("model") or "")
+                used_effort = used_effort or str(default.get("effort") or "")
+            except Exception:
+                pass
+        used = {
+            "agent": agent,
+            "model": used_model or f"{_AGENT_LABELS.get(agent, agent.title())}'s default",
+            "effort": used_effort,
+        }
+
+        if clean_mode == "draft":
+            draft_msg = str(payload.get("message") or "").strip()
+            if not draft_msg:
+                raise ContextError("The agent returned an empty commit message.")
+            return {
+                "ok": True,
+                "mode": "draft",
+                "message": draft_msg,
+                "staged_only": staged_only,
+                "used": used,
+            }
+
+        raw_groups = payload.get("groups")
+        if not isinstance(raw_groups, list):
+            raise ContextError("Commit plan did not include a groups list.")
+
+        groups: list[dict[str, Any]] = []
+        claimed: set[str] = set()
+        for idx, item in enumerate(raw_groups):
+            if not isinstance(item, dict):
+                continue
+            item_paths_raw = item.get("paths")
+            item_msg = str(item.get("message") or "").strip()
+            if not isinstance(item_paths_raw, list) or not item_msg:
+                continue
+            kept: list[str] = []
+            for p in item_paths_raw:
+                rel = str(p or "").strip().replace("\\", "/")
+                if rel in eligible_set and rel not in claimed:
+                    claimed.add(rel)
+                    kept.append(rel)
+            if not kept:
+                continue
+            subject = next((ln.strip() for ln in item_msg.splitlines() if ln.strip()), item_msg)
+            groups.append({
+                "id": f"grp-{idx + 1}",
+                "paths": kept,
+                "subject": subject,
+                "message": item_msg,
+            })
+
+        missing = [p for p in eligible_paths if p not in claimed]
+        if missing:
+            if clean_mode == "staged" and groups:
+                groups[0]["paths"].extend(missing)
+            else:
+                lines = [
+                    f"chore: update {len(missing)} remaining {'file' if len(missing) == 1 else 'files'}",
+                    "",
+                    "Include remaining changed files that were not assigned to another group.",
+                    "",
+                    "Changes:",
+                    *[f"- {p}: update" for p in missing],
+                    "",
+                    "BREAKING CHANGE: No breaking change.",
+                ]
+                msg_text = "\n".join(lines)
+                groups.append({
+                    "id": f"grp-{len(groups) + 1}",
+                    "paths": missing,
+                    "subject": lines[0],
+                    "message": msg_text,
+                })
+
+        if clean_mode == "staged" and len(groups) > 1:
+            combined_paths: list[str] = []
+            for g in groups:
+                for p in g["paths"]:
+                    if p not in combined_paths:
+                        combined_paths.append(p)
+            groups = [{
+                "id": "grp-1",
+                "paths": combined_paths,
+                "subject": groups[0]["subject"],
+                "message": groups[0]["message"],
+            }]
+
+        if not groups:
+            raise ContextError("The agent returned no valid commit groups.")
+
+        return {
+            "ok": True,
+            "mode": clean_mode,
+            "staged_only": staged_only,
+            "groups": groups,
+            "branch": ctx.get("branch", ""),
+            "upstream": ctx.get("upstream", ""),
+            "ahead": ctx.get("ahead", 0),
+            "behind": ctx.get("behind", 0),
+            "unborn": ctx.get("unborn", False),
+            "used": used,
+        }
+
     #: The passage "Try it" asks about: a sticky sentence, so every setting
     #: shows in the answer, glue share included.
     SUGGESTION_SAMPLE = "It was one of those things that she had to do in the end, and so she did it."
@@ -7781,7 +8084,7 @@ class DiscussManager:
         cfg = Config.load(self.root)
         book = cfg.discuss
         editable_ids: list[str] = []
-        for key in list(ACTION_DEFINITIONS.keys()) + list(REPOSITORY_ACTION_DEFINITIONS.keys()):
+        for key in [*ACTION_DEFINITIONS.keys(), *REPOSITORY_ACTION_DEFINITIONS.keys(), GIT_COMMIT_SKILL]:
             if key not in editable_ids:
                 editable_ids.append(key)
         skills: list[dict[str, Any]] = []
@@ -7791,7 +8094,9 @@ class DiscussManager:
             default_body = default_skill_body(key)
             if not default_body and key not in ACTION_DEFINITIONS:
                 continue
-            spec = ACTION_DEFINITIONS.get(key) or REPOSITORY_ACTION_DEFINITIONS.get(key) or {}
+            spec = ACTION_DEFINITIONS.get(key) or REPOSITORY_ACTION_DEFINITIONS.get(key) or (
+                {"label": "Git Commit"} if key == GIT_COMMIT_SKILL else {}
+            )
             skills.append({
                 "id": key,
                 "label": str(spec.get("label") or key),
@@ -7842,7 +8147,7 @@ class DiscussManager:
             if len(dev) > DISCUSS_PROMPT_MAX:
                 raise ContextError("discuss instructions are too long")
             raw_skills = raw_book.get("skill_prompts") if isinstance(raw_book.get("skill_prompts"), dict) else {}
-            valid_keys = set(ACTION_DEFINITIONS.keys()) | set(REPOSITORY_ACTION_DEFINITIONS.keys())
+            valid_keys = set(ACTION_DEFINITIONS.keys()) | set(REPOSITORY_ACTION_DEFINITIONS.keys()) | {GIT_COMMIT_SKILL}
             overrides: dict[str, str] = {}
             for key, text in raw_skills.items():
                 if key not in valid_keys:
@@ -8622,7 +8927,7 @@ class DiscussManager:
                 "sandboxPolicy": {"type": "readOnly", "networkAccess": False},
                 "mayWrite": regular,
             }
-            _attach_skill_input(turn_params["input"], skill)
+            _attach_skill_input(turn_params["input"], skill, root=self.root)
             if regular:
                 turn_params["approvalsReviewer"] = "user"
             if schema:
@@ -8834,7 +9139,7 @@ class DiscussManager:
         )
         skill = self._group_skill_from_text(agent, authored or text)
         steer_input: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
-        _attach_skill_input(steer_input, skill)
+        _attach_skill_input(steer_input, skill, root=self.root)
         try:
             return bool(steer_fn(steer_input, client_user_message_id=message_id))
         except Exception:

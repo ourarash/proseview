@@ -271,11 +271,15 @@
                     <svg class="git-sc-branch-icon" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="4.5" cy="3.5" r="1.75"/><circle cx="11.5" cy="4.5" r="1.75"/><circle cx="4.5" cy="12.5" r="1.75"/><path d="M4.5 5.25v5.5M11.5 6.25c0 2.6-2.5 3.2-7 3.5"/></svg>
                     <span id="scBranchName" class="git-sc-branch-name"></span>
                 </span>
+                <button type="button" id="scPushBtn" class="git-sc-push-btn" hidden>Push</button>
             </div>
             <div id="scBanners" class="git-sc-banners"></div>
             <div class="git-sc-composer">
-                <textarea id="scCommitMsg" class="git-sc-textarea" rows="1" aria-label="Commit message" placeholder="Message (⌘Enter)"></textarea>
-                <div class="git-sc-commit-wrap">
+                <div class="git-sc-msg-box">
+                    <textarea id="scCommitMsg" class="git-sc-textarea" rows="1" aria-label="Commit message" placeholder="Message (⌘Enter)"></textarea>
+                    {% if ai %}<button type="button" id="scDraftBtn" class="git-sc-draft-btn ai-only has-tip" aria-label="Draft commit message" data-tip="Draft commit message with $Git Commit" data-tip-always data-tip-fast disabled><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2l2.1 6.4L20.5 10l-6.4 2.1L12 18.5l-2.1-6.4L3.5 10l6.4-1.6L12 2zm6.5 13l1 2.9 2.9 1-2.9 1-1 2.9-1-2.9-2.9-1 2.9-1 1-2.9z"/></svg></button>{% endif %}
+                </div>
+                <div id="scCommitWrap" class="git-sc-commit-wrap">
                     <div class="git-sc-commit-split">
                         <button type="button" id="scCommitBtn" class="git-sc-commit-btn has-tip" data-tip-always disabled>Commit</button>
                         <button type="button" id="scCommitMenuBtn" class="git-sc-commit-menu-btn has-tip" aria-haspopup="menu" aria-expanded="false" aria-controls="scCommitMenu" aria-label="Choose commit action" data-tip="Choose Commit or Commit &amp; Push" data-tip-always data-tip-fast disabled><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
@@ -285,10 +289,52 @@
                         <button type="button" role="menuitem" data-sc-commit-mode="commit-push">Commit &amp; Push</button>
                     </div>
                 </div>
-                <button type="button" id="scPushBtn" class="git-sc-push-btn" hidden>Push</button>
+                {% if ai %}<div id="scSmartWrap" class="git-sc-commit-wrap ai-only">
+                    <div class="git-sc-commit-split git-sc-smart-split">
+                        <button type="button" id="scSmartBtn" class="git-sc-commit-btn has-tip" data-tip-always disabled><svg class="git-sc-sparkle" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2l2.1 6.4L20.5 10l-6.4 2.1L12 18.5l-2.1-6.4L3.5 10l6.4-1.6L12 2z"/></svg><span id="scSmartBtnLabel">Smart commit &amp; push</span></button>
+                        <button type="button" id="scSmartMenuBtn" class="git-sc-commit-menu-btn has-tip" aria-haspopup="menu" aria-expanded="false" aria-controls="scSmartMenu" aria-label="Smart commit options" data-tip="Smart commit mode and options" data-tip-always data-tip-fast><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+                    </div>
+                    <div id="scSmartMenu" class="sidebar-action-menu git-sc-commit-menu git-sc-smart-menu" role="menu" hidden>
+                        <button type="button" role="menuitemradio" data-sc-smart-mode="group-push" aria-checked="true"><span class="git-sc-menu-check">✓</span><span class="git-sc-menu-copy">Smart commit &amp; push<span class="git-sc-menu-sub" id="scSmartModePushSub">Group dirty files, commit &amp; push</span></span></button>
+                        <button type="button" role="menuitemradio" data-sc-smart-mode="group" aria-checked="false"><span class="git-sc-menu-check"></span><span class="git-sc-menu-copy">Smart commit<span class="git-sc-menu-sub">Group &amp; commit locally</span></span></button>
+                        <button type="button" role="menuitemradio" data-sc-smart-mode="staged" id="scSmartModeStagedItem" aria-checked="false" disabled><span class="git-sc-menu-check"></span><span class="git-sc-menu-copy">Smart commit staged<span class="git-sc-menu-sub" id="scSmartModeStagedSub">Stage files first</span></span></button>
+                        <hr>
+                        <button type="button" role="menuitemcheckbox" id="scSmartReviewToggle" aria-checked="true"><span class="git-sc-menu-check">✓</span><span class="git-sc-menu-copy">Review plan before committing<span class="git-sc-menu-sub">Off runs end-to-end in 1 click</span></span></button>
+                        <hr>
+                        <button type="button" role="menuitem" id="scSmartEditSkillBtn"><span class="git-sc-menu-check"></span><span class="git-sc-menu-copy">Edit commit skill…<span class="git-sc-menu-sub">Customize $Git Commit prompt</span></span></button>
+                    </div>
+                </div>
+                <div id="scModelWrap" class="git-sc-model-wrap ai-only">
+                    <button type="button" id="scModelChip" class="git-sc-model-chip" aria-haspopup="dialog" aria-expanded="false" aria-controls="scModelPicker" title="Choose agent, model, and reasoning effort for Smart Commit">
+                        <span class="git-sc-model-chip-text">
+                            <span id="scModelAgentName">Codex</span>
+                            <span class="discuss-model-sep" aria-hidden="true">&middot;</span>
+                            <span id="scModelLabel" class="discuss-model-name">Default</span>
+                            <span id="scModelEffortSep" class="discuss-model-sep" aria-hidden="true" hidden>&middot;</span>
+                            <span id="scModelEffort" class="discuss-model-effort" hidden></span>
+                        </span>
+                        <span class="discuss-model-caret" aria-hidden="true">&#9662;</span>
+                    </button>
+                    <div id="scModelPicker" class="discuss-model-picker git-sc-model-picker" role="dialog" aria-label="Choose agent, model, and effort for Smart Commit" hidden>
+                        <div class="reentry-picker-agent-head">
+                            <strong>Agent</strong>
+                            <div id="scAgentSwitch" class="scene-view-switch" role="group" aria-label="Agent">
+                                <button type="button" class="scene-view-btn" data-sc-agent="codex" aria-pressed="false">Codex</button>
+                                <button type="button" class="scene-view-btn" data-sc-agent="claude" aria-pressed="false">Claude</button>
+                                <button type="button" class="scene-view-btn" data-sc-agent="agy" aria-pressed="false">Agy</button>
+                            </div>
+                        </div>
+                        <div class="discuss-model-picker-head"><strong>Model</strong><span>For Smart Commit</span></div>
+                        <div id="scModelList" class="discuss-model-list" role="radiogroup" aria-label="Model"></div>
+                        <div class="discuss-model-effort-head"><strong>Reasoning effort</strong><span id="scModelEffortDesc"></span></div>
+                        <div id="scModelEfforts" class="discuss-model-efforts" role="group" aria-label="Reasoning effort"></div>
+                        <p id="scModelFoot" class="discuss-model-foot"></p>
+                    </div>
+                </div>{% endif %}
                 <p id="scSyncNote" class="git-sc-sync-note" hidden></p>
                 <p id="scFeedback" class="git-sc-feedback" role="status" aria-live="polite" hidden></p>
             </div>
+            {% if ai %}<div id="scSmartCard" class="git-sc-smart-card ai-only" hidden aria-live="polite"></div>{% endif %}
             <div id="scLists" class="git-sc-lists"></div>
         </section>{% endif %}
         <div class="sidebar-resize-handle" id="sidebarResizeHandle" role="separator" tabindex="0" aria-label="Resize file browser" aria-orientation="vertical" aria-valuemin="160" aria-valuemax="520" aria-valuenow="280" title="Drag to resize · Double-click to hide"></div>

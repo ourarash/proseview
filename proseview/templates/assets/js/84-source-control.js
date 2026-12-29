@@ -12,11 +12,62 @@
             feedback: '',
             feedbackKind: '', // '' | 'error' | 'ok'
             commitMode: 'commit', // 'commit' | 'commit-push'
+            smartMode: 'group-push', // 'group-push' | 'group' | 'staged'
+            smartReview: true,
+            smartPhase: 'idle', // 'idle' | 'unsaved-guard' | 'analyzing' | 'plan' | 'executing' | 'error' | 'push-error' | 'done'
+            smartPlan: null,
+            smartGroups: [],
+            smartExecItems: [],
+            smartExecWillPush: false,
+            smartExecutingPush: false,
+            smartExecPushState: '', // '' | 'running' | 'done' | 'error' | 'skipped'
+            smartExecPushError: '',
+            smartAbort: null,
+            smartAgents: [],
+            smartAgentsLoaded: false,
+            smartAgentsLoading: null,
+            smartModelPrefs: {agent: '', models: {}},
+            smartModelNote: '',
+            smartPickerOpen: false,
+            smartCatalogs: {},
             refreshTimer: null,
             deferredRefresh: false,
             deferredTimer: null,
             seq: 0,
         };
+
+        var _SC_SMART_MODE_KEY = 'proseview-sc-smart-mode';
+        var _SC_SMART_REVIEW_KEY = 'proseview-sc-smart-review';
+        var _SC_SMART_MODEL_KEY = 'proseview-sc-smart-model';
+
+        function _scLoadSmartPrefs() {
+            try {
+                var m = localStorage.getItem(_SC_SMART_MODE_KEY);
+                if (m === 'group-push' || m === 'group' || m === 'staged') _scState.smartMode = m;
+                var rev = localStorage.getItem(_SC_SMART_REVIEW_KEY);
+                if (rev === '0') _scState.smartReview = false;
+                else if (rev === '1') _scState.smartReview = true;
+                var raw = JSON.parse(localStorage.getItem(_SC_SMART_MODEL_KEY) || '{}');
+                if (raw && typeof raw === 'object') {
+                    _scState.smartModelPrefs = {
+                        agent: typeof raw.agent === 'string' ? raw.agent : '',
+                        models: (raw.models && typeof raw.models === 'object') ? raw.models : {},
+                    };
+                }
+            } catch (e) {}
+        }
+
+        function _scSaveSmartPrefs() {
+            try {
+                localStorage.setItem(_SC_SMART_MODE_KEY, _scState.smartMode);
+                localStorage.setItem(_SC_SMART_REVIEW_KEY, _scState.smartReview ? '1' : '0');
+                localStorage.setItem(_SC_SMART_MODEL_KEY, JSON.stringify(_scState.smartModelPrefs));
+            } catch (e) {}
+        }
+
+        function _scAiEnabled() {
+            return typeof AI_ON !== 'undefined' && !!AI_ON && !!document.getElementById('scSmartWrap');
+        }
 
         function _scDraftKey() {
             return 'proseview-sc-commit-msg:' + (typeof repoRoot !== 'undefined' ? repoRoot : '');
@@ -78,6 +129,40 @@
             }
         }
 
+        function _scCloseSmartMenu(restoreFocus) {
+            var menu = document.getElementById('scSmartMenu');
+            var btn = document.getElementById('scSmartMenuBtn');
+            if (!menu || menu.hidden) return;
+            menu.hidden = true;
+            if (btn) {
+                btn.setAttribute('aria-expanded', 'false');
+                if (restoreFocus) {
+                    try { btn.focus({preventScroll: true}); } catch (e) {}
+                }
+            }
+        }
+
+        function _scCloseModelPicker(restoreFocus) {
+            var picker = document.getElementById('scModelPicker');
+            var chip = document.getElementById('scModelChip');
+            if (!picker || !_scState.smartPickerOpen) return;
+            _scState.smartPickerOpen = false;
+            _scState.smartModelNote = '';
+            picker.hidden = true;
+            if (chip) {
+                chip.setAttribute('aria-expanded', 'false');
+                if (restoreFocus && !chip.disabled) {
+                    try { chip.focus({preventScroll: true}); } catch (e) {}
+                }
+            }
+        }
+
+        function _scCloseAllMenus(restoreFocus) {
+            _scCloseCommitMenu(restoreFocus);
+            _scCloseSmartMenu(restoreFocus);
+            _scCloseModelPicker(restoreFocus);
+        }
+
         function setSidebarMode(mode, options) {
             options = options || {};
             if (mode !== 'source-control' || typeof IS_GIT_REPO === 'undefined' || !IS_GIT_REPO) {
@@ -114,7 +199,7 @@
                 tab.classList.toggle('is-active', active);
             });
 
-            if (!isSc) _scCloseCommitMenu(false);
+            if (!isSc) _scCloseAllMenus(false);
             if (typeof sidebarCloseMenus === 'function') sidebarCloseMenus(false);
 
             if (options.open) {
@@ -126,6 +211,7 @@
             if (isSc && !window.PROSEVIEW_STATIC && typeof IS_GIT_REPO !== 'undefined' && IS_GIT_REPO) {
                 scUpdateUnsavedBanner();
                 refreshSourceControl();
+                if (_scAiEnabled()) _scLoadSmartAgents();
                 if (options.focus) {
                     var msg = document.getElementById('scCommitMsg');
                     if (msg) setTimeout(function() { try { msg.focus({preventScroll: true}); } catch (e) {} }, 0);
@@ -300,7 +386,9 @@
             var msg = ta ? ta.value.trim() : '';
             var targetCount = stagedCount > 0 ? stagedCount : changeCount;
             var prefix = _scState.commitMode === 'commit-push' ? 'Commit & Push' : 'Commit';
-            if (commitBtn) {
+            var commitInProgress = !!(commitBtn && commitBtn.classList.contains('pv-btn-progress'));
+            var pushInProgress = !!(pushBtn && pushBtn.classList.contains('pv-btn-progress'));
+            if (commitBtn && !commitInProgress) {
                 var branchSuffix = (branch && !isDetached) ? ' on ' + branch : '';
                 if (stagedCount > 0) {
                     commitBtn.textContent = prefix + ' staged (' + stagedCount + ')';
@@ -328,7 +416,7 @@
             });
 
             if (pushBtn && syncNote) {
-                pushBtn.hidden = true;
+                if (!pushInProgress) pushBtn.hidden = true;
                 syncNote.hidden = true;
                 if (data && data.is_git_repo && !data.unborn) {
                     if (!data.upstream) {
@@ -337,20 +425,24 @@
                     } else if (data.behind > 0) {
                         syncNote.textContent = 'Behind ' + data.upstream + ' by ' + data.behind + '. Pull in a terminal.';
                         syncNote.hidden = false;
-                    } else if (data.ahead > 0) {
+                    } else if (data.ahead > 0 && !_scState.smartExecutingPush) {
                         var commitsWord = data.ahead === 1 ? 'local commit' : 'local commits';
                         var pushTip = data.ahead + ' ' + commitsWord + ' ahead of ' + data.upstream + ' waiting to be pushed';
-                        pushBtn.textContent = 'Push (' + data.ahead + '\u2191)';
+                        if (!pushInProgress) {
+                            pushBtn.textContent = 'Push (' + data.ahead + '\u2191)';
+                            pushBtn.disabled = _scState.busy || inProgress;
+                        }
                         pushBtn.classList.add('has-tip');
                         pushBtn.dataset.tip = pushTip;
                         pushBtn.setAttribute('data-tip-always', '');
                         pushBtn.setAttribute('data-tip-fast', '');
                         pushBtn.setAttribute('aria-description', pushTip);
-                        pushBtn.disabled = _scState.busy || inProgress;
                         pushBtn.hidden = false;
                     }
                 }
             }
+
+            _scSyncSmartControls();
         }
 
         function _scOpenEntry(row) {
@@ -879,10 +971,21 @@
             _scState.deferredRefresh = false;
             var seq = ++_scState.seq;
             _scState.loading = true;
+            var refreshBtn = options.manual ? document.getElementById('sidebarScRefreshBtn') : null;
+            var refreshProg = (refreshBtn && typeof pvProgressButton === 'function')
+                ? pvProgressButton(refreshBtn, {iconOnly: true})
+                : null;
+            var startedAt = Date.now();
+            if (refreshProg) {
+                refreshProg.running('', {ariaLabel: 'Refreshing local Git status\u2026'});
+            }
             return fetch('/api/git/status', {headers: pvHeaders(), cache: 'no-store'})
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    if (seq !== _scState.seq) return null;
+                    if (seq !== _scState.seq) {
+                        if (refreshProg) refreshProg.reset();
+                        return null;
+                    }
                     _scState.loading = false;
                     if (!data || !data.ok) {
                         _scState.error = (data && data.error) || 'Could not read Git status.';
@@ -909,6 +1012,7 @@
                                 _scFlushDeferredRefresh();
                             }, 8500);
                         }
+                        if (refreshProg) refreshProg.reset();
                         return data;
                     }
                     _scRenderLists();
@@ -916,9 +1020,23 @@
                     if (options.manual && typeof sidebarShowToast === 'function' && !_scState.error) {
                         sidebarShowToast('Source Control refreshed.');
                     }
+                    if (refreshProg) {
+                        if (_scState.error) {
+                            refreshProg.reset();
+                        } else {
+                            var reduced = typeof pvReducedMotion === 'function' && pvReducedMotion();
+                            var minSpin = reduced ? 0 : Math.max(0, 240 - (Date.now() - startedAt));
+                            setTimeout(function() {
+                                if (refreshBtn._pvProgState) {
+                                    refreshProg.ready('', {ariaLabel: 'Git status refreshed', holdMs: 850});
+                                }
+                            }, minSpin);
+                        }
+                    }
                     return data;
                 })
                 .catch(function() {
+                    if (refreshProg) refreshProg.reset();
                     if (seq !== _scState.seq) return null;
                     _scState.loading = false;
                     _scState.error = 'Could not reach Proseview to read Git status.';
@@ -938,16 +1056,22 @@
 
         function _scRunCommit(push) {
             var ta = document.getElementById('scCommitMsg');
+            var commitBtn = document.getElementById('scCommitBtn');
             var msg = ta ? ta.value.trim() : '';
             if (!msg || _scState.busy) return;
             _scCloseCommitMenu(false);
             _scState.busy = true;
             _scSetFeedback('', '');
+            var prog = typeof pvProgressButton === 'function' ? pvProgressButton(commitBtn) : null;
+            if (prog) prog.running('Committing\u2026');
             _scSyncControls();
 
-            _scPost('/api/git/commit', {message: msg, push: !!push}).then(function(res) {
-                _scState.busy = false;
+            // Always commit first so Commit & Push surfaces genuine two-phase feedback
+            // (Committing… -> Pushing…) without jumping the spinner rotation.
+            _scPost('/api/git/commit', {message: msg, push: false}).then(function(res) {
                 if (!res.ok) {
+                    _scState.busy = false;
+                    if (prog) prog.reset();
                     _scSetFeedback(res.error || 'Commit failed.', 'error');
                     _scSyncControls();
                     // Refresh so files staged before a hook rejection show up
@@ -960,45 +1084,1010 @@
                     _scSaveDraft('');
                     _scGrowTextarea();
                 }
-                if (push && !res.pushed) {
-                    _scSetFeedback(res.push_error || 'Committed, but push failed.', 'error');
+                if (!push) {
+                    _scState.busy = false;
+                    _scSetFeedback('', '');
+                    if (typeof sidebarShowToast === 'function') sidebarShowToast('Committed.');
+                    if (prog) prog.ready('Committed', {holdMs: 900, onDone: _scSyncControls});
+                    else _scSyncControls();
                     refreshSourceControl({force: true});
                     return;
                 }
-                _scSetFeedback('', '');
-                if (typeof sidebarShowToast === 'function') {
-                    sidebarShowToast(res.pushed ? 'Committed and pushed.' : 'Committed.');
-                }
-                refreshSourceControl({force: true});
+                if (prog) prog.running('Pushing\u2026');
+                _scPost('/api/git/push', {}).then(function(pushRes) {
+                    _scState.busy = false;
+                    if (!pushRes.ok) {
+                        if (prog) prog.reset();
+                        _scSetFeedback(pushRes.error || 'Committed, but push failed.', 'error');
+                        _scSyncControls();
+                        refreshSourceControl({force: true});
+                        return;
+                    }
+                    _scSetFeedback('', '');
+                    if (typeof sidebarShowToast === 'function') sidebarShowToast('Committed and pushed.');
+                    if (prog) prog.ready('Pushed', {holdMs: 900, onDone: _scSyncControls});
+                    else _scSyncControls();
+                    refreshSourceControl({force: true});
+                });
             });
         }
 
         function _scRunPush() {
             if (_scState.busy) return;
+            var pushBtn = document.getElementById('scPushBtn');
             _scState.busy = true;
             _scSetFeedback('', '');
+            var prog = typeof pvProgressButton === 'function' ? pvProgressButton(pushBtn) : null;
+            if (prog) prog.running('Pushing\u2026');
             _scSyncControls();
             _scPost('/api/git/push', {}).then(function(res) {
                 _scState.busy = false;
                 if (!res.ok) {
+                    if (prog) prog.reset();
                     _scSetFeedback(res.error || 'Push failed.', 'error');
                     _scSyncControls();
                     return;
                 }
                 _scSetFeedback('', '');
                 if (typeof sidebarShowToast === 'function') sidebarShowToast('Pushed.');
+                if (prog) prog.ready('Pushed', {holdMs: 900, onDone: _scSyncControls});
+                else _scSyncControls();
                 refreshSourceControl({force: true});
+            });
+        }
+
+        function _scEl(tag, cls, text) {
+            var node = document.createElement(tag);
+            if (cls) node.className = cls;
+            if (text !== undefined && text !== null) node.textContent = text;
+            return node;
+        }
+
+        function _scActiveSmartAgent() {
+            var avail = _scState.smartAgents.filter(function(a) { return a.available; }).map(function(a) { return a.id; });
+            if (_scState.smartModelPrefs.agent && (!avail.length || avail.indexOf(_scState.smartModelPrefs.agent) >= 0)) {
+                return _scState.smartModelPrefs.agent;
+            }
+            if (avail.length) return avail[0];
+            return _scState.smartModelPrefs.agent || 'codex';
+        }
+
+        function _scSmartAgentLabel(agentId) {
+            var id = agentId || _scActiveSmartAgent();
+            var hit = _scState.smartAgents.find(function(a) { return a.id === id; });
+            if (hit && hit.label) return hit.label;
+            return typeof discussAgentLabel === 'function' ? discussAgentLabel(id) : (id === 'claude' ? 'Claude' : id === 'agy' ? 'Agy' : 'Codex');
+        }
+
+        function _scSmartModelSelection(agentId) {
+            var id = agentId || _scActiveSmartAgent();
+            var entry = (_scState.smartModelPrefs.models && _scState.smartModelPrefs.models[id]) || {};
+            return {model: entry.model || '', effort: entry.effort || ''};
+        }
+
+        function _scSmartCatalog(agentId) {
+            var id = agentId || _scActiveSmartAgent();
+            if (typeof _discussModelCatalogs === 'object' && _discussModelCatalogs && _discussModelCatalogs[id]) {
+                return _discussModelCatalogs[id];
+            }
+            return _scState.smartCatalogs[id] || null;
+        }
+
+        function _scSmartModelSummary() {
+            var agent = _scActiveSmartAgent();
+            var agentLabel = _scSmartAgentLabel(agent);
+            var catalog = _scSmartCatalog(agent);
+            var sel = _scSmartModelSelection(agent);
+            var fallback = (catalog && catalog.default) || {};
+            var row = (catalog && typeof discussModelRow === 'function') ? discussModelRow(catalog, sel.model) : null;
+            var modelLabel = sel.model
+                ? ((row && row.label) || sel.model)
+                : (fallback.label || fallback.model || 'Default');
+            var effort = sel.effort || (sel.model ? ((row && row.default_effort) || '') : (fallback.effort || ''));
+            return {
+                agent: agent,
+                agentLabel: agentLabel,
+                model: sel.model,
+                effort: sel.effort,
+                modelLabel: modelLabel,
+                resolvedEffort: effort,
+                compact: agentLabel + ' \u00b7 ' + modelLabel + (effort ? ' \u00b7 ' + effort : ''),
+            };
+        }
+
+        function _scLoadSmartAgents() {
+            if (!_scAiEnabled()) return Promise.resolve([]);
+            if (_scState.smartAgentsLoaded) return Promise.resolve(_scState.smartAgents);
+            if (_scState.smartAgentsLoading) return _scState.smartAgentsLoading;
+            _scState.smartAgentsLoading = _scPost('/api/discuss/agents', {}).then(function(res) {
+                _scState.smartAgentsLoading = null;
+                if (res && Array.isArray(res.agents)) {
+                    _scState.smartAgents = res.agents;
+                    _scState.smartAgentsLoaded = true;
+                    _scRenderModelChip();
+                    if (_scState.smartPickerOpen) _scRenderModelPicker();
+                    _scLoadSmartModelCatalog(_scActiveSmartAgent());
+                }
+                return _scState.smartAgents;
+            }).catch(function() {
+                _scState.smartAgentsLoading = null;
+                return [];
+            });
+            return _scState.smartAgentsLoading;
+        }
+
+        function _scLoadSmartModelCatalog(agentId) {
+            var agent = agentId || _scActiveSmartAgent();
+            var cached = _scSmartCatalog(agent);
+            if (cached) {
+                _scRenderModelChip();
+                if (_scState.smartPickerOpen) _scRenderModelPicker();
+                return Promise.resolve(cached);
+            }
+            return _scPost('/api/discuss/models', {agent: agent}).then(function(data) {
+                var cat = (data && data.ok && data.catalog) ? data.catalog : null;
+                if (cat) {
+                    _scState.smartCatalogs[agent] = cat;
+                    if (typeof _discussModelCatalogs === 'object' && _discussModelCatalogs) {
+                        _discussModelCatalogs[agent] = cat;
+                    }
+                }
+                if (agent === _scActiveSmartAgent()) {
+                    _scRenderModelChip();
+                    if (_scState.smartPickerOpen) _scRenderModelPicker();
+                }
+                return cat;
+            }).catch(function() { return null; });
+        }
+
+        function _scRenderAgentSwitch() {
+            var sw = document.getElementById('scAgentSwitch');
+            if (!sw) return;
+            var current = _scActiveSmartAgent();
+            sw.querySelectorAll('[data-sc-agent]').forEach(function(btn) {
+                var id = btn.dataset.scAgent;
+                var info = _scState.smartAgents.find(function(a) { return a.id === id; });
+                var available = info ? !!info.available : true;
+                var active = id === current;
+                btn.disabled = !available;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                btn.title = available ? _scSmartAgentLabel(id) : _scSmartAgentLabel(id) + ' is not configured';
+            });
+        }
+
+        function _scRenderModelChip() {
+            var chip = document.getElementById('scModelChip');
+            var agentEl = document.getElementById('scModelAgentName');
+            var modelEl = document.getElementById('scModelLabel');
+            var effSep = document.getElementById('scModelEffortSep');
+            var effEl = document.getElementById('scModelEffort');
+            if (!chip || !agentEl || !modelEl) return;
+            var info = _scSmartModelSummary();
+            agentEl.textContent = info.agentLabel;
+            modelEl.textContent = info.modelLabel;
+            if (effSep && effEl) {
+                effSep.hidden = !info.resolvedEffort;
+                effEl.hidden = !info.resolvedEffort;
+                effEl.textContent = info.resolvedEffort || '';
+            }
+            chip.disabled = _scState.busy;
+            chip.setAttribute('aria-label', 'Smart Commit model: ' + info.compact + '. Change');
+            _scRenderAgentSwitch();
+        }
+
+        function _scChooseSmartAgent(agentId) {
+            var info = _scState.smartAgents.find(function(a) { return a.id === agentId; });
+            if (info && !info.available) return;
+            _scState.smartModelPrefs.agent = agentId;
+            _scState.smartModelNote = '';
+            _scSaveSmartPrefs();
+            _scRenderModelChip();
+            _scRenderModelPicker();
+            _scLoadSmartModelCatalog(agentId);
+        }
+
+        function _scChooseSmartModel(modelId) {
+            var agent = _scActiveSmartAgent();
+            var catalog = _scSmartCatalog(agent);
+            if (!catalog) return;
+            if (!modelId) {
+                _scState.smartModelPrefs.models[agent] = {model: '', effort: ''};
+                _scState.smartModelNote = '';
+                _scSaveSmartPrefs();
+                _scRenderModelChip();
+                _scRenderModelPicker();
+                return;
+            }
+            var cur = _scSmartModelSelection(agent);
+            var ladder = typeof discussModelEfforts === 'function' ? discussModelEfforts(catalog, modelId) : [];
+            var effort = cur.effort || (catalog.default && catalog.default.effort) || '';
+            var supported = ladder.some(function(entry) { return entry.id === effort; });
+            var note = '';
+            if (!effort) {
+                effort = '';
+            } else if (!supported) {
+                var wanted = effort;
+                effort = ladder.length ? ladder[ladder.length - 1].id : '';
+                var row = typeof discussModelRow === 'function' ? discussModelRow(catalog, modelId) : null;
+                note = wanted + ' is not available on ' + ((row && row.label) || modelId) + (effort ? ' \u2014 using ' + effort + '.' : '.');
+            }
+            _scState.smartModelPrefs.models[agent] = {model: modelId, effort: effort};
+            _scState.smartModelNote = note;
+            _scSaveSmartPrefs();
+            _scRenderModelChip();
+            _scRenderModelPicker();
+        }
+
+        function _scChooseSmartEffort(effortId) {
+            var agent = _scActiveSmartAgent();
+            var cur = _scSmartModelSelection(agent);
+            if (!cur.model) return;
+            _scState.smartModelPrefs.models[agent] = {model: cur.model, effort: effortId};
+            _scState.smartModelNote = '';
+            _scSaveSmartPrefs();
+            _scRenderModelChip();
+            _scRenderModelPicker();
+        }
+
+        function _scRenderModelPicker() {
+            var agent = _scActiveSmartAgent();
+            var catalog = _scSmartCatalog(agent);
+            var list = document.getElementById('scModelList');
+            var efforts = document.getElementById('scModelEfforts');
+            var desc = document.getElementById('scModelEffortDesc');
+            var foot = document.getElementById('scModelFoot');
+            _scRenderAgentSwitch();
+            if (!list || !efforts) return;
+            if (!catalog || typeof renderChatModelOptions !== 'function') {
+                list.replaceChildren(_scEl('p', 'discuss-model-foot', 'Loading models for ' + _scSmartAgentLabel(agent) + '\u2026'));
+                efforts.replaceChildren();
+                if (desc) desc.textContent = '';
+                if (foot) foot.textContent = '';
+                return;
+            }
+            renderChatModelOptions({
+                catalog: catalog,
+                selection: _scSmartModelSelection(agent),
+                agentLabel: _scSmartAgentLabel(agent),
+                list: list,
+                efforts: efforts,
+                description: desc,
+                foot: foot,
+                chooseModel: _scChooseSmartModel,
+                chooseEffort: _scChooseSmartEffort,
+                note: _scState.smartModelNote,
+                footNote: _scSmartModelSelection(agent).model
+                    ? 'Saved for Smart Commit.'
+                    : 'Uses ' + _scSmartAgentLabel(agent) + '\u2019s own configuration.',
+            });
+        }
+
+        function _scToggleModelPicker() {
+            if (_scState.smartPickerOpen) {
+                _scCloseModelPicker(false);
+                return;
+            }
+            var picker = document.getElementById('scModelPicker');
+            var chip = document.getElementById('scModelChip');
+            if (!picker || !chip || chip.disabled) return;
+            _scCloseAllMenus(false);
+            _scState.smartModelNote = '';
+            _scState.smartPickerOpen = true;
+            picker.hidden = false;
+            chip.setAttribute('aria-expanded', 'true');
+            _scRenderModelPicker();
+            _scLoadSmartAgents().then(function() {
+                if (_scState.smartPickerOpen) _scLoadSmartModelCatalog(_scActiveSmartAgent());
+            });
+        }
+
+        function _scCanPushNow(data) {
+            return !!(data && data.is_git_repo && !data.unborn && data.upstream && !(data.behind > 0));
+        }
+
+        function _scSyncSmartControls() {
+            if (!_scAiEnabled()) return;
+            var data = _scState.data;
+            var inProgress = !!(data && data.in_progress);
+            var stagedCount = data && Array.isArray(data.staged) ? data.staged.length : 0;
+            var changeCount = data && Array.isArray(data.changes) ? data.changes.length : 0;
+            var totalCount = stagedCount + changeCount;
+            var draftBtn = document.getElementById('scDraftBtn');
+            var smartBtn = document.getElementById('scSmartBtn');
+            var smartLabel = document.getElementById('scSmartBtnLabel');
+            var smartMenuBtn = document.getElementById('scSmartMenuBtn');
+            var stagedItem = document.getElementById('scSmartModeStagedItem');
+            var stagedSub = document.getElementById('scSmartModeStagedSub');
+            var pushSub = document.getElementById('scSmartModePushSub');
+            var reviewToggle = document.getElementById('scSmartReviewToggle');
+
+            if (pushSub) {
+                if (!data || _scCanPushNow(data)) {
+                    pushSub.textContent = 'Group dirty files, commit & push';
+                } else if (data.behind > 0) {
+                    pushSub.textContent = 'Branch is behind upstream (commits locally)';
+                } else {
+                    pushSub.textContent = 'No upstream branch (commits locally)';
+                }
+            }
+
+            if (draftBtn) {
+                draftBtn.disabled = _scState.busy || inProgress || totalCount === 0;
+            }
+            if (_scState.smartMode === 'staged' && stagedCount === 0 && !data) {
+                // Keep saved preference until status arrives.
+            } else if (_scState.smartMode === 'staged' && stagedCount === 0) {
+                _scState.smartMode = 'group-push';
+            }
+            if (stagedItem && stagedSub) {
+                stagedItem.disabled = stagedCount === 0;
+                stagedSub.textContent = stagedCount > 0
+                    ? 'Commit ' + stagedCount + ' staged ' + (stagedCount === 1 ? 'file' : 'files')
+                    : 'Stage files first';
+            }
+
+            if (smartBtn && smartLabel) {
+                var canPush = _scCanPushNow(data);
+                if (_scState.smartMode === 'staged') {
+                    smartLabel.textContent = stagedCount > 0 ? 'Smart commit staged (' + stagedCount + ')' : 'Smart commit staged';
+                    smartBtn.disabled = _scState.busy || inProgress || stagedCount === 0;
+                    smartBtn.dataset.tip = stagedCount > 0
+                        ? 'Draft a commit message and commit ' + stagedCount + ' staged ' + (stagedCount === 1 ? 'file' : 'files')
+                        : 'Stage files first to use Smart commit staged';
+                } else if (_scState.smartMode === 'group') {
+                    smartLabel.textContent = 'Smart commit';
+                    smartBtn.disabled = _scState.busy || inProgress || totalCount === 0;
+                    smartBtn.dataset.tip = totalCount > 0
+                        ? 'Group dirty files into focused commits locally ($Git Commit)'
+                        : 'No uncommitted changes to commit';
+                } else {
+                    smartLabel.textContent = (data && !canPush) ? 'Smart commit (local)' : 'Smart commit & push';
+                    smartBtn.disabled = _scState.busy || inProgress || totalCount === 0;
+                    smartBtn.dataset.tip = totalCount === 0
+                        ? 'No uncommitted changes to commit'
+                        : (data && !canPush)
+                            ? 'Group dirty files and commit locally (cannot push right now)'
+                            : 'Group dirty files into focused commits and push ($Git Commit)';
+                }
+            }
+            if (smartMenuBtn) smartMenuBtn.disabled = _scState.busy || inProgress;
+
+            document.querySelectorAll('#scSmartMenu [data-sc-smart-mode]').forEach(function(item) {
+                var active = item.dataset.scSmartMode === _scState.smartMode;
+                item.setAttribute('aria-checked', active ? 'true' : 'false');
+                var chk = item.querySelector('.git-sc-menu-check');
+                if (chk) chk.textContent = active ? '\u2713' : '';
+            });
+            if (reviewToggle) {
+                reviewToggle.setAttribute('aria-checked', _scState.smartReview ? 'true' : 'false');
+                var rchk = reviewToggle.querySelector('.git-sc-menu-check');
+                if (rchk) rchk.textContent = _scState.smartReview ? '\u2713' : '';
+            }
+            if (_scState.busy && _scState.smartPickerOpen) _scCloseModelPicker(false);
+            _scRenderModelChip();
+        }
+
+        function _scFindFileRow(relPath) {
+            var data = _scState.data || {};
+            var all = (data.staged || []).concat(data.changes || []);
+            return all.find(function(r) { return r.path === relPath; }) || {
+                path: relPath,
+                title: relPath.split('/').pop(),
+                status: 'M',
+                openable: false,
+            };
+        }
+
+        function _scIsPathStaged(relPath) {
+            var data = _scState.data || {};
+            return (data.staged || []).some(function(r) { return r.path === relPath; });
+        }
+
+        function _scSubjectOf(msg) {
+            var lines = String(msg || '').split('\n');
+            for (var i = 0; i < lines.length; i++) {
+                if (lines[i].trim()) return lines[i].trim();
+            }
+            return '(empty commit message)';
+        }
+
+        function _scCancelSmartFlow() {
+            if (_scState.smartAbort) {
+                try { _scState.smartAbort.abort(); } catch (e) {}
+                _scState.smartAbort = null;
+            }
+            _scState.busy = false;
+            _scState.smartExecutingPush = false;
+            _scState.smartPhase = 'idle';
+            _scState.smartGroups = [];
+            _scState.smartExecItems = [];
+            _scState.smartExecPushState = '';
+            _scState.smartExecPushError = '';
+            _scRenderSmartCard();
+            _scSyncControls();
+        }
+
+        function _scOpenRefineInChat() {
+            if (typeof openDiscuss !== 'function') return;
+            var info = _scSmartModelSummary();
+            var lines = ['$git_commit Please help me refine this commit plan before I commit:'];
+            _scState.smartGroups.forEach(function(g, idx) {
+                lines.push('');
+                lines.push((idx + 1) + '. ' + _scSubjectOf(g.message));
+                lines.push('   Files: ' + g.paths.join(', '));
+            });
+            if (typeof _discussAgent !== 'undefined' && typeof DISCUSS_AGENTS !== 'undefined'
+                && DISCUSS_AGENTS.indexOf(info.agent) >= 0 && _discussAgent !== info.agent) {
+                if (typeof _saveDiscussAgentLocal === 'function') _saveDiscussAgentLocal();
+                if (typeof _discussSkillsLoaded !== 'undefined') _discussSkillsLoaded = false;
+                if (typeof _discussSkillsLoading !== 'undefined') _discussSkillsLoading = null;
+                if (typeof _discussSkills !== 'undefined') _discussSkills = [];
+                _discussAgent = info.agent;
+                if (typeof DISCUSS_AGENT_KEY !== 'undefined') {
+                    try { localStorage.setItem(DISCUSS_AGENT_KEY, info.agent); } catch (e) {}
+                }
+                if (typeof _applyDiscussAgentLabels === 'function') _applyDiscussAgentLabels();
+            }
+            openDiscuss(document.getElementById('scSmartCard'), {
+                prefill: lines.join('\n'),
+                prefillMode: 'replace',
+            });
+        }
+
+        function _scRenderSmartCard() {
+            var card = document.getElementById('scSmartCard');
+            if (!card) return;
+            card.replaceChildren();
+            if (_scState.smartPhase === 'idle') {
+                card.hidden = true;
+                return;
+            }
+            card.hidden = false;
+
+            function makeHead(titleText, withSparkle, buttons) {
+                var head = _scEl('div', 'git-sc-smart-head');
+                var title = _scEl('span', 'git-sc-smart-title');
+                if (withSparkle) {
+                    var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                    icon.setAttribute('class', 'git-sc-sparkle');
+                    icon.setAttribute('width', '12');
+                    icon.setAttribute('height', '12');
+                    icon.setAttribute('viewBox', '0 0 24 24');
+                    icon.setAttribute('fill', 'currentColor');
+                    icon.setAttribute('aria-hidden', 'true');
+                    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    path.setAttribute('d', 'M12 2l2.1 6.4L20.5 10l-6.4 2.1L12 18.5l-2.1-6.4L3.5 10l6.4-1.6L12 2z');
+                    icon.appendChild(path);
+                    title.appendChild(icon);
+                }
+                title.appendChild(_scEl('span', '', titleText));
+                head.appendChild(title);
+                var actions = _scEl('div', 'git-sc-smart-head-actions');
+                (buttons || []).forEach(function(b) { actions.appendChild(b); });
+                head.appendChild(actions);
+                return head;
+            }
+
+            function dismissBtn(label) {
+                var btn = _scEl('button', 'git-sc-smart-link', label || 'Cancel');
+                btn.type = 'button';
+                btn.addEventListener('click', _scCancelSmartFlow);
+                return btn;
+            }
+
+            if (_scState.smartPhase === 'unsaved-guard') {
+                var unsaved = _scUnsavedTarget();
+                card.appendChild(makeHead('Unsaved edits detected', false, [dismissBtn('Cancel')]));
+                var uBody = _scEl('div', 'git-sc-smart-body');
+                uBody.appendChild(_scEl('p', 'git-sc-smart-note',
+                    (unsaved ? unsaved.label : 'An open file') + ' has unsaved edits in Proseview. Save them before grouping changes so your latest draft is included.'));
+                card.appendChild(uBody);
+                var uFoot = _scEl('div', 'git-sc-smart-foot');
+                var saveGo = _scEl('button', 'git-sc-smart-primary', 'Save & continue');
+                saveGo.type = 'button';
+                saveGo.addEventListener('click', function() {
+                    saveGo.disabled = true;
+                    var proceed = function() {
+                        refreshSourceControl({force: true}).then(function() { _scBeginSmartAnalyze(); });
+                    };
+                    if (unsaved && unsaved.kind === 'scene' && typeof saveSceneEdit === 'function') {
+                        saveSceneEdit(proceed, false);
+                    } else if (unsaved && unsaved.kind === 'file' && typeof saveFileEdit === 'function') {
+                        saveFileEdit(false, proceed);
+                    } else {
+                        proceed();
+                    }
+                });
+                var skipGo = _scEl('button', 'git-sc-smart-secondary', 'Skip unsaved');
+                skipGo.type = 'button';
+                skipGo.addEventListener('click', function() { _scBeginSmartAnalyze(); });
+                uFoot.append(saveGo, skipGo);
+                card.appendChild(uFoot);
+                return;
+            }
+
+            if (_scState.smartPhase === 'analyzing') {
+                var data = _scState.data || {};
+                var scopeCount = _scState.smartMode === 'staged'
+                    ? (data.staged || []).length
+                    : (typeof data.count === 'number'
+                        ? data.count
+                        : (data.staged || []).length + (data.changes || []).length);
+                var info = _scSmartModelSummary();
+                card.appendChild(makeHead(
+                    'Grouping ' + scopeCount + ' changed ' + (scopeCount === 1 ? 'file' : 'files') + '\u2026',
+                    true,
+                    [dismissBtn('Cancel')]
+                ));
+                var aBody = _scEl('div', 'git-sc-smart-body');
+                aBody.appendChild(_scEl('p', 'git-sc-smart-note', 'Using ' + info.compact));
+                [86, 72, 58].forEach(function(w) {
+                    var grp = _scEl('div', 'git-sc-smart-skel-group');
+                    var l1 = _scEl('div', 'git-sc-smart-skel-line');
+                    l1.style.width = w + '%';
+                    var l2 = _scEl('div', 'git-sc-smart-skel-line');
+                    l2.style.width = Math.max(40, w - 28) + '%';
+                    l2.style.height = '7px';
+                    grp.append(l1, l2);
+                    aBody.appendChild(grp);
+                });
+                card.appendChild(aBody);
+                return;
+            }
+
+            if (_scState.smartPhase === 'plan') {
+                var regen = _scEl('button', 'git-sc-smart-link', '\u21bb');
+                regen.type = 'button';
+                regen.title = 'Regenerate commit plan';
+                regen.setAttribute('aria-label', 'Regenerate commit plan');
+                regen.addEventListener('click', function() { _scBeginSmartAnalyze(true); });
+                card.appendChild(makeHead('Commit plan (' + _scState.smartGroups.length + ')', true, [regen, dismissBtn('Cancel')]));
+
+                var pBody = _scEl('div', 'git-sc-smart-body');
+                var stData = _scState.data || {};
+                var wantsPush = _scState.smartMode === 'group-push';
+                var canPush = _scCanPushNow(stData);
+                if (wantsPush && !canPush) {
+                    var why = stData.behind > 0
+                        ? 'Branch is behind ' + stData.upstream + ' \u2014 will commit locally without pushing.'
+                        : !stData.upstream
+                            ? 'No upstream branch \u2014 will commit locally without pushing.'
+                            : 'Will commit locally without pushing.';
+                    pBody.appendChild(_scEl('div', 'git-sc-smart-info', why));
+                }
+
+                _scState.smartGroups.forEach(function(g) {
+                    var box = _scEl('div', 'git-sc-plan-group' + (g.checked ? '' : ' is-unchecked') + (g.expanded ? ' is-expanded' : ''));
+                    var row = _scEl('div', 'git-sc-plan-row');
+                    var chk = document.createElement('input');
+                    chk.type = 'checkbox';
+                    chk.className = 'git-sc-plan-check';
+                    chk.checked = !!g.checked;
+                    chk.setAttribute('aria-label', 'Include commit: ' + _scSubjectOf(g.message));
+                    chk.addEventListener('change', function() {
+                        g.checked = chk.checked;
+                        _scRenderSmartCard();
+                    });
+
+                    var toggle = _scEl('button', 'git-sc-plan-toggle');
+                    toggle.type = 'button';
+                    toggle.setAttribute('aria-expanded', g.expanded ? 'true' : 'false');
+                    var meta = _scEl('span', 'git-sc-plan-meta');
+                    var subjEl = _scEl('span', 'git-sc-plan-subject', _scSubjectOf(g.message));
+                    var preview = g.paths.map(function(p) {
+                        var parts = p.split('/');
+                        return parts.length > 1 ? parts.slice(-2).join('/') : p;
+                    }).join(', ');
+                    var subEl = _scEl('span', 'git-sc-plan-sub', g.paths.length + (g.paths.length === 1 ? ' file \u00b7 ' : ' files \u00b7 ') + preview);
+                    meta.append(subjEl, subEl);
+                    meta.style.display = 'block';
+                    subjEl.style.display = 'block';
+                    subEl.style.display = 'block';
+                    toggle.append(meta, _scEl('span', 'git-sc-plan-chev', '\u25b8'));
+                    toggle.addEventListener('click', function() {
+                        g.expanded = !g.expanded;
+                        _scRenderSmartCard();
+                    });
+                    row.append(chk, toggle);
+                    box.appendChild(row);
+
+                    var detail = _scEl('div', 'git-sc-plan-detail');
+                    detail.hidden = !g.expanded;
+                    detail.appendChild(_scEl('span', 'git-sc-plan-label', 'Commit message'));
+                    var msgTa = _scEl('textarea', 'git-sc-plan-textarea');
+                    msgTa.value = g.message;
+                    msgTa.setAttribute('aria-label', 'Commit message for group');
+                    msgTa.addEventListener('input', function() {
+                        g.message = msgTa.value;
+                        g.subject = _scSubjectOf(msgTa.value);
+                        subjEl.textContent = g.subject;
+                    });
+                    detail.appendChild(msgTa);
+
+                    detail.appendChild(_scEl('span', 'git-sc-plan-label', 'Files (' + g.paths.length + ')'));
+                    var fList = _scEl('ul', 'git-sc-plan-files');
+                    g.paths.forEach(function(relPath) {
+                        var li = document.createElement('li');
+                        var fBtn = _scEl('button', 'git-sc-plan-file-btn');
+                        fBtn.type = 'button';
+                        fBtn.title = 'Open diff for ' + relPath;
+                        var fRow = _scFindFileRow(relPath);
+                        fBtn.appendChild(_scEl('span', 'git-sc-plan-file-path', relPath));
+                        fBtn.appendChild(_scEl('span', 'git-sc-row-status is-' + String(fRow.status || 'M').toLowerCase(), fRow.status || 'M'));
+                        fBtn.addEventListener('click', function() {
+                            _scOpenDiff(fRow, _scIsPathStaged(relPath), fBtn);
+                        });
+                        li.appendChild(fBtn);
+                        fList.appendChild(li);
+                    });
+                    detail.appendChild(fList);
+                    box.appendChild(detail);
+                    pBody.appendChild(box);
+                });
+                card.appendChild(pBody);
+
+                var selected = _scState.smartGroups.filter(function(g) { return g.checked && String(g.message || '').trim(); });
+                var willPushNow = wantsPush && canPush;
+                var branchSuffix = (stData.branch && stData.branch !== 'DETACHED') ? ' (' + stData.branch + ')' : '';
+                var ctaLabel = selected.length === 0
+                    ? 'Select a group'
+                    : willPushNow
+                        ? 'Commit ' + selected.length + ' & Push' + branchSuffix
+                        : 'Commit ' + selected.length;
+                var pFoot = _scEl('div', 'git-sc-smart-foot');
+                var runBtn = _scEl('button', 'git-sc-smart-primary', ctaLabel);
+                runBtn.type = 'button';
+                runBtn.disabled = selected.length === 0;
+                runBtn.addEventListener('click', function() {
+                    _scExecuteSmartPlan(selected, willPushNow, _scState.smartMode === 'staged');
+                });
+                pFoot.appendChild(runBtn);
+                if (typeof openDiscuss === 'function') {
+                    var chatBtn = _scEl('button', 'git-sc-smart-secondary', 'Refine in chat');
+                    chatBtn.type = 'button';
+                    chatBtn.addEventListener('click', _scOpenRefineInChat);
+                    pFoot.appendChild(chatBtn);
+                }
+                card.appendChild(pFoot);
+                return;
+            }
+
+            // executing | error | push-error | done
+            var doneCount = _scState.smartExecItems.filter(function(x) { return x.status === 'done'; }).length;
+            var totalCount = _scState.smartExecItems.length;
+            var headTitle = _scState.smartPhase === 'executing'
+                ? (_scState.smartExecPushState === 'running'
+                    ? 'Pushing to remote\u2026'
+                    : 'Committing ' + Math.min(doneCount + 1, totalCount) + ' of ' + totalCount + '\u2026')
+                : _scState.smartPhase === 'error'
+                    ? 'Paused on commit error'
+                    : _scState.smartPhase === 'push-error'
+                        ? 'Committed, push failed'
+                        : (_scState.smartExecPushState === 'done' ? 'Committed & pushed' : 'Committed locally');
+
+            card.appendChild(makeHead(
+                headTitle,
+                false,
+                _scState.smartPhase === 'executing' ? [] : [dismissBtn('Dismiss')]
+            ));
+
+            var eBody = _scEl('div', 'git-sc-smart-body');
+            _scState.smartExecItems.forEach(function(item) {
+                var row = _scEl('div', 'git-sc-exec-row');
+                var top = _scEl('div', 'git-sc-exec-top');
+                var icon = _scEl('span', 'git-sc-exec-icon');
+                if (item.status === 'done') { icon.classList.add('is-done'); icon.textContent = '\u2713'; }
+                else if (item.status === 'fail') { icon.classList.add('is-fail'); icon.textContent = '\u2715'; }
+                else if (item.status === 'running') { icon.appendChild(_scEl('span', 'git-sc-exec-spinner')); }
+                else { icon.classList.add('is-pending'); icon.textContent = '\u25cb'; }
+                top.append(icon, _scEl('span', 'git-sc-exec-subject', _scSubjectOf(item.message)));
+                if (item.hash) top.appendChild(_scEl('span', 'git-sc-exec-hash', item.hash));
+                row.appendChild(top);
+                if (item.error) row.appendChild(_scEl('div', 'git-sc-exec-error', item.error));
+                eBody.appendChild(row);
+            });
+
+            if (_scState.smartExecPushState) {
+                var pRow = _scEl('div', 'git-sc-exec-push');
+                var pIcon = _scEl('span', 'git-sc-exec-icon');
+                if (_scState.smartExecPushState === 'running') pIcon.appendChild(_scEl('span', 'git-sc-exec-spinner'));
+                else if (_scState.smartExecPushState === 'done') { pIcon.classList.add('is-done'); pIcon.textContent = '\u2713'; }
+                else if (_scState.smartExecPushState === 'error') { pIcon.classList.add('is-fail'); pIcon.textContent = '\u2715'; }
+                else { pIcon.classList.add('is-pending'); pIcon.textContent = '\u2014'; }
+                var pLabel = _scState.smartExecPushState === 'running'
+                    ? 'Pushing ' + doneCount + (doneCount === 1 ? ' commit' : ' commits') + '\u2026'
+                    : _scState.smartExecPushState === 'done'
+                        ? 'Pushed to remote'
+                        : _scState.smartExecPushState === 'error'
+                            ? 'Push failed'
+                            : 'Skipped push (no pushable upstream)';
+                pRow.append(pIcon, _scEl('span', '', pLabel));
+                eBody.appendChild(pRow);
+                if (_scState.smartExecPushError) {
+                    eBody.appendChild(_scEl('div', 'git-sc-exec-error', _scState.smartExecPushError));
+                }
+            }
+            card.appendChild(eBody);
+
+            if (_scState.smartPhase === 'error') {
+                var rem = _scState.smartExecItems.filter(function(x) { return x.status !== 'done'; });
+                var errFoot = _scEl('div', 'git-sc-smart-foot');
+                var retryBtn = _scEl('button', 'git-sc-smart-primary', 'Retry remaining (' + rem.length + ')');
+                retryBtn.type = 'button';
+                retryBtn.addEventListener('click', function() {
+                    rem.forEach(function(x) { x.status = 'pending'; x.error = ''; });
+                    _scState.smartPhase = 'executing';
+                    _scState.busy = true;
+                    _scState.smartExecutingPush = _scState.smartExecWillPush;
+                    _scRenderSmartCard();
+                    _scSyncControls();
+                    _scRunSmartQueue();
+                });
+                errFoot.append(retryBtn, dismissBtn('Dismiss'));
+                card.appendChild(errFoot);
+            } else if (_scState.smartPhase === 'push-error') {
+                var peFoot = _scEl('div', 'git-sc-smart-foot');
+                var retryPush = _scEl('button', 'git-sc-smart-primary', 'Retry push');
+                retryPush.type = 'button';
+                retryPush.addEventListener('click', function() { _scRunSmartPushStep(); });
+                peFoot.append(retryPush, dismissBtn('Dismiss'));
+                card.appendChild(peFoot);
+            } else if (_scState.smartPhase === 'done') {
+                var dFoot = _scEl('div', 'git-sc-smart-foot');
+                var doneBtn = _scEl('button', 'git-sc-smart-secondary', 'Done');
+                doneBtn.type = 'button';
+                doneBtn.style.marginLeft = 'auto';
+                doneBtn.addEventListener('click', _scCancelSmartFlow);
+                dFoot.appendChild(doneBtn);
+                card.appendChild(dFoot);
+            }
+        }
+
+        function _scStartSmartCommit() {
+            if (_scState.busy || !_scAiEnabled()) return;
+            _scCloseAllMenus(false);
+            _scSetFeedback('', '');
+            var data = _scState.data;
+            if (!data || !data.is_git_repo || data.in_progress) return;
+            if (_scState.smartMode === 'staged' && !(data.staged || []).length) return;
+            if ((data.staged || []).length + (data.changes || []).length === 0) return;
+
+            if (_scUnsavedTarget()) {
+                _scState.smartPhase = 'unsaved-guard';
+                _scRenderSmartCard();
+                return;
+            }
+            _scBeginSmartAnalyze(false);
+        }
+
+        function _scBeginSmartAnalyze(fromRegen) {
+            if (_scState.smartAbort) {
+                try { _scState.smartAbort.abort(); } catch (e) {}
+            }
+            var controller = typeof AbortController === 'function' ? new AbortController() : null;
+            _scState.smartAbort = controller;
+            _scState.busy = true;
+            _scState.smartPhase = 'analyzing';
+            _scSetFeedback('', '');
+            _scRenderSmartCard();
+            _scSyncControls();
+
+            var info = _scSmartModelSummary();
+            var mode = _scState.smartMode === 'staged' ? 'staged' : 'group';
+            fetch('/api/git/smart-plan', {
+                method: 'POST',
+                headers: pvHeaders(),
+                signal: controller ? controller.signal : undefined,
+                body: JSON.stringify({
+                    mode: mode,
+                    agent: info.agent,
+                    model: info.model,
+                    effort: info.effort,
+                }),
+            }).then(function(r) {
+                return r.json().catch(function() { return {ok: false, error: 'Request failed (' + r.status + ').'}; });
+            }).then(function(res) {
+                if (_scState.smartAbort !== controller) return;
+                _scState.smartAbort = null;
+                _scState.busy = false;
+                if (!res || !res.ok) {
+                    _scState.smartPhase = 'idle';
+                    _scSetFeedback((res && res.error) || 'Could not plan commits.', 'error');
+                    _scRenderSmartCard();
+                    _scSyncControls();
+                    return;
+                }
+                _scState.smartPlan = res;
+                _scState.smartGroups = (res.groups || []).map(function(g, idx) {
+                    return {
+                        id: g.id || ('grp-' + (idx + 1)),
+                        paths: Array.isArray(g.paths) ? g.paths.slice() : [],
+                        subject: g.subject || _scSubjectOf(g.message),
+                        message: g.message || '',
+                        checked: true,
+                        expanded: (res.groups || []).length === 1,
+                    };
+                });
+                if (!fromRegen && !_scState.smartReview) {
+                    var willPush = _scState.smartMode === 'group-push' && _scCanPushNow(_scState.data);
+                    _scExecuteSmartPlan(_scState.smartGroups.slice(), willPush, _scState.smartMode === 'staged');
+                    return;
+                }
+                _scState.smartPhase = 'plan';
+                _scRenderSmartCard();
+                _scSyncControls();
+            }).catch(function(err) {
+                if (_scState.smartAbort !== controller) return;
+                _scState.smartAbort = null;
+                _scState.busy = false;
+                if (err && err.name === 'AbortError') return;
+                _scState.smartPhase = 'idle';
+                _scSetFeedback('Proseview could not be reached. Is it still running?', 'error');
+                _scRenderSmartCard();
+                _scSyncControls();
+            });
+        }
+
+        function _scExecuteSmartPlan(groups, willPush, stagedOnly) {
+            _scState.busy = true;
+            _scState.smartPhase = 'executing';
+            _scState.smartExecWillPush = !!willPush;
+            _scState.smartExecutingPush = !!willPush;
+            _scState.smartExecPushState = '';
+            _scState.smartExecPushError = '';
+            _scState.smartExecItems = groups.map(function(g) {
+                return {
+                    id: g.id,
+                    paths: g.paths.slice(),
+                    message: g.message,
+                    stagedOnly: !!stagedOnly,
+                    status: 'pending',
+                    hash: '',
+                    error: '',
+                };
+            });
+            _scRenderSmartCard();
+            _scSyncControls();
+            _scRunSmartQueue();
+        }
+
+        function _scRunSmartQueue() {
+            var idx = _scState.smartExecItems.findIndex(function(x) { return x.status === 'pending'; });
+            if (idx < 0) {
+                if (_scState.smartExecWillPush && _scCanPushNow(_scState.data)) {
+                    _scRunSmartPushStep();
+                } else {
+                    _scState.smartExecutingPush = false;
+                    _scState.smartExecPushState = _scState.smartExecWillPush ? 'skipped' : '';
+                    _scState.busy = false;
+                    _scState.smartPhase = 'done';
+                    var cnt = _scState.smartExecItems.length;
+                    if (typeof sidebarShowToast === 'function') {
+                        sidebarShowToast('Created ' + cnt + (cnt === 1 ? ' local commit.' : ' local commits.'));
+                    }
+                    _scRenderSmartCard();
+                    _scSyncControls();
+                    refreshSourceControl({force: true});
+                }
+                return;
+            }
+            var item = _scState.smartExecItems[idx];
+            item.status = 'running';
+            _scRenderSmartCard();
+            _scPost('/api/git/commit-group', {
+                paths: item.paths,
+                message: item.message,
+                staged_only: !!item.stagedOnly,
+            }).then(function(res) {
+                if (!res || !res.ok) {
+                    item.status = 'fail';
+                    item.error = (res && res.error) || 'Commit failed.';
+                    _scState.busy = false;
+                    _scState.smartExecutingPush = false;
+                    _scState.smartPhase = 'error';
+                    _scRenderSmartCard();
+                    _scSyncControls();
+                    refreshSourceControl({force: true});
+                    return;
+                }
+                item.status = 'done';
+                item.hash = res.hash || '';
+                _scRenderSmartCard();
+                refreshSourceControl({force: true}).then(function() {
+                    _scRunSmartQueue();
+                });
+            });
+        }
+
+        function _scRunSmartPushStep() {
+            _scState.busy = true;
+            _scState.smartExecutingPush = true;
+            _scState.smartPhase = 'executing';
+            _scState.smartExecPushState = 'running';
+            _scState.smartExecPushError = '';
+            _scRenderSmartCard();
+            _scSyncControls();
+            _scPost('/api/git/push', {}).then(function(res) {
+                _scState.busy = false;
+                _scState.smartExecutingPush = false;
+                if (!res || !res.ok) {
+                    _scState.smartExecPushState = 'error';
+                    _scState.smartExecPushError = (res && res.error) || 'Push failed.';
+                    _scState.smartPhase = 'push-error';
+                    _scRenderSmartCard();
+                    _scSyncControls();
+                    refreshSourceControl({force: true});
+                    return;
+                }
+                _scState.smartExecPushState = 'done';
+                _scState.smartPhase = 'done';
+                var n = _scState.smartExecItems.length;
+                if (typeof sidebarShowToast === 'function') {
+                    sidebarShowToast('Created ' + n + (n === 1 ? ' commit' : ' commits') + ' and pushed.');
+                }
+                _scRenderSmartCard();
+                _scSyncControls();
+                refreshSourceControl({force: true});
+            });
+        }
+
+        function _scDraftCommitMessage() {
+            if (_scState.busy || !_scAiEnabled()) return;
+            var draftBtn = document.getElementById('scDraftBtn');
+            var ta = document.getElementById('scCommitMsg');
+            var info = _scSmartModelSummary();
+            _scState.busy = true;
+            _scSetFeedback('', '');
+            if (draftBtn) draftBtn.classList.add('is-busy');
+            _scSyncControls();
+            _scPost('/api/git/smart-plan', {
+                mode: 'draft',
+                agent: info.agent,
+                model: info.model,
+                effort: info.effort,
+            }).then(function(res) {
+                _scState.busy = false;
+                if (draftBtn) draftBtn.classList.remove('is-busy');
+                if (!res || !res.ok || !res.message) {
+                    _scSetFeedback((res && res.error) || 'Could not draft commit message.', 'error');
+                    _scSyncControls();
+                    return;
+                }
+                if (ta) {
+                    ta.value = res.message;
+                    _scSaveDraft(ta.value);
+                    _scGrowTextarea();
+                    if (typeof pvClearButtonProgress === 'function') {
+                        var commitBtn = document.getElementById('scCommitBtn');
+                        if (commitBtn) pvClearButtonProgress(commitBtn);
+                    }
+                    try { ta.focus({preventScroll: true}); } catch (e) {}
+                }
+                _scSyncControls();
+                if (typeof sidebarShowToast === 'function') {
+                    sidebarShowToast('Drafted commit message via ' + info.agentLabel + '.');
+                }
             });
         }
 
         (function initSourceControl() {
             if (window.PROSEVIEW_STATIC || typeof IS_GIT_REPO === 'undefined' || !IS_GIT_REPO) return;
 
+            _scLoadSmartPrefs();
             var ta = document.getElementById('scCommitMsg');
             var commitBtn = document.getElementById('scCommitBtn');
             var menuBtn = document.getElementById('scCommitMenuBtn');
             var menu = document.getElementById('scCommitMenu');
             var pushBtn = document.getElementById('scPushBtn');
+            var draftBtn = document.getElementById('scDraftBtn');
+            var smartBtn = document.getElementById('scSmartBtn');
+            var smartMenuBtn = document.getElementById('scSmartMenuBtn');
+            var smartMenu = document.getElementById('scSmartMenu');
+            var reviewToggle = document.getElementById('scSmartReviewToggle');
+            var editSkillBtn = document.getElementById('scSmartEditSkillBtn');
+            var modelChip = document.getElementById('scModelChip');
+            var agentSwitch = document.getElementById('scAgentSwitch');
 
             if (ta) {
                 var savedDraft = _scLoadDraft();
@@ -1007,6 +2096,9 @@
                     _scGrowTextarea();
                 }
                 ta.addEventListener('input', function() {
+                    if (commitBtn && commitBtn.classList.contains('is-ready') && !_scState.busy && typeof pvClearButtonProgress === 'function') {
+                        pvClearButtonProgress(commitBtn);
+                    }
                     _scSaveDraft(ta.value);
                     _scGrowTextarea();
                     _scSyncControls();
@@ -1026,13 +2118,91 @@
             if (pushBtn) {
                 pushBtn.addEventListener('click', _scRunPush);
             }
+            if (draftBtn) {
+                draftBtn.addEventListener('click', _scDraftCommitMessage);
+            }
+            if (smartBtn) {
+                smartBtn.addEventListener('click', _scStartSmartCommit);
+            }
+            if (smartMenuBtn && smartMenu) {
+                smartMenuBtn.addEventListener('click', function(ev) {
+                    ev.stopPropagation();
+                    var open = !smartMenu.hidden;
+                    _scCloseAllMenus(false);
+                    if (!open) {
+                        smartMenu.hidden = false;
+                        smartMenuBtn.setAttribute('aria-expanded', 'true');
+                        var first = smartMenu.querySelector('button:not(:disabled)');
+                        if (first) setTimeout(function() { try { first.focus({preventScroll: true}); } catch (e) {} }, 0);
+                    }
+                });
+                smartMenu.addEventListener('click', function(ev) {
+                    var modeItem = ev.target.closest('[data-sc-smart-mode]');
+                    if (modeItem && !modeItem.disabled) {
+                        _scState.smartMode = modeItem.dataset.scSmartMode;
+                        _scSaveSmartPrefs();
+                        _scCloseSmartMenu(false);
+                        _scSyncSmartControls();
+                        return;
+                    }
+                });
+            }
+            if (reviewToggle) {
+                reviewToggle.addEventListener('click', function(ev) {
+                    ev.stopPropagation();
+                    _scState.smartReview = !_scState.smartReview;
+                    _scSaveSmartPrefs();
+                    _scSyncSmartControls();
+                    if (typeof sidebarShowToast === 'function') {
+                        sidebarShowToast(_scState.smartReview ? 'Plan review enabled.' : '1-click Smart Commit enabled.');
+                    }
+                });
+            }
+            if (editSkillBtn) {
+                editSkillBtn.addEventListener('click', function() {
+                    _scCloseSmartMenu(false);
+                    if (typeof openDiscussSettings === 'function') {
+                        openDiscussSettings();
+                        var attempts = 0;
+                        var focusSkill = function() {
+                            var row = document.querySelector('[data-skill-id="git_commit"]');
+                            if (row) {
+                                var det = row.closest('details');
+                                if (det) det.open = true;
+                                if (typeof row.scrollIntoView === 'function') row.scrollIntoView({block: 'center'});
+                                var input = row.querySelector('textarea');
+                                if (input) {
+                                    try { input.focus({preventScroll: true}); } catch (e) {}
+                                }
+                                return;
+                            }
+                            if (++attempts < 10) setTimeout(focusSkill, 100);
+                        };
+                        setTimeout(focusSkill, 100);
+                    }
+                });
+            }
+            if (modelChip) {
+                modelChip.addEventListener('click', function(ev) {
+                    ev.stopPropagation();
+                    _scToggleModelPicker();
+                });
+            }
+            if (agentSwitch) {
+                agentSwitch.addEventListener('click', function(ev) {
+                    var btn = ev.target.closest('[data-sc-agent]');
+                    if (!btn || btn.disabled) return;
+                    _scChooseSmartAgent(btn.dataset.scAgent);
+                });
+            }
             if (menuBtn && menu) {
                 menuBtn.addEventListener('click', function(ev) {
                     ev.stopPropagation();
                     var open = !menu.hidden;
-                    menu.hidden = open;
-                    menuBtn.setAttribute('aria-expanded', open ? 'false' : 'true');
+                    _scCloseAllMenus(false);
                     if (!open) {
+                        menu.hidden = false;
+                        menuBtn.setAttribute('aria-expanded', 'true');
                         var first = menu.querySelector('[role="menuitem"]');
                         if (first) setTimeout(function() { try { first.focus({preventScroll: true}); } catch (e) {} }, 0);
                     }
@@ -1045,17 +2215,28 @@
                     _scSyncControls();
                     _scRunCommit(_scState.commitMode === 'commit-push');
                 });
-                document.addEventListener('click', function(ev) {
-                    if (!menu.hidden && !ev.target.closest('.git-sc-commit-wrap')) _scCloseCommitMenu(false);
-                });
-                document.addEventListener('keydown', function(ev) {
-                    if (ev.key === 'Escape' && !menu.hidden) {
-                        ev.preventDefault();
-                        ev.stopPropagation();
-                        _scCloseCommitMenu(true);
-                    }
-                }, true);
             }
+            document.addEventListener('click', function(ev) {
+                if (menu && !menu.hidden && !ev.target.closest('#scCommitWrap')) _scCloseCommitMenu(false);
+                if (smartMenu && !smartMenu.hidden && !ev.target.closest('#scSmartWrap')) _scCloseSmartMenu(false);
+                if (_scState.smartPickerOpen && !ev.target.closest('#scModelWrap')) _scCloseModelPicker(false);
+            });
+            document.addEventListener('keydown', function(ev) {
+                if (ev.key !== 'Escape') return;
+                if (menu && !menu.hidden) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    _scCloseCommitMenu(true);
+                } else if (smartMenu && !smartMenu.hidden) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    _scCloseSmartMenu(true);
+                } else if (_scState.smartPickerOpen) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    _scCloseModelPicker(true);
+                }
+            }, true);
 
             var savedMode = 'files';
             try { savedMode = localStorage.getItem('proseview-sidebar-mode') || 'files'; } catch (e) {}
@@ -1063,6 +2244,9 @@
                 setSidebarMode('source-control', {open: false, persist: false});
             } else {
                 refreshSourceControl();
+            }
+            if (_scAiEnabled()) {
+                _scSyncSmartControls();
             }
 
             window.addEventListener('focus', function() { scScheduleRefresh(200); });

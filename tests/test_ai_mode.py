@@ -24,6 +24,7 @@ SERVER = Path(__file__).resolve().parent.parent / "proseview" / "server.py"
 # feature. A new route fails test_every_route_is_listed until it is added to
 # one of these, so each feature has to decide.
 AI_ROUTES = {
+    '/api/git/smart-plan',
     '/ai/clients/heartbeat',
     '/ai/clients/register',
     '/ai/proposals',
@@ -132,6 +133,7 @@ NOT_AI_ROUTES = {
     '/api/obsidian/index',
     '/api/obsidian/rename-plan',
     '/api/git/commit',
+    '/api/git/commit-group',
     '/api/git/diff',
     '/api/diff/take',
     '/api/diff/undo',

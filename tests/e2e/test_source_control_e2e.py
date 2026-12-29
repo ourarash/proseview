@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import stat
 import subprocess
 from pathlib import Path
@@ -413,6 +414,11 @@ def test_source_control_hover_tooltips_show_for_row_icons_and_push(page, server)
     push_btn = page.locator("#scPushBtn")
     expect(push_btn).to_be_visible()
     expect(push_btn).to_contain_text("Push (1")
+    # It sits beside the branch, not on a row of its own.
+    branch_box, push_box = branch_label.bounding_box(), push_btn.bounding_box()
+    assert branch_box and push_box
+    assert push_box["x"] > branch_box["x"] + branch_box["width"]
+    assert abs((push_box["y"] + push_box["height"] / 2) - (branch_box["y"] + branch_box["height"] / 2)) < 3
     push_btn.hover()
     expect(tip).to_be_visible(timeout=2000)
     expect(tip).to_contain_text("1 local commit ahead of")
@@ -437,3 +443,87 @@ def test_source_control_hover_tooltips_show_for_row_icons_and_push(page, server)
     mid.locator(".git-sc-row-btn", has_text="+").hover()
     expect(tip).to_be_visible(timeout=2000)
     expect(tip).to_have_text("Stage file for next commit")
+
+
+def test_source_control_commit_and_push_two_phases_and_manual_refresh_progress(page, server):
+    """Commit & Push shows Committing… -> Pushing… -> Pushed, and manual refresh spins -> checks."""
+    _init_git_server(server)
+    opening = server.scene_path()
+    opening.write_text(opening.read_text(encoding="utf-8") + "\nPhase test edit.\n", encoding="utf-8")
+
+    _open_sc(page, server)
+
+    # 1. Manual refresh icon spins, flashes green check, then restores cleanly.
+    status_gate = {"release": False}
+    seen_manual = []
+
+    def handle_status(route):
+        if len(seen_manual) == 0 and not status_gate["release"]:
+            seen_manual.append(route)
+            return
+        route.continue_()
+
+    page.route("**/api/git/status", handle_status)
+    refresh_btn = page.locator("#sidebarScRefreshBtn")
+    refresh_btn.click()
+    expect(refresh_btn).to_have_class(re.compile(r"\bpv-btn-progress\b"))
+    expect(refresh_btn).to_have_class(re.compile(r"\bis-icon-only\b"))
+    expect(refresh_btn).to_have_class(re.compile(r"\bis-spinning\b"))
+    status_gate["release"] = True
+    seen_manual.pop().continue_()
+    expect(refresh_btn).to_have_class(re.compile(r"\bis-ready\b"))
+    expect(refresh_btn.locator(".pv-prog-check")).to_be_visible()
+    page.unroute("**/api/git/status", handle_status)
+    expect(refresh_btn).not_to_have_class(re.compile(r"\bpv-btn-progress\b"), timeout=3000)
+
+    # 2. Commit & Push runs two distinct phases: Committing… -> Pushing… -> Pushed.
+    held_commit = []
+    held_push = []
+    commit_payloads = []
+
+    def handle_commit(route):
+        commit_payloads.append(route.request.post_data_json)
+        held_commit.append(route)
+
+    def handle_push(route):
+        held_push.append(route)
+
+    page.route("**/api/git/commit", handle_commit)
+    page.route("**/api/git/push", handle_push)
+
+    commit_btn = page.locator("#scCommitBtn")
+    page.locator("#scCommitMsg").fill("Two phase commit")
+    page.locator("#scCommitMenuBtn").click()
+    page.locator("#scCommitMenu [data-sc-commit-mode='commit-push']").click()
+
+    expect(commit_btn).to_have_class(re.compile(r"\bpv-btn-progress\b"))
+    expect(commit_btn).to_contain_text("Committing…")
+    expect(commit_btn.locator(".pv-prog-spinner")).to_be_visible()
+    for _ in range(100):
+        if held_commit:
+            break
+        page.wait_for_timeout(20)
+    assert commit_payloads and commit_payloads[0]["push"] is False
+    held_commit.pop().fulfill(
+        status=200,
+        content_type="application/json",
+        body='{"ok": true, "committed": true, "pushed": false}',
+    )
+
+    expect(commit_btn).to_contain_text("Pushing…")
+    expect(commit_btn.locator(".pv-prog-spinner")).to_be_visible()
+    for _ in range(100):
+        if held_push:
+            break
+        page.wait_for_timeout(20)
+    held_push.pop().fulfill(
+        status=200,
+        content_type="application/json",
+        body='{"ok": true}',
+    )
+
+    expect(commit_btn).to_have_class(re.compile(r"\bis-ready\b"))
+    expect(commit_btn).to_contain_text("Pushed")
+    expect(commit_btn.locator(".pv-prog-check")).to_be_visible()
+    page.unroute("**/api/git/commit", handle_commit)
+    page.unroute("**/api/git/push", handle_push)

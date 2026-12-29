@@ -77,7 +77,7 @@ _MARKER_LINE_RE = re.compile(r"^\[//\]: # \((?:plan|case)-comment", re.MULTILINE
 # The heading Proseview writes under each marker: "### 3 · You · 2026-…".
 _COMMENT_HEADING_RE = re.compile(r"\A### \d+(?: · [^\n]*)?[ \t]*(?:\n|\Z)")
 COMMENT_REF_RE = re.compile(rf"^{re.escape(PLANS_DIR)}/(PL-[0-9]{{1,9}})\.md#comment-([1-9][0-9]*)$", re.IGNORECASE)
-_META_ORDER = ("number", "title", "type", "status", "priority", "created", "updated",
+_META_ORDER = ("number", "title", "type", "status", "priority", "parent", "created", "updated",
                "scenes", "threads", "resolution", "last_comment")
 _COMMENT_KEYS = ("n", "author", "created", "updated", "agent", "model", "source")
 
@@ -181,7 +181,7 @@ def _render(meta: dict[str, Any], description: str, comments: list[dict[str, Any
     ordered.update({k: v for k, v in meta.items() if k not in ordered})
     # Bookkeeping with nothing to say stays out of the file: no conclusion
     # yet, no comments yet, no linked chats.
-    for key, empty in (("resolution", ""), ("last_comment", 0), ("threads", [])):
+    for key, empty in (("resolution", ""), ("last_comment", 0), ("threads", []), ("parent", None)):
         if key in ordered and ordered[key] in (empty, None):
             del ordered[key]
     # An idea has no priority yet; it gets one when it becomes a plan to do.
@@ -318,10 +318,22 @@ def resolve_comment_mention(root: Path, number: Any, n: Any) -> dict[str, Any]:
     }
 
 
+def _parent_number(value: Any) -> str | None:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    return normalize_number(value)
+
+
 def _normalized_meta(meta: dict[str, Any], number: str) -> dict[str, Any]:
     status = meta.get("status") if meta.get("status") in STATUSES else "open"
     priority = str(meta.get("priority") or "").upper()
     kind = str(meta.get("type") or "").strip().lower()
+    if "parent" in meta:
+        try:
+            meta = {**meta, "parent": _parent_number(meta["parent"])}
+        except PlanError:
+            # Keep a malformed reference from an external edit available to repair.
+            pass
     return {
         **meta,
         "number": number,
@@ -341,7 +353,10 @@ def _read(root: Path, number: str) -> tuple[dict[str, Any], str, list[dict[str, 
     path = plan_path(root, number)
     if not path.is_file():
         raise PlanError("Plan not found")
-    raw_bytes = path.read_bytes()
+    try:
+        raw_bytes = path.read_bytes()
+    except FileNotFoundError:
+        raise PlanError("Plan not found") from None
     try:
         raw = raw_bytes.decode("utf-8")
     except UnicodeDecodeError:
@@ -358,6 +373,13 @@ def _write(root: Path, meta: dict[str, Any], description: str, comments: list[di
 
 
 def _view(root: Path, meta: dict[str, Any], description: str, comments: list[dict[str, Any]], digest: str) -> dict[str, Any]:
+    meta = dict(meta)
+    parent = meta.pop("parent", None)
+    if parent is not None:
+        try:
+            meta["parent"] = _parent_number(parent)
+        except PlanError:
+            meta["parent_error"] = "Invalid parent reference"
     return {
         **meta,
         "priority_label": PRIORITY_LABELS[meta["priority"]],
@@ -470,6 +492,42 @@ def _clean_type(value: Any) -> str:
     return kind
 
 
+def _validate_parent(root: Path, number: str, value: Any, previous: Any = None) -> None:
+    """Check a changed relationship under the book's plan write lock."""
+    if type(value) is type(previous) and value == previous:
+        return
+    parent = _parent_number(value)
+    if parent is None:
+        return
+    try:
+        old_parent = _parent_number(previous)
+    except PlanError:
+        raise PlanError("Remove the invalid parent link before adding a parent.") from None
+    if parent == old_parent:
+        return
+    if old_parent is not None:
+        raise PlanError(f"{number} is already a subplan of {old_parent}. Detach it first.")
+    if parent == number:
+        raise PlanError("A plan cannot be its own parent.")
+    try:
+        parent_meta, _, _, _ = _read(root, parent)
+    except PlanError:
+        raise PlanError(f"Parent plan {parent} is missing or unreadable.") from None
+    if (above := parent_meta.get("parent")) is not None:
+        try:
+            above = _parent_number(above)
+        except PlanError:
+            raise PlanError(f"{parent} has an invalid parent link. Detach it first.") from None
+        raise PlanError(f"{parent} is already a subplan of {above}.")
+    for _, path in _plan_files(root):
+        try:
+            other, _, _, _ = _read(root, path.stem)
+        except PlanError:
+            continue
+        if other.get("parent") == number:
+            raise PlanError(f"{number} already has subplans and cannot have a parent.")
+
+
 def create_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     title = _clean_title(data.get("title"))
     if not title:
@@ -482,10 +540,12 @@ def create_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     with _lock(root):
         taken = [n for n, _ in _plan_files(root)] + _trashed_numbers(root)
         number = f"PL-{max([FIRST_NUMBER - 1, *taken]) + 1}"
+        parent = _parent_number(data.get("parent"))
+        _validate_parent(root, number, parent)
         stamp = _now()
         meta = {
             "number": number, "title": title, "type": kind, "status": "open", "priority": priority,
-            "created": stamp, "updated": stamp,
+            "created": stamp, "updated": stamp, "parent": parent,
             "scenes": _clean_scenes(data.get("scenes")),
             "threads": _clean_threads(data.get("threads")),
             "resolution": "", "last_comment": 0,
@@ -524,6 +584,10 @@ def save_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
             meta["scenes"] = _clean_scenes(data["scenes"])
         if "threads" in data:
             meta["threads"] = _clean_threads(data["threads"])
+        if "parent" in data:
+            parent = _parent_number(data["parent"])
+            _validate_parent(root, number, parent, meta.get("parent"))
+            meta["parent"] = parent
         if "description" in data:
             description = str(data["description"] or "").strip()
         meta["updated"] = _now()
@@ -556,10 +620,16 @@ def save_plan_source(root: Path, data: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(source, str) or not source.strip():
         raise PlanError("The plan file can't be empty")
     with _lock(root):
-        if get_plan_source(root, number)["hash"] != data.get("hash"):
+        previous = get_plan_source(root, number)
+        if previous["hash"] != data.get("hash"):
             raise PlanError("This plan changed since you opened it. Reload it before saving.")
         try:
-            _parse(source)
+            old_meta, _, _ = _parse(previous["source"])
+        except PlanError:
+            old_meta = {}
+        try:
+            meta, _, _ = _parse(source)
+            _validate_parent(root, number, meta.get("parent"), old_meta.get("parent"))
         except PlanError as exc:
             raise PlanError(f"Not saved: {exc}") from None
         atomic_write_text(plan_path(root, number), source.rstrip("\n") + "\n")

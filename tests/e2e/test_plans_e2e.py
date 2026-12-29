@@ -6,6 +6,8 @@ import pytest
 pytest.importorskip('playwright.sync_api')
 from playwright.sync_api import expect
 
+from proseview import plans
+
 from .test_browser_e2e import open_scene, wait_for_discuss_answer
 
 pytestmark = pytest.mark.e2e_browser
@@ -22,6 +24,131 @@ def _open_plans(page, server):
 
 def _submit_key(page):
     return 'Meta+Enter' if page.evaluate('navigator.platform').startswith('Mac') else 'Control+Enter'
+
+
+def test_add_edit_and_detach_subplans(page, server):
+    parent = plans.create_plan(server.root, {'title': 'Plant the tarts before the trial'})
+    existing = plans.create_plan(server.root, {'title': 'Check when the tarts were baked', 'type': 'research'})
+    plans.save_plan(server.root, {'number': existing['number'], 'hash': existing['hash'], 'status': 'closed'})
+    other = plans.create_plan(server.root, {'title': 'Another parent'})
+    plans.create_plan(server.root, {'title': 'Already linked', 'parent': other['number']})
+
+    page.goto(f"{server.base_url}#/plan/{parent['number']}")
+    root = page.locator('#planPageRoot')
+    card = root.get_by_role('region', name='Subplans')
+    expect(card).to_contain_text('No subplans yet.')
+    add = card.get_by_role('button', name='Add existing plan')
+    add.click()
+    picker = page.get_by_role('dialog', name='Add an existing subplan')
+    choice = picker.get_by_role('option')
+    expect(choice).to_have_count(1)
+    expect(choice).to_contain_text(existing['title'])
+    page.keyboard.press('Escape')
+    expect(add).to_be_focused()
+    add.click()
+    choice.click()
+    expect(add).to_be_focused()
+    expect(card).to_contain_text('1 of 1 closed')
+    expect(root.get_by_label('Plan status')).to_have_value('open')
+
+    status = card.locator('[data-plan-control="status"]')
+    status.click()
+    card.get_by_role('option', name='Open').click()
+    expect(card).to_contain_text('0 of 1 closed')
+    expect(status).to_be_focused()
+
+    card.get_by_role('button', name='+ New subplan').click()
+    form = page.locator('#planCreate')
+    expect(form).to_contain_text(parent['title'])
+    form.get_by_role('button', name='← Parent plan').click()
+    expect(card).to_be_visible()
+    card.get_by_role('button', name='+ New subplan').click()
+    form.get_by_role('textbox', name='Title', exact=True).fill('Show the tarts on the table')
+    form.get_by_role('button', name='Create plan').click()
+    part_of = root.get_by_role('group', name='Part of')
+    expect(part_of).to_contain_text(parent['title'])
+    expect(card).to_have_count(0)
+    part_of.get_by_role('link').click()
+    expect(card).to_contain_text('0 of 2 closed')
+    card.get_by_role('link', name=existing['title']).click()
+    part_of.get_by_role('button', name='Detach from parent').click()
+    expect(part_of).to_have_count(0)
+    expect(card).to_contain_text('No subplans yet.')
+    assert 'parent' not in plans.get_plan(server.root, existing['number'])
+
+
+def test_subplan_filters_orphans_and_invalid_links(page, server):
+    parent = plans.create_plan(server.root, {'title': 'Plan the trial'})
+    parent = plans.save_plan(server.root, {'number': parent['number'], 'hash': parent['hash'], 'status': 'closed'})
+    opened = plans.create_plan(server.root, {'title': 'Show the tarts', 'parent': parent['number']})
+    closed = plans.create_plan(server.root, {'title': 'Check the timing', 'parent': parent['number']})
+    plans.save_plan(server.root, {'number': closed['number'], 'hash': closed['hash'], 'status': 'closed'})
+    extra = plans.create_plan(server.root, {'title': 'An external second level'})
+    extra_path = server.root / extra['path']
+    raw = extra_path.read_text().replace('status: open\n', f"status: open\nparent: {opened['number']}\n")
+    extra_path.write_text(raw)
+
+    _open_plans(page, server)
+    root = page.locator('#plansRoot')
+    rows = root.locator('.plan-list-row')
+    parent_row = rows.filter(has_text=parent['title'])
+    child_row = rows.filter(has_text=opened['title'])
+    invalid_row = rows.filter(has_text=extra['title'])
+    expect(rows).to_have_count(4)
+    expect(parent_row).to_contain_text('2 subplans · 1 closed')
+    expect(child_row).to_have_class(re.compile(r'\bis-subplan\b'))
+    expect(invalid_row).to_contain_text('invalid nesting')
+    expect(invalid_row).not_to_have_class(re.compile(r'\bis-subplan\b'))
+    assert extra_path.read_text() == raw
+
+    root.get_by_role('button', name='Open 2').click()
+    expect(rows).to_have_count(3)
+    expect(parent_row).to_have_class(re.compile(r'\bis-parent-context\b'))
+    expect(parent_row).to_contain_text('2 subplans · 1 closed')
+    root.get_by_role('searchbox', name='Search plans').fill('Show the tarts')
+    expect(rows).to_have_count(2)
+    expect(rows.nth(0)).to_contain_text(parent['title'])
+    expect(rows.nth(1)).to_contain_text(opened['title'])
+
+    child_row.get_by_role('link', name=opened['title']).click()
+    part_of = page.locator('#planPageRoot').get_by_role('group', name='Part of')
+    expect(part_of).to_contain_text(parent['title'])
+    moved = plans.delete_plan(server.root, {'number': parent['number'], 'hash': parent['hash']})
+    expect(part_of).to_contain_text(f"{parent['number']} · missing", timeout=10_000)
+    page.locator('#planPageRoot').get_by_role('button', name='← Plans').click()
+    expect(child_row).to_contain_text(f"Part of {parent['number']} (missing)")
+    (server.root / moved['trash_path']).rename(server.root / parent['path'])
+    expect(child_row).to_have_class(re.compile(r'\bis-subplan\b'), timeout=10_000)
+    assert plans.get_plan(server.root, opened['number'])['parent'] == parent['number']
+
+
+def test_subplan_disk_updates_keep_plan_drafts(page, server):
+    parent = plans.create_plan(server.root, {'title': 'The Queen’s table'})
+    child = plans.create_plan(server.root, {'title': 'Add the tray of tarts'})
+    path = server.root / child['path']
+    page.goto(f"{server.base_url}#/plan/{parent['number']}")
+    root = page.locator('#planPageRoot')
+    card = root.get_by_role('region', name='Subplans')
+    expect(card).to_contain_text('No subplans yet.')
+
+    composer = root.get_by_role('textbox', name='New comment')
+    composer.fill('A comment in progress')
+    path.write_text(path.read_text().replace('status: open\n', f"status: open\nparent: {parent['number']}\n"))
+    expect(card).to_contain_text(child['title'], timeout=10_000)
+    expect(composer).to_have_value('A comment in progress')
+    expect(composer).to_be_focused()
+    root.get_by_role('button', name='Add comment').click()
+    expect(root.locator('.plan-comment')).to_contain_text('A comment in progress')
+
+    root.get_by_role('button', name='Edit plan description').click()
+    description = root.locator('#planNotes textarea')
+    description.fill('Description draft')
+    path.write_text(path.read_text().replace('status: open\n', 'status: closed\n'))
+    expect(card).to_contain_text('1 of 1 closed', timeout=10_000)
+    expect(description).to_have_value('Description draft')
+    expect(description).to_be_focused()
+    description.press(_submit_key(page))
+    expect(root.locator('.plan-description')).to_contain_text('Description draft')
 
 
 def test_create_work_on_and_close_a_plan(page, server):

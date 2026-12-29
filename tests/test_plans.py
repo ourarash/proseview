@@ -13,6 +13,67 @@ def test_create_assigns_increasing_numbers(tmp_path):
     assert (tmp_path / "plans" / "PL-1001.md").is_file()
 
 
+def test_subplan_parent_round_trips_and_detaches(tmp_path):
+    parent = plans.create_plan(tmp_path, {"title": "Improve pacing"})
+    path = tmp_path / parent["path"]
+    parent_source = path.read_bytes()
+    child = plans.create_plan(tmp_path, {"title": "Trim the walk", "type": "idea", "parent": "pl-1001"})
+    assert child["parent"] == parent["number"]
+    assert "parent: PL-1001\n" in (tmp_path / child["path"]).read_text()
+    child = plans.save_plan(tmp_path, {"number": child["number"], "hash": child["hash"], "status": "closed"})
+    listed = next(plan for plan in plans.list_plans(tmp_path)["plans"] if plan["number"] == child["number"])
+    assert listed["parent"] == parent["number"] and listed["status"] == "closed"
+    assert path.read_bytes() == parent_source
+    detached = plans.save_plan(tmp_path, {"number": child["number"], "hash": child["hash"], "parent": None})
+    assert "parent" not in detached
+    assert "parent:" not in (tmp_path / child["path"]).read_text()
+
+
+def test_subplan_limits_on_create_save_and_markdown(tmp_path):
+    parent = plans.create_plan(tmp_path, {"title": "Parent"})
+    child = plans.create_plan(tmp_path, {"title": "Child", "parent": parent["number"]})
+    other = plans.create_plan(tmp_path, {"title": "Other"})
+    with pytest.raises(PlanError, match="already a subplan of PL-1001"):
+        plans.create_plan(tmp_path, {"title": "Too deep", "parent": child["number"]})
+    with pytest.raises(PlanError, match="missing or unreadable"):
+        plans.create_plan(tmp_path, {"title": "Typo", "parent": "PL-9999"})
+    with pytest.raises(PlanError, match="already a subplan of PL-1001"):
+        plans.save_plan(tmp_path, {"number": parent["number"], "hash": parent["hash"], "parent": child["number"]})
+    with pytest.raises(PlanError, match="already has subplans"):
+        plans.save_plan(tmp_path, {"number": parent["number"], "hash": parent["hash"], "parent": other["number"]})
+    with pytest.raises(PlanError, match="Detach it first"):
+        plans.save_plan(tmp_path, {"number": child["number"], "hash": child["hash"], "parent": other["number"]})
+
+    source = plans.get_plan_source(tmp_path, other["number"])
+    for target, message in ((other["number"], "its own parent"), (child["number"], "already a subplan")):
+        modified = source["source"].replace("title: Other\n", f"title: Other\nparent: {target}\n")
+        with pytest.raises(PlanError, match=message):
+            plans.save_plan_source(tmp_path, {**source, "source": modified})
+        assert plans.get_plan_source(tmp_path, other["number"]) == source
+    modified = source["source"].replace("title: Other\n", "title: Other\nparent: pl-1001\n")
+    assert plans.save_plan_source(tmp_path, {**source, "source": modified})["parent"] == parent["number"]
+
+
+def test_external_parent_values_and_restore_leave_child_source_intact(tmp_path):
+    parent = plans.create_plan(tmp_path, {"title": "Parent"})
+    child = plans.create_plan(tmp_path, {"title": "Child", "parent": parent["number"]})
+    child_path = tmp_path / child["path"]
+    child_source = child_path.read_text()
+    trash = plans.delete_plan(tmp_path, {"number": parent["number"], "hash": parent["hash"]})
+    assert plans.list_plans(tmp_path)["plans"][0]["parent"] == parent["number"]
+    (tmp_path / trash["trash_path"]).rename(tmp_path / parent["path"])
+    assert child_path.read_text() == child_source
+
+    malformed = child_source.replace("parent: PL-1001", "parent: [wrong, kind]")
+    child_path.write_text(malformed)
+    assert plans.get_plan(tmp_path, child["number"])["parent_error"] == "Invalid parent reference"
+    assert len(plans.list_plans(tmp_path)["plans"]) == 2
+    assert child_path.read_text() == malformed
+    source = plans.get_plan_source(tmp_path, child["number"])
+    plans.save_plan_source(tmp_path, {**source, "source": malformed.replace("title: Child", "title: Discuss later")})
+    assert "parent: [wrong, kind]" in child_path.read_text()
+
+
 def test_file_is_readable_markdown(tmp_path):
     plans.create_plan(tmp_path, {"title": "Chapter 3 pacing", "description": "Tighten the middle.",
                                  "scenes": ["manuscript/03/02.md", "../escape.md", "manuscript/03/02.md"]})

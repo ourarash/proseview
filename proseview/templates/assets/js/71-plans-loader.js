@@ -1,7 +1,8 @@
         // ── Plans: loaded on first use ────────────────────────────────────
         // The plan dashboard lives in assets/lazy/ so it adds nothing to the
         // page until someone opens Plans or keeps a reply in a plan.
-        var _plansLoad = null;
+        // Initial hash routing can start the load before this block runs.
+        var _plansLoad;
         function ensurePlansScript() {
             if (!_plansLoad) {
                 // Wait for the styles too, so the dashboard never draws unstyled.

@@ -4581,8 +4581,10 @@
         }
 
         .repo-tree {
+            --sidebar-tree-font-size: calc(13px * var(--sidebar-text-scale, 1));
+            --sidebar-tree-row-height: max(32px, calc(var(--sidebar-tree-font-size) * 1.35 + 4px));
             font-family: var(--font-sans, Inter, system-ui, -apple-system, sans-serif);
-            font-size: 13px;
+            font-size: var(--sidebar-tree-font-size);
             line-height: 1.35;
         }
 
@@ -4613,7 +4615,7 @@
         .repo-tree .file-link {
             position: relative;
             width: 100%;
-            min-height: 32px;
+            min-height: var(--sidebar-tree-row-height);
             border: 0;
             background: transparent;
             cursor: pointer;
@@ -4751,10 +4753,10 @@
             position: absolute;
             z-index: 1;
             right: 4px;
-            /* Centered on the row's own 32px line, not the whole li: an
+            /* Centered on the row's own height, not the whole li: an
                open folder's li also holds its children, and 50% put the
                folder's button on top of a child's. */
-            top: 16px;
+            top: calc(var(--sidebar-tree-row-height) / 2);
             transform: translateY(-50%);
             width: 24px;
             height: 24px;

@@ -55,6 +55,10 @@ def zoom_server(tmp_path_factory: pytest.TempPathFactory, agent_bin: Path, fake_
         "# Harbor schedule\n\n| Boat | Time |\n| --- | --- |\n| Ferry | Noon |\n",
         encoding="utf-8",
     )
+    cards = root / "story-bible" / "index-cards"
+    cards.mkdir()
+    for index in range(45):
+        (cards / f"note-{index:02}.txt").write_text(f"Index card {index}.\n", encoding="utf-8")
     # The demo's HTML-leading scene references this image when exported.
     (root / "manuscript/ch01/king.png").write_bytes(b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
@@ -485,6 +489,56 @@ def test_plan_page_wheel_zoom_scales_description_and_markdown(page: Page, server
     assert source.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > before
     expect(source_field.locator(".plan-md-highlight")).to_have_css("font-size", source.evaluate("el => getComputedStyle(el).fontSize"))
     expect(page.locator("#modalFontSize")).to_have_value("22")
+
+
+def test_file_explorer_wheel_zoom_requires_focus_and_saves_its_own_size(page: Page, zoom_server: ProseviewServer):
+    init_browser(page, "Linux x86_64")
+    page.set_viewport_size({"width": 1440, "height": 780})
+    open_view(page, zoom_server, "scene", SCENE_REL, SCENE)
+    page.evaluate("setSidebarOpen(true)")
+    _open_discuss_agent(page, "codex")
+    page.locator("#discussInput").fill("Where does the scene open?")
+    page.locator("#discussSend").click()
+    wait_for_settled_answers(page, 1)
+
+    tree = page.get_by_role("tree", name="Repository files")
+    folder = tree.get_by_role("treeitem", name="index-cards")
+    file = tree.get_by_role("treeitem", name="note-22.txt")
+    chat = page.locator("#discussLog .chat-message-card.assistant p").first
+    expect(chat).to_have_css("font-size", "16px")
+    ctrl = {"metaKey": False, "ctrlKey": True}
+    page.locator("#modalTitle").focus()
+    expect(folder).to_have_css("font-size", "13px")
+    assert wheel_events(folder, ctrl) == [True]
+    assert wheel_events(page.locator(SCENE), ctrl) == [True]
+    expect(folder).to_have_css("font-size", "13px")
+
+    folder.click()
+    expect(folder).to_be_focused()
+    hover_zoom(page, file, 20, "Control")
+    expect(folder).to_be_focused()
+    assert file.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 13
+
+    before = file.evaluate("""el => {
+        const tree = el.closest('#sidebarTree');
+        tree.scrollTop += el.getBoundingClientRect().top - tree.getBoundingClientRect().top + 4;
+        return el.getBoundingClientRect().top;
+    }""")
+    assert wheel_events(file, *([ctrl] * 16)) == [True] * 16
+    expect(file).to_have_css("font-size", "26px")
+    assert file.evaluate("el => el.getBoundingClientRect().top") == pytest.approx(before, abs=2)
+    assert file.evaluate("""el => {
+        const row = el.getBoundingClientRect();
+        const more = el.parentElement.querySelector('.sidebar-row-more').getBoundingClientRect();
+        return Math.abs((row.top + row.height / 2) - (more.top + more.height / 2));
+    }""") < 1
+    expect(chat).to_have_css("font-size", "16px")
+    expect(page.locator("#modalFontSize")).to_have_value("19")
+    assert wheel_events(file, {"metaKey": False}) == [False]
+
+    page.reload()
+    expect(file).to_have_css("font-size", "26px")
+    expect(page.locator("#modalFontSize")).to_have_value("19")
 
 
 def test_pinned_plan_wheel_zoom_requires_focus_and_preserves_its_scroll(page: Page, server: ProseviewServer):

@@ -3,6 +3,7 @@
         const FONT_ZOOM_MOMENTUM_GAP = 300;
         const FONT_ZOOM_PIXELS_PER_STEP = 45;
         const WHEEL_ZOOM_SIDE_PREFERENCES = {
+            sidebarTree: 'file-explorer',
             planPinHost: 'pinned-plan', discussLog: 'discuss', sceneGroupPane: 'group', btwTabPanel: 'side-questions',
         };
         const wheelZoomSideSizes = new WeakMap();
@@ -149,6 +150,8 @@
                 pre = content.querySelector(':scope > pre');
             } else if (view === 'pinnedPlan' && !(content instanceof HTMLTextAreaElement)) {
                 blocks = scroller.querySelectorAll('.plan-markdown > *, textarea.plan-md-input');
+            } else if (view === 'fileExplorer') {
+                blocks = scroller.querySelectorAll('[role="treeitem"]');
             } else if (view === 'transcript') {
                 if (scroller.scrollTop > 0 && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1) {
                     return () => scroller.scrollTo({top: scroller.scrollHeight, behavior: 'instant'});
@@ -242,6 +245,11 @@
                 let diffContent = null;
                 let articleSlider = null;
                 if (view === 'scene' && target !== surface && !target.closest('#modalBody')) return;
+                if (view === 'fileExplorer') {
+                    if (surface.hidden || surface.closest('[inert]') || !surface.firstElementChild) return;
+                    if (target.closest('.sidebar-row-more, input, textarea, select, [contenteditable="true"]')) return;
+                    content = surface;
+                }
                 if (view === 'book') {
                     if (surface.classList.contains('is-pages')) return;
                     scroller = window;
@@ -346,7 +354,7 @@
             for (const [view, selector] of Object.entries({
                 scene: '#sceneModal .modal-content', file: '#file-preview-panel', book: '#book-panel',
                 diff: '#diffModalContent, #discussDiffModalContent', plan: '#planPageRoot', inspiration: '#rrReaderDialog',
-                pinnedPlan: '#planPinHost', transcript: '#discussLog, #sceneGroupPane, #btwTabPanel',
+                fileExplorer: '#sidebarTree', pinnedPlan: '#planPinHost', transcript: '#discussLog, #sceneGroupPane, #btwTabPanel',
             })) {
                 document.querySelectorAll(selector).forEach(surface => {
                     surface.addEventListener('wheel', event => {

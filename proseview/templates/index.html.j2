@@ -1272,7 +1272,7 @@
                 <div class="settings-row">
                     <div>
                         <label class="settings-label" for="settingWheelFontZoom">Mouse wheel text zoom</label>
-                        <span class="settings-hint" id="settingWheelFontZoomHint">Hold ⌘ (Mac) or Ctrl (Windows/Linux) and scroll to resize text in scenes, text files, Book Text mode, diffs, plans, and Inspiration articles. Saved in this browser.</span>
+                        <span class="settings-hint" id="settingWheelFontZoomHint">Hold ⌘ (Mac) or Ctrl (Windows/Linux) and scroll over reading text to resize it. Click or focus a side pane first to zoom it independently. Sizes are saved in this browser.</span>
                     </div>
                     <span class="settings-field"><label class="export-switch"><input type="checkbox" id="settingWheelFontZoom" role="switch" aria-describedby="settingWheelFontZoomHint" onchange="setWheelFontZoomEnabled(this.checked)"><span class="export-switch-track" aria-hidden="true"></span></label></span>
                 </div>
@@ -1507,7 +1507,7 @@
             <div id="sceneGroupPane" class="scene-details-pane scene-group-pane" role="tabpanel" aria-labelledby="utilityTabGroup" hidden></div>
             <div id="sceneBeatMapPane" class="scene-details-pane scene-beatmap-pane" role="tabpanel" aria-labelledby="utilityTabBeats" hidden></div>
             <div id="discussContext" class="discuss-context" aria-label="Conversation context"></div>
-            <div id="discussLog" class="discuss-log" role="log" aria-live="polite" aria-relevant="additions text" aria-busy="false" tabindex="-1"></div>
+            <div id="discussLog" class="discuss-log" role="log" aria-live="polite" aria-relevant="additions text" aria-busy="false" tabindex="0"></div>
             <button id="discussNewActivity" type="button" class="discuss-new-activity" onclick="discussScrollToEnd()" hidden>New activity</button>
             <div id="discussTurnStatus" class="discuss-turn-status" data-state="idle" hidden>
                 <div id="discussTurnPlan" class="discuss-turn-plan" hidden></div>
@@ -1628,7 +1628,7 @@
                 </div>
             </header>
             <div id="btwTabsBar" class="btw-tabs-bar" role="tablist" aria-label="Open side questions"></div>
-            <div id="btwTabPanel" class="btw-tab-panel" role="tabpanel"></div>
+            <div id="btwTabPanel" class="btw-tab-panel" role="tabpanel" tabindex="0"></div>
             <div id="btwComposerArea" class="btw-composer-area">
                 <label class="sr-only" for="btwInput">Ask or follow up in this side question</label>
                 <textarea id="btwInput" rows="2" maxlength="32768" placeholder="Follow up in this tab… (Enter to ask · Shift+Enter newline)"></textarea>

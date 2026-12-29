@@ -5025,6 +5025,14 @@
             margin: 1.4em 0;
         }
 
+        :is(#modalBody, #filePreviewBody, #bookBody .book-prose, #planPageRoot .plan-markdown, #planPinHost .plan-markdown) .md-table-scroll th {
+            font-size: calc(12px * var(--plan-text-scale, var(--reading-text-scale, 1)));
+        }
+
+        :is(#modalBody, #filePreviewBody, #bookBody .book-prose, #planPageRoot .plan-markdown, #planPinHost .plan-markdown) .md-table-scroll td {
+            font-size: calc(13px * var(--plan-text-scale, var(--reading-text-scale, 1)));
+        }
+
         .repo-preview-body .md-table-scroll table,
         .discuss-message .md-table-scroll table {
             width: auto;
@@ -5092,8 +5100,12 @@
         }
 
         .discuss-message .md-table-scroll th {
-            font-size: 11.5px;
+            font-size: calc(11.5px * var(--transcript-text-scale, 1));
             letter-spacing: 0.01em;
+        }
+
+        :is(#discussLog, #groupBody, #btwTabPanel) .discuss-message .md-table-scroll td {
+            font-size: calc(13px * var(--transcript-text-scale));
         }
 
         .discuss-message .md-table-scroll tbody tr:nth-child(even) {
@@ -9594,6 +9606,19 @@
             margin: 0 0 8px;
         }
 
+        :is(#discussLog, #sceneGroupPane, #btwTabPanel) {
+            --transcript-text-scale: var(--sidebar-text-scale, 1);
+        }
+
+        :is(#discussLog, #groupBody, #btwTabPanel) .discuss-message:not(.discuss-message .discuss-message) {
+            font-size: calc(var(--transcript-message-size, 1em) * var(--transcript-text-scale));
+        }
+
+        /* Keep a diagram's typography independent of the surrounding reply. */
+        :is(#discussLog, #groupBody, #btwTabPanel) .discuss-message .md-mermaid-card {
+            font-size: calc(1em / var(--transcript-text-scale));
+        }
+
         .discuss-message h1,
         .discuss-message h2,
         .discuss-message h3,
@@ -9607,21 +9632,21 @@
         }
 
         .discuss-message h1 {
-            font-size: 18px;
+            font-size: calc(18px * var(--transcript-text-scale, 1));
         }
 
         .discuss-message h2 {
-            font-size: 16px;
+            font-size: calc(16px * var(--transcript-text-scale, 1));
         }
 
         .discuss-message h3 {
-            font-size: 15px;
+            font-size: calc(15px * var(--transcript-text-scale, 1));
         }
 
         .discuss-message h4,
         .discuss-message h5,
         .discuss-message h6 {
-            font-size: 14px;
+            font-size: calc(14px * var(--transcript-text-scale, 1));
         }
 
         .discuss-message blockquote {
@@ -26628,7 +26653,7 @@
         }
 
         .btw-question-text {
-            font-size: 12.5px;
+            --transcript-message-size: 12.5px;
             font-weight: 600;
             color: var(--text-main);
             line-height: 1.45;
@@ -26959,7 +26984,7 @@
         .group-conversation-navigation { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 0; background: var(--surface-card); }
         .group-message-toggle { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 3px 5px; flex-shrink: 0; }
         .group-turn-head { cursor: pointer; }
-        .group-message-preview { display: none; margin: 8px 0 0; color: var(--text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .group-message-preview { display: none; margin: 8px 0 0; color: var(--text-muted); font-size: calc(12px * var(--transcript-text-scale, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .is-message-collapsed > :not(.group-turn-head):not(.group-message-preview) { display: none !important; }
         .is-message-collapsed > .group-message-preview { display: block; }
         .group-recap-message { scroll-margin-top: 62px; }
@@ -26970,7 +26995,7 @@
         .is-applied > .group-edit-heading .group-edit-status { color: var(--text-success); }
         .group-edit-source { display: block; font-size: 12px; overflow-wrap: anywhere; margin: 2px 0 10px; }
         .group-edit-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-        .group-edit-content { font-size: 14px; line-height: 1.5; }
+        .group-edit-content { font-size: calc(14px * var(--transcript-text-scale, 1)); line-height: 1.5; }
         .group-edit-content > p { margin: 6px 0; }
         .group-edit-content blockquote { margin: 6px 0; padding: 8px 10px; }
         .group-edit-card.is-single-edit .discuss-quote-header .discuss-quote-line-tag { visibility: hidden; }

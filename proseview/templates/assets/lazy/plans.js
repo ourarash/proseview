@@ -2055,7 +2055,7 @@
         var section = host.querySelector(':scope > .plan-pin.is-full');
         var scroll = section ? section.scrollTop : 0;
         if (!section) {
-            section = el('section', {className: 'plan-pin is-full'});
+            section = el('section', {className: 'plan-pin is-full', tabindex: '0'});
             put(host, [section]);
         }
         section.setAttribute('aria-label', 'Pinned plan ' + c.number);

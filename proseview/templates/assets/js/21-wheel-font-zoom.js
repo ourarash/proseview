@@ -2,6 +2,10 @@
         const FONT_ZOOM_GESTURE_GAP = 180;
         const FONT_ZOOM_MOMENTUM_GAP = 300;
         const FONT_ZOOM_PIXELS_PER_STEP = 45;
+        const WHEEL_ZOOM_SIDE_PREFERENCES = {
+            planPinHost: 'pinned-plan', discussLog: 'discuss', sceneGroupPane: 'group', btwTabPanel: 'side-questions',
+        };
+        const wheelZoomSideSizes = new WeakMap();
         let wheelFontZoomEnabled = loadWheelFontZoomEnabled();
         let wheelFontZoomListeners;
         let wheelFontZoomHideTimer;
@@ -32,7 +36,20 @@
             const modifier = wheelFontZoomOnMac ? '⌘' : 'Ctrl';
             const pinch = wheelFontZoomOnMac ? '' : ' Touchpad pinch may also change text size over prose.';
             document.getElementById('settingWheelFontZoomHint').textContent =
-                `Hold ${modifier} and scroll to resize text in scenes, text files, Book Text mode, diffs, plans, and Inspiration articles. Saved in this browser.${pinch}`;
+                `Hold ${modifier} and scroll over reading text to resize it. Click or focus a side pane first to zoom it independently. Sizes are saved in this browser.${pinch}`;
+        }
+
+        function setSideWheelZoomSize(surface, size) {
+            wheelZoomSideSizes.set(surface, size);
+            surface.style.setProperty('--sidebar-text-scale', size / MODAL_FONT_SIZE_DEFAULT);
+        }
+
+        function sideWheelZoomHasFocus(surface) {
+            const active = document.activeElement;
+            if (surface.contains(active)) return true;
+            if (surface.id === 'discussLog') return !!active?.closest('.discuss-shell');
+            if (surface.id === 'btwTabPanel') return !!active?.closest('.btw-split-header, #btwTabsBar, #btwComposerArea');
+            return false;
         }
 
         function clearWheelFontZoomFeedback() {
@@ -105,6 +122,10 @@
                 const anchor = _bookReadingAnchor();
                 return () => _restoreBookReadingAnchor(anchor);
             }
+            if (view === 'transcript' && scroller._groupRestoreScroll) {
+                groupRememberScroll(scroller, true);
+                return scroller._groupRestoreScroll;
+            }
             const viewportTop = scroller === window ? 0 : scroller.getBoundingClientRect().top;
             let top = viewportTop;
             let fallback = content;
@@ -126,6 +147,13 @@
                 const header = scroller.querySelector('.modal-header:not([data-toolbar-hidden="true"])');
                 if (header) top = Math.max(top, header.getBoundingClientRect().bottom);
                 pre = content.querySelector(':scope > pre');
+            } else if (view === 'pinnedPlan' && !(content instanceof HTMLTextAreaElement)) {
+                blocks = scroller.querySelectorAll('.plan-markdown > *, textarea.plan-md-input');
+            } else if (view === 'transcript') {
+                if (scroller.scrollTop > 0 && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1) {
+                    return () => scroller.scrollTo({top: scroller.scrollHeight, behavior: 'instant'});
+                }
+                blocks = scroller.querySelectorAll('.discuss-message :is(p, li, blockquote, pre, h1, h2, h3, h4, h5, h6, .md-table-scroll), .group-message-preview');
             }
             // Rewrapping can change which character starts the visible row.
             // Keep the same reference character for this whole gesture.
@@ -148,11 +176,7 @@
             };
         }
 
-        function applyWheelFontZoom(view, surface, content, gesture, resize) {
-            let scroller = surface;
-            if (view === 'book') scroller = window;
-            if (view === 'file' || view === 'plan') scroller = pageScrollContainer();
-            if (view === 'inspiration') scroller = content;
+        function applyWheelFontZoom(view, scroller, content, gesture, resize) {
             const restore = captureWheelFontZoomAnchor(view, scroller, content, gesture);
             // The manual correction owns this reflow, including in views that
             // normally let the browser pick a scroll anchor.
@@ -208,18 +232,26 @@
                 if (target.closest('.modal-header, .scene-toolbar-popover, #fileEditBar, .book-header, #bookIntro, #bookNav')) return;
                 if (target.closest('.md-mermaid-card, .pdf-pages, .repo-image')) return;
                 const sceneSource = view === 'scene' && target.closest('.source-wrap-column-box');
-                if (!sceneSource && target.closest('.source-wrap-detail, .source-editor, pre:not(.fm-block, .repo-plain-text)')) return;
+                const plan = view === 'plan' || view === 'pinnedPlan';
+                const pinnedPlanText = view === 'pinnedPlan' && target.closest('.plan-markdown, textarea.plan-md-input');
+                const transcript = view === 'transcript' && target.closest('.discuss-message, .group-message-preview');
+                if (!sceneSource && !pinnedPlanText && !transcript && target.closest('.source-wrap-detail, .source-editor, pre:not(.fm-block, .repo-plain-text)')) return;
 
+                let scroller = surface;
                 let content = sceneSource || null;
                 let diffContent = null;
                 let articleSlider = null;
                 if (view === 'scene' && target !== surface && !target.closest('#modalBody')) return;
-                if (view === 'book' && surface.classList.contains('is-pages')) return;
+                if (view === 'book') {
+                    if (surface.classList.contains('is-pages')) return;
+                    scroller = window;
+                }
                 if (view === 'file') {
                     // Select the rendered document, not the tag under the
                     // pointer. A YAML preview also renders as a <pre>.
                     content = surface.querySelector('#filePreviewBody > :is(.repo-markdown-preview, .repo-plain-text, .file-edit-host, .file-edit-source, .yaml-file-view, .yaml-edit)');
                     if (!content || target.closest('.repo-warn, .repo-note')) return;
+                    scroller = pageScrollContainer();
                 }
                 if (view === 'diff') {
                     if (!surface.closest('[data-view="diff"] #diff-panel, .modal-overlay:not([hidden])')) return;
@@ -227,10 +259,18 @@
                     diffContent = surface.querySelector('.pd-row, .pd-meta, table.diff tr');
                     if (!diffContent) return;
                 }
-                if (view === 'plan') {
-                    if (root.dataset.view || !root.hasAttribute('data-plan-page') || target.closest('button, input, select')) return;
-                    content = target.closest('.plan-markdown, .plan-source-input, #planNotes textarea');
-                    if (!content || content.disabled) return;
+                if (plan) {
+                    if (view === 'plan' && (root.dataset.view || !root.hasAttribute('data-plan-page'))) return;
+                    content = view === 'plan' ? target.closest('.plan-markdown, .plan-source-input, #planNotes textarea') : pinnedPlanText;
+                    if (!content || content.disabled || target.closest('button, input, select')) return;
+                    scroller = view === 'plan' ? pageScrollContainer() : target.closest('.plan-pin.is-full');
+                    if (!scroller || (view === 'pinnedPlan' && !scroller.getClientRects().length)) return;
+                }
+                if (view === 'transcript') {
+                    if (!transcript || target.closest('button, input, textarea, select, summary, [contenteditable="true"], .chat-message-header, img, figure')) return;
+                    scroller = target.closest('#discussLog, #groupBody, #btwTabPanel');
+                    if (!scroller?.getClientRects().length) return;
+                    content = transcript;
                 }
                 if (view === 'inspiration') {
                     if (!surface.open || target.closest('button, input, select, img, figure')) return;
@@ -238,10 +278,12 @@
                     if (!content?.querySelector('.rr-reader-para, .rr-reader-heading, .rr-reader-quote, .rr-reader-list')) return;
                     articleSlider = surface.querySelector('.rr-text-size-slider');
                     if (!articleSlider) return;
+                    scroller = content;
                 }
 
+                const sidePreference = WHEEL_ZOOM_SIDE_PREFERENCES[surface.id];
                 const now = performance.now();
-                const documentSurface = content || diffContent || surface;
+                const documentSurface = sidePreference ? scroller : content || diffContent || surface;
                 if (!gesture || gesture.surface !== documentSurface || now - gesture.last > FONT_ZOOM_GESTURE_GAP) {
                     const momentum = wheelFontZoomOnMac && now - lastUnmodifiedWheelAt < FONT_ZOOM_MOMENTUM_GAP;
                     gesture = {surface: documentSurface, last: now, claimed: vertical && event.cancelable && !momentum, pixels: 0};
@@ -256,6 +298,9 @@
                 // whose horizontal movement is too large to resize text.
                 event.preventDefault();
                 if (!vertical) return;
+                // Keep Ctrl+wheel from falling through to whole-page zoom
+                // over sidebar text while focus belongs to another pane.
+                if (sidePreference && !sideWheelZoomHasFocus(surface)) return;
 
                 const direction = Math.sign(deltaY);
                 let steps = 1;
@@ -272,15 +317,28 @@
                     const value = Number(articleSlider.value);
                     const next = Math.max(Number(articleSlider.min), Math.min(Number(articleSlider.max),
                         value - direction * steps * Number(articleSlider.step)));
-                    if (value !== next) applyWheelFontZoom(view, surface, content, gesture, () => {
+                    if (value !== next) applyWheelFontZoom(view, scroller, content, gesture, () => {
                         articleSlider.value = String(next);
                         articleSlider.dispatchEvent(new Event('input'));
                     });
                     return;
                 }
-                const nextSize = normalizeModalFontSize(modalFontSize - direction * steps);
-                if (nextSize !== modalFontSize) {
-                    applyWheelFontZoom(view, surface, content, gesture, () => updateFontSize(nextSize));
+                const size = sidePreference ? wheelZoomSideSizes.get(surface) : modalFontSize;
+                const nextSize = normalizeModalFontSize(size - direction * steps);
+                if (nextSize !== size) {
+                    applyWheelFontZoom(view, scroller, content, gesture, () => {
+                        if (!sidePreference) {
+                            updateFontSize(nextSize);
+                            return;
+                        }
+                        setSideWheelZoomSize(surface, nextSize);
+                        if (view === 'pinnedPlan') resizePlanMarkdownFields(surface);
+                        try {
+                            localStorage.setItem(`${MODAL_FONT_SIZE_STORAGE_KEY}-${sidePreference}`, String(nextSize));
+                        } catch (err) {
+                            // The new size still applies in this tab.
+                        }
+                    });
                 }
                 showWheelFontZoomFeedback(nextSize, surface);
             }
@@ -288,13 +346,27 @@
             for (const [view, selector] of Object.entries({
                 scene: '#sceneModal .modal-content', file: '#file-preview-panel', book: '#book-panel',
                 diff: '#diffModalContent, #discussDiffModalContent', plan: '#planPageRoot', inspiration: '#rrReaderDialog',
+                pinnedPlan: '#planPinHost', transcript: '#discussLog, #sceneGroupPane, #btwTabPanel',
             })) {
                 document.querySelectorAll(selector).forEach(surface => {
                     surface.addEventListener('wheel', event => {
-                        if (['diff', 'plan', 'inspiration'].includes(view) || root.dataset.view === view) onWheel(event, view);
+                        if (!['scene', 'file', 'book'].includes(view) || root.dataset.view === view) onWheel(event, view);
                     }, {passive: false, signal});
                 });
             }
         }
 
-        document.addEventListener('DOMContentLoaded', syncWheelFontZoomListeners, {once: true});
+        document.addEventListener('DOMContentLoaded', () => {
+            for (const [id, preference] of Object.entries(WHEEL_ZOOM_SIDE_PREFERENCES)) {
+                const surface = document.getElementById(id);
+                if (!surface) continue;
+                let size = MODAL_FONT_SIZE_DEFAULT;
+                try {
+                    size = normalizeModalFontSize(localStorage.getItem(`${MODAL_FONT_SIZE_STORAGE_KEY}-${preference}`));
+                } catch (err) {
+                    // Use the default if browser storage is unavailable.
+                }
+                setSideWheelZoomSize(surface, size);
+            }
+            syncWheelFontZoomListeners();
+        }, {once: true});

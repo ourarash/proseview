@@ -7,6 +7,7 @@
     font-family: var(--plan-ui); color: var(--text-main);
 }
 #planPageRoot { --plan-text-scale: var(--reading-text-scale, 1); }
+#planPinHost { --plan-text-scale: var(--sidebar-text-scale, 1); }
 :is(#plansRoot, #planPageRoot, #planPinHost) .analysis-skeleton { height: 120px; border-radius: 12px; }
 :is(#plansRoot, #planPageRoot, #planPinHost) button, :is(#plansRoot, #planPageRoot, #planPinHost) input, :is(#plansRoot, #planPageRoot, #planPinHost) select, :is(#plansRoot, #planPageRoot, #planPinHost) textarea { font-family: inherit; }
 :is(#plansRoot, #planPageRoot, #planPinHost) :is(input, select, textarea) {
@@ -468,14 +469,18 @@
 .plan-pin.is-full .plan-title-line { flex-wrap: wrap; gap: 2px 10px; }
 .plan-pin.is-full .plan-prop-meta { font-size: 11.5px; }
 .plan-pin.is-full .plan-card { padding: 12px 14px; margin-bottom: 12px; }
-.plan-pin.is-full .plan-markdown :is(p, li) { font-size: 13.5px; line-height: 1.55; }
-.plan-pin.is-full .plan-description .plan-markdown p { font-size: 14px; }
+.plan-pin.is-full .plan-markdown :is(p, li) { font-size: calc(13.5px * var(--plan-text-scale)); line-height: 1.55; }
+.plan-pin.is-full .plan-description .plan-markdown p { font-size: calc(14px * var(--plan-text-scale)); }
+.plan-pin.is-full .plan-markdown h5 { font-size: calc(.83em * var(--plan-text-scale)); }
+.plan-pin.is-full .plan-markdown h6 { font-size: calc(.67em * var(--plan-text-scale)); }
+.plan-pin.is-full .plan-markdown pre code { font-size: calc(12.5px * var(--plan-text-scale)); }
 .plan-pin.is-full .plan-comment-card { padding: 10px 12px; }
 .plan-pin.is-full .plan-comment-meta { flex-wrap: wrap; }
 
 /* Markdown fields: highlighted source under a transparent textarea */
 .plan-md-field { position: relative; display: block; min-width: 0; --plan-editor-size: 13.5px; }
-#planPageRoot :is(.plan-description, .plan-source) .plan-md-field { --plan-editor-size: calc(13.5px * var(--plan-text-scale)); }
+#planPageRoot :is(.plan-description, .plan-source) .plan-md-field,
+#planPinHost .plan-md-field { --plan-editor-size: calc(13.5px * var(--plan-text-scale)); }
 .plan-md-field > .plan-md-input {
     position: relative; z-index: 1; display: block; width: 100%;
     font-family: var(--plan-mono, ui-monospace, SFMono-Regular, Menlo, monospace) !important; font-size: var(--plan-editor-size) !important; line-height: 1.55 !important;

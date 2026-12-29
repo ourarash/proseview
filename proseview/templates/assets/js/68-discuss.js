@@ -3210,6 +3210,7 @@
             _groupLoadDraft(path);
 
             var oldBody = document.getElementById('groupBody');
+            var bodyFocused = document.activeElement === oldBody;
             groupRememberScroll(oldBody);
             if (oldBody && oldBody._groupDisconnectScroll) oldBody._groupDisconnectScroll();
             if (prevInput && prevInput._chatRich) {
@@ -3274,6 +3275,9 @@
             // 2. Scrollable body
             var body = elementWith('group-body');
             body.id = 'groupBody';
+            body.tabIndex = 0;
+            body.setAttribute('role', 'region');
+            body.setAttribute('aria-label', 'Group transcript');
             if (_groupHistoryOpen) _renderGroupHistoryMenu(body, path, session);
             if (session.runtime && session.runtime.summary_missing || session.summaryMissing) {
                 var missingSummary = (session.runtime && session.runtime.handoff_warnings || session.handoffWarnings || []).find(function(w) { return w.indexOf('Summary missing.') === 0; });
@@ -3519,6 +3523,8 @@
                     focusChatInput(restoredInput, {preventScroll: true});
                     restoredInput.setSelectionRange(inputFocus.start, inputFocus.end);
                 }
+            } else if (bodyFocused) {
+                body.focus({preventScroll: true});
             }
         }
 

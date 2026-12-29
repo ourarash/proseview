@@ -477,6 +477,12 @@
             }
         }
 
+        function resizePlanMarkdownFields(container) {
+            container?.querySelectorAll('textarea.plan-md-input').forEach(field => {
+                if (field.getClientRects().length) field.dispatchEvent(new Event('proseview:text-size-changed'));
+            });
+        }
+
         function updateFontSize(value) {
             modalFontSize = normalizeModalFontSize(value);
             syncModalFontSize();
@@ -484,8 +490,7 @@
                 const source = document.querySelector('#filePreviewBody .file-edit-source');
                 if (source) fileEditAutosize(source);
             }
-            const planDescription = document.querySelector('#planNotes textarea');
-            if (planDescription?.getClientRects().length) planDescription.dispatchEvent(new Event('proseview:text-size-changed'));
+            resizePlanMarkdownFields(document.getElementById('planNotes'));
             try {
                 localStorage.setItem(MODAL_FONT_SIZE_STORAGE_KEY, String(modalFontSize));
             } catch (err) {

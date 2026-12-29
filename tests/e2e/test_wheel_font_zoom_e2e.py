@@ -21,6 +21,8 @@ from .conftest import (  # noqa: E402
     _start_server,
     _stop_server,
 )
+from .test_browser_e2e import wait_for_settled_answers  # noqa: E402
+from .test_btw_e2e import _open_discuss_agent  # noqa: E402
 from .test_diff_e2e import _create_history_backup, _open_history_tab  # noqa: E402
 from .test_plans_e2e import _open_plans  # noqa: E402
 from .test_reading_room_e2e import _seed_issue  # noqa: E402
@@ -31,6 +33,7 @@ SCENE = "#sceneProseHost .ProseMirror"
 NOTE = "story-bible/zoom-note.md"
 YAML = "story-bible/zoom-data.yaml"
 LONG_YAML = "story-bible/zoom-long-data.yaml"
+TABLE_SCENE = "ch03/99-harbor-schedule.md"
 SIZE_KEY = "proseview-modal-font-size"
 ENABLED_KEY = "proseview-wheel-font-zoom"
 
@@ -48,6 +51,10 @@ def zoom_server(tmp_path_factory: pytest.TempPathFactory, agent_bin: Path, fake_
     (root / "raw.md").write_text("The <i>first</i> boat is leaving.\n", encoding="utf-8")
     (root / "diagram.md").write_text("```mermaid\ngraph TD\n  A[Harbor] --> B[Sea]\n```\n", encoding="utf-8")
     (root / "marker.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>', encoding="utf-8")
+    (root / "manuscript" / TABLE_SCENE).write_text(
+        "# Harbor schedule\n\n| Boat | Time |\n| --- | --- |\n| Ferry | Noon |\n",
+        encoding="utf-8",
+    )
     # The demo's HTML-leading scene references this image when exported.
     (root / "manuscript/ch01/king.png").write_bytes(b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
@@ -84,6 +91,16 @@ def appearance_switch(page: Page) -> Locator:
     page.locator("#activitySettingsBtn").click()
     page.locator("#settingsTabAppearance").click()
     return page.get_by_role("switch", name="Mouse wheel text zoom")
+
+
+def hover_zoom(page: Page, target: Locator, size: int, modifier: str = "Meta") -> None:
+    target.hover()
+    page.keyboard.down(modifier)
+    try:
+        page.mouse.wheel(0, -90)
+        expect(page.locator("#wheelFontZoomFeedback")).to_have_text(f"{size}px")
+    finally:
+        page.keyboard.up(modifier)
 
 
 def test_opt_in_is_immediate_and_survives_reload(page: Page, zoom_server: ProseviewServer):
@@ -371,6 +388,28 @@ def test_plain_text_wheel_zoom_preserves_the_visible_line(page: Page, zoom_serve
     assert after == pytest.approx(before, abs=3)
 
 
+@pytest.mark.parametrize(("view", "path", "body"), [
+    ("file", "plans/structure-notes.md", "#filePreviewBody"),
+    ("scene", TABLE_SCENE, SCENE),
+    ("book", TABLE_SCENE, "#bookBody .book-prose"),
+])
+def test_markdown_table_cells_follow_wheel_zoom(page: Page, zoom_server: ProseviewServer, view, path, body):
+    init_browser(page)
+    open_view(page, zoom_server, view, path, f"{body} .md-table-scroll")
+    table = page.locator(f"{body} .md-table-scroll").first
+    heading = table.get_by_role("columnheader").first
+    cell = table.get_by_role("cell").first
+
+    expect(heading).to_have_css("font-size", "12px")
+    expect(cell).to_have_css("font-size", "13px")
+    assert wheel_events(cell, {}, {}) == [True, True]
+    assert heading.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 12
+    assert cell.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 13
+    assert wheel_events(heading, {"deltaY": 3}, {"deltaY": 3}) == [True, True]
+    expect(heading).to_have_css("font-size", "12px")
+    expect(cell).to_have_css("font-size", "13px")
+
+
 def test_raw_markdown_file_wheel_zoom_preserves_draft_and_selection(page: Page, zoom_server: ProseviewServer):
     init_browser(page)
     open_view(page, zoom_server, "file", "raw.md", ".repo-markdown-preview")
@@ -446,6 +485,171 @@ def test_plan_page_wheel_zoom_scales_description_and_markdown(page: Page, server
     assert source.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > before
     expect(source_field.locator(".plan-md-highlight")).to_have_css("font-size", source.evaluate("el => getComputedStyle(el).fontSize"))
     expect(page.locator("#modalFontSize")).to_have_value("22")
+
+
+def test_pinned_plan_wheel_zoom_requires_focus_and_preserves_its_scroll(page: Page, server: ProseviewServer):
+    init_browser(page)
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _open_plans(page, server)
+    dashboard = page.locator("#plansRoot")
+    dashboard.get_by_role("button", name="New plan").click()
+    dashboard.get_by_label("Title", exact=True).fill("Harbor departure")
+    paragraphs = [f"Stop {i}. " + "Check the ferry schedule before leaving the harbor. " * 4 for i in range(18)]
+    table = "| Boat | Time |\n| --- | --- |\n| Ferry | Noon |"
+    dashboard.get_by_label("Description", exact=True).fill("\n\n".join([*paragraphs, table]))
+    dashboard.get_by_role("button", name="Create plan").click()
+    page.locator("#planPageRoot").get_by_role("button", name="Pin", exact=True).click()
+    open_view(page, server, "scene", SCENE_REL, SCENE)
+    _open_discuss_agent(page, "codex")
+
+    pinned = page.get_by_role("region", name="Pinned plan PL-1001")
+    paragraph = pinned.get_by_text(re.compile(r"^Stop 8\."))
+    cell = pinned.get_by_role("cell", name="Noon")
+    expect(paragraph).to_have_css("font-size", "14px")
+    assert wheel_events(pinned.get_by_role("heading", name="Harbor departure"), {}) == [False]
+    page.locator("#activityFilesBtn").focus()
+    assert wheel_events(page.locator(SCENE), {}) == [True]
+    assert wheel_events(paragraph, {}) == [True]
+    expect(paragraph).to_have_css("font-size", "14px")
+    expect(cell).to_have_css("font-size", "13px")
+
+    paragraph.click()
+    expect(pinned).to_be_focused()
+    before = paragraph.evaluate("""el => {
+        const pane = el.closest('.plan-pin');
+        pane.scrollTop += el.getBoundingClientRect().top - pane.getBoundingClientRect().top - 6;
+        return el.getBoundingClientRect().top;
+    }""")
+    hover_zoom(page, paragraph, 20)
+    expect(pinned).to_be_focused()
+    assert paragraph.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 14
+    assert cell.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 13
+    assert paragraph.evaluate("el => el.getBoundingClientRect().top") == pytest.approx(before, abs=3)
+    expect(page.locator("#modalFontSize")).to_have_value("19")
+
+
+def test_discuss_wheel_zoom_scales_transcript_body_and_quoted_passages(page: Page, server: ProseviewServer):
+    init_browser(page)
+    open_view(page, server, "scene", SCENE_REL, SCENE)
+    _open_discuss_agent(page, "codex")
+    composer = page.locator("#discussInput")
+    composer.fill(
+        "SHOW_QUOTE_LINKS\n\n## Departure\n\n| Boat | Time |\n| --- | --- |\n| Ferry | Noon |\n\n"
+        "```text\nChannel 12\n```\n\n```mermaid\nflowchart LR\n  A[Dock] --> B[Ferry]\n```"
+    )
+    page.locator("#discussSend").click()
+    wait_for_settled_answers(page, 1)
+
+    log = page.locator("#discussLog")
+    question = log.locator(".chat-message-card.user")
+    answer = log.locator(".chat-message-card.assistant p").first
+    passage = log.locator(".chat-message-card.assistant .md-copy-block blockquote p").first
+    cell = question.get_by_role("cell", name="Noon")
+    header = question.get_by_role("columnheader", name="Time")
+    title = question.get_by_role("heading", name="Departure")
+    code = question.locator("pre code").filter(has_text="Channel 12")
+    diagram = question.locator(".md-mermaid-diagram")
+    expect(diagram.locator("svg")).to_be_visible(timeout=15_000)
+    diagram_font_size = diagram.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+    text = [cell, header, title, code, answer, passage]
+    expect(cell).to_have_css("font-size", "13px")
+    expect(passage).to_have_css("font-size", "16px")
+    before = [item.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") for item in text]
+    assert wheel_events(question.locator(".chat-message-header"), {}) == [False]
+    page.locator("#activityFilesBtn").focus()
+    assert wheel_events(page.locator(SCENE), {}) == [True]
+    assert wheel_events(cell, {}) == [True]
+    assert [item.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") for item in text] == before
+
+    composer_size = composer.evaluate("el => getComputedStyle(el).fontSize")
+    cell.click()
+    expect(log).to_be_focused()
+    hover_zoom(page, cell, 20)
+    for item, previous in zip(text, before):
+        assert item.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > previous
+    assert diagram.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") == pytest.approx(diagram_font_size)
+    assert wheel_events(diagram, {}) == [True]
+    expect(diagram).to_have_class("md-mermaid-diagram is-zoomed")
+    assert wheel_events(code, {"deltaY": 3}, {"deltaY": 3}) == [True, True]
+    hover_zoom(page, passage, 20)
+    expect(composer).to_have_css("font-size", composer_size)
+    expect(page.locator("#modalFontSize")).to_have_value("19")
+
+    page.reload()
+    _open_discuss_agent(page, "codex")
+    wait_for_settled_answers(page, 1)
+    assert cell.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > before[0]
+    expect(page.locator("#modalFontSize")).to_have_value("19")
+
+
+def test_group_wheel_zoom_survives_rerenders_and_preserves_the_visible_paragraph(page: Page, server: ProseviewServer):
+    init_browser(page)
+    turns = [
+        {"role": "critic", "agent": "codex", "seat": 1,
+         "text": f"Exchange {i}. " + "Review the pacing at the harbor. " * 13}
+        for i in range(23)
+    ]
+    saved = server.post_json("/api/discuss/group-history", {"action": "save", "session": {
+        "id": "wheel-zoom-group", "scene": SCENE_REL, "title": "Harbor pacing", "turns": turns,
+    }})
+    assert saved.json()["ok"]
+    open_view(page, server, "scene", SCENE_REL, SCENE)
+    page.evaluate("showScenePanelTab('group')")
+    body = page.locator("#groupBody")
+    paragraph = body.get_by_text(turns[9]["text"].strip(), exact=True)
+    expect(paragraph).to_be_visible()
+    body.focus()
+    page.evaluate("renderSceneGroupPane()")
+    expect(body).to_be_focused()
+    paragraph.scroll_into_view_if_needed()
+    before_size = paragraph.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+    before_y = paragraph.evaluate("""el => {
+        const pane = el.closest('#groupBody');
+        pane.scrollTop += el.getBoundingClientRect().top - groupScrollViewportTop(pane) + 6;
+        return el.getBoundingClientRect().top;
+    }""")
+    assert wheel_events(page.locator("#groupSendBtn"), {}) == [False]
+    hover_zoom(page, paragraph, 20)
+    assert paragraph.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > before_size
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    assert paragraph.evaluate("el => el.getBoundingClientRect().top") == pytest.approx(before_y, abs=3)
+    expect(page.locator("#modalFontSize")).to_have_value("18")
+
+
+def test_side_question_wheel_zoom_with_control_leaves_the_composers_alone(page: Page, server: ProseviewServer):
+    init_browser(page, "Linux x86_64")
+    page.set_viewport_size({"width": 1500, "height": 900})
+    open_view(page, server, "scene", SCENE_REL, SCENE)
+    _open_discuss_agent(page, "codex")
+    composer = page.locator("#discussInput")
+    composer.fill("Which boat leaves first?")
+    composer.press("Enter")
+    wait_for_settled_answers(page, 1)
+    composer.fill("/btw When does the ferry depart?")
+    composer.press("Enter")
+    expect(page.locator(".btw-tab")).to_have_attribute("data-status", "completed")
+
+    question = page.locator("#btwTabPanel .btw-question-text p")
+    answer = page.locator("#btwTabPanel .btw-answer-card .discuss-message p").first
+    main_answer = page.locator("#discussLog .chat-message-card.assistant p").first
+    main_size = main_answer.evaluate("el => getComputedStyle(el).fontSize")
+    expect(question).to_have_css("font-size", "12.5px")
+    expect(answer).to_have_css("font-size", "13px")
+    ctrl = {"metaKey": False, "ctrlKey": True}
+    assert wheel_events(answer, {"metaKey": False}, {}) == [False, False]
+    assert wheel_events(page.locator("#btwSendBtn"), ctrl) == [False]
+    page.locator("#activityFilesBtn").focus()
+    assert wheel_events(answer, ctrl) == [True]
+    expect(answer).to_have_css("font-size", "13px")
+
+    question.click()
+    expect(page.locator("#btwTabPanel")).to_be_focused()
+    hover_zoom(page, answer, 20, "Control")
+    assert question.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 12.5
+    assert answer.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > 13
+    expect(page.locator("#btwInput")).to_have_css("font-size", "12.5px")
+    expect(main_answer).to_have_css("font-size", main_size)
+    expect(page.locator("#modalFontSize")).to_have_value("18")
 
 
 def test_inspiration_article_wheel_zoom_uses_the_reader_scale(page: Page, server: ProseviewServer):

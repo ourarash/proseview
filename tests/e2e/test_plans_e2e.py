@@ -65,16 +65,61 @@ def test_add_edit_and_detach_subplans(page, server):
     card.get_by_role('button', name='+ New subplan').click()
     form.get_by_role('textbox', name='Title', exact=True).fill('Show the tarts on the table')
     form.get_by_role('button', name='Create plan').click()
-    part_of = root.get_by_role('group', name='Part of')
-    expect(part_of).to_contain_text(parent['title'])
+    child_of = root.get_by_role('group', name='Child of')
+    expect(child_of).to_contain_text(parent['title'])
     expect(card).to_have_count(0)
-    part_of.get_by_role('link').click()
+    child_of.get_by_role('link').click()
     expect(card).to_contain_text('0 of 2 closed')
     card.get_by_role('link', name=existing['title']).click()
-    part_of.get_by_role('button', name='Detach from parent').click()
-    expect(part_of).to_have_count(0)
+    child_of.get_by_role('button', name='Detach from parent').click()
+    expect(child_of.get_by_role('button', name='+ Add parent')).to_be_visible()
     expect(card).to_contain_text('No subplans yet.')
     assert 'parent' not in plans.get_plan(server.root, existing['number'])
+    root.get_by_role('button', name=f"Undo unlink {parent['title']}").click()
+    expect(child_of).to_contain_text(parent['title'])
+    expect(card).to_have_count(0)
+    assert plans.get_plan(server.root, existing['number'])['parent'] == parent['number']
+
+
+def test_pick_a_parent_from_the_child_plan(page, server):
+    child = plans.create_plan(server.root, {'title': 'Show the tray of tarts'})
+    parent = plans.create_plan(server.root, {'title': 'Plant the tarts before the trial'})
+    plans.save_plan(server.root, {'number': parent['number'], 'hash': parent['hash'], 'status': 'closed'})
+    plans.create_plan(server.root, {'title': 'Already a subplan', 'parent': parent['number']})
+    other = plans.create_plan(server.root, {'title': 'Check the trial evidence'})
+
+    page.goto(f"{server.base_url}#/plan/{child['number']}")
+    root = page.locator('#planPageRoot')
+    child_of = root.get_by_role('group', name='Child of')
+    add = child_of.get_by_role('button', name='+ Add parent')
+    draft = root.get_by_label('New comment')
+    draft.fill('Leave this draft alone.')
+    add.click()
+    picker = page.get_by_role('dialog', name='Add a parent plan')
+    expect(picker.get_by_role('option')).to_have_count(2)
+    expect(picker.get_by_role('option', name=re.compile(other['title']))).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(add).to_be_focused()
+    add.click()
+    root.get_by_role('heading', name=child['title']).click()
+    expect(picker).to_have_count(0)
+    add.click()
+    search = picker.get_by_role('searchbox', name='Find a parent plan')
+    search.fill(parent['number'])
+    expect(picker.get_by_role('option')).to_have_count(1)
+    search.press('ArrowDown')
+    page.keyboard.press('Enter')
+    parent_link = child_of.get_by_role('link', name=re.compile(parent['title']))
+    expect(parent_link).to_be_focused()
+    expect(picker).to_have_count(0)
+    expect(draft).to_have_value('Leave this draft alone.')
+    assert plans.get_plan(server.root, child['number'])['parent'] == parent['number']
+
+    root.get_by_role('button', name='Add comment').click()
+    expect(root.locator('.plan-comment')).to_contain_text('Leave this draft alone.')
+    parent_link.click()
+    expect(root.get_by_role('region', name='Subplans')).to_contain_text(child['title'])
+    expect(root.get_by_role('button', name='+ Add parent')).to_have_count(0)
 
 
 def test_subplan_filters_orphans_and_invalid_links(page, server):
@@ -111,12 +156,12 @@ def test_subplan_filters_orphans_and_invalid_links(page, server):
     expect(rows.nth(1)).to_contain_text(opened['title'])
 
     child_row.get_by_role('link', name=opened['title']).click()
-    part_of = page.locator('#planPageRoot').get_by_role('group', name='Part of')
-    expect(part_of).to_contain_text(parent['title'])
+    child_of = page.locator('#planPageRoot').get_by_role('group', name='Child of')
+    expect(child_of).to_contain_text(parent['title'])
     moved = plans.delete_plan(server.root, {'number': parent['number'], 'hash': parent['hash']})
-    expect(part_of).to_contain_text(f"{parent['number']} · missing", timeout=10_000)
+    expect(child_of).to_contain_text(f"{parent['number']} · missing", timeout=10_000)
     page.locator('#planPageRoot').get_by_role('button', name='← Plans').click()
-    expect(child_row).to_contain_text(f"Part of {parent['number']} (missing)")
+    expect(child_row).to_contain_text(f"Child of {parent['number']} (missing)")
     (server.root / moved['trash_path']).rename(server.root / parent['path'])
     expect(child_row).to_have_class(re.compile(r'\bis-subplan\b'), timeout=10_000)
     assert plans.get_plan(server.root, opened['number'])['parent'] == parent['number']
@@ -316,6 +361,9 @@ def test_copy_an_agent_reply_to_a_new_plan(page, server):
     page.wait_for_function('(id) => _discussSnapshot && _discussSnapshot.thread_id === id', arg=original)
     from proseview import plans as plan_store
     assert plan_store.get_plan(server.root, 'PL-1001')['threads'] == []
+    plan_page.get_by_role('button', name='Undo unlink How is the pacing?').click()
+    expect(chat).to_be_visible()
+    assert plan_store.get_plan(server.root, 'PL-1001')['threads'][0]['thread_id'] == original
 
 
 def test_new_plan_for_a_scene_from_the_file_tree_and_scene_tools(page, server):
@@ -868,10 +916,38 @@ def test_a_plan_can_cover_scenes_chapters_or_the_whole_book(page, server):
     unlink.focus()
     page.keyboard.press('Enter')
     expect(covers).to_have_count(0)
-    expect(plan_page.get_by_role('button', name='+ Add link')).to_be_focused()
+    undo = plan_page.get_by_role('button', name='Undo unlink Whole book')
+    expect(undo).to_be_focused()
     expect(plan_page.get_by_label('New comment')).to_have_value('Keep this draft while changing links.')
-    from proseview import plans as plan_store
-    assert plan_store.get_plan(server.root, 'PL-1001')['scenes'] == []
+    assert plans.get_plan(server.root, 'PL-1001')['scenes'] == []
+    undo.press('Enter')
+    expect(covers).to_contain_text('Whole book')
+    expect(undo).to_have_count(0)
+    assert plans.get_plan(server.root, 'PL-1001')['scenes'] == ['*']
+
+
+def test_undo_scene_unlinks_keeps_newer_links_and_link_order(page, server):
+    original = ['ch01/01-opening.md', 'ch01/03-annotated.md']
+    plan = plans.create_plan(server.root, {'title': 'Review the opening', 'scenes': original})
+    page.goto(f"{server.base_url}#/plan/{plan['number']}")
+    root = page.locator('#planPageRoot')
+    scenes = root.get_by_role('group', name='Scenes')
+    remove = scenes.get_by_role('button', name=re.compile('^Unlink '))
+    expect(remove).to_have_count(2)
+    remove.first.click()
+    expect(remove).to_have_count(1)
+    remove.click()
+    expect(scenes).to_have_count(0)
+
+    current = plans.get_plan(server.root, plan['number'])
+    plans.save_plan(server.root, {'number': plan['number'], 'hash': current['hash'], 'scenes': ['ch03/']})
+    undo = root.get_by_role('button', name=re.compile('^Undo unlink '))
+    undo.click()
+    expect(remove).to_have_count(1)
+    undo.click()
+    expect(remove).to_have_count(2)
+    expect(undo).to_have_count(0)
+    assert plans.get_plan(server.root, plan['number'])['scenes'] == [*original, 'ch03/']
 
 
 def test_new_plan_for_a_chapter_from_the_file_tree(page, server):

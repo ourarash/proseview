@@ -381,6 +381,10 @@
 
     function hasParent(plan) { return !!(plan.parent || plan.parent_error); }
 
+    function canBeSubplan(plan) {
+        return !hasParent(plan) && !plans.some(function(other) { return other.parent === plan.number; });
+    }
+
     function parentProblem(plan, byNumber) {
         if (plan.parent_error) return plan.parent_error;
         if (!plan.parent) return '';
@@ -918,7 +922,7 @@
                 scenes ? el('span', {text: scenes}) : null,
                 opts.context ? el('span', {text: 'Parent of matching subplans'}) : null,
                 children.length ? el('span', {text: children.length + (children.length === 1 ? ' subplan' : ' subplans') + ' · ' + closedCount(children) + ' closed'}) : null,
-                opts.problem ? el('span', {className: 'plan-parent-warning', text: c.parent ? 'Part of ' + c.parent + ' (' + opts.problem + ')' : opts.problem}) : null,
+                opts.problem ? el('span', {className: 'plan-parent-warning', text: c.parent ? 'Child of ' + c.parent + ' (' + opts.problem + ')' : opts.problem}) : null,
                 AI_ON && (c.threads || []).length ? el('span', {text: c.threads.length + (c.threads.length === 1 ? ' chat' : ' chats')}) : null,
                 el('span', {text: count ? count + (count === 1 ? ' comment' : ' comments') : 'No comments'}),
                 el('span', {text: 'Updated ' + displayDate(c.updated)}),
@@ -998,7 +1002,7 @@
                 ]),
             ]),
             el('header', {className: 'plan-ticket-header'}, [title, draft.parent ? el('div', {className: 'plan-linked-scope plan-help'}, [
-                'Part of ', planLink(draft.parent.number, [draft.parent.number + ' ' + draft.parent.title], {className: 'plan-resource-link'}),
+                'Child of ', planLink(draft.parent.number, [draft.parent.number + ' ' + draft.parent.title], {className: 'plan-resource-link'}),
             ]) : null, scenes]),
             el('section', {className: 'plan-card plan-content'}, [
                 el('section', {className: 'plan-description'}, [
@@ -1094,9 +1098,17 @@
     // them: current, ui, root, draw(), set(c) (save it and update the other
     // view), back(), and compact (true in the side column).
     function makePlanView(cv) {
-        function save(fields) {
-            return api('/api/plans/save', Object.assign({number: cv.current.number, hash: cv.current.hash}, fields)).then(function(data) {
-                cv.set(data.plan);
+        var linkUndos = new Map();
+
+        function applySavedPlan(plan) {
+            if (cv.current && cv.current.number === plan.number) cv.set(plan);
+            else planChanged(plan, 'here');
+        }
+
+        function save(fields, plan) {
+            plan = plan || cv.current;
+            return api('/api/plans/save', Object.assign({number: plan.number, hash: plan.hash}, fields)).then(function(data) {
+                applySavedPlan(data.plan);
                 return data.plan;
             });
         }
@@ -1190,6 +1202,7 @@
                         ]),
                     ]),
                     linkedRow(),
+                    linkUndoRow(),
                 ]),
                 el('section', {className: 'plan-card plan-content'}, [
                     el('section', {className: 'plan-description'}, [
@@ -1212,6 +1225,12 @@
             if (focus) { focus.focus(); if (focus.select && focus.tagName === 'INPUT') focus.select(); }
         }
 
+        function attachSubplan(child, parent) {
+            return save({parent: parent}, child).then(function() {
+                if (currentTab === 'plan' && cv.current && cv.current.number === child.number) drawLinks();
+            });
+        }
+
         function subplansCard(c) {
             var add = textButton('Add existing plan', function() {
                 pickPlan(add, {
@@ -1222,11 +1241,7 @@
                             return plan.number !== c.number && !hasParent(plan) && !claimed.has(plan.number);
                         });
                     },
-                    pick: function(number, child) {
-                        return api('/api/plans/save', {number: number, hash: child.hash, parent: c.number}).then(function(data) {
-                            planChanged(data.plan, 'here');
-                        });
-                    },
+                    pick: function(number, child) { return attachSubplan(child, c.number); },
                 });
             }, {className: 'plan-text-button plan-edit-trigger plan-subplans-add', 'aria-haspopup': 'dialog'});
             return el('section', {className: 'plan-card plan-subplans', 'aria-label': 'Subplans', hidden: hasParent(c)}, [
@@ -1428,25 +1443,87 @@
             var row = cv.root.querySelector('.plan-linked-resources');
             if (!row) return;
             row.replaceWith(linkedRow());
+            cv.root.querySelector('.plan-link-undo').replaceWith(linkUndoRow());
             var input = cv.root.querySelector('.plan-scope-picker input');
             if (input) input.focus();
             var updated = cv.root.querySelector('.plan-prop-meta > span:first-child');
             if (updated) updated.textContent = 'Updated ' + displayDate(cv.current.updated);
         }
 
-        function removeLink(label, fields, accessibleLabel) {
+        function sameLink(field, a, b) {
+            return field === 'threads' ? a.agent === b.agent && a.thread_id === b.thread_id : a === b;
+        }
+
+        function linkUndoRow() {
+            var plan = cv.current;
+            var pending = linkUndos.get(plan.number) || [];
+            var undo = pending[pending.length - 1];
+            return el('div', {className: 'plan-link-undo plan-button-row', hidden: !undo}, undo ? [
+                el('span', {className: 'plan-help', role: undo.error ? 'alert' : 'status', text: undo.error || 'Unlinked ' + undo.label}),
+                textButton('Undo', function(event) {
+                    event.currentTarget.disabled = true;
+                    undo.busy = true;
+                    restoreLink(plan.number, undo);
+                }, {className: 'plan-text-button plan-edit-trigger plan-link-undo-action', disabled: undo.busy,
+                    'aria-label': 'Undo unlink ' + undo.label}),
+            ] : []);
+        }
+
+        function restoreLink(number, undo) {
+            // Restore just this item, using the current links and version on disk.
+            api('/api/plans?number=' + encodeURIComponent(number)).then(function(data) {
+                var plan = data.plan;
+                if (undo.field === 'parent') {
+                    if (plan.parent !== undo.value) return save({parent: undo.value}, plan);
+                } else {
+                    var links = plan[undo.field].slice();
+                    if (!links.some(function(link) { return sameLink(undo.field, link, undo.value); })) {
+                        links.splice(undo.index, 0, undo.value);
+                        return save({[undo.field]: links}, plan);
+                    }
+                }
+                applySavedPlan(plan);
+            }).then(function() {
+                var pending = linkUndos.get(number);
+                pending.splice(pending.indexOf(undo), 1);
+                if (!pending.length) linkUndos.delete(number);
+            }, function(error) {
+                undo.busy = false;
+                undo.error = error.message;
+            }).then(function() {
+                if (!cv.current || cv.current.number !== number || !cv.root || !cv.root.querySelector('.plan-link-undo')) return;
+                drawLinks();
+                var next = cv.root.querySelector('.plan-link-undo-action') || cv.root.querySelector('.plan-resource-add');
+                if (next) next.focus({preventScroll: true});
+            });
+        }
+
+        function removeLink(label, field, target, accessibleLabel) {
             return el('button', {type: 'button', className: 'plan-icon-btn plan-resource-remove',
                 'aria-label': accessibleLabel || 'Unlink ' + label, title: accessibleLabel || 'Unlink ' + label, text: '×',
                 onclick: function(event) {
                     var button = event.currentTarget;
                     var row = button.closest('.plan-linked-resources');
+                    var plan = cv.current;
+                    var detachingParent = field === 'parent';
+                    var index = detachingParent ? -1 : plan[field].findIndex(function(link) { return sameLink(field, link, target); });
+                    if (detachingParent ? plan.parent !== target : index < 0) { drawLinks(); return; }
+                    var value = detachingParent ? plan.parent : plan[field][index];
+                    var kept = detachingParent ? null : plan[field].filter(function(link, i) { return i !== index; });
                     var controls = Array.prototype.slice.call(row.querySelectorAll('button:not(:disabled)'));
                     var at = Array.prototype.indexOf.call(row.querySelectorAll('.plan-resource-remove'), button);
                     controls.forEach(function(control) { control.disabled = true; });
-                    save(fields).then(function() {
+                    save({[field]: kept}, plan).then(function() {
+                        if (value) {
+                            if (!linkUndos.has(plan.number)) linkUndos.set(plan.number, []);
+                            linkUndos.get(plan.number).push({label: label, field: field, value: value, index: index});
+                        }
+                        if (!cv.current || cv.current.number !== plan.number) return;
                         drawLinks();
                         var remaining = cv.root.querySelectorAll('.plan-resource-remove');
-                        var next = remaining[Math.min(at, remaining.length - 1)] || cv.root.querySelector('.plan-resource-add');
+                        var next = cv.root.querySelector('.plan-link-undo-action') ||
+                            (detachingParent && cv.root.querySelector('.plan-add-parent')) ||
+                            remaining[Math.min(at, remaining.length - 1)] || cv.root.querySelector('.plan-resource-add');
                         if (next) next.focus({preventScroll: true});
                     }, function(error) {
                         controls.forEach(function(control) { control.disabled = false; });
@@ -1463,22 +1540,54 @@
             ]);
         }
 
+        function addParentButton(c) {
+            function findChild() { return plans.find(function(plan) { return plan.number === c.number; }); }
+            var add = textButton('+ Add parent', function() {
+                pickPlan(add, {
+                    title: 'Add parent', label: 'Add a parent plan', searchLabel: 'Find a parent plan',
+                    candidates: function() {
+                        var child = findChild();
+                        if (!child || !canBeSubplan(child)) return [];
+                        return plans.filter(function(plan) { return plan.number !== c.number && !hasParent(plan); });
+                    },
+                    pick: function(number) {
+                        var child = findChild();
+                        if (!child) return Promise.reject(new Error('This plan is no longer available.'));
+                        return attachSubplan(child, number);
+                    },
+                    focusAfterPick: function() {
+                        if (currentTab === 'plan' && cv.current && cv.current.number === c.number) {
+                            return cv.root.querySelector('.plan-part-of a');
+                        }
+                    },
+                });
+            }, {className: 'plan-text-button plan-resource-link plan-add-parent', 'aria-haspopup': 'dialog'});
+            return add;
+        }
+
         function drawPartOf(row, byNumber) {
             var c = cv.current;
             var groups = row.querySelector('.plan-cover-groups');
             var old = groups.querySelector('.plan-part-of');
-            if (hasParent(c)) {
+            var linked = hasParent(c);
+            if (linked || canBeSubplan(c)) {
                 var parent = byNumber.get(c.parent);
                 var problem = parentProblem(c, byNumber);
                 if (planListError && problem === 'missing') problem = 'details unavailable';
-                var name = parent ? parent.number + ' ' + parent.title : c.parent;
-                var signature = JSON.stringify([name, problem]);
+                var signature = linked ? JSON.stringify([c.parent, parent && parent.title, problem]) : 'add';
                 if (!old || old.dataset.signature !== signature) {
-                    var description = problem ? el('span', {className: 'plan-parent-warning', text: c.parent ? c.parent + ' · ' + problem : problem})
-                        : planLink(c.parent, [name], {className: 'plan-resource-link'});
-                    var link = linkGroup('Part of', [el('span', {className: 'plan-resource'}, [
-                        description, removeLink('', {parent: null}, 'Detach from parent'),
-                    ])], 'plan-part-of');
+                    var content;
+                    if (linked) {
+                        var description = problem ? el('span', {className: 'plan-parent-warning', text: c.parent ? c.parent + ' · ' + problem : problem})
+                            : planLink(c.parent, [el('span', {className: 'plan-number', text: c.parent}), ' ' + parent.title],
+                                {className: 'plan-resource-link'});
+                        content = el('span', {className: 'plan-resource plan-chip'}, [
+                            description, removeLink(parent ? parent.title : c.parent, 'parent', c.parent, 'Detach from parent'),
+                        ]);
+                    } else {
+                        content = addParentButton(c);
+                    }
+                    var link = linkGroup('Child of', [content], 'plan-part-of');
                     link.dataset.signature = signature;
                     if (old) old.replaceWith(link);
                     else groups.prepend(link);
@@ -1494,10 +1603,10 @@
             var c = cv.current;
             var covers = ['Book', 'Chapter', 'Scene'].map(function(kind) {
                 var items = c.scenes.filter(function(path) { return scopeKind(path) === kind; }).map(function(path) {
-                    return el('span', {className: 'plan-resource plan-scope-' + kind.toLowerCase()}, [
+                    return el('span', {className: 'plan-resource plan-chip plan-scope-' + kind.toLowerCase()}, [
                         textButton(scopeLabel(path), function() { openScope(path); },
                             {className: 'plan-text-button plan-resource-link', title: kind + ' · ' + scopeDetail(path)}),
-                        removeLink(scopeLabel(path), {scenes: c.scenes.filter(function(p) { return p !== path; })}),
+                        removeLink(scopeLabel(path), 'scenes', path),
                     ]);
                 });
                 return items.length ? linkGroup(kind === 'Book' ? 'Book' : kind + 's', items) : null;
@@ -1511,7 +1620,7 @@
                         if (typeof openPlanThread === 'function') openPlanThread(thread.agent, thread.thread_id).catch(fail);
                     }, {className: 'plan-text-button plan-resource-link', 'aria-label': agent + ' ' + title, title: 'Open in the ' + agent + ' chat'}),
                     el('span', {className: 'plan-resource-agent', text: agent}),
-                    removeLink(title, {threads: c.threads.filter(function(t) { return t !== thread; })}),
+                    removeLink(title, 'threads', thread),
                 ]);
             });
             var add = textButton('+ Add link', function() {
@@ -2273,7 +2382,10 @@
         function choose(plan) {
             lock(true);
             opts.pick(plan.number, plan).then(function() {
-                if (keepBox === box) closeKeep(true);
+                if (keepBox !== box) return;
+                var focus = opts.focusAfterPick && opts.focusAfterPick();
+                closeKeep(!focus);
+                if (focus) focus.focus({preventScroll: true});
             }, function(error) {
                 lock(false);
                 if (!opts.candidates) { fail(error); return; }

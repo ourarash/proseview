@@ -1,0 +1,494 @@
+"""A diff written the way a manuscript is marked up.
+
+The patch tables in :mod:`proseview.server` compare lines, which suits code:
+one line of prose is a whole paragraph, so an edited word shows the paragraph
+twice. This view compares paragraphs and then words, and prints each edited
+paragraph once with the cut words struck and the new ones beside them (or old
+and new side by side in split mode).
+
+Spacing and line breaks are not marked here. A file where nothing else changed
+says so and offers the raw view, which shows them.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+import difflib
+from html import escape
+import re
+from typing import Iterator, NamedTuple
+
+#: Unchanged words between two edits that are too few to read as unchanged:
+#: "she |knew the| name |of|" is one edit, not two around "name".
+_ISLAND_WORDS = 2
+#: How much two paragraphs share before one counts as an edit of the other.
+_SAME_PARAGRAPH = 0.4
+
+_FRONTMATTER = re.compile(r"\A---[ \t]*\n(.*?)(?:\n|(?<=\n))(?:---|\.\.\.)[ \t]*(?:\n|\Z)", re.S)
+_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+#: A line that starts its own block, or sits in one, keeps its line break.
+_OWN_LINE = re.compile(r"\s*(?:[-*+] |\d+[.)] |>|#{1,6} |\||<)| {4}|\t")
+#: Words, with dashes splitting "them—all" into two.
+_WORD = re.compile(r"[^\s\u2014\u2013]+[\u2014\u2013]*\s*|[\u2014\u2013]+\s*")
+_EMPHASIS = re.compile(r"(?<![\w*\\])(\*{1,3}|_{1,2})(?=\S)([^*_<\n]+?)(?<=\S)\1(?![\w*])")
+
+
+class _Span(NamedTuple):
+    """A paragraph and the lines it takes up, ``start`` to before ``end``."""
+
+    text: str
+    start: int
+    end: int
+
+
+def _spans(text: str) -> list[_Span]:
+    """Blocks between blank lines, with soft line breaks joined.
+
+    A fenced block stays whole and keeps its lines.
+    """
+    out: list[_Span] = []
+    block: list[str] = []
+    fence = ""
+    first = at = 0
+
+    def close(end: int) -> None:
+        if block:
+            out.append(_Span("\n".join(block), first, end))
+            block.clear()
+
+    for at, line in enumerate(text.split("\n")):
+        if not block:
+            first = at
+        opened = _FENCE.match(line)
+        if fence:
+            block.append(line)
+            if opened and opened[1].startswith(fence) and not line.strip(" `~"):
+                fence = ""
+                close(at + 1)
+            continue
+        if opened:
+            close(at)
+            first = at
+            fence = opened[1]
+            block.append(line)
+        elif not line.strip():
+            close(at)
+        elif block and not _OWN_LINE.match(line) and not re.search(r"(?:  |\\)$", block[-1]) and not block[-1].lstrip().startswith("#"):
+            block[-1] = f"{block[-1].rstrip()} {line.strip()}"
+        else:
+            block.append(line)
+    close(at + 1)
+    return out
+
+
+def _paragraphs(text: str) -> list[str]:
+    return [span.text for span in _spans(text)]
+
+
+def _key(paragraph: str) -> str:
+    return " ".join(paragraph.split())
+
+
+def _count(tokens: list[str]) -> int:
+    return sum(1 for token in tokens if re.search(r"\w", token))
+
+
+def _mark(tag: str, text: str) -> str:
+    """Wrap *text*, leaving its trailing space outside the coloured part."""
+    core = text.rstrip()
+    return f"<{tag}>{escape(core)}</{tag}>{text[len(core):]}" if core else ""
+
+
+def _word_diff(old: str, new: str) -> tuple[str, str, str, int, int]:
+    """``(merged, old side, new side, words added, words cut)`` as HTML."""
+    a, b = _WORD.findall(old), _WORD.findall(new)
+    ops = difflib.SequenceMatcher(None, [w.strip() for w in a], [w.strip() for w in b], autojunk=False).get_opcodes()
+    added = sum(_count(b[j1:j2]) for tag, _i1, _i2, j1, j2 in ops if tag != "equal")
+    cut = sum(_count(a[i1:i2]) for tag, i1, i2, _j1, _j2 in ops if tag != "equal")
+    runs: list[list] = []
+    for index, (tag, i1, i2, j1, j2) in enumerate(ops):
+        same = tag == "equal" and not (0 < index < len(ops) - 1 and i2 - i1 <= _ISLAND_WORDS)
+        if runs and not same and not runs[-1][0]:
+            runs[-1][2], runs[-1][4] = i2, j2
+        else:
+            runs.append([same, i1, i2, j1, j2])
+    merged: list[str] = []
+    left: list[str] = []
+    right: list[str] = []
+
+    def add(piece: str) -> None:
+        # The last word of a paragraph has no space after it, so an edit that
+        # follows it in the merged text would run into it.
+        if piece and merged and not merged[-1][-1:].isspace():
+            merged.append(" ")
+        if piece:
+            merged.append(piece)
+
+    for same, i1, i2, j1, j2 in runs:
+        before, after = "".join(a[i1:i2]), "".join(b[j1:j2])
+        if same:
+            if merged and not merged[-1].endswith(("\u2014", "\u2013", "\u2014</ins>", "\u2013</ins>", "\u2014</del>")):
+                add(escape(after))
+            else:
+                merged.append(escape(after))
+            left.append(escape(before))
+            right.append(escape(after))
+            continue
+        old_html, new_html = _mark("del", before), _mark("ins", after)
+        if merged and merged[-1].endswith(("\u2014", "\u2013")):
+            merged.append(old_html or new_html)
+            if old_html and new_html:
+                add(new_html)
+        else:
+            add(old_html)
+            add(new_html)
+        left.append(old_html)
+        right.append(new_html)
+    return "".join(merged), "".join(left), "".join(right), added, cut
+
+
+def _alike(a: Counter, b: Counter) -> bool:
+    total = sum(a.values()) + sum(b.values())
+    return bool(total) and 2 * sum((a & b).values()) / total >= _SAME_PARAGRAPH
+
+
+class _Block(NamedTuple):
+    """One step through both versions.
+
+    ``same`` covers a run of paragraphs, ``edit`` one on each side. A ``cut``
+    has no new paragraph, so ``j1`` is where it would go; ``add`` likewise.
+    """
+
+    kind: str
+    i1: int
+    i2: int
+    j1: int
+    j2: int
+
+
+def _blocks(old: list[_Span], new: list[_Span]) -> Iterator[_Block]:
+    matcher = difflib.SequenceMatcher(None, [_key(p.text) for p in old], [_key(p.text) for p in new], autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            yield _Block("same", i1, i2, j1, j2)
+            continue
+        words_new = [Counter(p.text.split()) for p in new[j1:j2]]
+        j = j1
+        for i in range(i1, i2):
+            words = Counter(old[i].text.split())
+            match = next((k for k in range(j, j2) if _alike(words, words_new[k - j1])), None)
+            if match is None:
+                yield _Block("cut", i, i + 1, j, j)
+                continue
+            for k in range(j, match):
+                yield _Block("add", i, i, k, k + 1)
+            yield _Block("edit", i, i + 1, match, match + 1)
+            j = match + 1
+        for k in range(j, j2):
+            yield _Block("add", i2, i2, k, k + 1)
+
+
+def _style(cell: str) -> str:
+    """Set emphasis and headings, keeping their marks but faint.
+
+    Hiding a mark would hide the edit that added it.
+    """
+    faint = '<span class="pd-md">{}</span>'.format
+
+    def emphasis(match: re.Match) -> str:
+        mark = match[1]
+        tag = "em" if len(mark) == 1 else "strong"
+        inner = f"<em>{match[2]}</em>" if len(mark) == 3 else match[2]
+        return f"<{tag}>{faint(mark)}{inner}{faint(mark)}</{tag}>"
+
+    cell = _EMPHASIS.sub(emphasis, cell)
+    return re.sub(r"\A((?:<(?:ins|del)>)?)(#{1,6})(?= )", lambda m: m[1] + faint(m[2]), cell)
+
+
+def _where(change: str, old_line: int, new_line: int) -> str:
+    """What the page needs to act on a change: its id, and its line in each file."""
+    return f' data-change="{escape(change)}" data-old-line="{old_line + 1}" data-new-line="{new_line + 1}"'
+
+
+def _row(kind: str, cells: tuple[str, ...], source: str, where: str = "") -> str:
+    css = f"pd-row {kind}"
+    if _FENCE.match(source):
+        css += " pd-code"
+    else:
+        cells = tuple(_style(cell) for cell in cells)
+        if re.match(r"#{1,6} ", source):
+            css += " pd-heading"
+    return f'<div class="{css}"{where}>' + "".join(f'<p class="pd-cell" dir="auto">{cell}</p>' for cell in cells) + "</div>"
+
+
+def _flat(value: object) -> list[str]:
+    """A frontmatter value as the pieces a writer thinks of: one per list item."""
+    if isinstance(value, dict):
+        return [f"{key}: {', '.join(_flat(item))}" for key, item in value.items()]
+    if isinstance(value, list):
+        return [piece for item in value for piece in _flat(item)]
+    # Lines wrapped inside the YAML are one sentence, so they are joined again.
+    return ["\n".join(_paragraphs(str(value).strip()))] if str(value).strip() else []
+
+
+def _fields(old: str, new: str) -> tuple[dict[str, str], dict[str, str]]:
+    """Each side's top-level keys and their values as text."""
+    import yaml
+
+    try:
+        # BaseLoader keeps dates and numbers exactly as they were typed.
+        sides = [yaml.load(block, Loader=yaml.BaseLoader) or {} for block in (old, new)]
+        if not all(isinstance(side, dict) for side in sides):
+            raise ValueError("not a mapping")
+        pieces = [{str(key): _flat(value) for key, value in side.items()} for side in sides]
+    except (yaml.YAMLError, ValueError, RecursionError):
+        # Half-written YAML still has a diff: the block as it stands.
+        return {"frontmatter": old}, {"frontmatter": new}
+    texts: tuple[dict[str, str], dict[str, str]] = ({}, {})
+    for key in {**pieces[0], **pieces[1]}:
+        values = [side.get(key) for side in pieces]
+        parts = [part for value in values for part in value or []]
+        # Names sit on one line; notes get a line each. The separator is its
+        # own token, so adding an item never marks the one before it.
+        short = all(len(part) <= 30 for part in parts)
+        for text, value in zip(texts, values):
+            if value is None:
+                continue
+            many = len(value) > 1 or any(len(v or []) > 1 for v in values)
+            text[key] = " \u00b7 ".join(value) if short or not many else "\n".join(f"\u2022 {part}" for part in value)
+    return texts
+
+
+def _key_lines(block: str | None) -> dict[str, tuple[int, int]] | None:
+    """The lines each top-level key takes up, counted from the block's first.
+
+    None when the lines don't agree with the YAML, so nothing is ever moved
+    on a guess.
+    """
+    import yaml
+
+    if block is None:
+        return None
+    lines = block.split("\n")
+    starts: list[tuple[str, int]] = []
+    for at, line in enumerate(lines):
+        match = re.match(r"""(?:"([^"]+)"|'([^']+)'|([^\s#:'"\-][^:]*?)):(?:\s|$)""", line)
+        if match:
+            starts.append((match[1] or match[2] or match[3], at))
+    try:
+        parsed = yaml.load(block, Loader=yaml.BaseLoader) or {}
+    except (yaml.YAMLError, RecursionError):
+        return None
+    if not isinstance(parsed, dict) or [str(key) for key in parsed] != [key for key, _at in starts]:
+        return None
+    ranges: dict[str, tuple[int, int]] = {}
+    for index, (key, at) in enumerate(starts):
+        end = starts[index + 1][1] if index + 1 < len(starts) else len(lines)
+        # Blank lines and comments above the next key belong to it.
+        while end > at + 1 and (not lines[end - 1].strip() or lines[end - 1].startswith("#")):
+            end -= 1
+        ranges[key] = (at, end)
+    return ranges
+
+
+def _frontmatter_rows(old: str | None, new: str | None, split: bool) -> list[str]:
+    before, after = _fields(old or "", new or "")
+    old_lines, new_lines = _key_lines(old), _key_lines(new)
+    rows: list[str] = []
+    for key in [*after, *(k for k in before if k not in after)]:
+        if key in before and key in after and _key(before[key]) == _key(after[key]):
+            continue
+        merged, left, right, _added, _cut = _word_diff(before.get(key, ""), after.get(key, ""))
+        # A key that came or went without a value has nothing else to show.
+        if not merged:
+            left = "<del>(empty)</del>" if key in before else ""
+            right = "<ins>(empty)</ins>" if key in after else ""
+            merged = left or right
+        label = f'<span class="pd-key">{escape(key)}</span>'
+        # Line 1 is the opening ---, so the block starts on the second line.
+        where = (_where(f"f:{key}", old_lines.get(key, (0,))[0] + 1, new_lines.get(key, (0,))[0] + 1)
+                 if old_lines is not None and new_lines is not None else "")
+        if split:
+            cells = [f'<div class="pd-field">{label}<span class="pd-value" dir="auto">{cell}</span></div>' if key in side
+                     else '<div class="pd-field"></div>' for side, cell in ((before, left), (after, right))]
+            rows.append(f'<div class="pd-field-row"{where}>' + "".join(cells) + "</div>")
+            continue
+        if re.fullmatch(r"<del>[^<]*</del> <ins>[^<]*</ins>", merged):
+            merged = merged.replace("</del> <ins>", '</del> <span class="pd-to">\u2192</span> <ins>')
+        rows.append(f'<div class="pd-field-row"{where}><div class="pd-field">{label}'
+                    f'<span class="pd-value" dir="auto">{merged}</span></div></div>')
+    return rows
+
+
+def plain_text(text: str) -> str:
+    """*text* as it is compared: no byte-order mark, one kind of line ending."""
+    return text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+
+
+class _Side(NamedTuple):
+    """One version: its frontmatter, and its paragraphs by line of the file."""
+
+    lines: list[str]
+    frontmatter: str | None
+    spans: list[_Span]
+
+
+def _side(text: str) -> _Side:
+    text = plain_text(text)
+    match = _FRONTMATTER.match(text)
+    offset = text[:match.end()].count("\n") if match else 0
+    spans = [_Span(span.text, span.start + offset, span.end + offset)
+             for span in _spans(text[match.end():] if match else text)]
+    return _Side(text.split("\n"), match[1] if match else None, spans)
+
+
+def _line_at(side: _Side, index: int) -> int:
+    """The line of paragraph *index*, or of the last one when it is past the end."""
+    if not side.spans:
+        return max(0, len(side.lines) - 1)
+    return side.spans[min(index, len(side.spans) - 1)].start
+
+
+def _gap(side: _Side, index: int) -> list[str]:
+    """The blank lines that set paragraph *index* apart in its own file."""
+    here = side.spans[index]
+    if index + 1 < len(side.spans):
+        blank = side.lines[here.end:side.spans[index + 1].start]
+    elif index:
+        blank = side.lines[side.spans[index - 1].end:here.start]
+    else:
+        blank = []
+    return blank or [""]
+
+
+def take_change(source: str, target: str, change: str, *, source_is_old: bool) -> str:
+    """*target* with one change taken from *source*, every other line as it was.
+
+    *change* is an id :func:`render_prose_diff` gave this same pair of texts.
+    Raises ``ValueError`` when there is no such change.
+    """
+    src, dst = _side(source), _side(target)
+    lines = list(dst.lines)
+    if change.startswith("f:"):
+        return _take_field(src, dst, change[2:])
+    old, new = (src, dst) if source_is_old else (dst, src)
+    changed = [block for block in _blocks(old.spans, new.spans) if block.kind != "same"]
+    if not change.isdigit() or int(change) >= len(changed):
+        raise ValueError("That change is no longer there.")
+    block = changed[int(change)]
+    (s1, s2), (d1, d2) = (block.i1, block.i2), (block.j1, block.j2)
+    if not source_is_old:
+        (s1, s2), (d1, d2) = (d1, d2), (s1, s2)
+    taken = src.lines[src.spans[s1].start:src.spans[s1].end] if s2 > s1 else []
+    if d2 > d1 and taken:
+        lines[dst.spans[d1].start:dst.spans[d1].end] = taken
+    elif taken:
+        gap = _gap(src, s1)
+        if d1 < len(dst.spans):
+            at = dst.spans[d1].start
+            lines[at:at] = taken + gap
+        elif dst.spans:
+            at = dst.spans[-1].end
+            lines[at:at] = gap + taken
+        else:
+            at = len(lines) - 1
+            lines[at:at] = taken
+    elif d1 + 1 < len(dst.spans):
+        del lines[dst.spans[d1].start:dst.spans[d1 + 1].start]
+    elif d1:
+        del lines[dst.spans[d1 - 1].end:dst.spans[d1].end]
+    else:
+        del lines[dst.spans[d1].start:dst.spans[d1].end]
+    return "\n".join(lines)
+
+
+def _take_field(src: _Side, dst: _Side, key: str) -> str:
+    import yaml
+
+    ranges_src = _key_lines(src.frontmatter)
+    ranges_dst = _key_lines(dst.frontmatter)
+    if ranges_src is None or ranges_dst is None or (key not in ranges_src and key not in ranges_dst):
+        raise ValueError("That change is no longer there.")
+    block_src, block = (side.frontmatter.split("\n") if side.frontmatter else [] for side in (src, dst))
+    taken = block_src[slice(*ranges_src[key])] if key in ranges_src else []
+    if key in ranges_dst:
+        block[slice(*ranges_dst[key])] = taken
+    else:
+        order = list(ranges_src)
+        after = [k for k in order[:order.index(key)] if k in ranges_dst]
+        at = ranges_dst[after[-1]][1] if after else 0
+        block[at:at] = taken
+    parsed = yaml.load("\n".join(block), Loader=yaml.BaseLoader) or {}
+    wanted = yaml.load("\n".join(block_src), Loader=yaml.BaseLoader) or {}
+    if not isinstance(parsed, dict) or parsed.get(key) != wanted.get(key):
+        raise ValueError("The frontmatter could not be put back safely. Edit it instead.")
+    size = len(dst.frontmatter.split("\n")) if dst.frontmatter else 0
+    return "\n".join([dst.lines[0], *block, *dst.lines[1 + size:]])
+
+
+def render_prose_diff(old_raw: str, new_raw: str, mode: str = "inline", show_full: bool = False) -> str:
+    """Render *old_raw* -> *new_raw* as marked-up prose."""
+    split = mode == "side-by-side"
+    old, new = _side(old_raw), _side(new_raw)
+    whole = not "".join(old.lines).strip() or not "".join(new.lines).strip()
+
+    out: list[str] = []
+    changes = added = cut = 0
+    rows = _frontmatter_rows(old.frontmatter, new.frontmatter, split)
+    if rows:
+        changes += 1
+        out.append('<div class="pd-meta pd-change">' + "".join(rows) + "</div>")
+
+    blocks = list(_blocks(old.spans, new.spans))
+    seen = 0
+    for index, block in enumerate(blocks):
+        kind = block.kind
+        if kind == "same":
+            shown = [_row("pd-same", (escape(p.text),) * (2 if split else 1), p.text) for p in new.spans[block.j1:block.j2]]
+            lead = 1 if index else 0
+            tail = 1 if index < len(blocks) - 1 else 0
+            hidden = shown[lead:len(shown) - tail]
+            if show_full or len(hidden) < 2:
+                out.extend(shown)
+                continue
+            out.extend(shown[:lead])
+            out.append(f'<details class="pd-fold"><summary>{len(hidden)} unchanged paragraphs</summary>'
+                       + "".join(hidden) + "</details>")
+            out.extend(shown[len(shown) - tail:] if tail else [])
+            continue
+        changes += 1
+        # A whole new or deleted file is one change, and Discard covers it.
+        where = "" if whole else _where(str(seen), _line_at(old, block.i1), _line_at(new, block.j1))
+        seen += 1
+        if kind == "edit":
+            before, after = old.spans[block.i1].text, new.spans[block.j1].text
+            merged, left, right, plus, minus = _word_diff(before, after)
+            added += plus
+            cut += minus
+            out.append(_row("pd-change is-edit", (left, right) if split else (merged,), after, where))
+            continue
+        value = new.spans[block.j1].text if kind == "add" else old.spans[block.i1].text
+        tag = "ins" if kind == "add" else "del"
+        # Each line is marked by itself so a list keeps its shape.
+        marked = "\n".join(_mark(tag, line) for line in value.split("\n"))
+        if kind == "add":
+            added += _count(_WORD.findall(value))
+            cells = ("", marked) if split else (marked,)
+        else:
+            cut += _count(_WORD.findall(value))
+            cells = (marked, "") if split else (marked,)
+        out.append(_row(f"pd-change is-{kind}", cells, value, where))
+
+    if not changes:
+        if old_raw == new_raw:
+            return '<div class="pd pd-inline" data-changes="0"><p class="pd-note">No differences.</p></div>'
+        spacing = "".join(old_raw.split()) == "".join(new_raw.split())
+        what = ("Only spacing or line breaks changed. Every word is the same." if spacing
+                else "Only the formatting or comments in the frontmatter changed.")
+        return (f'<div class="pd pd-inline" data-changes="0"><p class="pd-note">{what} '
+                '<button type="button" class="pd-raw-link" data-diff-raw>Show raw</button></p></div>')
+
+    css = f"pd {'pd-split' if split else 'pd-inline'}{' pd-full' if show_full else ''}{' pd-whole' if whole else ''}"
+    head = ('<div class="pd-sides"><span data-diff-side="0">Before</span><span data-diff-side="1">After</span></div>'
+            if split else "")
+    return f'<div class="{css}" data-changes="{changes}" data-added="{added}" data-cut="{cut}">{head}' + "".join(out) + "</div>"

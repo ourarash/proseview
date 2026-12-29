@@ -935,6 +935,8 @@
         </div>
         <div id="filePreviewBody" class="modal-body repo-preview-body"></div>
     </div>
+    {# The diff's own page. Its contents live in #diffModalOverlay until opened. #}
+    <div id="diff-panel"></div>
     <div id="book-panel" aria-labelledby="bookTitle">
         <div class="book-header">
             {{ pwa_nav_controls() }}
@@ -2849,6 +2851,7 @@
 
             header.addEventListener('mousedown', function(e) {
                 // Don't drag if clicking buttons or inputs
+                if (!overlay.contains(modal)) return; // shown as a page, not a pop-up
                 if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL' || e.target.closest('button') || e.target.closest('label')) return;
 
                 isDragging = true;
@@ -2933,14 +2936,19 @@
     </div>
 
     <div id="diffModalOverlay" class="modal-overlay" hidden>
-        <div class="diff-modal card" role="dialog" aria-modal="true" aria-labelledby="diffModalTitle">
-            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                    <h2 class="card-title" id="diffModalTitle">Review Changes</h2>
-                    <p class="section-note" id="diffModalSubtitle" style="margin-top: 4px; margin-bottom: 0;">Restoring this version will apply the following changes to the current file.</p>
+        <div class="diff-modal diff-review card" role="dialog" aria-modal="true" aria-labelledby="diffModalTitle">
+            <div class="card-header">
+                <div class="diff-review-title">
+                    <h2 class="card-title" id="diffModalTitle" tabindex="-1">Review Changes</h2>
+                    <p class="section-note" id="diffModalSubtitle"><span id="diffModalSubtitleText"></span> <span id="diffWordCount" class="diff-word-count" hidden></span></p>
                 </div>
-                <div style="display: flex; gap: 16px; align-items: center;">
-                    <div class="diff-toggle-group">
+                <div class="diff-review-tools">
+                    <div class="diff-step" id="diffChangeNav" hidden>
+                        <button type="button" id="diffPrevChange" onclick="stepDiffChange(-1)" aria-label="Previous change">&uarr;</button>
+                        <span id="diffChangeLabel" aria-live="polite"></span>
+                        <button type="button" id="diffNextChange" onclick="stepDiffChange(1)" aria-label="Next change">&darr;</button>
+                    </div>
+                    <div class="diff-toggle-group" id="diffModeGroup">
                         <button type="button" class="diff-toggle-btn active" id="diffToggleInline" onclick="setDiffMode('inline')">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
                             Inline
@@ -2950,8 +2958,12 @@
                             Split
                         </button>
                     </div>
-                    <label style="display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 13px; cursor: pointer; user-select: none;">
-                        <input type="checkbox" id="diffShowFull" onchange="toggleDiffContext()" style="margin: 0; cursor: pointer;">
+                    <label class="diff-check has-tip" id="diffRawControl" data-tip="Show the file's plain Markdown with line numbers" data-tip-always>
+                        <input type="checkbox" id="diffRaw" onchange="toggleDiffRaw()">
+                        Raw
+                    </label>
+                    <label class="diff-check" id="diffFullControl">
+                        <input type="checkbox" id="diffShowFull" onchange="toggleDiffContext()">
                         Show entire file
                     </label>
                     <button type="button" class="close-btn" onclick="closeDiffModal()" aria-label="Close diff viewer">&times;</button>
@@ -2961,6 +2973,11 @@
                 <!-- Diff HTML injected here -->
             </div>
             <div class="diff-modal-footer">
+                <div class="diff-step" id="diffFileNav" hidden>
+                    <button type="button" id="diffPrevFile" aria-label="Previous file">&larr;</button>
+                    <span id="diffFileLabel"></span>
+                    <button type="button" id="diffNextFile" aria-label="Next file">&rarr;</button>
+                </div>
                 <div id="diffModalCustomActions" class="diff-modal-custom-actions" hidden></div>
                 <button type="button" class="editor-btn" id="diffModalCancelBtn" onclick="closeDiffModal()">Cancel</button>
                 <button type="button" class="primary-button" id="diffModalRestoreBtn">Confirm Restore</button>

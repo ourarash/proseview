@@ -370,6 +370,31 @@ def test_hook_failure_and_missing_user_email_return_plain_errors(book: Path):
         assert "email" in res_email["error"].lower()
 
 
+
+
+def test_rows_put_writing_first_and_name_plans(book: Path):
+    cfg = Config.load(book)
+    scene = next(p for p in sorted((book / cfg.manuscript_subdir).rglob("*.md")) if p.name != "README.md")
+    scene.write_text(scene.read_text(encoding="utf-8") + "\nMore.\n", encoding="utf-8")
+    (book / ".gitignore").write_text(".proseview/\n", encoding="utf-8")
+    plans_dir = book / "plans"
+    plans_dir.mkdir(exist_ok=True)
+    (plans_dir / "PL-1001.md").write_text(
+        "---\nnumber: PL-1001\ntitle: Fix the ending\n---\nBody.\n", encoding="utf-8")
+    (plans_dir / "PL-1002.md").write_text("not a readable plan\n", encoding="utf-8")
+
+    rows = git_status(book, cfg)["changes"]
+    by_path = {r["path"]: r for r in rows}
+    assert rows[0]["scene_path"]
+    assert rows[0]["folder"] == scene.parent.name
+    assert [r["path"] for r in rows[1:3]] == ["plans/PL-1001.md", "plans/PL-1002.md"]
+    assert rows[-1]["path"] == ".gitignore"
+    assert by_path["plans/PL-1001.md"]["title"] == "PL-1001 Fix the ending"
+    assert by_path["plans/PL-1001.md"]["folder"] == ""
+    assert by_path["plans/PL-1002.md"]["title"] == "PL-1002.md"
+    assert by_path["plans/PL-1002.md"]["folder"] == "plans"
+
+
 def test_timeout_prevents_hanging(book: Path):
     with patch("proseview.source_control.subprocess.run", side_effect=subprocess.TimeoutExpired(["git"], 15)):
         code, _out, err = _run_git_sc(book, ["status"])

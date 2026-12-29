@@ -133,6 +133,8 @@ NOT_AI_ROUTES = {
     '/api/obsidian/rename-plan',
     '/api/git/commit',
     '/api/git/diff',
+    '/api/diff/take',
+    '/api/diff/undo',
     '/api/git/discard',
     '/api/git/push',
     '/api/git/stage',

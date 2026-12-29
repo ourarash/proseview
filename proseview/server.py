@@ -17,6 +17,7 @@ import math
 import os
 import queue
 import re
+import secrets
 import select
 import signal
 import sys
@@ -46,13 +47,15 @@ from .history import is_git_repo as _is_git_repo, record_today, what_changed
 from .source_control import (
     git_commit as _git_commit,
     git_diff as _git_diff,
+    git_in_progress as _git_in_progress,
+    git_index_text as _git_index_text,
     git_discard as _git_discard,
     git_push as _git_push,
     git_stage as _git_stage,
     git_status as _git_status,
     git_unstage as _git_unstage,
 )
-from .hunks import Block, changed_blocks, classify_whitespace_change, split_lines
+from .hunks import Block, all_block_ids, changed_blocks, classify_whitespace_change, compose, split_lines
 from .patches import Hunk, parse_hunks
 from .qr import svg as qr_svg
 from .remote import LAPTOP_ONLY_PATHS, RemoteError, RemoteSession
@@ -963,6 +966,20 @@ def resolve_history_target(root: Path, cfg: Config, rel: str) -> Path:
         raise ValueError("path outside the repository") from None
 
 
+def _history_version(root: Path, cfg: Config, rel: str, timestamp: str) -> tuple[Path, str | None]:
+    """The file *rel* names and the text of its saved version, if there is one."""
+    target = resolve_history_target(root, cfg, rel)
+    if not re.fullmatch(r"[0-9_]+", timestamp):
+        return target, None
+    saved = backup_dir_for(root, target.relative_to(root).as_posix()) / f"{timestamp}.json"
+    return target, json.loads(saved.read_text(encoding="utf-8"))["content"] if saved.is_file() else None
+
+
+#: Files as they read before and after each change taken from a diff, so its
+#: Undo works even when the book keeps no History.
+_REVIEW_UNDO: dict[str, tuple[Path, str, str]] = {}
+
+
 def _format_patch_html(patch: str, mode: str = "inline") -> str:
     """Render a whole unified diff as one table."""
     hunks = parse_hunks(patch)
@@ -1277,15 +1294,20 @@ def render_scene_diff_html(
         # looked right and copied wrong: lifting a passage out of it produced
         # U+00A0 between every word, which then travelled back into the
         # manuscript on paste. The patch renderer keeps the prose literal.
-        old_lines = old_raw.splitlines()
-        new_lines = new_raw.splitlines()
-        context = max(len(old_lines), len(new_lines)) if show_full else 3
-        patch = "".join(difflib.unified_diff(
-            [line + "\n" for line in old_lines],
-            [line + "\n" for line in new_lines],
-            n=max(context, 1),
-        ))
-        return _format_patch_html(patch, mode="side-by-side")
+        old_lines, new_lines = split_lines(old_raw), split_lines(new_raw)
+        context = max(len(old_lines), len(new_lines), 1) if show_full else 3
+        rows: list[str] = []
+        matcher = difflib.SequenceMatcher(None, old_lines, new_lines, autojunk=False)
+        for number, group in enumerate(matcher.get_grouped_opcodes(context), 1):
+            lines: list[tuple[str, str]] = []
+            for tag, i1, i2, j1, j2 in group:
+                if tag == "equal":
+                    lines += [(" ", line.rstrip("\n")) for line in old_lines[i1:i2]]
+                    continue
+                lines += [("-", line.rstrip("\n")) for line in old_lines[i1:i2]]
+                lines += [("+", line.rstrip("\n")) for line in new_lines[j1:j2]]
+            rows += _hunk_rows(Hunk(number, "", group[0][1] + 1, group[0][3] + 1, tuple(lines)), mode)
+        return _diff_table(rows or [_diff_note_row("No changes to show.", mode)], mode)
 
     old_lines = old_raw.splitlines(keepends=True)
     new_lines = new_raw.splitlines(keepends=True)
@@ -1293,7 +1315,7 @@ def render_scene_diff_html(
     diff_html = []
     diff_html.append('<table class="diff diff-inline">')
 
-    sm = difflib.SequenceMatcher(None, old_lines, new_lines)
+    sm = difflib.SequenceMatcher(None, old_lines, new_lines, autojunk=False)
     opcodes = sm.get_opcodes()
 
     if not show_full and len(opcodes) == 1 and opcodes[0][0] == 'equal':
@@ -1362,6 +1384,79 @@ def render_scene_diff_html(
 
     diff_html.append('</table>')
     return "".join(diff_html)
+
+
+def _review_key(old: str, new: str) -> str:
+    return _hashlib.sha256(f"{len(old)}\0{old}{new}".encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _tag_raw_changes(table: str, old: str, new: str) -> str:
+    """Give the first row of each changed block its id and its lines."""
+    rows = table.split("<tr>")
+    at = 1
+    for block in changed_blocks(old, new):
+        if block.before:
+            lead, css = f'<td class="diff_header">{block.before_start + 1}</td>', 'class="diff_sub"'
+            cell = lead
+        else:
+            lead, css = '<td class="diff_header"></td>', 'class="diff_add"'
+            cell = f'<td class="diff_header">{block.after_start + 1}</td>'
+        found = next((k for k in range(at, len(rows))
+                      if rows[k].startswith(lead) and cell in rows[k] and css in rows[k]), None)
+        if found is None:
+            continue
+        rows[found] = (f'\0 class="raw-change" data-change="{block.index}" data-old-line="{block.before_start + 1}"'
+                       f' data-new-line="{block.after_start + 1}">' + rows[found])
+        at = found + 1
+    return "<tr>".join(rows).replace("<tr>\0", "<tr")
+
+
+def render_review_diff(
+    path: str, old_raw: str, new_raw: str, mode: str = "inline", show_full: bool = False, raw: bool = False
+) -> dict[str, Any]:
+    """The review window's answer for one file: its HTML and which view it is.
+
+    Markdown reads as prose unless the writer asked for the raw view. Every
+    other file is code, so it has only the raw view. ``key`` names this exact
+    pair of texts: taking a change from it is refused once either has moved on.
+    """
+    from .prose_diff import plain_text, render_prose_diff
+    from .replace import MARKDOWN_SUFFIXES
+
+    markdown = str(path).lower().endswith(MARKDOWN_SUFFIXES)
+    old, new = plain_text(old_raw), plain_text(new_raw)
+    prose = markdown and not raw
+    if old == new and old_raw != new_raw:
+        diff_html = '<p class="pd-note">Only the line endings changed. Every line reads the same.</p>'
+    elif prose:
+        diff_html = render_prose_diff(old, new, mode, show_full)
+    else:
+        diff_html = render_scene_diff_html(old, new, mode, show_full, _wrap_expanded=markdown)
+        if old.strip() and new.strip():
+            diff_html = _tag_raw_changes(diff_html, old, new)
+    return {"diff_html": diff_html, "markdown": markdown, "view": "prose" if prose else "raw",
+            "key": _review_key(old, new)}
+
+
+def take_review_change(
+    disk_raw: str, other_raw: str, *, disk_is_old: bool, view: str, change: str, key: str
+) -> str:
+    """The file on disk with one shown change replaced by the other version's text."""
+    from .prose_diff import plain_text, take_change
+
+    disk, other = plain_text(disk_raw), plain_text(other_raw)
+    old, new = (disk, other) if disk_is_old else (other, disk)
+    if key != _review_key(old, new):
+        raise _FileConflictError()
+    if view == "prose":
+        text = take_change(other, disk, change, source_is_old=not disk_is_old)
+    else:
+        blocks = all_block_ids(old, new)
+        if not change.isdigit() or int(change) not in blocks:
+            raise ValueError("That change is no longer there.")
+        keep = {int(change)} if disk_is_old else set(blocks) - {int(change)}
+        text = compose(old, new, keep)
+    return ("\ufeff" if disk_raw.startswith("\ufeff") else "") + text
 
 
 class _AnnotationAnchorError(ValueError):
@@ -2981,6 +3076,53 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _handle_diff_take(self, path: str) -> None:
+        """Put one change of a shown diff back into the file, or undo that."""
+        try:
+            body = self._read_json_limited(64 * 1024)
+            root = Path(self.repo_root).resolve()
+            if path == "/api/diff/undo":
+                target, before, after = _REVIEW_UNDO.get(str(body.get("undo") or "")) or (None, "", "")
+                if target is None or not target.is_file() or read_repo_text(target) != after:
+                    raise _FileConflictError()
+                _atomic_write_text(target, before)
+                _REVIEW_UNDO.pop(str(body.get("undo")), None)
+                self.invalidate("content", (target.relative_to(root).as_posix(),))
+                self._send_json({"ok": True})
+                return
+            rel = str(body.get("path") or "")
+            history = body.get("source") == "history"
+            if history:
+                target, other = _history_version(root, Config.load(root), rel, str(body.get("timestamp") or ""))
+            else:
+                if _git_in_progress(root):
+                    raise ValueError("Finish the merge or rebase in Git first.")
+                target, other = _git_index_text(root, rel)
+            if other is None or not target.is_file():
+                raise ValueError("This file has no earlier text to take from.")
+            require_utf8_file(target)
+            before = read_repo_text(target)
+            after = take_review_change(
+                before, other, disk_is_old=history, view=str(body.get("view") or ""),
+                change=str(body.get("change") or ""), key=str(body.get("key") or ""),
+            )
+            record_file_backup(root, target, before, "Before restoring one change")
+            _atomic_write_text(target, after)
+            undo = secrets.token_hex(8)
+            _REVIEW_UNDO[undo] = (target, before, read_repo_text(target))
+            while len(_REVIEW_UNDO) > 30:
+                _REVIEW_UNDO.pop(next(iter(_REVIEW_UNDO)))
+            shown = target.relative_to(root).as_posix()
+            self.invalidate("content", (shown,))
+            self._send_json({"ok": True, "path": shown, "undo": undo})
+        except _FileConflictError:
+            self._send_json({"ok": False, "conflict": True,
+                             "error": "The file has changed since then, so nothing was replaced."}, 409)
+        except (ValueError, PermissionError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+        except Exception as exc:  # noqa: BLE001
+            self._send_json({"ok": False, "error": str(exc)}, 500)
+
     def _handle_git_post(self, path: str) -> None:
         """Handle lightweight Source Control mutations for the left sidebar."""
         try:
@@ -3821,7 +3963,7 @@ class _Handler(BaseHTTPRequestHandler):
                         mode=pick("mode", "inline"),
                         context=pick("context", "changes"),
                         orig_path=pick("orig_path"),
-                        render_diff=render_scene_diff_html,
+                        render_diff=lambda *args: render_review_diff(pick("path"), *args, raw=pick("raw") == "1"),
                     ),
                     cache_control="no-store",
                 )
@@ -4232,8 +4374,8 @@ class _Handler(BaseHTTPRequestHandler):
                 old_raw = read_repo_text(scene_path)
                 new_raw = meta["content"]
                 
-                diff_html = render_scene_diff_html(old_raw, new_raw, mode, show_full)
-                self._send_json({"ok": True, "diff_html": diff_html})
+                raw = (qs.get("raw") or [""])[0] == "1"
+                self._send_json({"ok": True, **render_review_diff(rel, old_raw, new_raw, mode, show_full, raw)})
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 500)
             return
@@ -4472,6 +4614,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/files/save":
             self._handle_note_save()
+            return
+        if path in {"/api/diff/take", "/api/diff/undo"}:
+            self._handle_diff_take(path)
             return
         if path in {"/api/git/stage", "/api/git/unstage", "/api/git/discard", "/api/git/commit", "/api/git/push"}:
             self._handle_git_post(path)
@@ -5630,13 +5775,15 @@ class _Handler(BaseHTTPRequestHandler):
                 target = resolve_scene_write_target(body["abs_path"], self.repo_root)
                 disk_raw = read_repo_text(target)
                 draft_raw = compose_scene_raw(disk_raw, body["content"])
-                diff_html = render_scene_diff_html(
+                shown = render_review_diff(
+                    str(target),
                     disk_raw,
                     draft_raw,
                     str(body.get("mode") or "inline"),
                     str(body.get("context") or "changes") == "full",
+                    bool(body.get("raw")),
                 )
-                self._send_json({"ok": True, "diff_html": diff_html})
+                self._send_json({"ok": True, **shown})
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 500)
         elif self.path == "/save-scene":

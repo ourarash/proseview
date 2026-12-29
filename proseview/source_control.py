@@ -14,6 +14,7 @@ from pathlib import Path
 import subprocess
 from typing import Any, Callable
 
+from . import plans
 from .config import Config
 from .repo import (
     decode_repo_bytes,
@@ -300,6 +301,32 @@ def _parse_porcelain_v2_z(raw: bytes) -> dict[str, Any]:
     }
 
 
+def _plan_title(root: Path, rel: str) -> str:
+    """``PL-1003 Fix the ending`` for a plan file, or "" for anything else."""
+    folder, _, name = rel.rpartition("/")
+    if folder != plans.PLANS_DIR:
+        return ""
+    try:
+        number = plans.normalize_number(Path(name).stem)
+        if name != f"{number}.md":
+            return ""
+        title = str(plans.get_plan(root, number).get("title") or "").strip()
+    except (ValueError, OSError):
+        return ""  # deleted or unreadable: the file name still says which one
+    return f"{number} {title}" if title else ""
+
+
+def _row_order(row: dict[str, Any]) -> tuple[int, str]:
+    """Scenes first, then plans, then everything else, each by path."""
+    if row["scene_path"]:
+        group = 0
+    elif row["path"].startswith(f"{plans.PLANS_DIR}/"):
+        group = 1
+    else:
+        group = 2
+    return group, row["path"]
+
+
 def _row_dict(
     root: Path,
     rel: str,
@@ -309,9 +336,13 @@ def _row_dict(
 ) -> dict[str, Any]:
     status_letter = _STATUS_MAP.get(code, code or "M")
     scene_info = scenes.get(rel)
-    title = scene_info[0] if scene_info else Path(rel).name
+    plan_title = "" if scene_info else _plan_title(root, rel)
+    title = scene_info[0] if scene_info else (plan_title or Path(rel).name)
     scene_path = scene_info[1] if scene_info else ""
-    folder = Path(rel).parent.as_posix() if "/" in rel else ""
+    # The folder tells rows apart; a plan's number already does, and every
+    # scene sits in the manuscript folder, so its chapter is enough.
+    shown_path = "" if plan_title else (scene_path or rel)
+    folder = Path(shown_path).parent.as_posix() if "/" in shown_path else ""
     openable = (status_letter != "D") and (bool(scene_path) or _is_previewable_repo_file(root, rel))
     return {
         "path": rel,
@@ -361,8 +392,8 @@ def git_status(root: Path, cfg: Config) -> dict[str, Any]:
         if y != ".":
             changes.append(_row_dict(root, rel, "", y, scenes))
 
-    staged.sort(key=lambda r: r["path"])
-    changes.sort(key=lambda r: r["path"])
+    staged.sort(key=_row_order)
+    changes.sort(key=_row_order)
     unique_paths = {r["path"] for r in staged} | {r["path"] for r in changes}
     return {
         "ok": True,
@@ -424,6 +455,13 @@ def _decode_text(raw: bytes | None) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+def git_index_text(root: Path, path: str) -> tuple[Path, str | None]:
+    """The file at *path* and its staged text: the left side of an unstaged diff."""
+    rel, target = resolve_git_path(root, path)
+    staged = _read_blob_bytes(root, f":{rel}")
+    return target, None if staged is None or _is_binary(staged) else _decode_text(staged)
+
+
 def git_diff(
     root: Path,
     cfg: Config,
@@ -433,7 +471,7 @@ def git_diff(
     mode: str = "inline",
     context: str = "changes",
     orig_path: str = "",
-    render_diff: Callable[..., str] | None = None,
+    render_diff: Callable[..., str | dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Return rendered diff HTML (or binary metadata) for one changed file."""
     del cfg  # reserved for future diff settings
@@ -487,14 +525,16 @@ def git_diff(
     new_text = _decode_text(new_bytes)
     diff_mode = "side-by-side" if mode == "side-by-side" else "inline"
     show_full = context == "full"
-    diff_html = render_diff(old_text, new_text, diff_mode, show_full) if render_diff else ""
+    shown = render_diff(old_text, new_text, diff_mode, show_full) if render_diff else ""
+    if not isinstance(shown, dict):
+        shown = {"diff_html": shown}
     return {
         "ok": True,
         "path": rel,
         "orig_path": clean_orig,
         "staged": staged,
         "binary": False,
-        "diff_html": diff_html,
+        **shown,
     }
 
 

@@ -38,10 +38,10 @@ def test_diff_modal_escape_key_closes_modal_only(page: Page, server: ProseviewSe
     _open_history_tab(page)
     
     page.evaluate("document.querySelector('#historyListContent .history-item').click()")
-    page.wait_for_selector("#diffModalOverlay:not([hidden])")
+    page.wait_for_selector("#diff-panel #diffModalContent .pd")
     
     page.keyboard.press("Escape")
-    page.wait_for_selector("#diffModalOverlay", state="hidden")
+    page.wait_for_selector("#diff-panel", state="hidden")
     
     assert page.locator("#utilityTabHistory").evaluate("el => el.classList.contains('active')")
 
@@ -53,12 +53,12 @@ def test_diff_modal_restore_button_restores_file(page: Page, server: ProseviewSe
     _open_history_tab(page)
     
     page.evaluate("document.querySelector('#historyListContent .history-item').click()")
-    page.wait_for_selector("#diffModalOverlay:not([hidden])")
+    page.wait_for_selector("#diff-panel #diffModalContent .pd")
     
     with page.expect_response("**/api/scene/history/restore"):
         page.locator("#diffModalRestoreBtn").click()
         
-    page.wait_for_selector("#diffModalOverlay", state="hidden")
+    page.wait_for_selector("#diff-panel", state="hidden")
     
     _wait_until(lambda: path.read_text(encoding="utf-8") == original_text)
 
@@ -67,7 +67,7 @@ def test_diff_modal_preview_direction(page: Page, server: ProseviewServer):
     _open_history_tab(page)
     
     page.evaluate("document.querySelector('#historyListContent .history-item').click()")
-    page.wait_for_selector("#diffModalOverlay:not([hidden])")
+    page.wait_for_selector("#diff-panel #diffModalContent .pd")
     
     # Wait for the diff to load (the loading text will disappear)
     page.wait_for_function("() => !document.getElementById('diffModalContent').innerText.includes('Loading diff...')")
@@ -75,6 +75,41 @@ def test_diff_modal_preview_direction(page: Page, server: ProseviewServer):
     # We added " A new sentence for history." to the current file.
     # The past version does NOT have it.
     # Restoring the past version will DELETE it.
-    # Therefore, it should be marked as deleted (.diff_sub) in the diff preview.
-    sub_text = page.locator(".diff_sub").inner_text()
+    # Therefore, it should be marked as cut in the diff preview.
+    sub_text = page.locator("#diffModalContent .pd del").inner_text()
     assert "A new sentence for history." in sub_text, "Expected the newly added text to be marked for deletion (red) when previewing a past version."
+
+    # Split names the sides for what they are here, not "Before" and "After".
+    page.locator("#diffToggleSideBySide").click()
+    page.wait_for_selector("#diffModalContent .pd-split")
+    assert page.locator("#diffModalContent .pd-sides").inner_text().split("\n") == ["Current file", "After restoring"]
+    assert page.locator("#diffFileNav").is_hidden()
+
+
+def test_history_diff_brings_back_one_change_and_undoes_it(page: Page, server: ProseviewServer):
+    path = server.scene_path()
+    _create_history_backup(page, server)
+    saved = path.read_text(encoding="utf-8")
+    _open_history_tab(page)
+    page.locator("#historyListContent .history-item").first.click()
+    page.wait_for_selector("#diff-panel #diffModalContent .pd-act")
+    # The list of versions stays beside the diff.
+    assert page.locator("#historyListContent .history-item").count() >= 1
+
+    page.get_by_role("button", name="Bring back this version of the text").first.click()
+    _wait_until(lambda: "A new sentence for history." not in path.read_text(encoding="utf-8"))
+    page.locator(".sidebar-toast-action").click()
+    _wait_until(lambda: path.read_text(encoding="utf-8") == saved)
+
+
+def test_restoring_a_version_opens_the_scene_with_its_new_text(page: Page, server: ProseviewServer):
+    _create_history_backup(page, server)
+    _open_history_tab(page)
+    page.locator("#historyListContent .history-item").first.click()
+    page.locator("#diffModalRestoreBtn").click()
+    page.wait_for_selector("#diff-panel", state="hidden")
+    page.wait_for_function(
+        "() => document.getElementById('sceneProseHost') && _pmView"
+        " && !_pmView.dom.textContent.includes('A new sentence for history.')"
+    )
+    assert "A new sentence for history." not in server.scene_path().read_text(encoding="utf-8")

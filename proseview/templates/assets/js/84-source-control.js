@@ -391,6 +391,7 @@
                     } else if (res.action === 'restored' && typeof sidebarShowToast === 'function') {
                         sidebarShowToast('Restored ' + row.title + '.');
                     }
+                    if (row.scene_path) _scenesChangedOnDisk[row.scene_path] = true;
                     var view = document.documentElement.dataset.view || '';
                     if (res.action === 'trashed' && view === 'file') {
                         var titleEl = document.getElementById('filePreviewTitle');
@@ -443,25 +444,92 @@
             });
         }
 
-        function _scOpenDiff(row, staged, openerEl) {
-            if (!row || typeof _showDiffModal !== 'function') return;
-            var inProgress = !!(_scState.data && _scState.data.in_progress);
-            var params = new URLSearchParams({
-                path: row.path,
-                staged: staged ? '1' : '0',
-                mode: typeof currentDiffMode !== 'undefined' ? currentDiffMode : 'inline',
-                context: typeof currentDiffContext !== 'undefined' ? currentDiffContext : 'changes',
-            });
-            if (row.orig_path) params.set('orig_path', row.orig_path);
+        // Every changed file in the order the panel lists them, so the diff can
+        // step through them.
+        function _scDiffFiles(row, staged) {
+            var data = _scState.data || {};
+            var all = (data.staged || []).map(function(r) { return {row: r, staged: true}; })
+                .concat((data.changes || []).map(function(r) { return {row: r, staged: false}; }));
+            var index = all.findIndex(function(f) { return f.row.path === row.path && f.staged === !!staged; });
+            if (index < 0) return null;
+            return {
+                index: index,
+                total: all.length,
+                go: function(i) { if (all[i]) _scOpenDiff(all[i].row, all[i].staged); },
+            };
+        }
 
-            var reopen = function() { _scOpenDiff(row, staged, openerEl); };
-            if (typeof currentDiffReopen !== 'undefined') currentDiffReopen = reopen;
+        function _scOpenDiff(row, staged) {
+            if (row) openDiffPage({kind: staged ? 'staged' : 'changes', path: row.path});
+        }
+
+        function _scDiffUrl(target) {
+            return location.origin + location.pathname + location.search + '#/diff/' + encodeURIComponent(_diffPageKey(target));
+        }
+
+        function _scDiffRow(path, staged) {
+            var rows = (_scState.data && (staged ? _scState.data.staged : _scState.data.changes)) || [];
+            return rows.find(function(r) { return r.path === path; }) || null;
+        }
+
+        // The diff page's own file, which a reload or a link opens before the
+        // panel has asked Git anything.
+        function scShowDiffPage(path, staged) {
+            var show = function() {
+                if (!_diffPage || _diffPage.path !== path || (_diffPage.kind === 'staged') !== staged) return;
+                var row = _scDiffRow(path, staged);
+                if (row) _scShowDiff(row, staged);
+                else showDiffPageNote(path.split('/').pop(), staged ? 'This file has nothing staged now.' : 'This file has no uncommitted changes now.');
+                _scMarkOpenRow();
+            };
+            if (_scState.data) show();
+            else {
+                showDiffPageNote(path.split('/').pop(), 'Loading\u2026');
+                refreshSourceControl().then(show);
+            }
+        }
+
+        function _scMarkOpenRow() {
+            var open = typeof _diffPageIsOpen === 'function' && _diffPageIsOpen() ? _diffPage : null;
+            document.querySelectorAll('#scLists .git-sc-row').forEach(function(li) {
+                var on = !!open && li.dataset.path === open.path && li.dataset.kind === open.kind;
+                li.classList.toggle('is-open', on);
+                li.querySelector('.git-sc-row-main').setAttribute('aria-current', on ? 'true' : 'false');
+            });
+        }
+
+        // The panel's files changed: the open diff's "File 2 of 5" follows, and
+        // a file that left the list says so.
+        function _scSyncDiffPage() {
+            _scMarkOpenRow();
+            if (typeof _diffPageIsOpen !== 'function' || !_diffPageIsOpen() || _diffPage.kind === 'history' || !_scState.data) return;
+            var staged = _diffPage.kind === 'staged';
+            var row = _scDiffRow(_diffPage.path, staged);
+            if (!row || !_diffShown) scShowDiffPage(_diffPage.path, staged);
+            else _syncDiffFileNav(_scDiffFiles(row, staged));
+        }
+
+        // Staged, unstaged or discarded: on to the next file in the same list.
+        function _scDiffAdvance(row, staged) {
+            var rows = (_scState.data && (staged ? _scState.data.staged : _scState.data.changes)) || [];
+            var at = rows.findIndex(function(r) { return r.path === row.path; });
+            var next = rows[at + 1] || rows[at - 1] || null;
+            return function() {
+                if (!_diffPageIsOpen() || _diffPage.path !== row.path) return;
+                if (next) _scOpenDiff(next, staged);
+                else closeDiffModal();
+            };
+        }
+
+        function _scShowDiff(row, staged) {
+            var inProgress = !!(_scState.data && _scState.data.in_progress);
+            currentDiffReopen = function() { scShowDiffPage(row.path, staged); };
             currentDiffScene = null;
             currentDiffTs = null;
 
             var subtitle = staged
-                ? row.path + ' (staged vs HEAD)'
-                : row.path + ' (working tree)';
+                ? row.path + ' (staged for the next commit)'
+                : row.path + ' (since your last commit)';
             if (row.orig_path) subtitle = row.orig_path + ' \u2192 ' + row.path + ' (staged rename)';
 
             var actions = [];
@@ -469,10 +537,7 @@
                 actions.push({
                     label: 'Open',
                     className: 'git-sc-diff-btn',
-                    onClick: function() {
-                        closeDiffModal();
-                        _scOpenEntry(row);
-                    },
+                    onClick: function() { _scOpenEntry(row); },
                 });
             }
             if (staged) {
@@ -481,7 +546,7 @@
                     className: 'git-sc-diff-btn',
                     disabled: inProgress,
                     onClick: function() {
-                        _scStageAction('/api/git/unstage', {paths: _scUnstagePaths(row)}, function() { closeDiffModal(); });
+                        _scStageAction('/api/git/unstage', {paths: _scUnstagePaths(row)}, _scDiffAdvance(row, staged));
                     },
                 });
             } else {
@@ -490,7 +555,7 @@
                     className: 'git-sc-diff-btn',
                     disabled: inProgress,
                     onClick: function() {
-                        _scStageAction('/api/git/stage', {paths: [row.path]}, function() { closeDiffModal(); });
+                        _scStageAction('/api/git/stage', {paths: [row.path]}, _scDiffAdvance(row, staged));
                     },
                 });
                 actions.push({
@@ -499,22 +564,23 @@
                     disabled: inProgress,
                     title: row.status === 'U' ? 'Moves this untracked file to .proseview/trash/' : 'Backs up your changes before restoring',
                     onClick: function(btn) {
-                        _scHandleDiscard(row, btn, function() { closeDiffModal(); });
+                        _scHandleDiscard(row, btn, _scDiffAdvance(row, staged));
                     },
                 });
             }
-            actions.push({
-                label: 'Close',
-                className: 'git-sc-diff-btn',
-                onClick: function() { closeDiffModal(); },
-            });
 
             _showDiffModal({
                 title: row.title || row.path,
                 subtitle: subtitle,
-                opener: openerEl || null,
+                page: true,
+                scene: row.scene_path || '',
+                // What is staged is changed by unstaging it, not piece by piece.
+                can: {take: !staged && !inProgress && row.status === 'M', edit: !staged && !!row.openable},
+                files: _scDiffFiles(row, staged),
                 actions: actions,
                 load: function() {
+                    var params = new URLSearchParams({path: row.path, staged: staged ? '1' : '0', ...diffViewOptions()});
+                    if (row.orig_path) params.set('orig_path', row.orig_path);
                     return fetch('/api/git/diff?' + params.toString(), {
                         headers: pvHeaders(),
                         cache: 'no-store',
@@ -550,7 +616,10 @@
             menu.innerHTML = '';
 
             menu.appendChild(sidebarMenuButton('Open changes', 'sc-open-diff', function() {
-                _scOpenDiff(row, staged, anchor);
+                _scOpenDiff(row, staged);
+            }));
+            menu.appendChild(sidebarMenuButton('Open changes in new tab', 'sc-open-diff-new-tab', function() {
+                window.open(_scDiffUrl({kind: staged ? 'staged' : 'changes', path: row.path}), '_blank', 'noopener');
             }));
             if (row.openable) {
                 menu.appendChild(sidebarMenuButton('Open file', 'sc-open-file', function() {
@@ -638,13 +707,15 @@
         function _scBuildRow(row, staged, inProgress) {
             var li = document.createElement('li');
             li.className = 'git-sc-row';
+            li.dataset.path = row.path;
+            li.dataset.kind = staged ? 'staged' : 'changes';
 
             var main = document.createElement('button');
             main.type = 'button';
             main.className = 'git-sc-row-main has-tip';
             main.dataset.tip = row.path + '\nClick to view diff \u00b7 Right-click for actions';
             main.setAttribute('data-tip-always', '');
-            main.addEventListener('click', function() { _scOpenDiff(row, staged, main); });
+            main.addEventListener('click', function() { _scOpenDiff(row, staged); });
             li.addEventListener('contextmenu', function(ev) {
                 ev.preventDefault();
                 ev.stopPropagation();
@@ -841,6 +912,7 @@
                         return data;
                     }
                     _scRenderLists();
+                    _scSyncDiffPage();
                     if (options.manual && typeof sidebarShowToast === 'function' && !_scState.error) {
                         sidebarShowToast('Source Control refreshed.');
                     }

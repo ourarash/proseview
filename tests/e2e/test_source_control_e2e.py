@@ -140,11 +140,14 @@ def test_source_control_diff_modal_uses_armed_pill_without_double_ring(page, ser
 
     _open_sc(page, server)
     page.locator(".git-sc-row-main").first.click()
-    overlay = page.locator("#diffModalOverlay")
+    overlay = page.locator("#diff-panel")
     expect(overlay).to_be_visible()
 
     discard_btn = overlay.locator(".git-sc-diff-btn.is-danger")
     discard_btn.click()
+    expect(discard_btn).to_have_text("Confirm discard")
+    # A refresh behind it leaves the question standing.
+    page.evaluate("() => currentDiffReopen()")
     expect(discard_btn).to_have_text("Confirm discard")
     assert "pv-confirm-armed" in (discard_btn.get_attribute("class") or "")
     assert "pv-confirm-pointer" in (discard_btn.get_attribute("class") or "")
@@ -154,6 +157,165 @@ def test_source_control_diff_modal_uses_armed_pill_without_double_ring(page, ser
     expect(overlay).to_be_hidden()
     expect(page.locator("#scLists")).to_contain_text("No uncommitted changes.")
     assert opening.read_text(encoding="utf-8") == original
+
+
+def test_source_control_diff_steps_through_changes_files_and_views(page, server):
+    root = _init_git_server(server)
+    opening = server.scene_path()
+    body = opening.read_text(encoding="utf-8")
+    # A second change far from the first, so there is something to step to.
+    opening.write_text(body.replace("The ", "A *new* ", 1) + "\nLast added line.\n", encoding="utf-8")
+    (root / "zz-notes.yaml").write_text("a:\n  b: 1\n", encoding="utf-8")
+
+    _open_sc(page, server)
+    page.locator(".git-sc-row-main").first.click()
+    content = page.locator("#diffModalContent")
+    expect(content.locator(".pd-inline")).to_be_visible()
+    expect(page.locator("#diffWordCount")).to_contain_text("words")
+
+    page.locator("#diffNextChange").click()
+    expect(page.locator("#diffChangeLabel")).to_contain_text("1 of ")
+    page.locator("#diffNextChange").click()
+    expect(content.locator(".pd-change.is-current")).to_have_count(1)
+    expect(page.locator("#diffChangeLabel")).to_contain_text("2 of ")
+
+    page.locator("#diffToggleSideBySide").click()
+    expect(content.locator(".pd-split .pd-sides")).to_contain_text("Before")
+    page.locator("#diffRaw").check()
+    expect(content.locator("table.diff")).to_be_visible()
+    expect(page.locator("#diffChangeNav")).to_be_visible()
+    page.locator("#diffRaw").uncheck()
+
+    # YAML has only the code view, so there is no Raw switch to offer.
+    while page.locator("#diffNextFile").is_enabled():
+        page.locator("#diffNextFile").click()
+    expect(page.locator("#diffModalTitle")).to_contain_text("zz-notes.yaml")
+    expect(content.locator("table.diff")).to_be_visible()
+    expect(page.locator("#diffRawControl")).to_be_hidden()
+
+    # Two columns don't fit a phone: the same file opens inline.
+    page.set_viewport_size({"width": 400, "height": 800})
+    page.locator("#diffPrevFile").click()
+    expect(content.locator(".pd-inline")).to_be_visible()
+    expect(page.locator("#diffModeGroup")).to_be_hidden()
+
+
+def _open_two_changes(page, server):
+    """A scene with an edited, an added and a frontmatter change, diff open."""
+    root = _init_git_server(server)
+    opening = server.scene_path()
+    body = opening.read_text(encoding="utf-8")
+    opening.write_text(body.replace("The ", "A *new* ", 1) + "\nLast added line.\n", encoding="utf-8")
+    _open_sc(page, server)
+    page.locator(".git-sc-row-main").first.click()
+    expect(page.locator("#diffModalContent .pd-act").first).to_be_visible()
+    return root, opening, body
+
+
+def test_source_control_diff_is_a_page_with_an_address(page, server):
+    root, opening, _body = _open_two_changes(page, server)
+    # It sits beside the file list, which marks the open file.
+    expect(page.locator("#sidebarSourceControl")).to_be_visible()
+    expect(page.locator(".git-sc-row.is-open")).to_have_count(1)
+    expect(page.locator("#diffModalOverlay")).to_be_hidden()
+    assert "#/diff/changes" in page.url
+
+    page.reload(wait_until="load")
+    expect(page.locator("#diffModalContent .pd-act").first).to_be_visible()
+    expect(page.locator(".git-sc-row.is-open")).to_have_count(1)
+
+    # A change on disk shows without reopening.
+    opening.write_text(opening.read_text(encoding="utf-8") + "\nWritten elsewhere.\n", encoding="utf-8")
+    expect(page.locator("#diffModalContent")).to_contain_text("Written elsewhere.", timeout=10000)
+
+    # Committed while open: it says so rather than showing an old diff.
+    _git(["commit", "-qam", "elsewhere"], root)
+    page.evaluate("() => refreshSourceControl({force: true})")
+    expect(page.locator("#diffModalContent")).to_contain_text("no uncommitted changes")
+
+    page.locator(".diff-review .close-btn").click()
+    expect(page.locator("#diff-panel")).to_be_hidden()
+    expect(page.locator("#tab-overview")).to_be_visible()
+
+
+def test_source_control_diff_restores_one_change_and_undoes_it(page, server):
+    root, opening, body = _open_two_changes(page, server)
+    edited = opening.read_text(encoding="utf-8")
+    content = page.locator("#diffModalContent")
+
+    content.locator(".is-add .pd-act").first.click()
+    expect(page.locator("#sidebarFileToast")).to_contain_text("Restored.")
+    expect(content).not_to_contain_text("Last added line.")
+    # Only that paragraph went; the other edit is still there.
+    assert opening.read_text(encoding="utf-8") == body.replace("The ", "A *new* ", 1)
+    assert any((root / ".proseview" / "backups").rglob("*.json"))
+
+    page.locator(".sidebar-toast-action").click()
+    expect(content).to_contain_text("Last added line.")
+    assert opening.read_text(encoding="utf-8") == edited
+
+    # The file moved on after the diff was drawn: refuse, and redraw.
+    page.evaluate("() => { currentDiffReopen = null; }")
+    moved_on = edited + "\nTyped in another app.\n"
+    opening.write_text(moved_on, encoding="utf-8")
+    content.locator(".is-add .pd-act").first.click()
+    expect(page.locator("#sidebarFileToast")).to_contain_text("nothing was replaced")
+    assert opening.read_text(encoding="utf-8") == moved_on
+
+
+def test_source_control_edit_here_opens_the_paragraph_and_back_returns(page, server):
+    _root, _opening, _body = _open_two_changes(page, server)
+    page.locator("#diffModalContent .is-add").get_by_role("button", name="Edit here").click()
+    expect(page.locator("#sceneEditBar")).to_be_visible(timeout=8000)
+    page.wait_for_function("() => _pmView.state.selection.$head.parent.textContent === 'Last added line.'")
+    page.evaluate("() => cancelSceneEdit()")
+
+    page.go_back()
+    expect(page.locator("#diffModalContent .is-add.is-current")).to_be_visible()
+
+
+def test_source_control_diff_moves_on_after_staging(page, server):
+    root, _opening, _body = _open_two_changes(page, server)
+    (root / "zz-notes.yaml").write_text("a: 1\n", encoding="utf-8")
+    page.evaluate("() => refreshSourceControl({force: true})")
+    expect(page.locator("#diffFileLabel")).to_have_text("File 1 of 2")
+    page.locator("#diff-panel").get_by_role("button", name="Stage", exact=True).click()
+    expect(page.locator("#diffModalTitle")).to_contain_text("zz-notes.yaml")
+
+    # What is staged is unstaged as a file, not piece by piece.
+    page.locator('.git-sc-row[data-kind="staged"] .git-sc-row-main').click()
+    expect(page.locator("#diff-panel").get_by_role("button", name="Unstage")).to_be_visible()
+    expect(page.locator("#diffModalContent .pd")).to_be_visible()
+    expect(page.locator("#diffModalContent .pd-act")).to_have_count(0)
+
+
+def test_source_control_opens_a_diff_in_a_new_tab_on_request(page, server):
+    root = _init_git_server(server)
+    (root / "a #1 50%.yaml").write_text("a: 1\n", encoding="utf-8")
+    _open_sc(page, server)
+    row = page.locator(".git-sc-row-main").first
+
+    def in_menu():
+        row.click(button="right")
+        page.get_by_role("menuitem", name="Open changes in new tab").click()
+
+    for open_it in (
+        lambda: row.click(modifiers=["ControlOrMeta"]),
+        lambda: row.click(button="middle"),
+        in_menu,
+    ):
+        with page.context.expect_page() as opened:
+            open_it()
+        tab = opened.value
+        expect(tab.locator("#diffModalTitle")).to_contain_text("a #1 50%.yaml")
+        expect(tab.locator("#diffModalContent table.diff")).to_be_visible()
+        tab.close()
+        # This tab stays where it was.
+        expect(page.locator("#diff-panel")).to_be_hidden()
+        expect(page.locator("#sidebarContextMenu")).to_be_hidden()
+
+    row.click()
+    expect(page.locator("#diff-panel")).to_be_visible()
 
 
 def test_source_control_context_menu_gitignore_and_narrow_switch(page, server):

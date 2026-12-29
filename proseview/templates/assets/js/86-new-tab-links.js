@@ -1,7 +1,7 @@
-        // Main views and scene links open in a new tab on Cmd/Ctrl-click or a
+        // Main views, scene links and changed files open in a new tab on Cmd/Ctrl-click or a
         // middle-click: a new app tab when Proseview is installed in Chrome's
         // tabbed mode, a browser tab otherwise. Each view has its own
-        // #/tab/, #/scene/ or #/file/ URL (applyHashRoute in 70-dashboard.js).
+        // #/tab/, #/scene/, #/file/ or #/diff/ URL (applyHashRoute in 70-dashboard.js).
         (function() {
             var VIEW_SELECTOR = [
                 '.app-toolbar button[data-tab]',
@@ -9,7 +9,10 @@
                 '.file-link[data-path]',
                 '.scene-table-link[data-scene-path]',
                 '.wc-scene[data-scene-path]',
+                '.git-sc-row-main',
             ].join(', ');
+            // Rows with Proseview's own right-click menu.
+            var OWN_MENU = '.file-link, .git-sc-row-main';
             var IS_MAC = /Mac/.test(navigator.platform || '');
 
             function viewTarget(target) {
@@ -18,7 +21,9 @@
 
             function viewUrl(el) {
                 var route;
-                if (el.dataset.tab) {
+                if (el.matches('.git-sc-row-main')) {
+                    return _scDiffUrl(el.closest('.git-sc-row').dataset);
+                } else if (el.dataset.tab) {
                     route = '#/tab/' + el.dataset.tab;
                 } else if (el.dataset.scenePath) {
                     route = '#/scene/' + encodeURIComponent(el.dataset.scenePath).replace(/%2F/gi, '/');
@@ -44,7 +49,7 @@
             // The views are buttons, and Chrome offers "Open link in new tab"
             // only on real links. On a right-click an invisible link is laid
             // over the item, so Chrome's own menu targets it. The sidebar has
-            // its own menu (with "Open in new tab"), so its files get the link
+            // its own menu (with "Open in new tab"), so its rows get the link
             // only on Option/Alt-right-click, which shows Chrome's menu there.
             function removeOverlay() {
                 var old = document.querySelector('.view-link-overlay');
@@ -59,13 +64,13 @@
                 removeOverlay();
                 if (!secondary) return;
                 var el = over ? null : viewTarget(e.target);
-                if (!el || (el.matches('.file-link') && !e.altKey)) return;
+                if (!el || (el.matches(OWN_MENU) && !e.altKey)) return;
                 var r = el.getBoundingClientRect();
                 var link = document.createElement('a');
                 link.className = 'view-link-overlay';
                 link.href = viewUrl(el);
                 link.tabIndex = -1;
-                if (el.matches('.file-link')) link.dataset.file = '1';
+                if (el.matches(OWN_MENU)) link.dataset.file = '1';
                 link.setAttribute('aria-hidden', 'true');
                 link.textContent = (el.textContent || '').trim().slice(0, 80);
                 link.style.left = r.left + 'px';
@@ -127,6 +132,8 @@
                 head = arg ? viewTitleScene(arg) + ' · Book' : 'Book';
             } else if (kind === 'plan' && arg) {
                 head = arg.split('/')[0].toUpperCase() + ' · Plans';
+            } else if (kind === 'diff' && arg) {
+                head = 'Changes in ' + arg.split('/').pop();
             } else if (kind === 'file' && arg) {
                 var parts = arg.split('/');
                 var file = parts.pop();

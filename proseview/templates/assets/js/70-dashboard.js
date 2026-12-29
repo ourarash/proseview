@@ -2097,6 +2097,8 @@
                     previewRepoFile(route.arg, { route: false });
                 } else if (route.kind === 'book' && paths.length) {
                     openBookView(route.arg || null, { route: false, focus: false });
+                } else if (route.kind === 'diff' && diffPageTarget(route.arg)) {
+                    openDiffPage(diffPageTarget(route.arg), { route: false });
                 } else if (route.kind === 'plan' && route.arg && typeof showPlanPage === 'function') {
                     delete document.documentElement.dataset.view;
                     showPlanPage(route.arg);

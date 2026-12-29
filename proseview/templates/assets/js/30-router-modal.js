@@ -5,6 +5,7 @@
             if (route.kind === 'scene' && route.arg) return '/scene/' + route.arg;
             if (route.kind === 'file' && route.arg) return '/file/' + route.arg;
             if (route.kind === 'book') return '/book';
+            if (route.kind === 'diff') return '/diff';
             if (route.kind === 'plan' && route.arg) return '/plan/' + route.arg;
             return '/tab/' + (currentTab || 'overview');
         }
@@ -49,6 +50,8 @@
             if (route && route.kind === 'file') return document.getElementById('filePreviewBody');
             // The book keeps its place by scene, in its URL.
             if (route && route.kind === 'book') return null;
+            // A diff loads after its page opens, and puts itself back.
+            if (route && route.kind === 'diff') return null;
             return pageScrollContainer();
         }
 

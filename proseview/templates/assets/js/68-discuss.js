@@ -1237,7 +1237,7 @@
         // closes it.
         function _sceneScopedViewIsOpen() {
             const view = document.documentElement.dataset.view;
-            return view === 'scene' || view === 'file';
+            return view === 'scene' || view === 'file' || (view === 'diff' && !!diffHistoryPath());
         }
 
         function syncScenePanelScope() {

@@ -268,6 +268,335 @@ let currentTab = 'overview';
         }
         window.pvConfirmInline = pvConfirmInline;
 
+        // Shared progress animation for Proseview's slower async actions:
+        // in-button SVG arc spinner + 2px bottom shimmer rail -> green draw-in
+        // checkmark, plus an optional non-blocking top-layer floating status pill.
+        function pvReducedMotion() {
+            return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        }
+
+        function pvProgressSpinnerSvg(extraClass) {
+            var cls = 'pv-prog-spinner' + (extraClass ? ' ' + extraClass : '');
+            return '<svg class="' + cls + '" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+                '<circle class="pv-prog-track" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.75"></circle>' +
+                '<circle class="pv-prog-arc" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.75"></circle>' +
+                '</svg>';
+        }
+
+        function pvProgressCheckSvg(extraClass) {
+            var cls = 'pv-prog-check' + (extraClass ? ' ' + extraClass : '');
+            return '<svg class="' + cls + '" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+                '<path class="pv-prog-check-path" d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>' +
+                '</svg>';
+        }
+
+        function pvSwapStatusText(el, text) {
+            if (!el || el.textContent === text) return;
+            el.textContent = text;
+            el.classList.remove('pv-prog-msg-swap');
+            void el.offsetWidth;
+            el.classList.add('pv-prog-msg-swap');
+        }
+
+        function pvClearButtonProgress(btn) {
+            if (!btn) return;
+            var st = btn._pvProgState;
+            if (st && typeof st.reset === 'function') {
+                st.reset();
+                return;
+            }
+            btn.classList.remove('pv-btn-progress', 'is-ready', 'is-icon-only', 'is-spinning');
+            btn.removeAttribute('aria-busy');
+        }
+
+        function pvProgressButton(btn, options) {
+            options = options || {};
+            if (!btn) {
+                return {
+                    running: function() {},
+                    ready: function() {},
+                    reset: function() {},
+                };
+            }
+            var iconOnly = !!options.iconOnly;
+            var extraClasses = options.extraClass
+                ? String(options.extraClass).trim().split(/\s+/).filter(Boolean)
+                : [];
+            var st = btn._pvProgState;
+            if (!st) {
+                st = {
+                    html: btn.innerHTML,
+                    disabled: btn.disabled,
+                    ariaLabel: btn.getAttribute('aria-label'),
+                    title: btn.getAttribute('title'),
+                    extraClasses: extraClasses.slice(),
+                    timer: null,
+                    reset: null,
+                };
+                btn._pvProgState = st;
+            } else if (extraClasses.length) {
+                extraClasses.forEach(function(cls) {
+                    if (st.extraClasses.indexOf(cls) === -1) st.extraClasses.push(cls);
+                });
+            }
+
+            function clearTimer() {
+                if (st.timer) {
+                    clearTimeout(st.timer);
+                    st.timer = null;
+                }
+            }
+
+            function reset(resetOpts) {
+                resetOpts = resetOpts || {};
+                clearTimer();
+                if (btn._pvProgState === st) delete btn._pvProgState;
+                btn.classList.remove('pv-btn-progress', 'is-ready', 'is-icon-only', 'is-spinning');
+                st.extraClasses.forEach(function(cls) { btn.classList.remove(cls); });
+                btn.removeAttribute('aria-busy');
+                if (resetOpts.text !== undefined) {
+                    btn.textContent = resetOpts.text;
+                } else if (!resetOpts.keepHtml) {
+                    btn.innerHTML = st.html;
+                }
+                if (resetOpts.disabled !== undefined) {
+                    btn.disabled = !!resetOpts.disabled;
+                } else {
+                    btn.disabled = st.disabled;
+                }
+                if (resetOpts.ariaLabel !== undefined) {
+                    if (resetOpts.ariaLabel === null) btn.removeAttribute('aria-label');
+                    else btn.setAttribute('aria-label', resetOpts.ariaLabel);
+                } else if (st.ariaLabel === null) {
+                    btn.removeAttribute('aria-label');
+                } else {
+                    btn.setAttribute('aria-label', st.ariaLabel);
+                }
+                if (resetOpts.title !== undefined) {
+                    if (resetOpts.title === null) btn.removeAttribute('title');
+                    else btn.setAttribute('title', resetOpts.title);
+                } else if (st.title === null) {
+                    btn.removeAttribute('title');
+                } else {
+                    btn.setAttribute('title', st.title);
+                }
+            }
+            st.reset = reset;
+
+            function running(label, runOpts) {
+                runOpts = runOpts || {};
+                clearTimer();
+                if (btn._pvProgState !== st) btn._pvProgState = st;
+                btn.disabled = true;
+                btn.setAttribute('aria-busy', 'true');
+                btn.classList.add('pv-btn-progress');
+                btn.classList.remove('is-ready');
+                st.extraClasses.forEach(function(cls) { btn.classList.add(cls); });
+                if (runOpts.ariaLabel !== undefined) {
+                    btn.setAttribute('aria-label', runOpts.ariaLabel);
+                }
+                if (iconOnly) {
+                    btn.classList.add('is-icon-only', 'is-spinning');
+                    if (!btn.querySelector('svg')) {
+                        btn.innerHTML = pvProgressSpinnerSvg();
+                    }
+                    return;
+                }
+                var existingSpinner = btn.querySelector(':scope > .pv-prog-spinner');
+                var existingLabel = btn.querySelector(':scope > .pv-prog-label');
+                if (existingSpinner && existingLabel) {
+                    pvSwapStatusText(existingLabel, label || '');
+                    return;
+                }
+                btn.innerHTML = pvProgressSpinnerSvg() + '<span class="pv-prog-label"></span>';
+                var labelEl = btn.querySelector('.pv-prog-label');
+                if (labelEl) labelEl.textContent = label || '';
+            }
+
+            function ready(label, readyOpts) {
+                readyOpts = readyOpts || {};
+                clearTimer();
+                if (btn._pvProgState !== st) btn._pvProgState = st;
+                btn.removeAttribute('aria-busy');
+                btn.classList.add('pv-btn-progress', 'is-ready');
+                btn.classList.remove('is-spinning');
+                st.extraClasses.forEach(function(cls) { btn.classList.add(cls); });
+                btn.disabled = readyOpts.disabled !== undefined ? !!readyOpts.disabled : true;
+                if (readyOpts.ariaLabel !== undefined) {
+                    btn.setAttribute('aria-label', readyOpts.ariaLabel);
+                }
+                if (iconOnly) {
+                    btn.classList.add('is-icon-only');
+                    btn.innerHTML = pvProgressCheckSvg();
+                } else {
+                    btn.innerHTML = pvProgressCheckSvg() + '<span class="pv-prog-label"></span>';
+                    var labelEl = btn.querySelector('.pv-prog-label');
+                    if (labelEl) labelEl.textContent = label || '';
+                }
+                if (readyOpts.holdMs > 0 && !readyOpts.keepReady) {
+                    var wait = pvReducedMotion() ? Math.min(readyOpts.holdMs, 450) : readyOpts.holdMs;
+                    st.timer = setTimeout(function() {
+                        st.timer = null;
+                        if (btn._pvProgState !== st) return;
+                        if (!readyOpts.skipRestore) reset();
+                        if (typeof readyOpts.onDone === 'function') readyOpts.onDone();
+                    }, wait);
+                }
+            }
+
+            return { running: running, ready: ready, reset: reset };
+        }
+
+        // Non-blocking top-layer floating status pills (one shared stack so
+        // concurrent background jobs stay visible above <dialog> modals).
+        var _pvPillTimers = Object.create(null);
+
+        function _pvPillStack(create) {
+            var stack = document.getElementById('pvStatusPillStack');
+            if (!stack && create) {
+                stack = document.createElement('div');
+                stack.id = 'pvStatusPillStack';
+                stack.className = 'pv-status-pill-stack';
+                stack.setAttribute('aria-live', 'polite');
+                if (typeof stack.showPopover === 'function') {
+                    stack.setAttribute('popover', 'manual');
+                }
+                document.body.appendChild(stack);
+            }
+            return stack;
+        }
+
+        function _pvFindPill(key) {
+            var stack = _pvPillStack(false);
+            if (!stack) return null;
+            var children = stack.children;
+            for (var i = 0; i < children.length; i++) {
+                if (children[i].dataset && children[i].dataset.pillKey === key) return children[i];
+            }
+            return null;
+        }
+
+        function _pvErrorPillSvg() {
+            return '<svg class="pv-prog-error-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+                '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.75"></circle>' +
+                '<path d="M8 4.8v3.6M8 10.9h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>' +
+                '</svg>';
+        }
+
+        var pvStatusPill = {
+            show: function(key, opts) {
+                opts = opts || {};
+                var k = String(key || 'default');
+                if (_pvPillTimers[k]) {
+                    clearTimeout(_pvPillTimers[k]);
+                    delete _pvPillTimers[k];
+                }
+                var stack = _pvPillStack(true);
+                var pill = _pvFindPill(k);
+                if (!pill) {
+                    pill = document.createElement('div');
+                    pill.className = 'pv-status-pill';
+                    pill.dataset.pillKey = k;
+                    pill.setAttribute('role', 'status');
+                    pill.innerHTML =
+                        '<span class="pv-status-pill-icon" aria-hidden="true"></span>' +
+                        '<span class="pv-status-pill-copy">' +
+                        '<span class="pv-status-pill-title"></span>' +
+                        '<span class="pv-status-pill-phase"></span>' +
+                        '</span>' +
+                        '<button type="button" class="pv-status-pill-action" hidden></button>';
+                    stack.appendChild(pill);
+                }
+                if (opts.id) {
+                    pill.id = opts.id;
+                    if (opts.id === 'pvRestartPill') pill.classList.add('pv-restart-pill');
+                }
+                var state = opts.state === 'ready' ? 'ready' : (opts.state === 'error' ? 'error' : 'running');
+                var prevState = pill.dataset.state || '';
+                pill.dataset.state = state;
+                pill.classList.toggle('is-ready', state === 'ready');
+                pill.classList.toggle('is-error', state === 'error');
+                var icon = pill.querySelector('.pv-status-pill-icon');
+                if (icon && (icon.childElementCount === 0 || state !== prevState)) {
+                    icon.innerHTML = state === 'ready'
+                        ? pvProgressCheckSvg()
+                        : (state === 'error' ? _pvErrorPillSvg() : pvProgressSpinnerSvg());
+                }
+                var titleEl = pill.querySelector('.pv-status-pill-title');
+                if (titleEl && titleEl.textContent !== (opts.title || '')) {
+                    titleEl.textContent = opts.title || '';
+                }
+                var phaseEl = pill.querySelector('.pv-status-pill-phase');
+                pvSwapStatusText(phaseEl, opts.phase || '');
+                var actionBtn = pill.querySelector('.pv-status-pill-action');
+                if (actionBtn) {
+                    if (opts.actionLabel && typeof opts.onAction === 'function') {
+                        actionBtn.textContent = opts.actionLabel;
+                        actionBtn.hidden = false;
+                        actionBtn.onclick = function() { opts.onAction(); };
+                    } else {
+                        actionBtn.hidden = true;
+                        actionBtn.onclick = null;
+                    }
+                }
+                if (typeof stack.showPopover === 'function') {
+                    try {
+                        if (!stack.matches(':popover-open')) stack.showPopover();
+                    } catch (e) {
+                        stack.classList.add('is-open');
+                    }
+                } else {
+                    stack.classList.add('is-open');
+                }
+                if (opts.autoHideMs > 0) {
+                    var wait = pvReducedMotion() ? Math.min(opts.autoHideMs, 2500) : opts.autoHideMs;
+                    _pvPillTimers[k] = setTimeout(function() {
+                        delete _pvPillTimers[k];
+                        pvStatusPill.hide(k);
+                    }, wait);
+                }
+                return pill;
+            },
+            hide: function(key) {
+                var k = String(key || 'default');
+                if (_pvPillTimers[k]) {
+                    clearTimeout(_pvPillTimers[k]);
+                    delete _pvPillTimers[k];
+                }
+                var pill = _pvFindPill(k);
+                if (pill) pill.remove();
+                var stack = _pvPillStack(false);
+                if (stack && stack.childElementCount === 0) {
+                    if (typeof stack.hidePopover === 'function') {
+                        try { if (stack.matches(':popover-open')) stack.hidePopover(); } catch (e) {}
+                    }
+                    stack.classList.remove('is-open');
+                    stack.remove();
+                }
+            },
+            raise: function() {
+                var stack = _pvPillStack(false);
+                if (!stack || stack.childElementCount === 0) return;
+                if (typeof stack.showPopover === 'function') {
+                    try {
+                        if (stack.matches(':popover-open')) stack.hidePopover();
+                        stack.showPopover();
+                    } catch (e) {}
+                }
+            },
+            has: function(key) {
+                return !!_pvFindPill(String(key || 'default'));
+            },
+        };
+
+        window.pvReducedMotion = pvReducedMotion;
+        window.pvProgressSpinnerSvg = pvProgressSpinnerSvg;
+        window.pvProgressCheckSvg = pvProgressCheckSvg;
+        window.pvSwapStatusText = pvSwapStatusText;
+        window.pvProgressButton = pvProgressButton;
+        window.pvClearButtonProgress = pvClearButtonProgress;
+        window.pvStatusPill = pvStatusPill;
+
         // Debounced local draft recovery for scene and file editors (never writes
         // to disk; survives browser crashes and accidental tab closes).
         function _pvDraftKey(kind, path) {

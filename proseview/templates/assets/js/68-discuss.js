@@ -206,19 +206,44 @@
         const DISCUSS_TURN_DONE_MS = 6000;
         var _discussStreamText = '';
         var _discussSyncingFrontmatter = null;
+        var _discussFrontmatterDraftPath = null;
+        var _discussFrontmatterJustSynced = null;
 
         function isDiscussFrontmatterSyncRunning(scenePath) {
             return !!(_discussSyncingFrontmatter && _discussSyncingFrontmatter.path === scenePath);
         }
 
-        function _clearDiscussFrontmatterSync() {
+        function isDiscussFrontmatterJustSynced(scenePath) {
+            return !!(_discussFrontmatterJustSynced && _discussFrontmatterJustSynced.path === scenePath);
+        }
+
+        function _rerenderFrontmatterIfOpen(scenePath) {
+            if (typeof renderSceneFrontmatter === 'function' && document.documentElement.dataset.view === 'scene'
+                && typeof curIdx === 'number' && paths[curIdx] === scenePath) {
+                renderSceneFrontmatter(scenePath);
+            }
+        }
+
+        function _clearDiscussFrontmatterSync(completed) {
             if (!_discussSyncingFrontmatter) return;
             var syncedPath = _discussSyncingFrontmatter.path;
             _discussSyncingFrontmatter = null;
-            if (typeof renderSceneFrontmatter === 'function' && document.documentElement.dataset.view === 'scene'
-                && typeof curIdx === 'number' && paths[curIdx] === syncedPath) {
-                renderSceneFrontmatter(syncedPath);
+            if (completed) {
+                if (_discussFrontmatterJustSynced && _discussFrontmatterJustSynced.timer) {
+                    clearTimeout(_discussFrontmatterJustSynced.timer);
+                }
+                var holdMs = (typeof pvReducedMotion === 'function' && pvReducedMotion()) ? 450 : 1200;
+                _discussFrontmatterJustSynced = {
+                    path: syncedPath,
+                    timer: setTimeout(function() {
+                        if (_discussFrontmatterJustSynced && _discussFrontmatterJustSynced.path === syncedPath) {
+                            _discussFrontmatterJustSynced = null;
+                            _rerenderFrontmatterIfOpen(syncedPath);
+                        }
+                    }, holdMs),
+                };
             }
+            _rerenderFrontmatterIfOpen(syncedPath);
         }
 
         function _buildFrontmatterSyncPrompt(scenePath) {
@@ -247,6 +272,7 @@
                 return;
             }
             var promptText = _buildFrontmatterSyncPrompt(scenePath);
+            _discussFrontmatterDraftPath = scenePath;
             var panel = document.getElementById('discussPanel');
             var doc = typeof discussDocument === 'function' ? discussDocument() : null;
             if (panel && !panel.hidden && doc && _discussConversationId && _discussDocumentKey === discussDocumentKey(doc)) {
@@ -6491,12 +6517,14 @@
                     var clockStr = formatClock(elapsedSec);
                     var stageInfo = getProposalStageInfo(elapsedSec, generationStatus, targetAgent);
 
-                    btn.innerHTML = '<span class="beatmap-spinner"></span> ' +
+                    var spinnerHtml = typeof pvProgressSpinnerSvg === 'function' ? pvProgressSpinnerSvg() : '';
+                    var spinnerSmHtml = typeof pvProgressSpinnerSvg === 'function' ? pvProgressSpinnerSvg('pv-prog-spinner-sm') : '';
+                    btn.innerHTML = spinnerHtml + ' ' +
                         (isPatch ? 'Applying… ' : 'Generating… ') +
                         '<span class="discuss-beatmap-btn-timer">' + clockStr + '</span>';
 
                     progressPanel.innerHTML =
-                        '<div class="beatmap-progress-bar-wrap" style="height:5px; margin-bottom:6px;">' +
+                        '<div class="beatmap-progress-bar-wrap" style="height:3px; margin-bottom:6px;">' +
                         '<div class="beatmap-progress-bar-fill" style="width:' + stageInfo.percent + '%;"></div>' +
                         '</div>' +
                         '<div class="beatmap-progress-label">' +
@@ -6504,7 +6532,7 @@
                         '<span class="discuss-beatmap-clock">' + clockStr + '</span>' +
                         '</div>' +
                         '<div class="beatmap-progress-subtext">' +
-                        '<span class="beatmap-pulse-dot"></span> <span class="discuss-beatmap-subtext-msg">' + stageInfo.subtext + '</span>' +
+                        spinnerSmHtml + ' <span class="discuss-beatmap-subtext-msg">' + stageInfo.subtext + '</span>' +
                         '</div>';
                 }
 
@@ -7919,7 +7947,7 @@
             }
             if (!snapshot.active_turn_id && _discussSyncingFrontmatter
                 && (_discussSyncingFrontmatter.seenActive || (finished && finished !== _discussSyncingFrontmatter.prevTurnId))) {
-                _clearDiscussFrontmatterSync();
+                _clearDiscussFrontmatterSync(true);
             }
             setDiscussConnection(snapshot.connection || 'Live', snapshot.unavailable_reason || '');
             renderDiscussThreadUsage(snapshot);
@@ -11633,6 +11661,15 @@ function loadDiscussDiffMode(mode) {
             }).then(function(data) {
                 editSelectionAccepted(selectedScope, requestId);
                 _discussAttachments = [];
+                if (turnDocument.kind === 'scene' && (_discussFrontmatterDraftPath === turnDocument.path || /frontmatter_updated:/i.test(question))) {
+                    _discussFrontmatterDraftPath = null;
+                    _discussSyncingFrontmatter = {
+                        path: turnDocument.path,
+                        seenActive: false,
+                        prevTurnId: (_discussSnapshot && _discussSnapshot.last_turn && _discussSnapshot.last_turn.turn_id) || '',
+                    };
+                    _rerenderFrontmatterIfOpen(turnDocument.path);
+                }
                 rememberDiscussInstruction(authored);
                 recordChatMessageHistory(_discussAgent, authored);
                 if (override === null) clearSentDiscussText(input, sentText);

@@ -1257,9 +1257,17 @@
 
             var syncBtn = document.createElement('button');
             syncBtn.type = 'button';
-            syncBtn.className = 'fm-sync-btn ai-only';
-            syncBtn.textContent = syncing ? 'Updating…' : 'Draft an update';
-            syncBtn.disabled = !!syncing;
+            var justSynced = !syncing && typeof isDiscussFrontmatterJustSynced === 'function' && isDiscussFrontmatterJustSynced(p);
+            syncBtn.className = 'fm-sync-btn ai-only' + (syncing ? ' pv-btn-progress' : (justSynced ? ' pv-btn-progress is-ready' : ''));
+            if (syncing && typeof pvProgressSpinnerSvg === 'function') {
+                syncBtn.innerHTML = pvProgressSpinnerSvg() + '<span class="pv-prog-label">Updating\u2026</span>';
+                syncBtn.setAttribute('aria-busy', 'true');
+            } else if (justSynced && typeof pvProgressCheckSvg === 'function') {
+                syncBtn.innerHTML = pvProgressCheckSvg() + '<span class="pv-prog-label">Updated</span>';
+            } else {
+                syncBtn.textContent = syncing ? 'Updating\u2026' : (justSynced ? 'Updated' : 'Draft an update');
+            }
+            syncBtn.disabled = !!syncing || !!justSynced;
             var syncTip = 'Writes a request in the chat to update these story fields from the prose. Nothing is sent until you press Send.';
             syncBtn.dataset.tip = syncTip;
             syncBtn.setAttribute('aria-label', 'Draft an update of the story fields. ' + syncTip);

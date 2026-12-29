@@ -21144,38 +21144,39 @@
             background: var(--button-hover);
         }
 
-        /* Restart Proseview: in-row button animation + non-blocking top-layer pill. */
-        @keyframes pv-restart-rotate {
+        /* Shared progress animation: in-button SVG arc spinner + 2px bottom shimmer rail
+           -> green draw-in checkmark, plus non-blocking top-layer floating status pills. */
+        @keyframes pv-prog-rotate {
             to { transform: rotate(360deg); }
         }
 
-        @keyframes pv-restart-dash {
+        @keyframes pv-prog-dash {
             0% { stroke-dasharray: 4 38; stroke-dashoffset: 0; }
             50% { stroke-dasharray: 24 38; stroke-dashoffset: -10; }
             100% { stroke-dasharray: 4 38; stroke-dashoffset: -38; }
         }
 
-        @keyframes pv-restart-shimmer {
+        @keyframes pv-prog-shimmer {
             0% { transform: translateX(-100%); }
             100% { transform: translateX(300%); }
         }
 
-        @keyframes pv-restart-check-draw {
+        @keyframes pv-prog-check-draw {
             to { stroke-dashoffset: 0; }
         }
 
-        @keyframes pv-restart-pill-in {
-            from { opacity: 0; transform: translate(-50%, 10px) scale(0.97); }
-            to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        @keyframes pv-prog-pill-in {
+            from { opacity: 0; transform: translateY(10px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
         }
 
-        @keyframes pv-restart-phase-in {
+        @keyframes pv-prog-phase-in {
             from { opacity: 0; transform: translateY(3px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
-        .settings-plain-btn.pv-restarting,
-        .settings-plain-btn.pv-restarting:disabled {
+        .pv-btn-progress.pv-btn-progress,
+        .pv-btn-progress.pv-btn-progress:disabled {
             position: relative;
             overflow: hidden;
             display: inline-flex;
@@ -21190,7 +21191,7 @@
             transition: border-color 180ms ease, background 180ms ease, color 180ms ease;
         }
 
-        .settings-plain-btn.pv-restarting::after {
+        .pv-btn-progress.pv-btn-progress::after {
             content: "";
             position: absolute;
             left: 0;
@@ -21198,75 +21199,153 @@
             height: 2px;
             width: 38%;
             background: linear-gradient(90deg, transparent, var(--primary), transparent);
-            animation: pv-restart-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            animation: pv-prog-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
             pointer-events: none;
         }
 
-        .settings-plain-btn.pv-restarting.is-ready,
-        .settings-plain-btn.pv-restarting.is-ready:disabled {
+        .pv-btn-progress.pv-btn-progress.is-ready,
+        .pv-btn-progress.pv-btn-progress.is-ready:disabled {
             border-color: color-mix(in srgb, var(--success) 55%, var(--border));
             background: color-mix(in srgb, var(--success) 13%, var(--surface-card));
             color: var(--text-success);
             cursor: default;
         }
 
-        .settings-plain-btn.pv-restarting.is-ready::after {
+        .pv-btn-progress.pv-btn-progress.is-ready::after {
             width: 100%;
             background: var(--success);
             opacity: 0.75;
             animation: none;
         }
 
-        .pv-restart-spinner {
+        /* Compact icon-only variant (e.g. Source Control refresh icon). */
+        .pv-btn-progress.pv-btn-progress.is-icon-only,
+        .pv-btn-progress.pv-btn-progress.is-icon-only:disabled {
+            background: transparent;
+            border-color: transparent;
+            color: var(--primary);
+            cursor: progress;
+        }
+
+        .pv-btn-progress.pv-btn-progress.is-icon-only::after {
+            display: none;
+        }
+
+        .pv-btn-progress.pv-btn-progress.is-icon-only.is-spinning svg {
+            animation: pv-prog-rotate 0.85s linear infinite;
+        }
+
+        .pv-btn-progress.pv-btn-progress.is-icon-only.is-ready,
+        .pv-btn-progress.pv-btn-progress.is-icon-only.is-ready:disabled {
+            background: transparent;
+            border-color: transparent;
+            color: var(--text-success);
+            cursor: default;
+        }
+
+        .pv-btn-progress.is-icon-only .pv-prog-check {
+            width: 15px;
+            height: 15px;
+        }
+
+        /* Shared 2px bottom shimmer rail for inline progress cards & banners. */
+        .pv-progress-surface {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .pv-progress-surface::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            height: 2px;
+            width: 38%;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            animation: pv-prog-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            pointer-events: none;
+        }
+
+        .pv-prog-spinner {
             width: 13px;
             height: 13px;
             flex: 0 0 auto;
             color: var(--primary);
-            animation: pv-restart-rotate 0.85s linear infinite;
+            animation: pv-prog-rotate 0.85s linear infinite;
         }
 
-        .pv-restart-track {
+        .pv-prog-spinner.pv-prog-spinner-sm {
+            width: 11px;
+            height: 11px;
+        }
+
+        .pv-prog-track {
             opacity: 0.22;
         }
 
-        .pv-restart-arc {
+        .pv-prog-arc {
             stroke-dasharray: 24 38;
             stroke-linecap: round;
-            animation: pv-restart-dash 1.5s ease-in-out infinite;
+            animation: pv-prog-dash 1.5s ease-in-out infinite;
         }
 
-        .pv-restart-check {
+        .pv-prog-check {
             width: 13px;
             height: 13px;
             flex: 0 0 auto;
             color: var(--text-success);
         }
 
-        .pv-restart-check-path {
+        .pv-prog-check-path {
             stroke-dasharray: 12;
             stroke-dashoffset: 12;
-            animation: pv-restart-check-draw 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: pv-prog-check-draw 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
-        .pv-restart-msg-swap {
+        .pv-prog-error-icon {
+            width: 15px;
+            height: 15px;
+            flex: 0 0 auto;
+            color: var(--text-danger, var(--danger));
+        }
+
+        .pv-prog-msg-swap {
             display: inline-block;
-            animation: pv-restart-phase-in 170ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+            animation: pv-prog-phase-in 170ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
         }
 
-        .pv-restart-pill {
+        .pv-status-pill-stack {
             position: fixed;
             inset: auto;
             bottom: 22px;
             left: 50%;
             transform: translateX(-50%);
             margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            overflow: visible;
             z-index: 1500;
             display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .pv-status-pill-stack:popover-open,
+        .pv-status-pill-stack.is-open {
+            display: flex;
+        }
+
+        .pv-status-pill {
+            position: relative;
+            display: flex;
             align-items: center;
             gap: 10px;
             padding: 10px 16px 12px;
             min-width: 248px;
-            max-width: min(390px, calc(100vw - 32px));
+            max-width: min(410px, calc(100vw - 32px));
             border: 1px solid var(--border-strong, var(--border));
             border-radius: 10px;
             background: var(--surface-card);
@@ -21277,16 +21356,11 @@
             box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.12);
             overflow: hidden;
             pointer-events: auto;
+            animation: pv-prog-pill-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
             transition: border-color 180ms ease, background 180ms ease;
         }
 
-        .pv-restart-pill:popover-open,
-        .pv-restart-pill.is-open {
-            display: flex;
-            animation: pv-restart-pill-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
-        }
-
-        .pv-restart-pill::after {
+        .pv-status-pill::after {
             content: "";
             position: absolute;
             left: 0;
@@ -21294,23 +21368,35 @@
             height: 2px;
             width: 38%;
             background: linear-gradient(90deg, transparent, var(--primary), transparent);
-            animation: pv-restart-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            animation: pv-prog-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
             pointer-events: none;
         }
 
-        .pv-restart-pill.is-ready {
+        .pv-status-pill.is-ready {
             border-color: color-mix(in srgb, var(--success) 55%, var(--border));
             background: color-mix(in srgb, var(--success) 8%, var(--surface-card));
         }
 
-        .pv-restart-pill.is-ready::after {
+        .pv-status-pill.is-ready::after {
             width: 100%;
             background: var(--success);
             opacity: 0.78;
             animation: none;
         }
 
-        .pv-restart-pill-icon {
+        .pv-status-pill.is-error {
+            border-color: color-mix(in srgb, var(--danger, #dc2626) 50%, var(--border));
+            background: color-mix(in srgb, var(--danger, #dc2626) 8%, var(--surface-card));
+        }
+
+        .pv-status-pill.is-error::after {
+            width: 100%;
+            background: var(--danger, #dc2626);
+            opacity: 0.72;
+            animation: none;
+        }
+
+        .pv-status-pill-icon {
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -21320,32 +21406,58 @@
             color: var(--primary);
         }
 
-        .pv-restart-pill-icon .pv-restart-spinner,
-        .pv-restart-pill-icon .pv-restart-check {
+        .pv-status-pill-icon .pv-prog-spinner,
+        .pv-status-pill-icon .pv-prog-check {
             width: 15px;
             height: 15px;
         }
 
-        .pv-restart-pill.is-ready .pv-restart-pill-icon {
+        .pv-status-pill.is-ready .pv-status-pill-icon {
             color: var(--text-success);
         }
 
-        .pv-restart-pill-copy {
+        .pv-status-pill.is-error .pv-status-pill-icon {
+            color: var(--text-danger, var(--danger, #dc2626));
+        }
+
+        .pv-status-pill-copy {
             display: flex;
             align-items: baseline;
             gap: 7px;
             min-width: 0;
+            flex: 1 1 auto;
             flex-wrap: wrap;
         }
 
-        .pv-restart-pill-title {
+        .pv-status-pill-title {
             font-weight: 600;
             color: var(--text-main);
         }
 
-        .pv-restart-pill-phase {
+        .pv-status-pill-phase {
             font-size: 12px;
             color: var(--text-muted);
+        }
+
+        .pv-status-pill-action {
+            margin-left: auto;
+            flex: 0 0 auto;
+            padding: 3px 9px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--surface-muted);
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 11.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 140ms ease, border-color 140ms ease;
+        }
+
+        .pv-status-pill-action:hover,
+        .pv-status-pill-action:focus-visible {
+            background: var(--button-hover);
+            border-color: var(--border-strong, var(--border));
         }
 
         html.pv-reloading body {
@@ -21353,38 +21465,45 @@
             transition: opacity 220ms ease;
         }
 
-        html.pv-phone .pv-restart-pill {
+        html.pv-phone .pv-status-pill-stack {
             bottom: calc(76px + env(safe-area-inset-bottom));
         }
 
         @media (prefers-reduced-motion: reduce) {
-            .pv-restart-spinner,
-            .pv-restart-arc,
-            .pv-restart-check-path,
-            .pv-restart-msg-swap,
-            .pv-restart-pill:popover-open,
-            .pv-restart-pill.is-open,
-            .settings-plain-btn.pv-restarting::after,
-            .pv-restart-pill::after {
+            .pv-prog-spinner,
+            .pv-prog-arc,
+            .pv-prog-check-path,
+            .pv-prog-msg-swap,
+            .pv-status-pill,
+            .pv-btn-progress.pv-btn-progress::after,
+            .pv-btn-progress.pv-btn-progress.is-icon-only.is-spinning svg,
+            .pv-progress-surface::after,
+            .pv-status-pill::after,
+            .beatmap-progress-bar-fill::after {
                 animation: none !important;
             }
-            .pv-restart-arc {
+            .pv-prog-arc {
                 stroke-dasharray: 22 38;
             }
-            .pv-restart-check-path {
+            .pv-prog-check-path {
                 stroke-dashoffset: 0;
             }
-            .settings-plain-btn.pv-restarting::after,
-            .pv-restart-pill::after {
+            .pv-btn-progress.pv-btn-progress::after,
+            .pv-progress-surface::after,
+            .pv-status-pill::after {
                 width: 100%;
                 transform: none;
                 background: var(--primary);
                 opacity: 0.55;
             }
-            .settings-plain-btn.pv-restarting.is-ready::after,
-            .pv-restart-pill.is-ready::after {
+            .pv-btn-progress.pv-btn-progress.is-ready::after,
+            .pv-status-pill.is-ready::after {
                 background: var(--success);
                 opacity: 0.78;
+            }
+            .pv-status-pill.is-error::after {
+                background: var(--danger, #dc2626);
+                opacity: 0.72;
             }
             html.pv-reloading body {
                 transition: none;
@@ -25692,48 +25811,12 @@
             border-color: var(--border-hover, #4a4f54);
         }
 
-        /* ── Beat Map Generation Progress & Spinner ────────────────────────── */
-        .beatmap-spinner {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            border-top-color: #ffffff;
-            border-radius: 50%;
-            animation: beatmap-spin 0.75s linear infinite;
-            vertical-align: middle;
-            margin-right: 5px;
-            flex-shrink: 0;
-        }
-
-        .beatmap-spinner.subtle {
-            border: 1.5px solid var(--border);
-            border-top-color: var(--primary, #dd635f);
-        }
-
-        @keyframes beatmap-spin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
-
-        .beatmap-generate-btn.is-generating {
-            opacity: 0.92;
-            cursor: wait;
-            background: color-mix(in srgb, var(--primary, #dd635f) 75%, #000);
-        }
-
-        .strip-btn.is-generating {
-            opacity: 0.85;
-            cursor: wait;
-            pointer-events: none;
-        }
-
+        /* ── Beat Map Generation Progress (unified onto shared progress rail) ── */
         .beatmap-btn-elapsed {
             font-family: var(--font-mono, monospace);
             font-size: 11px;
             opacity: 0.9;
-            margin-left: 3px;
+            margin-left: 2px;
         }
 
         .beatmap-progress-panel {
@@ -25750,37 +25833,37 @@
 
         .beatmap-progress-bar-wrap {
             width: 100%;
-            height: 6px;
+            height: 3px;
             background: var(--surface-muted, rgba(255, 255, 255, 0.08));
-            border-radius: 3px;
+            border-radius: 999px;
             overflow: hidden;
             margin-bottom: 8px;
             position: relative;
         }
 
         .beatmap-progress-bar-fill {
+            position: relative;
             height: 100%;
-            background: linear-gradient(90deg, var(--primary, #dd635f), #f59e0b, var(--primary, #dd635f));
-            background-size: 200% 100%;
-            border-radius: 3px;
+            background: var(--primary);
+            border-radius: 999px;
+            overflow: hidden;
             transition: width 0.35s ease;
-            animation: beatmap-shimmer 2s linear infinite;
         }
 
-        @keyframes beatmap-shimmer {
-            0% {
-                background-position: 200% 0;
-            }
-
-            100% {
-                background-position: -200% 0;
-            }
+        .beatmap-progress-bar-fill::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            width: 45%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+            animation: pv-prog-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            pointer-events: none;
         }
 
         .beatmap-progress-label {
             display: flex;
             justify-content: space-between;
-            align-items: flex-start;
+            align-items: center;
             font-size: 12px;
             color: var(--text-main);
             font-weight: 500;
@@ -25791,6 +25874,9 @@
             min-width: 0;
             line-height: 1.35;
             text-align: left;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
 
         .beatmap-progress-time {
@@ -25807,29 +25893,6 @@
             display: flex;
             align-items: center;
             gap: 6px;
-        }
-
-        .beatmap-pulse-dot {
-            display: inline-block;
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: var(--primary, #dd635f);
-            animation: beatmap-pulse 1.2s ease-in-out infinite alternate;
-            flex-shrink: 0;
-        }
-
-        @keyframes beatmap-pulse {
-            0% {
-                opacity: 0.35;
-                transform: scale(0.85);
-            }
-
-            100% {
-                opacity: 1;
-                transform: scale(1.15);
-                box-shadow: 0 0 6px var(--primary, #dd635f);
-            }
         }
 
         .beatmap-empty-hero.is-generating .beatmap-empty-wave path {

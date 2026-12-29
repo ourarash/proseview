@@ -4,6 +4,7 @@ function markSettingsDirty() {
     clearSettingsError();
     const btn = document.getElementById("settingsSaveBtn");
     if (btn) {
+        if (typeof pvClearButtonProgress === "function") pvClearButtonProgress(btn);
         btn.disabled = false;
         btn.innerText = "Save changes";
         btn.title = "";
@@ -194,9 +195,13 @@ async function saveSettings() {
         if (bands === undefined) return;
         Object.assign(payload, bands);
     }
-    const originalText = btn.innerText;
-    btn.innerText = "Saving...";
-    btn.disabled = true;
+    const prog = typeof pvProgressButton === "function" ? pvProgressButton(btn) : null;
+    if (prog) {
+        prog.running("Saving…");
+    } else {
+        btn.innerText = "Saving...";
+        btn.disabled = true;
+    }
     clearSettingsError();
     let savingSection = "General settings";
 
@@ -224,7 +229,17 @@ async function saveSettings() {
         if (typeof saveSceneImageSettings === "function") { savingSection = "Scene Image"; await saveSceneImageSettings(); }
         if (typeof saveDiscussSettings === "function") { savingSection = "Chat"; await saveDiscussSettings(); }
 
-        btn.innerText = "Saved";
+        if (prog) {
+            prog.ready("Saved", {
+                holdMs: 1300,
+                onDone: () => {
+                    btn.textContent = "Saved";
+                    btn.disabled = true;
+                },
+            });
+        } else {
+            btn.innerText = "Saved";
+        }
         btn.title = "";
         hideSettingsUnsavedNote();
         const banner = document.getElementById("settingsEmptyBanner");
@@ -232,6 +247,7 @@ async function saveSettings() {
             banner.style.display = "none";
         }
     } catch (err) {
+        if (prog) prog.reset();
         console.error("Save settings error:", savingSection, err);
         const reason = (err && err.message) ? err.message : "unknown error";
         const msg = "Could not save " + savingSection + ": " + reason;
@@ -312,15 +328,9 @@ function openSettings() {
     const aiMsg = document.getElementById('aiFeaturesMsg');
     if (aiMsg) aiMsg.textContent = '';
     dialog.showModal();
-    // Keep an active restart status pill above the reopened dialog in the top layer.
-    const restartPill = document.getElementById('pvRestartPill');
-    if (restartPill && typeof restartPill.showPopover === 'function') {
-        try {
-            if (restartPill.matches(':popover-open')) {
-                restartPill.hidePopover();
-                restartPill.showPopover();
-            }
-        } catch (e) {}
+    // Keep any active floating status pills above the reopened dialog in the top layer.
+    if (typeof pvStatusPill === 'object' && pvStatusPill && typeof pvStatusPill.raise === 'function') {
+        pvStatusPill.raise();
     }
     // Start on the open section, not on the resize edge that comes first.
     const tab = dialog.querySelector('.settings-tab[aria-selected="true"]');
@@ -419,7 +429,10 @@ function _discardSettingsChanges() {
     if (typeof _siSettingsDirty !== "undefined" && _siSettingsDirty && typeof loadSceneImageSettings === "function") loadSceneImageSettings();
     if (typeof _dsDirty !== "undefined" && _dsDirty && typeof loadDiscussSettings === "function") loadDiscussSettings();
     const btn = document.getElementById("settingsSaveBtn");
-    if (btn && !btn.disabled) { btn.disabled = true; btn.innerText = "Save changes"; btn.title = ""; }
+    if (btn) {
+        if (typeof pvClearButtonProgress === "function") pvClearButtonProgress(btn);
+        if (!btn.disabled) { btn.disabled = true; btn.innerText = "Save changes"; btn.title = ""; }
+    }
     clearSettingsError();
     hideSettingsUnsavedNote();
 }
@@ -677,102 +690,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-function restartSpinnerSvg() {
-    return '<svg class="pv-restart-spinner" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
-        '<circle class="pv-restart-track" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.75"></circle>' +
-        '<circle class="pv-restart-arc" cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.75"></circle>' +
-        '</svg>';
-}
-
-function restartCheckSvg() {
-    return '<svg class="pv-restart-check" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
-        '<path class="pv-restart-check-path" d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>' +
-        '</svg>';
-}
-
-function setRestartButtonVisual(btn, state) {
-    if (!btn) return;
-    if (state === 'restarting') {
-        btn.disabled = true;
-        btn.setAttribute('aria-busy', 'true');
-        btn.classList.add('pv-restarting');
-        btn.classList.remove('is-ready');
-        btn.innerHTML = restartSpinnerSvg() + '<span>Restarting</span>';
-        return;
-    }
-    if (state === 'ready') {
-        btn.disabled = true;
-        btn.removeAttribute('aria-busy');
-        btn.classList.add('pv-restarting', 'is-ready');
-        btn.innerHTML = restartCheckSvg() + '<span>Back online</span>';
-        return;
-    }
-    btn.disabled = false;
-    btn.removeAttribute('aria-busy');
-    btn.classList.remove('pv-restarting', 'is-ready');
-    btn.textContent = 'Restart';
-}
-
-function _pvSwapText(el, text) {
-    if (!el || el.textContent === text) return;
-    el.textContent = text;
-    el.classList.remove('pv-restart-msg-swap');
-    void el.offsetWidth;
-    el.classList.add('pv-restart-msg-swap');
-}
-
 function showRestartPill(state, title, phase) {
-    let pill = document.getElementById('pvRestartPill');
-    if (!pill) {
-        pill = document.createElement('div');
-        pill.id = 'pvRestartPill';
-        pill.className = 'pv-restart-pill';
-        pill.setAttribute('role', 'status');
-        pill.setAttribute('aria-live', 'polite');
-        if (typeof pill.showPopover === 'function') {
-            pill.setAttribute('popover', 'manual');
-        }
-        pill.innerHTML =
-            '<span class="pv-restart-pill-icon" aria-hidden="true"></span>' +
-            '<span class="pv-restart-pill-copy">' +
-            '<span class="pv-restart-pill-title"></span>' +
-            '<span class="pv-restart-pill-phase"></span>' +
-            '</span>';
-        document.body.appendChild(pill);
-    }
-    const isReady = state === 'ready';
-    const wasReady = pill.dataset.state === 'ready';
-    pill.dataset.state = state;
-    pill.classList.toggle('is-ready', isReady);
-    const icon = pill.querySelector('.pv-restart-pill-icon');
-    if (icon && (icon.childElementCount === 0 || isReady !== wasReady)) {
-        icon.innerHTML = isReady ? restartCheckSvg() : restartSpinnerSvg();
-    }
-    const titleEl = pill.querySelector('.pv-restart-pill-title');
-    if (titleEl && titleEl.textContent !== title) titleEl.textContent = title;
-    const phaseEl = pill.querySelector('.pv-restart-pill-phase');
-    _pvSwapText(phaseEl, phase || '');
-    if (typeof pill.showPopover === 'function') {
-        try {
-            if (!pill.matches(':popover-open')) pill.showPopover();
-        } catch (e) {
-            pill.classList.add('is-open');
-        }
-    } else {
-        pill.classList.add('is-open');
-    }
+    if (typeof pvStatusPill !== 'object' || !pvStatusPill) return;
+    pvStatusPill.show('restart', {
+        id: 'pvRestartPill',
+        state: state === 'ready' ? 'ready' : 'running',
+        title: title,
+        phase: phase || '',
+    });
 }
 
 function hideRestartPill() {
-    const pill = document.getElementById('pvRestartPill');
-    if (!pill) return;
-    if (typeof pill.hidePopover === 'function') {
-        try {
-            if (pill.matches(':popover-open')) pill.hidePopover();
-        } catch (e) {}
+    if (typeof pvStatusPill === 'object' && pvStatusPill) {
+        pvStatusPill.hide('restart');
     }
-    pill.classList.remove('is-open', 'is-ready');
-    pill.remove();
 }
 
 window.restartProseview = async function restartProseview() {
@@ -780,10 +711,10 @@ window.restartProseview = async function restartProseview() {
     const msg = document.getElementById('restartProseviewMsg');
     const say = (text, animate) => {
         if (!msg) return;
-        if (animate) {
-            _pvSwapText(msg, text);
+        if (animate && typeof pvSwapStatusText === 'function') {
+            pvSwapStatusText(msg, text);
         } else {
-            msg.classList.remove('pv-restart-msg-swap');
+            msg.classList.remove('pv-prog-msg-swap');
             msg.textContent = text;
         }
     };
@@ -794,7 +725,8 @@ window.restartProseview = async function restartProseview() {
         return;
     }
     if (!(await confirmRestartProseview())) return;
-    setRestartButtonVisual(btn, 'restarting');
+    const prog = typeof pvProgressButton === 'function' ? pvProgressButton(btn, {extraClass: 'pv-restarting'}) : null;
+    if (prog) prog.running('Restarting');
     say('Restarting…');
     let data;
     try {
@@ -804,7 +736,7 @@ window.restartProseview = async function restartProseview() {
         data = {ok: false, error: 'Could not reach Proseview.'};
     }
     if (!data || !data.ok) {
-        setRestartButtonVisual(btn, 'idle');
+        if (prog) prog.reset();
         hideRestartPill();
         say((data && data.error) || 'Could not restart.');
         return;
@@ -818,17 +750,17 @@ window.restartProseview = async function restartProseview() {
         if (phase === nextPhase) return;
         phase = nextPhase;
         say(rowMsg, true);
-        showRestartPill(nextPhase === 'ready' ? 'ready' : 'restarting', pillTitle, pillPhase);
+        showRestartPill(nextPhase === 'ready' ? 'ready' : 'running', pillTitle, pillPhase);
     };
     setPhase('stopping', 'Stopping server…', 'Restarting Proseview', 'Stopping server…');
-    const reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const reducedMotion = typeof pvReducedMotion === 'function' && pvReducedMotion();
     const poll = async () => {
         let disconnected = false;
         try {
             const response = await fetch(sessionUrl, {cache: 'no-store'});
             const state = response.ok ? await response.json() : null;
             if (state && state.ok && state.current === false) {
-                setRestartButtonVisual(btn, 'ready');
+                if (prog) prog.ready('Back online', {keepReady: true});
                 setPhase('ready', 'Back online — reloading…', 'Back online', 'Reloading…');
                 try { sessionStorage.setItem(RESTART_DONE_KEY, String(Date.now())); } catch (e) {}
                 setTimeout(() => {
@@ -844,7 +776,7 @@ window.restartProseview = async function restartProseview() {
             setPhase('starting', 'Starting server…', 'Restarting Proseview', 'Starting server…');
         }
         if (Date.now() - started > 60000) {
-            setRestartButtonVisual(btn, 'idle');
+            if (prog) prog.reset();
             hideRestartPill();
             say(document.documentElement.dataset.remote === 'phone'
                 ? 'Proseview did not come back. Start it again on your Mac.'
@@ -910,8 +842,17 @@ window.saveAiFeatures = async function saveAiFeatures(on) {
         say('Save or discard your unsaved edits first.');
         return;
     }
-    if (off) off.disabled = true;
+    const offProg = (off && !on && typeof pvProgressButton === 'function') ? pvProgressButton(off) : null;
+    if (offProg) offProg.running('Turning off AI…');
+    else if (off) off.disabled = true;
     if (input) input.disabled = true;
+    if (typeof pvStatusPill === 'object' && pvStatusPill) {
+        pvStatusPill.show('ai-toggle', {
+            state: 'running',
+            title: on ? 'Turning on AI features' : 'Turning off AI features',
+            phase: 'Saving preference…',
+        });
+    }
     let data;
     try {
         const response = await fetch('/api/app-settings', {method: 'POST', headers: pvHeaders(), body: JSON.stringify({ai: on})});
@@ -920,7 +861,9 @@ window.saveAiFeatures = async function saveAiFeatures(on) {
         data = {ok: false, error: 'Could not reach Proseview.'};
     }
     if (!data || !data.ok) {
-        if (off) off.disabled = false;
+        if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.hide('ai-toggle');
+        if (offProg) offProg.reset();
+        else if (off) off.disabled = false;
         if (input) { input.disabled = false; input.checked = !on; }
         say((data && data.error) || 'Could not change this.');
         return;
@@ -934,7 +877,17 @@ window.saveAiFeatures = async function saveAiFeatures(on) {
         });
         sessionStorage.setItem(AI_FEATURES_PLACE_KEY, JSON.stringify({hash: location.hash, y: window.scrollY, inner}));
     } catch (e) {}
-    location.reload();
+    if (offProg) offProg.ready('Reloading…', {keepReady: true});
+    if (typeof pvStatusPill === 'object' && pvStatusPill) {
+        pvStatusPill.show('ai-toggle', {
+            state: 'ready',
+            title: on ? 'AI features enabled' : 'AI features off',
+            phase: 'Reloading…',
+        });
+    }
+    const reducedMotion = typeof pvReducedMotion === 'function' && pvReducedMotion();
+    document.documentElement.classList.add('pv-reloading');
+    setTimeout(() => location.reload(), reducedMotion ? 80 : 280);
 };
 
 // Back where the switch was flipped: same view, same scroll, no message.

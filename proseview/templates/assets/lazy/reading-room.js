@@ -28,6 +28,8 @@
     var _rrLoadSeq = 0;
     var _rrWasBuilding = false;
     var _rrPendingRefresh = false;
+    var _rrJustRefreshed = false;
+    var _rrJustRefreshedTimer = 0;
     var _rrPage = 0;
     var _rrMoreCount = 0;
     var TEXT_SCALE_KEY = 'proseview-rr-text-scale';
@@ -1341,13 +1343,26 @@
                 });
                 exGroup.appendChild(styleSel);
 
-                var freshBtn = _rrEl('button', 'rr-action-btn rr-fresh-example-btn' + (isGenerating ? ' is-working' : ''), isGenerating ? 'Generating…' : '↻ Fresh example');
+                var freshBtn = _rrEl('button', 'rr-action-btn rr-fresh-example-btn' + (isGenerating ? ' is-working pv-btn-progress' : (justArrived ? ' pv-btn-progress is-ready' : '')), '');
                 freshBtn.type = 'button';
                 freshBtn.disabled = isGenerating;
                 if (isGenerating) {
-                    var spin = _rrEl('span', 'rr-craft-spinner');
-                    spin.setAttribute('aria-hidden', 'true');
-                    freshBtn.insertBefore(spin, freshBtn.firstChild);
+                    freshBtn.setAttribute('aria-busy', 'true');
+                    if (typeof pvProgressSpinnerSvg === 'function') {
+                        freshBtn.innerHTML = pvProgressSpinnerSvg('rr-craft-spinner') + '<span class="pv-prog-label">Generating\u2026</span>';
+                    } else {
+                        freshBtn.textContent = 'Generating\u2026';
+                    }
+                } else if (justArrived && typeof pvProgressCheckSvg === 'function') {
+                    freshBtn.innerHTML = pvProgressCheckSvg() + '<span class="pv-prog-label">Updated</span>';
+                    setTimeout(function() {
+                        if (freshBtn.isConnected && freshBtn.classList.contains('is-ready') && typeof pvClearButtonProgress === 'function') {
+                            pvClearButtonProgress(freshBtn);
+                            freshBtn.textContent = '↻ Fresh example';
+                        }
+                    }, (typeof pvReducedMotion === 'function' && pvReducedMotion()) ? 450 : 950);
+                } else {
+                    freshBtn.textContent = '↻ Fresh example';
                 }
                 freshBtn.title = 'Generate a fresh Flat / Working example with the selected agent';
                 freshBtn.addEventListener('click', function() {
@@ -1993,11 +2008,15 @@
         if (mount && _rrLastData) {
             _rrRenderState(mount, _rrLastData, { preview: true });
         } else {
-            btn.disabled = true;
-            btn.classList.add('is-spinning');
+            var refProg = typeof pvProgressButton === 'function' ? pvProgressButton(btn) : null;
+            if (refProg) refProg.running('Refreshing…');
+            else {
+                btn.disabled = true;
+                btn.classList.add('is-spinning');
+                var labelEl = btn.querySelector('.rr-refresh-label');
+                if (labelEl) labelEl.textContent = 'Refreshing…';
+            }
             btn.title = 'Refreshing…';
-            var labelEl = btn.querySelector('.rr-refresh-label');
-            if (labelEl) labelEl.textContent = 'Refreshing…';
             if (stBefore) {
                 stBefore.classList.add('is-working');
                 stBefore.textContent = 'Starting refresh…';
@@ -2011,10 +2030,15 @@
             }
             var liveBtn = document.querySelector('#readingRoomContent .rr-refresh-btn');
             if (liveBtn) {
+                if (typeof pvClearButtonProgress === 'function') pvClearButtonProgress(liveBtn);
                 liveBtn.disabled = false;
                 liveBtn.classList.remove('is-spinning');
                 var liveLabel = liveBtn.querySelector('.rr-refresh-label');
                 if (liveLabel) liveLabel.textContent = 'Refresh';
+                else if (!liveBtn.querySelector('svg')) {
+                    liveBtn.appendChild(_rrRefreshIcon());
+                    liveBtn.appendChild(_rrEl('span', 'rr-refresh-label', 'Refresh'));
+                }
                 liveBtn.title = 'Refresh Inspiration';
             }
             var st = document.querySelector('#readingRoomContent .rr-masthead-status');
@@ -2558,13 +2582,24 @@
 
         if (!data.locked && !window.PROSEVIEW_STATIC && !isHistorical) {
             var isBusy = !!(data.building || _rrPendingRefresh);
-            var refreshBtn = _rrEl('button', 'reentry-icon-btn rr-refresh-btn' + (isBusy ? ' is-spinning' : ''), '');
+            var isDoneFlash = !isBusy && _rrJustRefreshed;
+            var refreshBtn = _rrEl('button', 'reentry-icon-btn rr-refresh-btn' + (isBusy ? ' is-spinning pv-btn-progress' : (isDoneFlash ? ' pv-btn-progress is-ready' : '')), '');
             refreshBtn.type = 'button';
-            refreshBtn.appendChild(_rrRefreshIcon());
-            refreshBtn.appendChild(_rrEl('span', 'rr-refresh-label', isBusy ? 'Refreshing…' : 'Refresh'));
-            refreshBtn.setAttribute('aria-label', isBusy ? 'Refreshing Inspiration' : 'Refresh Inspiration');
+            if (isBusy) {
+                refreshBtn.setAttribute('aria-busy', 'true');
+                refreshBtn.insertAdjacentHTML('beforeend', typeof pvProgressSpinnerSvg === 'function' ? pvProgressSpinnerSvg() : '');
+                if (!refreshBtn.querySelector('svg')) refreshBtn.appendChild(_rrRefreshIcon());
+                refreshBtn.appendChild(_rrEl('span', 'rr-refresh-label', 'Refreshing…'));
+            } else if (isDoneFlash) {
+                refreshBtn.insertAdjacentHTML('beforeend', typeof pvProgressCheckSvg === 'function' ? pvProgressCheckSvg() : '');
+                refreshBtn.appendChild(_rrEl('span', 'rr-refresh-label', 'Refreshed'));
+            } else {
+                refreshBtn.appendChild(_rrRefreshIcon());
+                refreshBtn.appendChild(_rrEl('span', 'rr-refresh-label', 'Refresh'));
+            }
+            refreshBtn.setAttribute('aria-label', isBusy ? 'Refreshing Inspiration' : (isDoneFlash ? 'Inspiration refreshed' : 'Refresh Inspiration'));
             refreshBtn.title = isBusy ? 'Build running…' : 'Refresh Inspiration';
-            refreshBtn.disabled = isBusy;
+            refreshBtn.disabled = isBusy || isDoneFlash;
             refreshBtn.addEventListener('click', function() { _rrRequestRefresh(refreshBtn); });
             right.appendChild(refreshBtn);
         }
@@ -2659,10 +2694,14 @@
         }
 
         if (isRefreshing) {
-            var banner = _rrEl('div', 'rr-refresh-banner');
+            var banner = _rrEl('div', 'rr-refresh-banner pv-progress-surface');
             banner.setAttribute('role', 'status');
             banner.setAttribute('aria-live', 'polite');
-            banner.appendChild(_rrEl('span', 'rr-refresh-dot'));
+            if (typeof pvProgressSpinnerSvg === 'function') {
+                banner.insertAdjacentHTML('beforeend', pvProgressSpinnerSvg('pv-prog-spinner-sm'));
+            } else {
+                banner.appendChild(_rrEl('span', 'rr-refresh-dot'));
+            }
             var bannerMsg = (data && data.build_progress) || (_rrPendingRefresh ? 'Starting refresh…' : 'Building today’s issue…');
             banner.appendChild(_rrEl('span', 'rr-refresh-step', bannerMsg));
             var bannerEta = data.showing_previous
@@ -3039,8 +3078,25 @@
                     } else {
                         _rrWasBuilding = false;
                         _rrPendingRefresh = false;
-                        if (wasActive && data.issue && typeof sidebarShowToast === 'function') {
-                            sidebarShowToast('Inspiration refreshed.', false);
+                        if (wasActive && data.issue) {
+                            _rrJustRefreshed = true;
+                            if (_rrJustRefreshedTimer) clearTimeout(_rrJustRefreshedTimer);
+                            _rrJustRefreshedTimer = setTimeout(function() {
+                                _rrJustRefreshedTimer = 0;
+                                _rrJustRefreshed = false;
+                                var liveBtn = document.querySelector('#readingRoomContent .rr-refresh-btn.is-ready');
+                                if (liveBtn) {
+                                    liveBtn.classList.remove('pv-btn-progress', 'is-ready');
+                                    liveBtn.innerHTML = '';
+                                    liveBtn.appendChild(_rrRefreshIcon());
+                                    liveBtn.appendChild(_rrEl('span', 'rr-refresh-label', 'Refresh'));
+                                    liveBtn.setAttribute('aria-label', 'Refresh Inspiration');
+                                    liveBtn.disabled = false;
+                                }
+                            }, (typeof pvReducedMotion === 'function' && pvReducedMotion()) ? 400 : 900);
+                            if (typeof sidebarShowToast === 'function') {
+                                sidebarShowToast('Inspiration refreshed.', false);
+                            }
                         }
                     }
                     if (!_rrUpdateBuildProgressInPlace(mount, data)) _rrRenderState(mount, data);

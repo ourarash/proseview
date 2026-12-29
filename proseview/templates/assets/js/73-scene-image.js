@@ -123,45 +123,125 @@
         _siPollInFlight = false;
     }
 
+    var _siActiveJob = null; // { scenePath, styleName, agentLabel, refine, startedAt }
+    var _siCardDismissed = false;
+
+    function _siInlineCardVisible() {
+        if (!_siActiveJob) return false;
+        return document.documentElement.dataset.view === 'scene'
+            && _siCurrentScene() === _siActiveJob.scenePath
+            && !_siCardDismissed;
+    }
+
+    function _siReturnToJob(scenePath) {
+        var target = scenePath || (_siActiveJob && _siActiveJob.scenePath) || '';
+        _siCardDismissed = false;
+        if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.hide('scene-image');
+        if (target && _siCurrentScene() !== target && typeof openSceneModal === 'function') {
+            openSceneModal(target);
+        } else {
+            renderSceneImageStage();
+        }
+    }
+
+    function _siSyncFloatingPill() {
+        if (typeof pvStatusPill !== 'object' || !pvStatusPill) return;
+        if (!_siActiveJob) return;
+        if (_siInlineCardVisible()) {
+            pvStatusPill.hide('scene-image');
+            return;
+        }
+        var elapsed = Math.max(0, (Date.now() - _siActiveJob.startedAt) / 1000);
+        var title = (_siActiveJob.refine ? 'Refining' : 'Creating') + ' illustration';
+        var phase = _siActiveJob.styleName + ' · ' + _siFormatClock(elapsed);
+        var scenePath = _siActiveJob.scenePath;
+        pvStatusPill.show('scene-image', {
+            state: 'running',
+            title: title,
+            phase: phase,
+            actionLabel: 'View',
+            onAction: function() { _siReturnToJob(scenePath); },
+        });
+    }
+
     function _siStartPolling(scenePath) {
         _siStopPolling();
         _siStartedAt = Date.now() - ((_siStatus && _siStatus.elapsed_seconds ? _siStatus.elapsed_seconds : 0) * 1000);
+        _siActiveJob = {
+            scenePath: scenePath,
+            styleName: (_siStatus && _siStatus.style_name) || _siStyleName(_siStatus && _siStatus.style_id),
+            agentLabel: _siAgentLabel(_siStatus && _siStatus.agent),
+            refine: !!(_siStatus && _siStatus.refine),
+            startedAt: _siStartedAt,
+        };
         _siClockTimer = setInterval(function() {
             var clock = document.getElementById('sceneImageGenClock');
-            if (clock) {
+            if (clock && _siActiveJob && _siCurrentScene() === _siActiveJob.scenePath) {
                 clock.textContent = _siFormatClock((Date.now() - _siStartedAt) / 1000);
             }
+            _siSyncFloatingPill();
         }, 500);
         _siPollTimer = setInterval(function() {
-            if (_siPollInFlight || _siCurrentScene() !== scenePath) return;
+            if (_siPollInFlight || !_siActiveJob) return;
+            var job = _siActiveJob;
             _siPollInFlight = true;
-            fetch('/api/scene/image/status?path=' + encodeURIComponent(scenePath), {headers: pvHeaders()})
+            fetch('/api/scene/image/status?path=' + encodeURIComponent(job.scenePath), {headers: pvHeaders()})
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    if (_siCurrentScene() !== scenePath) return;
-                    _siStatus = data;
+                    var onSameScene = _siCurrentScene() === job.scenePath;
+                    if (onSameScene) _siStatus = data;
                     if (!data.active) {
                         _siStopPolling();
-                        if (data.error) _siToast(data.error, true);
+                        var hadPill = typeof pvStatusPill === 'object' && pvStatusPill && pvStatusPill.has('scene-image');
+                        if (data.error) {
+                            _siToast(data.error, true);
+                            if (hadPill) pvStatusPill.hide('scene-image');
+                        } else if (hadPill && data.has_preview) {
+                            pvStatusPill.show('scene-image', {
+                                state: 'ready',
+                                title: 'Illustration ready',
+                                phase: job.styleName,
+                                actionLabel: 'View',
+                                onAction: function() { _siReturnToJob(job.scenePath); },
+                                autoHideMs: 5000,
+                            });
+                        } else if (hadPill) {
+                            pvStatusPill.hide('scene-image');
+                        }
+                        _siActiveJob = null;
+                        _siCardDismissed = false;
+                    } else if (data.style_name) {
+                        job.styleName = data.style_name;
                     }
-                    syncSceneImageToolbarState();
-                    renderSceneImageStage();
-                    renderSceneImagePopover();
+                    if (onSameScene) {
+                        syncSceneImageToolbarState();
+                        renderSceneImageStage();
+                        renderSceneImagePopover();
+                    }
+                    if (data.active) _siSyncFloatingPill();
                 })
                 .catch(function() {})
                 .finally(function() { _siPollInFlight = false; });
         }, 1200);
+        _siSyncFloatingPill();
     }
 
     function loadSceneImageState(scenePath) {
+        var switchingScene = _siScene !== scenePath;
         _siScene = scenePath;
         _siSteerOpen = false;
         _siPromptOpen = false;
-        _siStopPolling();
+        if (switchingScene && _siActiveJob && _siActiveJob.scenePath !== scenePath) {
+            // Keep polling the background job so its floating pill stays live.
+            _siSyncFloatingPill();
+        } else if (!_siActiveJob) {
+            _siStopPolling();
+        }
         if (window.PROSEVIEW_STATIC || !AI_ON || !scenePath) {
             _siStatus = null;
             syncSceneImageToolbarState();
             renderSceneImageStage();
+            _siSyncFloatingPill();
             return;
         }
         _siEnsureMetaLoaded();
@@ -172,6 +252,8 @@
                 _siStatus = data;
                 if (data && data.active) {
                     _siStartPolling(scenePath);
+                } else {
+                    _siSyncFloatingPill();
                 }
                 syncSceneImageToolbarState();
                 renderSceneImageStage();
@@ -268,6 +350,7 @@
         _siPromptOpen = false;
         if (typeof closeSceneToolbarMenus === 'function') closeSceneToolbarMenus();
 
+        _siCardDismissed = false;
         _siStatus = {
             ok: true,
             active: true,
@@ -278,6 +361,13 @@
             note: _siNote,
             refine: !!opts.refine,
             elapsed_seconds: 0
+        };
+        _siActiveJob = {
+            scenePath: scenePath,
+            styleName: _siStyleName(styleId),
+            agentLabel: _siAgentLabel(agent),
+            refine: !!opts.refine,
+            startedAt: Date.now(),
         };
         syncSceneImageToolbarState();
         renderSceneImageStage();
@@ -295,6 +385,9 @@
             syncSceneImageToolbarState();
             renderSceneImageStage();
         }).catch(function(err) {
+            _siActiveJob = null;
+            _siCardDismissed = false;
+            if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.hide('scene-image');
             if (_siCurrentScene() !== scenePath) return;
             _siStatus = {ok: true, active: false, scene_path: scenePath, error: err.message};
             syncSceneImageToolbarState();
@@ -304,9 +397,12 @@
     }
 
     function cancelSceneImageGeneration() {
-        var scenePath = _siCurrentScene();
+        var scenePath = (_siActiveJob && _siActiveJob.scenePath) || _siCurrentScene();
         if (!scenePath) return;
         _siStopPolling();
+        _siActiveJob = null;
+        _siCardDismissed = false;
+        if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.hide('scene-image');
         _siPost('/api/scene/image/cancel', {path: scenePath})
             .then(function() {
                 loadSceneImageState(scenePath);
@@ -519,32 +615,45 @@
         }
 
         if (_siStatus.active) {
+            if (_siCardDismissed && _siActiveJob && _siActiveJob.scenePath === _siCurrentScene()) {
+                host.replaceChildren();
+                _siSyncFloatingPill();
+                return;
+            }
             var styleLabel = _siStatus.style_name || _siStyleName(_siStatus.style_id);
             var agentLabel = _siAgentLabel(_siStatus.agent);
             var verb = _siStatus.refine ? 'Refining' : 'Creating';
             var noteHtml = _siStatus.note
                 ? '<div class="scene-image-gen-note">Note: “' + _siEsc(_siStatus.note) + '”</div>'
                 : '';
+            var spinnerHtml = typeof pvProgressSpinnerSvg === 'function' ? pvProgressSpinnerSvg() : '';
             host.innerHTML = ''
-                + '<div class="scene-image-gen-card" role="status" aria-live="polite">'
+                + '<div class="scene-image-gen-card pv-progress-surface" role="status" aria-live="polite">'
                 +   '<div class="scene-image-gen-row">'
                 +     '<div class="scene-image-gen-left">'
-                +       '<span class="scene-image-pulse-dot" aria-hidden="true"></span>'
+                +       spinnerHtml
                 +       '<span class="scene-image-gen-title">' + verb + ' <strong>' + _siEsc(styleLabel) + '</strong> scene image with ' + _siEsc(agentLabel) + '…</span>'
                 +       '<span id="sceneImageGenClock" class="scene-image-gen-clock">' + _siFormatClock(_siStatus.elapsed_seconds) + '</span>'
                 +     '</div>'
                 +     '<div class="scene-image-pop-actions">'
                 +       '<button type="button" class="scene-image-btn-ghost" id="sceneImageViewChatBtn">View in chat</button>'
+                +       '<button type="button" class="scene-image-btn-ghost" id="sceneImageHideBtn" title="Keep generating in the background">Hide</button>'
                 +       '<button type="button" class="scene-image-btn-ghost" id="sceneImageCancelBtn">Cancel</button>'
                 +     '</div>'
                 +   '</div>'
                 +   noteHtml
-                +   '<div class="scene-image-shimmer"></div>'
                 + '</div>';
             var viewChatBtn = host.querySelector('#sceneImageViewChatBtn');
             if (viewChatBtn) viewChatBtn.onclick = function() { iterateSceneImageInChat(); };
+            var hideBtn = host.querySelector('#sceneImageHideBtn');
+            if (hideBtn) hideBtn.onclick = function() {
+                _siCardDismissed = true;
+                host.replaceChildren();
+                _siSyncFloatingPill();
+            };
             var cancelBtn = host.querySelector('#sceneImageCancelBtn');
             if (cancelBtn) cancelBtn.onclick = cancelSceneImageGeneration;
+            _siSyncFloatingPill();
             return;
         }
 
@@ -770,6 +879,10 @@
     window.removeSceneImageFromScene = removeSceneImageFromScene;
     window.iterateSceneImageInChat = iterateSceneImageInChat;
     window.renderDiscussSceneImageCard = renderDiscussSceneImageCard;
+
+    window.addEventListener('hashchange', function() {
+        setTimeout(_siSyncFloatingPill, 50);
+    });
 
     // If the page opened directly on a #/scene/... hash before this file ran,
     // hydrate the scene's image state right away.

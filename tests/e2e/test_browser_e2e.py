@@ -2803,7 +2803,7 @@ def test_settings_restart_animation_phases(page: Page, server: ProseviewServer):
     restart.click()
 
     # Phase 1: stopping.
-    expect(restart).to_have_class(re.compile(r"\bpv-restarting\b"))
+    expect(restart).to_have_class(re.compile(r"\bpv-btn-progress\b"))
     expect(restart).to_contain_text("Restarting")
     expect(msg).to_have_text("Stopping server…")
     expect(pill).to_be_visible()

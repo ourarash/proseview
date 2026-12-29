@@ -87,6 +87,10 @@
             if (typeof prefill === 'string' && prefill.trim() && prefill.indexOf('\n') === -1) find.value = prefill;
             _replaceState.undoId = '';
             _replaceState.note = '';
+            if (typeof pvClearButtonProgress === 'function') {
+                pvClearButtonProgress(_replaceEl('replaceApplyBtn'));
+                pvClearButtonProgress(_replaceEl('replaceUndoBtn'));
+            }
             _replaceEl('replaceUndoBtn').hidden = true;
             if (!dialog.open) dialog.showModal();
             find.focus();
@@ -156,15 +160,18 @@
             var preview = _replaceState.preview;
             var applyBtn = _replaceEl('replaceApplyBtn');
             var kept = _replaceKeptCount();
-            applyBtn.disabled = _replaceState.busy || !kept.matches;
+            var applyBusy = applyBtn.classList.contains('pv-btn-progress');
+            if (!applyBusy) {
+                applyBtn.disabled = _replaceState.busy || !kept.matches;
+            }
             // An empty Replace with deletes what it finds: say so, and ask twice.
             var deleting = !_replaceEl('replaceWith').value;
-            if (!applyBtn._pvConfirm) {
+            if (!applyBtn._pvConfirm && !applyBusy) {
                 applyBtn.textContent = kept.matches
                     ? (deleting ? 'Delete ' : 'Replace ') + kept.matches + (kept.matches === 1 ? ' match' : ' matches')
                     : (deleting ? 'Delete' : 'Replace');
             }
-            applyBtn.classList.toggle('is-deleting', deleting && !!kept.matches);
+            applyBtn.classList.toggle('is-deleting', deleting && !!kept.matches && !applyBusy);
             var warning = _replaceEl('replaceDeleteWarning');
             if (warning) warning.hidden = !(deleting && kept.matches);
             if (!preview) return;
@@ -264,17 +271,22 @@
             }
             var body = _replaceOptions();
             body.selections = selections;
+            var deleting = !_replaceEl('replaceWith').value;
             _replaceState.busy = true;
+            var prog = typeof pvProgressButton === 'function' ? pvProgressButton(applyBtn) : null;
+            if (prog) prog.running(deleting ? 'Deleting\u2026' : 'Replacing\u2026');
             _replaceSyncSummary();
-            _replaceSetStatus('Replacing…');
+            _replaceSetStatus(deleting ? 'Deleting\u2026' : 'Replacing\u2026');
             _replacePost('/api/replace/apply', body).then(function(data) {
                 _replaceState.busy = false;
                 if (!data.ok) {
+                    if (prog) prog.reset();
                     _replaceSyncSummary();
                     _replaceSetStatus(data.error || 'Could not replace.', true);
                     return;
                 }
                 _replaceState.undoId = data.undo_id || '';
+                if (typeof pvClearButtonProgress === 'function') pvClearButtonProgress(_replaceEl('replaceUndoBtn'));
                 _replaceEl('replaceUndoBtn').hidden = !_replaceState.undoId;
                 var msg = 'Replaced ' + data.replaced + (data.replaced === 1 ? ' match' : ' matches') + ' in '
                     + data.changed.length + (data.changed.length === 1 ? ' file.' : ' files.');
@@ -284,32 +296,49 @@
                 _replaceState.preview = null;
                 _replaceRender();
                 _replaceSetStatus(msg, !!(data.conflicts && data.conflicts.length));
+                if (prog) prog.ready(deleting ? 'Deleted' : 'Replaced', {holdMs: 950, onDone: _replaceSyncSummary});
                 if (typeof sidebarShowToast === 'function') sidebarShowToast(msg);
             }).catch(function() {
                 _replaceState.busy = false;
+                if (prog) prog.reset();
                 _replaceSyncSummary();
                 _replaceSetStatus('Could not reach Proseview.', true);
             });
         }
 
         function _replaceUndo() {
-            if (!_replaceState.undoId) return;
+            if (!_replaceState.undoId || _replaceState.busy) return;
             var undoId = _replaceState.undoId;
+            var undoBtn = _replaceEl('replaceUndoBtn');
+            _replaceState.busy = true;
+            var undoProg = typeof pvProgressButton === 'function' ? pvProgressButton(undoBtn) : null;
+            if (undoProg) undoProg.running('Undoing\u2026');
             _replacePost('/api/replace/undo', {undo_id: undoId}).then(function(data) {
+                _replaceState.busy = false;
                 if (!data.ok) {
+                    if (undoProg) undoProg.reset();
                     _replaceSetStatus(data.error || 'Could not undo.', true);
                     return;
                 }
                 _replaceState.undoId = '';
-                _replaceEl('replaceUndoBtn').hidden = true;
                 var msg = 'Undone in ' + data.restored.length + (data.restored.length === 1 ? ' file.' : ' files.');
                 if (data.conflicts && data.conflicts.length) {
                     msg += ' Not undone, because they changed again: ' + data.conflicts.join(', ') + '. Scene history still has their earlier versions.';
                 }
                 _replaceState.note = msg;
                 _replaceSetStatus(msg, !!(data.conflicts && data.conflicts.length));
+                if (undoProg) {
+                    undoProg.ready('Undone', {
+                        holdMs: 850,
+                        onDone: function() { undoBtn.hidden = true; },
+                    });
+                } else {
+                    undoBtn.hidden = true;
+                }
                 _replaceSchedulePreview(0);
             }).catch(function() {
+                _replaceState.busy = false;
+                if (undoProg) undoProg.reset();
                 _replaceSetStatus('Could not reach Proseview.', true);
             });
         }
@@ -331,6 +360,10 @@
                 _replaceEl(id).addEventListener('input', function() {
                     _replaceState.note = '';
                     _replaceDisarmConfirm();
+                    if (!_replaceState.busy && typeof pvClearButtonProgress === 'function') {
+                        pvClearButtonProgress(_replaceEl('replaceApplyBtn'));
+                        pvClearButtonProgress(_replaceEl('replaceUndoBtn'));
+                    }
                     _replaceSchedulePreview();
                 });
                 _replaceEl(id).addEventListener('keydown', function(e) {
@@ -346,6 +379,9 @@
             ['replaceMatchCase', 'replaceWholeWord', 'replacePreserveCase', 'replaceFrontmatter', 'replaceScope'].forEach(function(id) {
                 _replaceEl(id).addEventListener('change', function() {
                     _replaceState.note = '';
+                    if (!_replaceState.busy && typeof pvClearButtonProgress === 'function') {
+                        pvClearButtonProgress(_replaceEl('replaceApplyBtn'));
+                    }
                     _replaceSchedulePreview(0);
                 });
             });

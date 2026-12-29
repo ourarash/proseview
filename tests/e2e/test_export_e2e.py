@@ -10,6 +10,7 @@ Opt-in, like the rest of the browser tier: ``pytest -m e2e_browser``.
 
 from __future__ import annotations
 
+import re
 import shutil
 import time
 import zipfile
@@ -318,3 +319,70 @@ def test_pick_by_character_in_the_modern_style_with_a_dedication(page: Page, dem
     assert "For Alice Liddell" in pages and "All rights reserved." in pages
     config = (root / ".proseview.yaml").read_text(encoding="utf-8")
     assert "style: modern" in config and "dedication: For Alice Liddell" in config
+
+
+def test_export_closing_dialog_while_running_shows_floating_pill_and_reopens(page: Page, demo_book_server: ProseviewServer):
+    """Closing #exportDialog during a running job keeps polling and surfaces pvStatusPill."""
+    job_state = {"state": "running", "fraction": 0.4, "step": "Building chapters"}
+
+    def handle_start(route):
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"ok": true, "id": "job-pill-1"}',
+        )
+
+    def handle_job(route):
+        if job_state["state"] == "running":
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=f'{{"ok": true, "state": "running", "fraction": {job_state["fraction"]}, "step": "{job_state["step"]}"}}',
+            )
+        else:
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body='{"ok": true, "state": "done", "fraction": 1, "step": "Done", "result": {"chapters": 1, "scenes": 1, "words": 500, "files": [{"format": "epub", "label": "EPUB", "name": "demo.epub", "path": "exports/demo.epub", "size": 12000, "checks": {"ready": true, "headline": "Ready", "findings": []}}]}}',
+            )
+
+    page.route("**/api/export/start", handle_start)
+    page.route("**/api/export/jobs/job-pill-1", handle_job)
+
+    page.goto(demo_book_server.url("/"))
+    page.get_by_role("button", name="Export").first.click()
+    dialog = page.locator("#exportDialog")
+    expect(dialog).to_be_visible()
+    expect(page.locator("#exportTree .export-chapter").first).to_be_visible()
+
+    page.get_by_role("button", name="Next: Format and style").click()
+    page.get_by_role("button", name="Next: Book details").click()
+    page.get_by_role("button", name="Export EPUB").click()
+    expect(page.locator("#exportStepRun")).to_be_visible()
+
+    # Dismiss dialog while job is running -> floating status pill appears.
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    pill = page.locator("#pvStatusPillStack .pv-status-pill[data-pill-key='export']")
+    expect(pill).to_be_visible()
+    expect(pill).to_contain_text("Building chapters")
+
+    # Click Show -> reopens directly on the running step and hides the pill.
+    pill.get_by_role("button", name="Show").click()
+    expect(dialog).to_be_visible()
+    expect(page.locator("#exportStepRun")).to_be_visible()
+    expect(pill).to_be_hidden()
+
+    # Dismiss again, let job finish -> green Export ready pill -> Open reopens Done view.
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(pill).to_be_visible()
+    job_state["state"] = "done"
+    expect(pill).to_have_class(re.compile(r"\bis-ready\b"), timeout=5000)
+    expect(pill).to_contain_text("Export ready")
+    pill.get_by_role("button", name="Open").click()
+    expect(dialog).to_be_visible()
+    expect(page.locator("#exportDoneBox")).to_contain_text("Your e-book is ready")
+
+    page.unroute("**/api/export/start", handle_start)
+    page.unroute("**/api/export/jobs/job-pill-1", handle_job)

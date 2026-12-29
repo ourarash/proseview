@@ -39,6 +39,11 @@ function openBulkWrapping(opener, chapterKey) {
     var s = _bulkWrap, dialog = bulkWrapEl('bulkWrappingDialog');
     if (dialog.open || s.writing) return;
     if (typeof closeSceneToolbarMenus === 'function') closeSceneToolbarMenus();
+    if (typeof pvClearButtonProgress === 'function') {
+        ['bulkWrapScan', 'bulkWrapApply', 'bulkWrapUndo', 'bulkWrapDone'].forEach(function(id) {
+            pvClearButtonProgress(bulkWrapEl(id));
+        });
+    }
     s.opener = opener || document.activeElement;
     s.phase = 'choose'; s.scanId = ''; s.results = new Map(); s.message = '';
     s.scenes = []; s.selected = new Set(); s.busy = true;
@@ -75,6 +80,11 @@ function closeBulkWrapping() {
     var dialog = bulkWrapEl('bulkWrappingDialog');
     _bulkWrap.request++;
     _bulkWrap.busy = false;
+    if (typeof pvClearButtonProgress === 'function') {
+        ['bulkWrapScan', 'bulkWrapApply', 'bulkWrapUndo', 'bulkWrapDone'].forEach(function(id) {
+            pvClearButtonProgress(bulkWrapEl(id));
+        });
+    }
     if (dialog.open) dialog.close();
     var opener = _bulkWrap.opener;
     // A scene menu item is hidden again after opening the dialog.
@@ -202,8 +212,12 @@ function syncBulkWrappingFooter() {
     bulkWrapEl('bulkWrapStatus').textContent = s.message || (s.busy ? 'Checking scenes…' : bulkWrapCount(selected.length, 'scene') + (s.phase === 'review' ? ' · ' + bulkWrapCount(paragraphs, 'paragraph') + ' · 0 words changed' : ' selected'));
     bulkWrapEl('bulkWrapScan').hidden = s.phase !== 'choose'; bulkWrapEl('bulkWrapScan').disabled = s.busy || !selected.length;
     bulkWrapEl('bulkWrapApply').hidden = s.phase !== 'review'; bulkWrapEl('bulkWrapApply').disabled = s.busy || !selected.length;
-    bulkWrapEl('bulkWrapUndo').hidden = !s.batch; bulkWrapEl('bulkWrapUndo').disabled = s.busy;
-    bulkWrapEl('bulkWrapUndo').textContent = s.phase === 'done' ? 'Undo batch' : 'Undo last batch';
+    var undoBtn = bulkWrapEl('bulkWrapUndo');
+    undoBtn.hidden = !s.batch;
+    if (!undoBtn.classList.contains('pv-btn-progress')) {
+        undoBtn.disabled = s.busy;
+        undoBtn.textContent = s.phase === 'done' ? 'Undo batch' : 'Undo last batch';
+    }
     bulkWrapEl('bulkWrapPrevious').hidden = !s.batch || s.phase === 'done';
     bulkWrapEl('bulkWrapPrevious').textContent = s.batch ? 'Previous batch · ' + bulkWrapCount(s.batch.scene_count, 'scene') + ' · ' + s.batch.width + ' columns' : '';
     bulkWrapEl('bulkWrapDone').hidden = s.phase !== 'done'; bulkWrapEl('bulkWrapDone').disabled = s.busy;
@@ -226,16 +240,24 @@ function scanBulkWrapping() {
     var paths = s.scenes.filter(function(scene) { return s.selected.has(scene.path) && !bulkWrapBlocked(scene); }).map(function(scene) { return scene.path; });
     if (!paths.length) return;
     var request = ++s.request;
-    s.busy = true; s.message = 'Scanning ' + bulkWrapCount(paths.length, 'scene') + '…'; renderBulkWrapping();
+    s.busy = true; s.message = 'Scanning ' + bulkWrapCount(paths.length, 'scene') + '…';
+    var scanProg = typeof pvProgressButton === 'function' ? pvProgressButton(bulkWrapEl('bulkWrapScan')) : null;
+    if (scanProg) scanProg.running('Scanning\u2026');
+    renderBulkWrapping();
     bulkWrapPost('scan', {paths:paths, width:Number(bulkWrapEl('bulkWrapWidth').value)}).then(function(data) {
         if (request !== s.request) return;
+        if (scanProg) scanProg.reset();
         s.busy = false; s.scanId = data.scan_id; s.phase = 'review'; s.message = '';
         s.results = new Map(data.files.map(function(file) { return [file.path, file]; }));
         s.selected = new Set(data.files.filter(function(file) { return file.status === 'ready'; }).map(function(file) { return file.path; }));
         // The review contains only the requested scenes. Change scope brings
         // back the full catalog without silently expanding this scan.
         s.collapsed.clear(); renderBulkWrapping(); bulkWrapEl(s.selected.size ? 'bulkWrapApply' : 'bulkWrapReselect').focus();
-    }).catch(function(error) { if (request !== s.request) return; s.busy = false; s.message = error.message; renderBulkWrapping(); });
+    }).catch(function(error) {
+        if (scanProg) scanProg.reset();
+        if (request !== s.request) return;
+        s.busy = false; s.message = error.message; renderBulkWrapping();
+    });
 }
 
 function syncBulkWrappingDocuments(touched) {
@@ -267,8 +289,15 @@ function mutateBulkWrapping(action) {
     var undoPaths = action === 'undo' ? s.batch.paths : paths;
     var blocked = s.scenes.find(function(scene) { return undoPaths.indexOf(scene.path) !== -1 && bulkWrapBlocked(scene); });
     if (blocked) { s.message = 'Save or cancel the draft of ' + blocked.title + ' first.'; syncBulkWrappingFooter(); return; }
-    s.busy = s.writing = true; s.message = action === 'undo' ? 'Restoring the original wrapping…' : 'Applying wrapping…'; renderBulkWrapping();
+    var actionBtn = bulkWrapEl(action === 'undo' ? 'bulkWrapUndo' : 'bulkWrapApply');
+    var prog = typeof pvProgressButton === 'function' ? pvProgressButton(actionBtn) : null;
+    var succeeded = false;
+    s.busy = s.writing = true; s.message = action === 'undo' ? 'Restoring the original wrapping…' : 'Applying wrapping…';
+    if (prog) prog.running(action === 'undo' ? 'Undoing\u2026' : 'Applying\u2026');
+    renderBulkWrapping();
     bulkWrapPost(action, action === 'undo' ? {batch_id:s.batch.id} : {scan_id:s.scanId,paths:paths}).then(function(data) {
+        succeeded = true;
+        if (prog) prog.reset();
         s.batch = data.batch; s.phase = 'done'; s.scanId = ''; s.selected.clear();
         var touched = action === 'undo' ? data.restored : data.changed;
         if (action === 'apply') s.results.forEach(function(row) { if (row.status === 'ready') row.status = 'not-applied'; });
@@ -285,12 +314,24 @@ function mutateBulkWrapping(action) {
         if (data.conflicts.length) s.message += ' ' + bulkWrapCount(data.conflicts.length, 'scene') + ' kept as written; see the details above.';
         return syncBulkWrappingDocuments(touched);
     }).catch(function(error) {
+        if (prog) prog.reset();
         s.message = error.message;
         // A durable journal is written before the first file. If a response
         // was lost after saving, recover its Undo button from the catalog.
         return bulkWrapPost('catalog').then(function(data) { s.batch = data.last_batch; }).catch(function() {});
     }).finally(function() {
+        if (prog) prog.reset();
         s.busy = s.writing = false; renderBulkWrapping();
+        if (succeeded && s.phase === 'done' && typeof pvProgressButton === 'function') {
+            var doneBtn = bulkWrapEl('bulkWrapDone');
+            if (doneBtn) {
+                pvProgressButton(doneBtn).ready(action === 'undo' ? 'Restored' : 'Done', {
+                    disabled: false,
+                    holdMs: 1100,
+                    onDone: function() { doneBtn.textContent = 'Done'; },
+                });
+            }
+        }
         if (s.phase === 'done') bulkWrapEl(s.batch ? 'bulkWrapUndo' : 'bulkWrapDone').focus();
     });
 }

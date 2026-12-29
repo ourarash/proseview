@@ -19,6 +19,9 @@
             previewTimer: null,
             previewSeq: 0,
             job: null,
+            starting: false,
+            runTitle: '',
+            runStep: '',
             returnFocus: null,
             preset: null,
         };
@@ -94,19 +97,34 @@
             return exportIsDemo() ? file.path : '/api/export/file?path=' + encodeURIComponent(file.path);
         }
 
+        function exportReopenActive() {
+            var dialog = exportEl('exportDialog');
+            if (!dialog) return;
+            if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.hide('export');
+            if (!dialog.open) dialog.showModal();
+            if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.raise();
+        }
+
         function openExportDialog(preset) {
             if (!exportAvailable()) return;
             var dialog = exportEl('exportDialog');
             if (!dialog || dialog.open) return;
+            if ((exportState.starting || exportState.job) && exportState.step === 'run') {
+                exportReopenActive();
+                return;
+            }
+            if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.hide('export');
             exportState.returnFocus = document.activeElement;
             exportEl('exportDemoNote').hidden = !exportIsDemo();
             exportState.preset = preset || null;
             exportState.step = 1;
             exportState.job = null;
+            exportState.starting = false;
             exportState.preview = null;
             exportEl('exportTree').innerHTML = '<li class="export-loading">Loading chapters…</li>';
             exportShowStep(1);
             dialog.showModal();
+            if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.raise();
             exportFetchJson('/api/export/outline').then(function(outline) {
                 if (!(outline.api >= EXPORT_API)) throw exportError(EXPORT_MESSAGES.outdated, 'outdated');
                 exportState.outline = outline;
@@ -1185,29 +1203,60 @@
 
         function exportStart() {
             var details = exportReadDetails();
-            exportEl('exportRunTitle').textContent = details.format === 'all' ? 'Making your books'
+            exportState.starting = true;
+            exportState.runTitle = details.format === 'all' ? 'Making your books'
                 : ({'epub': 'Making your e-book', 'docx': 'Making your Word document'}[details.format] || 'Laying out your PDF');
+            exportState.runStep = 'Starting';
+            exportEl('exportRunTitle').textContent = exportState.runTitle;
             exportSetProgress(0, 'Starting');
             exportShowStep('run');
             exportPost('/api/export/start', {selection: exportSelectionPayload(), details: details}).then(function(job) {
+                exportState.starting = false;
                 exportState.job = job.id;
+                var dialog = exportEl('exportDialog');
+                if (dialog && !dialog.open && typeof pvStatusPill === 'object' && pvStatusPill) {
+                    pvStatusPill.show('export', {
+                        state: 'running',
+                        title: exportState.runTitle || 'Exporting',
+                        phase: exportState.runStep || 'Starting…',
+                        actionLabel: 'Show',
+                        onAction: exportReopenActive,
+                    });
+                }
                 exportPoll(job.id);
             }).catch(function(error) {
+                exportState.starting = false;
+                exportState.job = null;
                 exportShowFailure({message: error.message, code: error.code});
             });
         }
 
         function exportPoll(id, misses) {
             if (exportState.job !== id) return;
+            var dialog = exportEl('exportDialog');
             exportFetchJson('/api/export/jobs/' + id).then(function(job) {
+                if (exportState.job !== id) return;
                 misses = 0;
+                exportState.runStep = job.step || '';
                 exportSetProgress(job.fraction, job.step);
                 if (job.state === 'running') {
+                    if (dialog && !dialog.open && typeof pvStatusPill === 'object' && pvStatusPill) {
+                        var pct = Math.round(Math.max(0, Math.min(1, job.fraction || 0)) * 100);
+                        pvStatusPill.show('export', {
+                            state: 'running',
+                            title: exportState.runTitle || 'Exporting',
+                            phase: job.step || (pct + '%'),
+                            actionLabel: 'Show',
+                            onAction: exportReopenActive,
+                        });
+                    }
                     setTimeout(function() { exportPoll(id); }, 250);
                 } else if (job.state === 'done') {
+                    exportState.job = null;
                     exportState.outline.details = Object.assign({}, exportState.details);
                     exportShowDone(job.result);
                 } else {
+                    exportState.job = null;
                     exportShowFailure(job.error || {});
                 }
             }).catch(function(error) {
@@ -1218,6 +1267,7 @@
                     setTimeout(function() { exportPoll(id, misses); }, 500);
                     return;
                 }
+                exportState.job = null;
                 exportShowFailure({message: error.message, code: error.code});
             });
         }
@@ -1359,7 +1409,21 @@
             }
             exportShowStep('done');
             box.scrollTop = 0;
-            box.focus({preventScroll: true});
+            var dialog = exportEl('exportDialog');
+            if (dialog && dialog.open) {
+                if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.hide('export');
+                box.focus({preventScroll: true});
+            } else if (typeof pvStatusPill === 'object' && pvStatusPill) {
+                var readyPhase = several ? (files.length + ' files') : (files[0] && files[0].name ? files[0].name : 'Ready');
+                pvStatusPill.show('export', {
+                    state: 'ready',
+                    title: 'Export ready',
+                    phase: readyPhase,
+                    actionLabel: 'Open',
+                    onAction: exportReopenActive,
+                    autoHideMs: 8000,
+                });
+            }
         }
 
         function exportShowFailure(error) {
@@ -1388,7 +1452,20 @@
             exportShowStep('done');
             exportEl('exportNext').textContent = 'Close';
             exportEl('exportBack').textContent = 'Back';
-            box.focus();
+            var dialog = exportEl('exportDialog');
+            if (dialog && dialog.open) {
+                if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.hide('export');
+                box.focus();
+            } else if (typeof pvStatusPill === 'object' && pvStatusPill) {
+                pvStatusPill.show('export', {
+                    state: 'error',
+                    title: 'Export failed',
+                    phase: error.message || 'See details',
+                    actionLabel: 'Details',
+                    onAction: exportReopenActive,
+                    autoHideMs: 7000,
+                });
+            }
         }
 
         function exportRenderAll() {
@@ -1405,19 +1482,31 @@
             if (!dialog) return;
             dialog.querySelector('[data-export-close]').addEventListener('click', function() { dialog.close(); });
             dialog.addEventListener('close', function() {
-                exportState.job = null;
+                if (exportState.step === 'run' && (exportState.starting || exportState.job)) {
+                    if (typeof pvStatusPill === 'object' && pvStatusPill) {
+                        pvStatusPill.show('export', {
+                            state: 'running',
+                            title: exportState.runTitle || 'Exporting',
+                            phase: exportState.runStep || 'Starting…',
+                            actionLabel: 'Show',
+                            onAction: exportReopenActive,
+                        });
+                    }
+                } else {
+                    exportState.job = null;
+                    exportState.starting = false;
+                }
                 clearTimeout(exportState.previewTimer);
                 exportEl('exportPreviewFrame').removeAttribute('src');
                 if (exportState.pdfPages) exportState.pdfPages.close();
                 var back = exportState.returnFocus;
                 if (back && back.isConnected) back.focus({preventScroll: true});
             });
-            dialog.addEventListener('cancel', function(event) {
-                // Esc closes, except while the book is being written.
-                if (exportState.step === 'run') event.preventDefault();
+            dialog.addEventListener('cancel', function() {
+                // Closing while running leaves the export going in a floating status pill.
             });
             dialog.addEventListener('click', function(event) {
-                if (event.target === dialog && exportState.step !== 'run') dialog.close();
+                if (event.target === dialog) dialog.close();
             });
             dialog.querySelectorAll('[data-export-step]').forEach(function(button) {
                 button.addEventListener('click', function() {

@@ -175,6 +175,60 @@
         }
     }
 
+    function _beatMapSpinner(sm) {
+        if (typeof pvProgressSpinnerSvg === 'function') {
+            return pvProgressSpinnerSvg(sm ? 'pv-prog-spinner-sm' : '');
+        }
+        return '';
+    }
+
+    function _beatMapSceneTitle(scenePath) {
+        if (scenePath && typeof meta === 'object' && meta && meta[scenePath] && meta[scenePath].title) {
+            return String(meta[scenePath].title);
+        }
+        return scenePath ? String(scenePath).split('/').pop().replace(/\.md$/i, '') : 'Scene';
+    }
+
+    function _beatMapProgressVisible() {
+        if (!_beatMapUpdatingScene) return false;
+        if (document.documentElement.dataset.view !== 'scene') return false;
+        if (_beatMapCurrentScene !== _beatMapUpdatingScene) return false;
+        var strip = document.getElementById('sceneBeatMapStripContainer');
+        if (strip && !strip.hidden) return true;
+        var pane = document.getElementById('sceneBeatMapPane');
+        if (pane && !pane.hidden && document.body.classList.contains('discuss-open')) return true;
+        return false;
+    }
+
+    function _beatMapReturnToScene(scenePath) {
+        var target = scenePath || _beatMapUpdatingScene || '';
+        if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.hide('beatmap');
+        if (target && (document.documentElement.dataset.view !== 'scene' || _beatMapCurrentScene !== target) && typeof openSceneModal === 'function') {
+            openSceneModal(target);
+        }
+        if (typeof showScenePanelTab === 'function') showScenePanelTab('beats');
+    }
+
+    function _beatMapSyncFloatingPill() {
+        if (typeof pvStatusPill !== 'object' || !pvStatusPill) return;
+        if (!_beatMapUpdatingScene) return;
+        if (_beatMapProgressVisible()) {
+            pvStatusPill.hide('beatmap');
+            return;
+        }
+        var elapsedSec = Math.max(0, Math.floor((Date.now() - _beatMapGenerateStartedAt) / 1000));
+        var elapsedFormatted = formatElapsed(elapsedSec);
+        var stageInfo = getGenerationStageInfo(elapsedSec, _beatMapGenerateStatus, _beatMapAgent);
+        var target = _beatMapUpdatingScene;
+        pvStatusPill.show('beatmap', {
+            state: 'running',
+            title: 'Generating Beat Map',
+            phase: stageInfo.stage + ' · ' + elapsedFormatted,
+            actionLabel: 'View',
+            onAction: function () { _beatMapReturnToScene(target); },
+        });
+    }
+
     function clearGenerationTimers() {
         if (_beatMapGenerateTimer) {
             clearInterval(_beatMapGenerateTimer);
@@ -214,6 +268,16 @@
                             _beatMapUpdatingScene = null;
                             _beatMapIsUpdating = false;
                             _beatMapGenerateStatus = null;
+                            if (typeof pvStatusPill === 'object' && pvStatusPill && pvStatusPill.has('beatmap')) {
+                                pvStatusPill.show('beatmap', {
+                                    state: 'ready',
+                                    title: 'Beat Map ready',
+                                    phase: _beatMapSceneTitle(scenePath),
+                                    actionLabel: 'View',
+                                    onAction: function () { _beatMapReturnToScene(scenePath); },
+                                    autoHideMs: 5000,
+                                });
+                            }
                             if (scenePath === _beatMapCurrentScene) loadSceneBeatMap(scenePath);
                             return;
                         }
@@ -229,6 +293,7 @@
     }
 
     function updateGenerationProgressDom() {
+        _beatMapSyncFloatingPill();
         var isGeneratingCurrent = (_beatMapUpdatingScene !== null && _beatMapUpdatingScene === _beatMapCurrentScene);
         if (!isGeneratingCurrent) return;
 
@@ -248,7 +313,7 @@
 
         var stageEls = document.querySelectorAll('.beatmap-progress-stage');
         stageEls.forEach(function (st) {
-            st.textContent = stageInfo.stage;
+            st.innerHTML = (st.closest('.beatmap-inline-progress-wrap') ? _beatMapSpinner(true) + ' ' : '') + escHtml(stageInfo.stage);
         });
 
         var timeEls = document.querySelectorAll('.beatmap-progress-time');
@@ -258,7 +323,7 @@
 
         var subtextEls = document.querySelectorAll('.beatmap-progress-subtext');
         subtextEls.forEach(function (sub) {
-            sub.innerHTML = '<span class="beatmap-pulse-dot"></span> ' + escHtml(stageInfo.subtext);
+            sub.innerHTML = _beatMapSpinner(true) + ' ' + escHtml(stageInfo.subtext);
         });
 
         var crumbEl = document.getElementById('stripSubbarCrumb');
@@ -416,6 +481,7 @@
             _beatMapActiveThread = -1;
             _beatMapDiagramCache = null;
             renderCurrentPlacement();
+            _beatMapSyncFloatingPill();
         }
 
         fetch('/api/scene/beatmap?path=' + encodeURIComponent(scenePath))
@@ -518,6 +584,19 @@
                     _beatMapUpdatingScene = null;
                 }
                 _beatMapIsUpdating = (_beatMapUpdatingScene !== null && _beatMapUpdatingScene === _beatMapCurrentScene);
+                var hadBeatPill = typeof pvStatusPill === 'object' && pvStatusPill && pvStatusPill.has('beatmap');
+                if (data.ok && data.beatmap && hadBeatPill) {
+                    pvStatusPill.show('beatmap', {
+                        state: 'ready',
+                        title: 'Beat Map ready',
+                        phase: _beatMapSceneTitle(generatingScene),
+                        actionLabel: 'View',
+                        onAction: function () { _beatMapReturnToScene(generatingScene); },
+                        autoHideMs: 5000,
+                    });
+                } else if (hadBeatPill && !(data.ok && data.beatmap)) {
+                    pvStatusPill.hide('beatmap');
+                }
 
                 if (opSeq !== _beatMapOpSeq || generatingScene !== _beatMapCurrentScene) {
                     renderCurrentPlacement();
@@ -551,6 +630,7 @@
                     _beatMapUpdatingScene = null;
                 }
                 _beatMapIsUpdating = (_beatMapUpdatingScene !== null && _beatMapUpdatingScene === _beatMapCurrentScene);
+                if (typeof pvStatusPill === 'object' && pvStatusPill) pvStatusPill.hide('beatmap');
                 if (opSeq !== _beatMapOpSeq || generatingScene !== _beatMapCurrentScene) {
                     renderCurrentPlacement();
                     return;
@@ -696,6 +776,7 @@
         _beatMapPlacement = 'vertical';
         try { localStorage.setItem('proseview_beatmap_placement', 'vertical'); } catch (e) { }
         renderCurrentPlacement();
+        _beatMapSyncFloatingPill();
     }
 
     function toggleHorizontalStrip() {
@@ -1240,7 +1321,7 @@
             '<div class="strip-control-bar">' +
             '<div class="strip-status-left">' +
             (isGeneratingCurrent
-                ? '<span class="status-saved-tag"><span class="beatmap-pulse-dot"></span> <strong style="color:var(--text-main);">Generating Beat Map</strong> <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span></span>'
+                ? '<span class="status-saved-tag">' + _beatMapSpinner(true) + ' <strong style="color:var(--text-main);">Generating Beat Map</strong> <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span></span>'
                 : '<span class="status-saved-tag"><span class="status-dot stale"></span> Beat map not generated</span>') +
             '</div>' +
             '<div class="strip-controls-right">' +
@@ -1248,9 +1329,9 @@
             '<select id="stripAgentSelect" class="beatmap-agent-picker" style="font-size:11px; padding:2px 6px;"' + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
             beatMapAgentOptionsHtml() +
             '</select>' +
-            '<button type="button" class="beatmap-generate-btn' + (isGeneratingCurrent ? ' is-generating' : '') + '" id="stripGenerateBtn" style="font-size:11px; padding:3px 10px;"' + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
+            '<button type="button" class="beatmap-generate-btn' + (isGeneratingCurrent ? ' is-generating pv-btn-progress' : '') + '" id="stripGenerateBtn" style="font-size:11px; padding:3px 10px;"' + (isGeneratingCurrent ? ' aria-busy="true"' : '') + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
             (isGeneratingCurrent
-                ? '<span class="beatmap-spinner"></span> Generating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span>'
+                ? _beatMapSpinner(false) + ' Generating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span>'
                 : '↻ Generate Beat Map') +
             '</button>' +
             '</div>' +
@@ -1268,7 +1349,7 @@
                   '<span class="beatmap-progress-time">' + formatElapsed(elapsedSec) + '</span>' +
                   '</div>' +
                   '<div class="beatmap-progress-subtext">' +
-                  '<span class="beatmap-pulse-dot"></span> ' + escHtml(stageInfo.subtext) +
+                  _beatMapSpinner(true) + ' ' + escHtml(stageInfo.subtext) +
                   '</div>' +
                   '</div>'
                 : '<div style="display:flex; align-items:center; gap:16px; background:var(--surface-card); border:1px dashed var(--border); border-radius:6px; padding:10px 18px; max-width:650px;">' +
@@ -1333,7 +1414,7 @@
         '<div class="strip-control-bar">' +
         '<div class="strip-status-left">' +
         (isGeneratingCurrent
-            ? '<span class="status-saved-tag"><span class="beatmap-pulse-dot"></span> Updating map… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span></span>'
+            ? '<span class="status-saved-tag">' + _beatMapSpinner(true) + ' Updating map… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span></span>'
             : '<span class="status-saved-tag"><span class="' + statusDotCls + '"></span> ' + statusLabel + beatMapAgeHtml() + '</span>') +
         '</div>' +
         '<div class="strip-controls-right">' +
@@ -1346,9 +1427,9 @@
         '<select id="stripActiveAgent" class="beat-agent-select"' + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
         beatMapAgentOptionsHtml() +
         '</select>' +
-        '<button type="button" class="strip-btn' + (isGeneratingCurrent ? ' is-generating' : '') + '" id="stripUpdateBtn" style="border:0; padding:2px 4px;"' + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
+        '<button type="button" class="strip-btn' + (isGeneratingCurrent ? ' is-generating pv-btn-progress' : '') + '" id="stripUpdateBtn" style="border:0; padding:2px 6px;"' + (isGeneratingCurrent ? ' aria-busy="true"' : '') + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
         (isGeneratingCurrent
-            ? '<span class="beatmap-spinner subtle"></span> Updating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span>'
+            ? _beatMapSpinner(false) + ' Updating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span>'
             : '↻ Update') +
         '</button>' +
         (!isGeneratingCurrent ? '<div id="stripDeleteContainer" style="display:inline-flex; align-items:center;"></div>' : '') +
@@ -1444,7 +1525,7 @@
           '<div class="beatmap-progress-bar-fill" style="width:' + stageInfo.percent + '%;"></div>' +
           '</div>' +
           '<div class="beatmap-progress-label" style="font-size:10.5px;">' +
-          '<span class="beatmap-progress-stage" style="color:var(--text-main); font-weight:500;"><span class="beatmap-pulse-dot" style="margin-right:5px;"></span>' + escHtml(stageInfo.stage) + '</span>' +
+          '<span class="beatmap-progress-stage" style="color:var(--text-main); font-weight:500;">' + _beatMapSpinner(true) + ' ' + escHtml(stageInfo.stage) + '</span>' +
           '<span class="beatmap-progress-time" style="font-family:var(--font-mono, monospace); color:var(--text-muted);">' + formatElapsed(elapsedSec) + '</span>' +
           '</div>' +
           '</div>'
@@ -2395,7 +2476,7 @@ function renderSceneBeatMapPane() {
             '<div style="display:flex; align-items:center; gap:8px;">' +
             '<span style="font-weight:600; font-size:12px; color:var(--text-main);">Scene Beat Map</span>' +
             (isGeneratingCurrent
-                ? '<span class="status-saved-tag" style="font-size:10.5px; color:var(--text-muted);"><span class="beatmap-pulse-dot"></span> Generating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span></span>'
+                ? '<span class="status-saved-tag" style="font-size:10.5px; color:var(--text-muted);">' + _beatMapSpinner(true) + ' Generating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span></span>'
                 : '<span class="status-saved-tag" style="font-size:10.5px; color:var(--text-muted);"><span class="status-dot stale"></span> Not generated</span>') +
             '</div>' +
             emptyToggleBtn +
@@ -2411,7 +2492,7 @@ function renderSceneBeatMapPane() {
               '<span class="beatmap-progress-time">' + formatElapsed(elapsedSec) + '</span>' +
               '</div>' +
               '<div class="beatmap-progress-subtext">' +
-              '<span class="beatmap-pulse-dot"></span> ' + escHtml(stageInfo.subtext) +
+              _beatMapSpinner(true) + ' ' + escHtml(stageInfo.subtext) +
               '</div>' +
               '</div>'
             : '';
@@ -2442,10 +2523,10 @@ function renderSceneBeatMapPane() {
             '<select id="paneAgentSelect" class="beatmap-agent-picker"' + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
             beatMapAgentOptionsHtml() +
             '</select>' +
-            '<button type="button" class="beatmap-generate-btn' + (isGeneratingCurrent ? ' is-generating' : '') + '" id="paneGenerateBtn"' + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
+            '<button type="button" class="beatmap-generate-btn' + (isGeneratingCurrent ? ' is-generating pv-btn-progress' : '') + '" id="paneGenerateBtn"' + (isGeneratingCurrent ? ' aria-busy="true"' : '') + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
             (isGeneratingCurrent
                 // The progress panel above shows the elapsed time.
-                ? '<span class="beatmap-spinner"></span> Generating…'
+                ? _beatMapSpinner(false) + ' Generating…'
                 : '↻ Generate Beat Map') +
             '</button>' +
             '</div>' +
@@ -2504,7 +2585,7 @@ function renderSceneBeatMapPane() {
         '<div style="display:flex; align-items:center; gap:8px;">' +
         '<span style="font-weight:600; font-size:12px; color:var(--text-main);">Scene Beat Map</span>' +
         (isGeneratingCurrent
-            ? '<span class="status-saved-tag" style="font-size:10.5px; color:var(--text-muted);"><span class="beatmap-pulse-dot"></span> Updating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span></span>'
+            ? '<span class="status-saved-tag" style="font-size:10.5px; color:var(--text-muted);">' + _beatMapSpinner(true) + ' Updating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span></span>'
             : '<span class="status-saved-tag" style="font-size:10.5px; color:var(--text-muted);"><span class="' + statusDotCls + '"></span> ' + statusLabel + beatMapAgeHtml() + '</span>') +
         '</div>' +
         stripToggleBtn +
@@ -2521,9 +2602,9 @@ function renderSceneBeatMapPane() {
         '</select>' +
         '</div>' +
         '<div style="display:inline-flex; align-items:center; gap:6px;">' +
-        '<button type="button" class="strip-btn' + (isGeneratingCurrent ? ' is-generating' : '') + '" id="paneUpdateBtn"' + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
+        '<button type="button" class="strip-btn' + (isGeneratingCurrent ? ' is-generating pv-btn-progress' : '') + '" id="paneUpdateBtn"' + (isGeneratingCurrent ? ' aria-busy="true"' : '') + beatMapDisabledAttr(isGeneratingCurrent) + '>' +
         (isGeneratingCurrent
-            ? '<span class="beatmap-spinner subtle"></span> Updating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span>'
+            ? _beatMapSpinner(false) + ' Updating… <span class="beatmap-btn-elapsed">' + formatElapsed(elapsedSec) + '</span>'
             : '↻ Update') +
         '</button>' +
         (!isGeneratingCurrent ? '<div id="paneDeleteContainer" style="display:inline-flex; align-items:center;"></div>' : '') +
@@ -2531,11 +2612,11 @@ function renderSceneBeatMapPane() {
         '</div>' +
         (isGeneratingCurrent
             ? '<div class="beatmap-inline-progress-wrap" style="padding:6px 14px; background:color-mix(in srgb, var(--surface-card) 60%, var(--bg-app, #18191c)); border-bottom:1px solid var(--border);">' +
-              '<div class="beatmap-progress-bar-wrap" style="height:4px; margin-bottom:5px;">' +
+              '<div class="beatmap-progress-bar-wrap" style="height:3px; margin-bottom:5px;">' +
               '<div class="beatmap-progress-bar-fill" style="width:' + stageInfo.percent + '%;"></div>' +
               '</div>' +
               '<div class="beatmap-progress-label" style="font-size:10.5px;">' +
-              '<span class="beatmap-progress-stage" style="color:var(--text-main); font-weight:500;"><span class="beatmap-pulse-dot" style="margin-right:5px;"></span>' + escHtml(stageInfo.stage) + '</span>' +
+              '<span class="beatmap-progress-stage" style="color:var(--text-main); font-weight:500;">' + _beatMapSpinner(true) + ' ' + escHtml(stageInfo.stage) + '</span>' +
               '<span class="beatmap-progress-time" style="font-family:var(--font-mono, monospace); color:var(--text-muted);">' + formatElapsed(elapsedSec) + '</span>' +
               '</div>' +
               '</div>'
@@ -2889,6 +2970,10 @@ function initOnBoot() {
         loadSceneBeatMap(currentPath);
     }
 }
+
+window.addEventListener('hashchange', function () {
+    setTimeout(_beatMapSyncFloatingPill, 50);
+});
 
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initOnBoot);

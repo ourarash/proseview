@@ -1324,12 +1324,13 @@ def test_discuss_line_range_links_and_plain_citations_highlight_all_blocks_in_ra
     assert range_link.get_attribute("data-prosview-end-line") == "20"
     assert "discuss-line-ref" in (range_link.get_attribute("class") or "")
 
-    # Calm styling: no aggressive text decoration, and clicking does not leave active outline
-    text_decoration = page.evaluate(
-        "el => window.getComputedStyle(el).textDecorationLine",
+    # One link style in chats: a line link looks like any other link (thin
+    # underline, no boxed pill), and clicking does not leave an active outline
+    link_style = page.evaluate(
+        "el => { const s = window.getComputedStyle(el); return [s.textDecorationLine, s.backgroundColor, s.borderTopWidth]; }",
         range_link.element_handle(),
     )
-    assert text_decoration == "none"
+    assert link_style == ["underline", "rgba(0, 0, 0, 0)", "0px"]
 
     range_link.click()
     page.wait_for_function(
@@ -4291,7 +4292,8 @@ def test_discuss_and_group_cards_real_estate_and_user_bubble(page: Page, server:
         }"""
     )
     assert styles["userNameText"] == "Me"
-    assert styles["assistantMarginBottom"] == "6px"
+    # Agent replies sit on the panel with more room before the next message.
+    assert styles["assistantMarginBottom"] == "14px"
     assert styles["userMarginBottom"] == "6px"
     # Assistant card has uniform 1px border and no 3px left border
     assert styles["assistantBorderLeftWidth"] in ["1px", "0px"]

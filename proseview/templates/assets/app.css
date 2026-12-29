@@ -10028,6 +10028,113 @@
             white-space: nowrap;
         }
 
+        /* Agent replies get room to breathe: looser lines and gaps, softer
+           bold and no outline box. They keep the UI font: replies are notes
+           full of arrows, numbers and labels, which the book's serif shows
+           badly (Ari, 2026-12-29). Your own messages keep their bubble. */
+        .discuss-log>.chat-message-card.assistant,
+        .group-turn-card.chat-message-card:not(.is-user) {
+            border-color: transparent;
+            background: transparent;
+            padding-left: 4px;
+            padding-right: 4px;
+            margin-bottom: 14px;
+            line-height: 1.65;
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>:is(p, ol, ul, blockquote) {
+            line-height: 1.7;
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user)) .chat-message-name {
+            font-weight: 600;
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>p {
+            margin: 0 0 14px;
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>:is(ol, ul) {
+            margin: 4px 0 18px;
+            padding-left: 1.4em;
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>:is(ol, ul)>li {
+            margin: 0 0 10px;
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>:is(ol, ul) li>p {
+            margin: 0;
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>:is(ol, ul) li::marker {
+            color: var(--text-muted);
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>:is(ol, ul) li :is(ol, ul) {
+            margin: 6px 0 0;
+            padding-left: 1.3em;
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>:is(ol, ul) li li {
+            margin: 0 0 6px;
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user)) strong {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>:is(h1, h2, h3, h4, h5, h6) {
+            margin: 24px 0 8px;
+            font-weight: 600;
+        }
+
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>:last-child,
+        :is(.discuss-log>.chat-message-card.assistant, .group-turn-card.chat-message-card:not(.is-user))>:is(ol, ul) li>:last-child {
+            margin-bottom: 0;
+        }
+
+        /* One link style in chats: scene links with a line number used to
+           be boxed pills beside plain underlined links. Both are now the
+           accent color with a thin, faint underline. */
+        .discuss-message a[data-prosview-line],
+        .discuss-message a.discuss-line-ref,
+        .discuss-message .md-table-scroll a[data-prosview-line],
+        .discuss-message .md-table-scroll a.discuss-line-ref {
+            display: inline;
+            padding: 0;
+            margin: 0;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            font-size: inherit;
+            line-height: inherit;
+        }
+
+        .discuss-message a,
+        .discuss-message a[data-prosview-line],
+        .discuss-message a.discuss-line-ref {
+            color: var(--primary);
+            text-decoration: underline;
+            text-decoration-thickness: 1px;
+            text-decoration-color: color-mix(in srgb, var(--primary) 40%, transparent);
+            text-underline-offset: 3px;
+        }
+
+        .discuss-message a:hover,
+        .discuss-message a[data-prosview-line]:hover,
+        .discuss-message a.discuss-line-ref:hover {
+            background: none;
+            text-decoration: underline;
+            text-decoration-color: currentColor;
+        }
+
+        .discuss-message a[data-prosview-line]:active,
+        .discuss-message a.discuss-line-ref:active {
+            background: none;
+        }
+
         .discuss-task {
             border: 1px solid var(--border);
             border-radius: 10px;

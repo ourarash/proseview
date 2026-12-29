@@ -197,3 +197,52 @@ def test_remove_todo_comment_handles_percent_blocks(tmp_path: Path):
     after_second = scene.read_text(encoding="utf-8")
     assert "rewrite ending beat" not in after_second
     assert "Intro." in after_second and "Outro." in after_second
+
+
+def test_comment_syntax_config_and_obsidian_add_comment(tmp_path: Path):
+    from proseview.config import Config, ConfigError, _coerce_comment_syntax
+
+    assert Config().comment_syntax == "html"
+    assert _coerce_comment_syntax("obsidian") == "obsidian"
+    with pytest.raises(ConfigError):
+        _coerce_comment_syntax("slash")
+
+    cfg = Config(comment_syntax="obsidian")
+    cfg.save(tmp_path)
+    reloaded = Config.load(tmp_path)
+    assert reloaded.comment_syntax == "obsidian"
+
+    scene = tmp_path / "01-scene.md"
+    scene.write_text("First paragraph.\n\nSecond paragraph.\n", encoding="utf-8")
+    add_comment(str(scene), "First paragraph", 0, "Check ferry", is_todo=True, syntax="obsidian")
+    add_comment(str(scene), "Second paragraph", 0, "Private note", is_todo=False, syntax="obsidian")
+    saved = scene.read_text(encoding="utf-8")
+    assert "%% TODO: Check ferry %%" in saved
+    assert "%% Private note %%" in saved
+
+
+def test_comment_file_preview_and_incremental_hint():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is not installed")
+    script = (
+        "const fs = require('node:fs');\n"
+        "globalThis.window = { commentSyntax: 'obsidian' };\n"
+        f"eval(fs.readFileSync({json.dumps(str(PROSE_CORE_JS))}, 'utf8'));\n"
+        "const out = {\n"
+        "  commentHint: window.commentModeHint(false, ''),\n"
+        "  todoHint: window.commentModeHint(true, ''),\n"
+        "  legacyHint: window.commentModeHint(false, 'continuity'),\n"
+        "  obsComment: window.commentFilePreview({ text: 'Trim beat', isTodo: false }),\n"
+        "  obsTodo: window.commentFilePreview({ text: 'Fix line', isTodo: true, quote: 'He paused' }),\n"
+        "};\n"
+        "process.stdout.write(JSON.stringify(out));\n"
+    )
+    proc = subprocess.run([node, "-e", script], text=True, encoding="utf-8", capture_output=True, check=False)
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    assert "Never prints in exports" in out["commentHint"]
+    assert out["todoHint"].startswith("Like a comment,")
+    assert "Continuity" in out["legacyHint"]
+    assert out["obsComment"] == "%% Trim beat %%"
+    assert out["obsTodo"] == '%% TODO: Fix line | "He paused" %%'

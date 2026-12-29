@@ -778,7 +778,7 @@
             var state = _pmView.state;
             var $from = state.selection.$from;
             var insertPos = $from.depth >= 1 ? $from.after(1) : $from.pos;
-            var annotNode = PM.mySchema.nodes.annotation.create({ raw: '<!-- TODO:  -->' });
+            var annotNode = createCommentNode(PM, { kind: 'todo', text: '' });
             var wasDirty = _pmDirty;
             var tr = state.tr.insert(insertPos, annotNode);
             _pmView.dispatch(tr);
@@ -2126,14 +2126,17 @@
             var nudge = document.getElementById('sceneHookNudge');
             var input = document.getElementById('sceneHookInput');
             if (!nudge || !input) return;
-            var note = String(input.value || '').replace(/-->/g, '--').trim();
+            var note = String(input.value || '').trim();
             var p = nudge.dataset.scenePath || paths[curIdx];
             if (!note || !p || !meta[p]) {
                 dismissSceneHookNudge();
                 return;
             }
             var raw = String(contents[p] || '').replace(/\s+$/, '');
-            var nextMarkdown = (raw ? raw + '\n\n' : '') + '<!-- TODO: ' + note + ' -->\n';
+            var markup = typeof buildCommentRaw === 'function'
+                ? buildCommentRaw({ kind: 'todo', text: note, wrapper: typeof commentWrapper === 'function' ? commentWrapper() : '<!--' })
+                : '<!-- TODO: ' + note.replace(/-->/g, '--') + ' -->';
+            var nextMarkdown = (raw ? raw + '\n\n' : '') + markup + '\n';
             fetch('/save-scene', {
                 method: 'POST',
                 headers: pvHeaders(),

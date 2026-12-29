@@ -39,9 +39,9 @@ rest of Proseview.
 ## Where AI shows up
 
 ### 1. Selection menu
-Highlight any passage in a scene to see `Add comment` (with **TODO** pre-ticked
-and optional comment tags when unchecked), and (when an agent is connected)
-`Ask about selection` and `Skills`.
+Highlight any passage in a scene to see `Add comment` (defaults to **Comment**
+with a one-click **Comment | TODO** switch and live `.md` file preview), and
+(when an agent is connected) `Ask about selection` and `Skills`.
 
 - Custom skills live in `.proseview/skills/<name>/SKILL.md` (or your
   configured `skills_path`) and appear automatically in the menu.
@@ -163,7 +163,7 @@ Under the collapsed **Continuity tools** section:
 
 ### 7. Comments and TODOs as plain Markdown
 Every new comment or TODO created in Proseview is stored as a standard
-`<!-- TODO: ... -->`, `<!-- ... -->`, or `<!-- NOTE[tag]: ... -->` HTML
-comment in the scene file (and existing Obsidian `%% ... %%` comments are
-recognized and preserved when edited)—visible to your AI agents, tracked in
-Git, and searchable with `grep`.
+`<!-- ... -->` or `<!-- TODO: ... -->` HTML comment by default (or `%% ... %%`
+when **Settings → General → Comment format** is set to Obsidian). Existing
+`%% ... %%` and legacy `NOTE[tag]:` comments are recognized and preserved when
+edited—visible to your AI agents, tracked in Git, and searchable with `grep`.

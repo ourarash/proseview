@@ -181,14 +181,16 @@ GitHub's and Obsidian's syntax:
 Callouts are book text, so they print in every export as a framed box (see
 [Exporting](export.md)), and their words count. **Comments and TODOs are
 different**: they are written as HTML comments (`<!-- ... -->`,
-`<!-- TODO: ... -->`, `<!-- NOTE[tag]: ... -->`) or Obsidian comments
-(`%% ... %%`, `%% TODO: ... %%`, `%% NOTE[tag]: ... %%`). Plain HTML comments
-and `TODO:` / `NOTE:` pills appear quietly while you write; plain `%% ... %%`
-comments stay hidden in Reading mode (as in Obsidian). None of them print or
-count as words. New comments created in Proseview always write `<!-- ... -->`
-(which Obsidian hides too); editing an existing `%% ... %%` comment keeps its
-`%%` wrapper. Keep private reminders in comments and anything a reader should
-see in callouts.
+`<!-- TODO: ... -->`, or legacy `<!-- NOTE[tag]: ... -->`) or Obsidian
+comments (`%% ... %%`, `%% TODO: ... %%`, or legacy `%% NOTE[tag]: ... %%`).
+Standalone block comments and `TODO:` pills appear quietly in Scene view;
+mid-sentence inline comments (`%%...%%` and `<!-- ... -->`) stay hidden while
+reading. None of them print or count as words. By default, new comments created
+in Proseview write `<!-- ... -->` (which Obsidian hides too). To write new
+comments as `%% ... %%` instead, change **Settings → General → Comment format**
+(`comment_syntax: obsidian` in `.proseview.yaml`). Editing an existing comment
+always keeps its own `<!-- -->` or `%% %%` wrapper. Keep private reminders in
+comments and anything a reader should see in callouts.
 
 In the scene editor the **Callout** button wraps the paragraph you are in (or
 the selected paragraphs) in a callout, or takes the text back out of one.

@@ -5668,33 +5668,170 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 8px;
+            gap: 10px;
             margin-bottom: 6px;
+            flex-wrap: wrap;
         }
 
-        .selection-comment-controls .selection-note-tag {
-            width: auto;
-            flex: 1 1 auto;
-            min-width: 0;
-            margin-bottom: 0;
-        }
-
-        .selection-comment-todo-toggle,
-        .pm-annotation-todo-toggle {
+        .pv-comment-switch {
             display: inline-flex;
-            align-items: center;
-            gap: 5px;
+            padding: 3px;
+            border-radius: 8px;
+            background: var(--surface-field);
+            border: 1px solid var(--border);
+            gap: 3px;
+        }
+
+        .pv-comment-switch-btn {
+            padding: 4px 12px;
+            border-radius: 6px;
             font-size: 12px;
             font-weight: 500;
-            color: var(--text-main);
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
             cursor: pointer;
-            user-select: none;
+            transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+            white-space: nowrap;
         }
 
-        .selection-comment-todo-toggle input,
-        .pm-annotation-todo-toggle input {
-            accent-color: var(--primary);
+        .pv-comment-switch-btn:hover {
+            color: var(--text-main);
+        }
+
+        .pv-comment-switch-btn.is-comment {
+            background: color-mix(in srgb, var(--text-muted) 22%, transparent);
+            border-color: color-mix(in srgb, var(--text-muted) 55%, transparent);
+            color: var(--text-main);
+        }
+
+        .pv-comment-switch-btn.is-todo {
+            background: color-mix(in srgb, var(--primary) 18%, transparent);
+            border-color: var(--primary);
+            color: color-mix(in srgb, var(--primary) 75%, var(--text-main));
+        }
+
+        .pm-annotation-legacy-note {
+            font-size: 11px;
+            color: var(--text-warning);
+        }
+
+        .selection-comment-hint,
+        .pm-annotation-hint {
+            margin: 2px 0 8px;
+            padding: 6px 9px;
+            border-radius: 6px;
+            background: var(--surface-field);
+            border: 1px solid var(--border);
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--text-soft);
+        }
+
+        .selection-comment-hint {
+            flex-shrink: 0;
+            min-height: 2.9em;
+        }
+
+        .comment-tasks-link {
+            color: var(--primary);
+            text-decoration: underline;
+            text-decoration-color: color-mix(in srgb, var(--primary) 55%, transparent);
+            text-underline-offset: 2px;
             cursor: pointer;
+        }
+
+        .comment-tasks-link:hover {
+            text-decoration-color: currentColor;
+        }
+
+        .comment-tasks-link:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+            border-radius: 2px;
+        }
+
+        .selection-comment-preview,
+        .pm-annotation-preview {
+            margin-top: 8px;
+            padding: 6px 9px;
+            border-radius: 6px;
+            background: var(--surface-field);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .selection-comment-preview-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .selection-comment-preview-head code,
+        .selection-comment-preview-code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 11px;
+            color: var(--text-main);
+        }
+
+        .selection-comment-preview-code {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .selection-comment-form .selection-comment-preview-code {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .selection-comment-shortcut {
+            margin-right: auto;
+            align-self: center;
+            font-size: 11px;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .selection-pill .selection-comment-form {
+            padding: 14px;
+            width: 460px;
+            height: 328px;
+            min-width: 320px;
+            min-height: 280px;
+            resize: both;
+            overflow: auto;
+        }
+
+        .selection-pill .selection-comment-form:not([hidden]) {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .selection-comment-form .selection-todo-textarea {
+            flex: 1 1 auto;
+            min-height: 104px;
+            resize: none;
+            font-size: 13px;
+            line-height: 1.5;
+            padding: 9px 11px;
+        }
+
+        .selection-comment-controls,
+        .selection-comment-preview,
+        .selection-comment-form .selection-todo-actions {
+            flex-shrink: 0;
+        }
+
+        .selection-comment-form .selection-todo-actions {
+            align-items: center;
+            margin-top: 10px;
         }
 
         .selection-skills-group {
@@ -12890,11 +13027,12 @@
 
         .pm-annotation-editing {
             width: auto;
+            min-width: min(380px, 100%);
+            max-width: 100%;
             border-radius: 10px;
-            padding: 6px 12px 8px 6px;
+            padding: 8px 12px 10px 8px;
             cursor: default;
             align-items: flex-start;
-            padding-bottom: 8px;
         }
 
         /* A quiet word label in place of the emoji: TODO or Note. */
@@ -12953,6 +13091,7 @@
             cursor: text;
             color: var(--text-reading);
             outline: none;
+            min-height: 44px;
         }
 
         .pm-annotation-edit-text:empty::before {

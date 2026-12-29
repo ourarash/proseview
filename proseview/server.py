@@ -1755,26 +1755,35 @@ def undo_todo_to_plan(root: Path, undo_id: str) -> dict[str, Any]:
     return {"number": record["number"], "path": record["path"]}
 
 
-def _comment_markup(text: str, is_todo: bool, tag: str = "") -> str:
-    """Render a new comment as standard HTML ``<!-- ... -->`` (hidden by Obsidian too)."""
-    clean = str(text or "").strip().replace("-->", "--")
+def _comment_markup(text: str, is_todo: bool, tag: str = "", syntax: str = "html") -> str:
+    """Render a new comment as HTML (``<!-- ... -->``) or Obsidian (``%% ... %%``)."""
+    use_obsidian = str(syntax or "html").strip().lower() == "obsidian"
+    clean = str(text or "").strip()
+    clean = clean.replace("%%", "% %") if use_obsidian else clean.replace("-->", "--")
     if is_todo:
-        return f"<!-- TODO: {clean} -->"
-    norm_tag = str(tag or "").strip().lower()
-    if norm_tag and norm_tag not in {"note", "comment", "none"}:
-        return f"<!-- NOTE[{norm_tag}]: {clean} -->"
-    if norm_tag == "note":
-        return f"<!-- NOTE: {clean} -->"
-    return f"<!-- {clean} -->"
+        inner = f"TODO: {clean}"
+    else:
+        norm_tag = str(tag or "").strip().lower()
+        if norm_tag and norm_tag not in {"note", "comment", "none"}:
+            inner = f"NOTE[{norm_tag}]: {clean}"
+        elif norm_tag == "note":
+            inner = f"NOTE: {clean}"
+        else:
+            inner = clean
+    if use_obsidian:
+        if "\n" in inner:
+            return f"%%\n{inner}\n%%"
+        return f"%% {inner} %%"
+    return f"<!-- {inner} -->"
 
 
 def add_comment(abs_path: str, selection_text: str, txt_line_offset: int, text: str,
                 is_todo: bool = True, tag: str = "", open_mtime: float | None = None,
-                paragraph_line: int | None = None) -> None:
-    """Insert a unified HTML comment (TODO, tagged note, or plain comment)."""
+                paragraph_line: int | None = None, syntax: str = "html") -> None:
+    """Insert a unified comment (HTML or Obsidian wrapper)."""
     path, _raw, lines = _resolve_annotation_target(abs_path, open_mtime)
     insert_at = _annotation_insert_line(path, lines, selection_text, txt_line_offset, paragraph_line)
-    markup = _comment_markup(text, is_todo=bool(is_todo), tag=tag)
+    markup = _comment_markup(text, is_todo=bool(is_todo), tag=tag, syntax=syntax)
     _atomic_write_text(path, _splice_annotation(lines, insert_at, markup))
     stamp = datetime.now().strftime("%H:%M:%S")
     kind_label = "TODO" if is_todo else ("NOTE" if tag and tag.strip().lower() not in {"comment", "none"} else "comment")
@@ -3286,6 +3295,9 @@ class _Handler(BaseHTTPRequestHandler):
                 elif k in {"source_line_numbers", "source_line_breaks", "source_line_number_style"}:
                     from .config import _coerce_source_bool, _coerce_source_line_number_style
                     kwargs[k] = _coerce_source_line_number_style(v) if k == "source_line_number_style" else _coerce_source_bool(v, k)
+                elif k == "comment_syntax":
+                    from .config import _coerce_comment_syntax
+                    kwargs[k] = _coerce_comment_syntax(v)
                 elif k in ["target_words", "daily_target"]:
                     kwargs[k] = int(v)
                 elif k == "genre":
@@ -3377,6 +3389,7 @@ class _Handler(BaseHTTPRequestHandler):
             )
             self._send_json({
                 "ok": True,
+                "comment_syntax": new_cfg.comment_syntax,
                 "source_settings": {k: getattr(new_cfg, k) for k in ("source_line_numbers", "source_line_number_style", "source_line_breaks", "wrap_width", "wrap_on_save")},
                 "lexical_bands": lexical_bands(new_cfg, root),
                 "label_catalog": updated_catalog,
@@ -5367,6 +5380,12 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": False, "error": "Couldn\u2019t undo. The TODO and the plan are as they were."}, 500)
         elif self.path == "/add-comment":
             try:
+                from .config import _coerce_comment_syntax
+                raw_syntax = body.get("syntax")
+                if raw_syntax is not None and str(raw_syntax).strip():
+                    syntax = _coerce_comment_syntax(str(raw_syntax).strip().lower())
+                else:
+                    syntax = Config.load(Path(self.repo_root)).comment_syntax
                 add_comment(
                     body["abs_path"],
                     body.get("selection_text", ""),
@@ -5376,6 +5395,7 @@ class _Handler(BaseHTTPRequestHandler):
                     str(body.get("tag", "") or ""),
                     _annotation_open_mtime(body),
                     _paragraph_line(body),
+                    syntax=syntax,
                 )
                 self.invalidate()
                 self._send_json({"ok": True, "mtime": _saved_mtime(body["abs_path"])})

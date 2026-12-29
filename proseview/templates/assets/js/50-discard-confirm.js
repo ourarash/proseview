@@ -113,7 +113,7 @@
             btn.onclick = function() {
                 if (_pmAffordancePos < 0 || !_pmView) return;
                 var PM = window._PM;
-                var annotNode = PM.mySchema.nodes.annotation.create({ raw: '<!-- TODO:  -->' });
+                var annotNode = createCommentNode(PM, { kind: 'todo', text: '' });
                 var insertPos = _pmAffordancePos;
                 var wasDirty = _pmDirty;
                 var tr = _pmView.state.tr.insert(insertPos, annotNode);

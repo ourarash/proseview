@@ -107,9 +107,11 @@ let _settingsSnapshot = null;
 function _captureSettingsSnapshot() {
     const targetEl = document.getElementById("setting_target_words");
     const dailyEl = document.getElementById("setting_daily_target");
+    const commentSyntaxEl = document.getElementById("setting_comment_syntax");
     _settingsSnapshot = {
         target_words: targetEl ? targetEl.value : "",
         daily_target: dailyEl ? dailyEl.value : "",
+        comment_syntax: commentSyntaxEl ? commentSyntaxEl.value : (window.commentSyntax || "html"),
         lexical_bands: (typeof lexicalBands === "object" && lexicalBands)
             ? {
                 preset: lexicalBands.preset,
@@ -181,10 +183,12 @@ function _showBands(bands) {
 
 async function saveSettings() {
     const btn = document.getElementById("settingsSaveBtn");
+    const commentSyntaxEl = document.getElementById("setting_comment_syntax");
     const payload = {
         target_words: document.getElementById("setting_target_words").value,
         daily_target: document.getElementById("setting_daily_target").value
     };
+    if (commentSyntaxEl) payload.comment_syntax = commentSyntaxEl.value;
     if (_varietyEdited) {
         const bands = _varietyPayload();
         if (bands === undefined) return;
@@ -209,6 +213,8 @@ async function saveSettings() {
 
         const data = await res.json();
         if (!res.ok || data.ok === false) throw new Error(data.error || "Failed to save settings");
+        if (data.comment_syntax) window.commentSyntax = data.comment_syntax;
+        else if (payload.comment_syntax) window.commentSyntax = payload.comment_syntax;
         _showBands(data.lexical_bands);
         _captureSettingsSnapshot();
         // Suggestions, Group, Beat Map, and Discuss keep their own stores; they save with the same button.
@@ -371,8 +377,10 @@ function _discardSettingsChanges() {
     if (_settingsSnapshot) {
         const targetEl = document.getElementById("setting_target_words");
         const dailyEl = document.getElementById("setting_daily_target");
+        const commentSyntaxEl = document.getElementById("setting_comment_syntax");
         if (targetEl) targetEl.value = _settingsSnapshot.target_words;
         if (dailyEl) dailyEl.value = _settingsSnapshot.daily_target;
+        if (commentSyntaxEl && _settingsSnapshot.comment_syntax) commentSyntaxEl.value = _settingsSnapshot.comment_syntax;
         if (_settingsSnapshot.lexical_bands && _varietyEdited) {
             const b = _settingsSnapshot.lexical_bands;
             const sel = document.getElementById("setting_variety");

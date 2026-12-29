@@ -5971,13 +5971,14 @@ def test_cmd_s_with_no_changes_still_returns_to_reading(page: Page, server: Pros
 
 
 def test_one_escape_cancels_a_todo_edit_even_with_the_selection_menu_up(page: Page, server: ProseviewServer):
-    """Opening a TODO selects its text, which brings up the "..." menu. Escape
-    used to close only the menu, so cancelling took a second press."""
+    """Opening a TODO selects its text, which must not bring up the floating
+    selection pill over the inline editor; one Escape cancels just the TODO."""
     path = open_annotated_scene(page, server)
     before = path.read_text(encoding="utf-8")
     enter_edit_mode(page)
     click_annotation(page, TODO_BODY)
-    page.wait_for_selector("#selectionPill", state="visible")
+    page.wait_for_selector(".pm-annotation-editing", state="visible")
+    assert not page.locator("#selectionPill").is_visible()
 
     page.keyboard.press("Escape")
 
@@ -6198,8 +6199,26 @@ def test_selection_form_is_a_separate_accessible_surface(
     assert form.is_visible()
     assert form.get_attribute("role") == "dialog"
     assert form.get_attribute("aria-label") == "Add comment to selected text"
-    assert page.locator("#selectionCommentTodo").is_checked()
-    assert page.locator("#selectionCommentTag").is_hidden()
+    assert page.locator("#selectionCommentModeComment").get_attribute("aria-checked") == "true"
+    assert page.locator("#selectionCommentModeTodo").get_attribute("aria-checked") == "false"
+    assert form.evaluate("el => el.getBoundingClientRect().width >= 320")
+    assert form.evaluate("el => getComputedStyle(el).resize") == "both"
+    expect(page.locator("#selectionCommentHint")).to_contain_text("Never prints in exports")
+    assert page.locator("#selectionCommentHint a").count() == 0
+    expect(page.locator("#selectionCommentPreview")).to_contain_text("<!-- your note -->")
+    before_size = form.evaluate("el => { const r = el.getBoundingClientRect(); return [r.width, r.height]; }")
+    page.locator("#selectionCommentModeTodo").click()
+    assert page.locator("#selectionCommentModeTodo").get_attribute("aria-checked") == "true"
+    after_size = form.evaluate("el => { const r = el.getBoundingClientRect(); return [r.width, r.height]; }")
+    assert after_size == before_size
+    expect(page.locator("#selectionCommentHint")).to_contain_text("Like a comment,")
+    expect(page.locator("#selectionCommentHint")).not_to_contain_text("AI Suggest")
+    tasks_link = page.locator("#selectionCommentHint a.comment-tasks-link")
+    expect(tasks_link).to_have_text("Tasks")
+    assert tasks_link.get_attribute("href") == "#/tab/tasks"
+    expect(page.locator("#selectionCommentPreview")).to_contain_text("<!-- TODO:")
+    assert page.locator("#selectionCommentForm .selection-comment-resize-hint").count() == 0
+    assert page.locator("#selectionCommentTasksBadge").count() == 0
     assert page.locator("#selectionPillBtn").get_attribute("aria-expanded") == "false"
     assert page.locator("#selectionPill [role='menuitem']:visible").count() == 0
 
@@ -6229,7 +6248,7 @@ def test_selection_menu_tab_dismisses_to_a_page_control(
 @pytest.mark.parametrize(
     ("opener_id", "form_id", "first_id", "last_id"),
     [
-        ("selectionCommentBtn", "selectionCommentForm", "selectionCommentTodo", "selectionCommentCancel"),
+        ("selectionCommentBtn", "selectionCommentForm", "selectionCommentModeComment", "selectionCommentCancel"),
     ],
 )
 def test_selection_dialogs_trap_tab_focus(
@@ -6371,8 +6390,11 @@ def test_selection_add_todo_writes_the_comment_to_the_file(page: Page, server: P
     open_selection_menu(page, "It is sticking again")
 
     page.click("#selectionCommentBtn")
-    assert page.locator("#selectionCommentTodo").is_checked()
+    assert page.locator("#selectionCommentModeComment").get_attribute("aria-checked") == "true"
+    page.click("#selectionCommentModeTodo")
+    expect(page.locator("#selectionCommentHint")).to_contain_text("Like a comment,")
     page.fill("#selectionCommentText", "Sharpen Lowe's entrance")
+    expect(page.locator("#selectionCommentPreview")).to_contain_text('<!-- TODO: Sharpen Lowe\'s entrance | "It is sticking again" -->')
     page.click("#selectionCommentSubmit")
 
     # The selected passage is appended to the note, so the TODO still reads as
@@ -6385,38 +6407,56 @@ def test_selection_add_todo_writes_the_comment_to_the_file(page: Page, server: P
     assert text.index("<!-- TODO:") < text.index("It is sticking again")
 
 
-def test_selection_add_note_writes_a_tagged_comment(page: Page, server: ProseviewServer):
-    path = server.scene_path()
-    open_scene(page, server)
-    open_selection_menu(page, "It is not the safe")
-
-    page.click("#selectionCommentBtn")
-    page.uncheck("#selectionCommentTodo")
-    assert page.locator("#selectionCommentTag").is_visible()
-    page.fill("#selectionCommentText", "Safe brand must match chapter three")
-    page.select_option("#selectionCommentTag", "continuity")
-    page.click("#selectionCommentSubmit")
-
-    _wait_until(
-        lambda: "<!-- NOTE[continuity]: Safe brand must match chapter three -->"
-        in path.read_text(encoding="utf-8"),
-        message="tagged note never reached the file",
-    )
-
-
 def test_selection_add_plain_comment_writes_html_comment(page: Page, server: ProseviewServer):
     path = server.scene_path()
     open_scene(page, server)
     open_selection_menu(page, "It is not the safe")
 
     page.click("#selectionCommentBtn")
-    page.uncheck("#selectionCommentTodo")
+    assert page.locator("#selectionCommentModeComment").get_attribute("aria-checked") == "true"
     page.fill("#selectionCommentText", "Maybe trim this beat later")
+    expect(page.locator("#selectionCommentPreview")).to_contain_text("<!-- Maybe trim this beat later -->")
     page.click("#selectionCommentSubmit")
 
     _wait_until(
         lambda: "<!-- Maybe trim this beat later -->" in path.read_text(encoding="utf-8"),
         message="plain comment never reached the file",
+    )
+
+
+def test_selection_comment_tasks_link_navigates_to_tasks_view(page: Page, server: ProseviewServer):
+    open_scene(page, server)
+    open_selection_menu(page, "It is sticking again")
+
+    page.click("#selectionCommentBtn")
+    page.click("#selectionCommentModeTodo")
+    page.click("#selectionCommentHint a.comment-tasks-link")
+
+    expect(page.locator("#tab-tasks")).to_be_visible()
+    expect(page.locator("#sceneModal")).to_be_hidden()
+    expect(page.locator("#selectionCommentForm")).to_be_hidden()
+    assert page.evaluate("() => location.hash") == "#/tab/tasks"
+
+
+def test_comment_syntax_setting_writes_obsidian_percent_comments(page: Page, server: ProseviewServer):
+    path = server.scene_path()
+    open_scene(page, server)
+    page.evaluate("() => openSettings()")
+    page.wait_for_selector("#setting_comment_syntax", state="visible")
+    page.select_option("#setting_comment_syntax", "obsidian")
+    page.click("#settingsSaveBtn")
+    page.wait_for_function("() => window.commentSyntax === 'obsidian'")
+    page.keyboard.press("Escape")
+
+    open_selection_menu(page, "It is not the safe")
+    page.click("#selectionCommentBtn")
+    page.fill("#selectionCommentText", "Obsidian style remark")
+    expect(page.locator("#selectionCommentPreview")).to_contain_text("%% Obsidian style remark %%")
+    page.click("#selectionCommentSubmit")
+
+    _wait_until(
+        lambda: "%% Obsidian style remark %%" in path.read_text(encoding="utf-8"),
+        message="Obsidian-format comment never reached the file",
     )
 
 
@@ -6426,25 +6466,24 @@ def test_plain_html_comment_stays_plain_and_obsidian_todo_shows_pill(page: Page,
     injected = (
         original.rstrip()
         + "\n\n<!-- maybe cut this beat -->\n\n"
-        + "%% hidden plain obsidian comment %%\n\n"
+        + "%% standalone plain obsidian comment %%\n\n"
         + "%% TODO: check train timetable %%\n\n"
-        + "He paused <!-- inline clock check --> before opening the door.\n"
+        + "He paused <!-- inline clock check --> %% inline obsidian check %% before opening the door.\n"
     )
     path.write_text(injected, encoding="utf-8")
     open_scene(page, server)
 
     # Plain HTML comment renders as Comment (not TODO) and stays plain on edit+save.
-    comment_pill = page.locator("#sceneProseHost .pm-annotation-comment")
+    comment_pill = page.locator("#sceneProseHost .pm-annotation-comment", has_text="maybe cut this beat")
     expect(comment_pill).to_be_visible()
-    expect(comment_pill).to_contain_text("maybe cut this beat")
 
-    # Standalone %% TODO: %% renders as a TODO pill; plain %% %% stays hidden in Read mode.
+    # Standalone %% comments and %% TODO: %% render as pills; mid-sentence inline comments stay hidden.
+    obs_plain = page.locator("#sceneProseHost .pm-annotation-comment", has_text="standalone plain obsidian comment")
+    expect(obs_plain).to_be_visible()
     obs_todo = page.locator("#sceneProseHost .pm-annotation-todo", has_text="check train timetable")
     expect(obs_todo).to_be_visible()
-    expect(page.locator("#sceneProseHost .pv-obsidian-comment-block")).to_be_hidden()
-
-    # Inline <!-- ... --> is wrapped in a decoration and hidden in Read mode.
     expect(page.locator("#sceneProseHost .pm-inline-html-comment")).to_be_hidden()
+    expect(page.locator("#sceneProseHost .pv-obsidian-comment")).to_be_hidden()
 
     # Editing and saving the plain comment must not rewrite it into <!-- TODO: ... -->.
     comment_pill.click()
@@ -6459,11 +6498,13 @@ def test_plain_html_comment_stays_plain_and_obsidian_todo_shows_pill(page: Page,
     saved = path.read_text(encoding="utf-8")
     assert "<!-- TODO: maybe cut this beat later -->" not in saved
     assert "<!-- inline clock check -->" in saved
+    assert "%% inline obsidian check %%" in saved
 
     # Toggling the Obsidian %% TODO: %% off TODO preserves its %% wrapper.
     obs_todo = page.locator("#sceneProseHost .pm-annotation-todo", has_text="check train timetable")
     obs_todo.click()
-    page.locator("#sceneProseHost .pm-annotation-editing .pm-annotation-todo-toggle input").uncheck()
+    page.locator("#sceneProseHost .pm-annotation-editing .pv-comment-switch-btn", has_text="Comment").click()
+    expect(page.locator("#sceneProseHost .pm-annotation-editing .selection-comment-preview-code")).to_contain_text("%% check train timetable %%")
     page.locator("#sceneProseHost .pm-annotation-editing .pm-annotation-save").click()
     _wait_until(
         lambda: "%% check train timetable %%" in path.read_text(encoding="utf-8"),

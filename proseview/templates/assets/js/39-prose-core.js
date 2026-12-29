@@ -262,6 +262,92 @@
         }
         window.commentPillLabel = commentPillLabel;
 
+        var COMMENT_HELP_TIP = [
+            'Comments never print in exports or count as words.',
+            '- TODO: an action item to fix or finish. Shows in Tasks and Quick TODO, with AI Suggest and Make a plan.',
+            '- Plain comment (TODO off, no tag): a private remark kept only in this scene, hidden from Tasks.',
+            '- Tagged comment (TODO off + a tag): labels the remark and lists it in Tasks so you can filter by topic (continuity, character, theme, question).'
+        ].join('\n');
+        window.COMMENT_HELP_TIP = COMMENT_HELP_TIP;
+
+        function commentWrapper() {
+            return (typeof window !== 'undefined' && window.commentSyntax === 'obsidian') ? '%%' : '<!--';
+        }
+        window.commentWrapper = commentWrapper;
+
+        function createCommentNode(PM, opts) {
+            var spec = opts || {};
+            var wrapper = spec.wrapper || commentWrapper();
+            var kind = spec.kind || 'todo';
+            var raw = buildCommentRaw({ kind: kind, tag: spec.tag || '', text: spec.text || '', wrapper: wrapper });
+            if (wrapper === '%%' && PM.mySchema.nodes.obsidian_comment_block) {
+                return PM.mySchema.nodes.obsidian_comment_block.create({ raw: raw });
+            }
+            return PM.mySchema.nodes.annotation.create({ raw: raw });
+        }
+        window.createCommentNode = createCommentNode;
+
+        function commentModeHint(isTodo, legacyTag) {
+            if (isTodo) {
+                return 'Like a comment, plus it appears in your Tasks list until you resolve it.';
+            }
+            var t = String(legacyTag || '').trim().toLowerCase();
+            if (t && t !== 'none' && t !== 'comment' && t !== 'note') {
+                var label = t.charAt(0).toUpperCase() + t.slice(1);
+                return 'Like a comment, with the existing \u201c' + label + '\u201d label kept in Tasks unless you switch it to Comment or TODO.';
+            }
+            return 'A private note kept only in this scene. Never prints in exports or counts as words.';
+        }
+        window.commentModeHint = commentModeHint;
+
+        function renderCommentModeHint(el, isTodo, legacyTag) {
+            if (!el) return;
+            var text = commentModeHint(isTodo, legacyTag);
+            el.textContent = '';
+            var idx = text.indexOf('Tasks');
+            if (idx < 0) {
+                el.textContent = text;
+                return;
+            }
+            var link = document.createElement('a');
+            link.className = 'comment-tasks-link';
+            link.href = '#/tab/tasks';
+            link.textContent = 'Tasks';
+            link.onclick = function(e) {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof window.openWorkView === 'function') window.openWorkView('tasks');
+                else window.location.hash = '#/tab/tasks';
+            };
+            el.appendChild(document.createTextNode(text.slice(0, idx)));
+            el.appendChild(link);
+            el.appendChild(document.createTextNode(text.slice(idx + 5)));
+        }
+        window.renderCommentModeHint = renderCommentModeHint;
+
+        function commentFilePreview(opts) {
+            var spec = opts || {};
+            var isTodo = !!spec.isTodo;
+            var legacyTag = String(spec.legacyTag || '').trim().toLowerCase();
+            var clean = String(spec.text || '').trim() || (isTodo ? 'Check this line' : 'your note');
+            var withQuote = clean;
+            if (isTodo && spec.quote && String(spec.quote).trim()) {
+                var q = String(spec.quote).trim().replace(/\s+/g, ' ');
+                if (q.length > 80) q = q.substring(0, 80) + '...';
+                withQuote = clean + ' | "' + q + '"';
+            }
+            var kind = isTodo ? 'todo' : (legacyTag && legacyTag !== 'note' && legacyTag !== 'comment' && legacyTag !== 'none' ? 'note' : 'comment');
+            return buildCommentRaw({
+                kind: kind,
+                tag: kind === 'note' ? legacyTag : '',
+                text: withQuote,
+                wrapper: spec.wrapper || commentWrapper(),
+                multiline: !!spec.multiline,
+            });
+        }
+        window.commentFilePreview = commentFilePreview;
+
         // Inline HTML comments (`He ran <!-- check clock --> home`) are kept
         // as literal text by tokenizerKeepingInlineHtml so saving is lossless.
         // Wrap them in an inline decoration so Edit mode shows muted gray and

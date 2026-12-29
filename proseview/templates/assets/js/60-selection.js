@@ -217,13 +217,38 @@
 
             const gap = 8;
             const triggerRect = trigger.getBoundingClientRect();
+            const pillRect = pill.getBoundingClientRect();
             surface.style.top = 'auto';
             surface.style.bottom = 'auto';
             surface.style.left = 'auto';
             surface.style.right = 'auto';
             surface.style.maxHeight = 'none';
-            surface.style.minWidth = Math.min(190, Math.max(120, (metrics.right - metrics.left - gap * 2) / metrics.zoom)) + 'px';
-            surface.style.maxWidth = Math.max(120, (metrics.right - metrics.left - gap * 2) / metrics.zoom) + 'px';
+            const maxAvailW = Math.max(120, (metrics.right - metrics.left - gap * 2) / metrics.zoom);
+            if (surface.id === 'selectionCommentForm') {
+                surface.style.minWidth = Math.min(300, maxAvailW) + 'px';
+                surface.style.maxWidth = maxAvailW + 'px';
+                const naturalHeight = surface.scrollHeight * metrics.zoom;
+                const spaceBelow = Math.max(0, metrics.bottom - triggerRect.bottom - gap);
+                const spaceAbove = Math.max(0, triggerRect.top - metrics.top - gap);
+                const openBelow = spaceBelow >= naturalHeight || spaceBelow >= spaceAbove;
+                const availableHeight = openBelow ? spaceBelow : spaceAbove;
+                if (availableHeight < 240 * metrics.zoom) {
+                    const desiredHeight = Math.min(naturalHeight, Math.max(220 * metrics.zoom, metrics.bottom - metrics.top - gap * 2));
+                    const targetTop = Math.max(metrics.top + gap, Math.min(triggerRect.bottom + 4, metrics.bottom - desiredHeight - gap));
+                    surface.style.top = ((targetTop - pillRect.top) / metrics.zoom) + 'px';
+                    surface.style.maxHeight = Math.max(220, (metrics.bottom - targetTop - gap) / metrics.zoom) + 'px';
+                } else {
+                    surface.style.maxHeight = Math.max(220, availableHeight / metrics.zoom) + 'px';
+                    if (openBelow) surface.style.top = 'calc(100% + 4px)';
+                    else surface.style.bottom = 'calc(100% + 4px)';
+                }
+                const surfaceWidth = surface.offsetWidth * metrics.zoom;
+                const targetLeft = Math.max(metrics.left + gap, Math.min(triggerRect.right - surfaceWidth, metrics.right - surfaceWidth - gap));
+                surface.style.left = ((targetLeft - pillRect.left) / metrics.zoom) + 'px';
+                return;
+            }
+            surface.style.minWidth = Math.min(190, maxAvailW) + 'px';
+            surface.style.maxWidth = maxAvailW + 'px';
 
             const naturalHeight = surface.scrollHeight * metrics.zoom;
             const spaceBelow = Math.max(0, metrics.bottom - triggerRect.bottom - gap);
@@ -504,19 +529,23 @@
                         '<button class="selection-pill-action" type="button" role="menuitem" tabindex="-1" data-selection-action="next_beats">Next beats</button>' +
                     '</div>' +
                 '</div>' +
-                '<div class="selection-pill-form selection-todo-form" id="selectionCommentForm" role="dialog" aria-label="Add comment to selected text" hidden>' +
+                '<div class="selection-pill-form selection-todo-form selection-comment-form" id="selectionCommentForm" role="dialog" aria-label="Add comment to selected text" hidden>' +
                     '<div class="selection-comment-controls">' +
-                        '<label class="selection-comment-todo-toggle"><input id="selectionCommentTodo" type="checkbox" checked><span>TODO</span></label>' +
-                        '<select class="selection-note-tag" id="selectionCommentTag" aria-label="Comment tag" hidden>' +
-                            '<option value="">No tag</option>' +
-                            '<option value="continuity">continuity</option>' +
-                            '<option value="character">character</option>' +
-                            '<option value="theme">theme</option>' +
-                            '<option value="question">question</option>' +
-                        '</select>' +
+                        '<div class="pv-comment-switch" role="radiogroup" aria-label="Comment type">' +
+                            '<button type="button" role="radio" id="selectionCommentModeComment" class="pv-comment-switch-btn is-comment" aria-checked="true">Comment</button>' +
+                            '<button type="button" role="radio" id="selectionCommentModeTodo" class="pv-comment-switch-btn" aria-checked="false">TODO</button>' +
+                        '</div>' +
                     '</div>' +
-                    '<textarea class="selection-todo-textarea" id="selectionCommentText" aria-label="Comment text" placeholder="Describe what needs to change..."></textarea>' +
+                    '<p class="selection-comment-hint" id="selectionCommentHint"></p>' +
+                    '<textarea class="selection-todo-textarea" id="selectionCommentText" aria-label="Comment text" placeholder="Write a private note for this scene..."></textarea>' +
+                    '<div class="selection-comment-preview">' +
+                        '<div class="selection-comment-preview-head">' +
+                            '<span>Saved in your <code>.md</code> file as</span>' +
+                        '</div>' +
+                        '<code class="selection-comment-preview-code" id="selectionCommentPreview"></code>' +
+                    '</div>' +
                     '<div class="selection-todo-actions">' +
+                        '<span class="selection-comment-shortcut" id="selectionCommentShortcut"></span>' +
                         '<button class="selection-todo-copy-btn" id="selectionCommentSubmit" type="button">Add to file</button>' +
                         '<button class="selection-todo-cancel-btn" id="selectionCommentCancel" type="button">Cancel</button>' +
                     '</div>' +
@@ -567,29 +596,59 @@
                 hideSelectionPill();
             });
 
+            let selectionCommentIsTodo = false;
+
+            (function initCommentShortcutLabel() {
+                const shortcut = document.getElementById('selectionCommentShortcut');
+                if (shortcut) {
+                    const isMac = (typeof hostPlatform === 'string' && hostPlatform === 'darwin') || /Mac|iPhone|iPad/i.test(navigator.platform || '');
+                    shortcut.textContent = isMac ? '\u2318\u21b5 to add \u00b7 Esc to close' : 'Ctrl+\u21b5 to add \u00b7 Esc to close';
+                }
+            })();
+
             function syncSelectionCommentControls() {
-                const todoBox = document.getElementById('selectionCommentTodo');
-                const tagSelect = document.getElementById('selectionCommentTag');
+                const commentBtn = document.getElementById('selectionCommentModeComment');
+                const todoBtn = document.getElementById('selectionCommentModeTodo');
+                const hint = document.getElementById('selectionCommentHint');
                 const input = document.getElementById('selectionCommentText');
-                const isTodo = !!(todoBox && todoBox.checked);
-                if (tagSelect) tagSelect.hidden = isTodo;
+                const preview = document.getElementById('selectionCommentPreview');
+                const isTodo = !!selectionCommentIsTodo;
+                if (commentBtn) {
+                    commentBtn.classList.toggle('is-comment', !isTodo);
+                    commentBtn.setAttribute('aria-checked', String(!isTodo));
+                }
+                if (todoBtn) {
+                    todoBtn.classList.toggle('is-todo', isTodo);
+                    todoBtn.setAttribute('aria-checked', String(isTodo));
+                }
+                if (hint && typeof window.renderCommentModeHint === 'function') {
+                    window.renderCommentModeHint(hint, isTodo, '');
+                } else if (hint && typeof window.commentModeHint === 'function') {
+                    hint.textContent = window.commentModeHint(isTodo, '');
+                }
                 if (input) {
                     input.placeholder = isTodo
-                        ? 'Describe what needs to change...'
-                        : 'Comment or editorial observation...';
+                        ? 'Describe what needs to be fixed or written here...'
+                        : 'Write a private note for this scene...';
+                }
+                if (preview && typeof window.commentFilePreview === 'function') {
+                    const previewText = window.commentFilePreview({
+                        text: input ? input.value : '',
+                        isTodo: isTodo,
+                        quote: currentSelectionText,
+                    });
+                    preview.textContent = previewText;
+                    preview.title = previewText;
                 }
             }
 
             function submitSelectionComment() {
                 const input = document.getElementById('selectionCommentText');
-                const todoBox = document.getElementById('selectionCommentTodo');
-                const tagSelect = document.getElementById('selectionCommentTag');
                 const btn = document.getElementById('selectionCommentSubmit');
                 if (!input || !btn) return;
                 const rawText = input.value.trim();
                 if (!rawText) return;
-                const isTodo = !!(todoBox && todoBox.checked);
-                const tag = !isTodo && tagSelect ? tagSelect.value : '';
+                const isTodo = !!selectionCommentIsTodo;
                 const editor = typeof activeProseEditor === 'function' ? activeProseEditor() : null;
                 let targetPath = editor ? editor.path : '';
                 let absPath = editor ? editor.absPath : '';
@@ -627,7 +686,7 @@
                         txt_line_offset: lineOffset,
                         text: finalText,
                         is_todo: isTodo,
-                        tag: tag,
+                        tag: '',
                         open_mtime: openMtime,
                     })
                 }).then(function(r) { return r.json(); }).then(function(data) {
@@ -662,10 +721,7 @@
 
             document.getElementById('selectionCommentBtn').addEventListener('click', function(e) {
                 e.stopPropagation();
-                const todoBox = document.getElementById('selectionCommentTodo');
-                const tagSelect = document.getElementById('selectionCommentTag');
-                if (todoBox) todoBox.checked = true;
-                if (tagSelect) tagSelect.value = '';
+                selectionCommentIsTodo = false;
                 syncSelectionCommentControls();
                 openSelectionForm(
                     'selectionCommentForm',
@@ -674,7 +730,17 @@
                 );
             });
 
-            document.getElementById('selectionCommentTodo').addEventListener('change', syncSelectionCommentControls);
+            document.getElementById('selectionCommentModeComment').addEventListener('click', function(e) {
+                e.stopPropagation();
+                selectionCommentIsTodo = false;
+                syncSelectionCommentControls();
+            });
+            document.getElementById('selectionCommentModeTodo').addEventListener('click', function(e) {
+                e.stopPropagation();
+                selectionCommentIsTodo = true;
+                syncSelectionCommentControls();
+            });
+            document.getElementById('selectionCommentText').addEventListener('input', syncSelectionCommentControls);
 
             document.getElementById('selectionCommentText').addEventListener('keydown', function(e) {
                 if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -890,7 +956,9 @@
             // moves a few pixels becomes a drag; one that doesn't stays a
             // click, so ··· still opens the menu. Menu items never drag.
             pill.addEventListener('mousedown', function(e) {
-                if (e.button !== 0 || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+                if (e.button !== 0) return;
+                if (e.target.closest && e.target.closest('.selection-pill-form, .selection-pill-menu')) return;
+                if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
                 const button = e.target.closest('button');
                 if (button && button.id !== 'selectionPillBtn' && !button.classList.contains('scene-edit-format-btn')) return;
                 const rect = pill.getBoundingClientRect();

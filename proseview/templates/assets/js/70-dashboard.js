@@ -1867,6 +1867,7 @@
                 history.replaceState(history.state, '', '#/tab/' + name);
                 if (reloadIfDashboardStale()) return;
             }
+            if (typeof window.hideSelectionPill === 'function') window.hideSelectionPill();
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
             delete document.documentElement.dataset.planPage;
             document.querySelectorAll('.app-toolbar button[data-tab], .activity-btn[data-tab]').forEach(function(b) {
@@ -2081,6 +2082,7 @@
             suppressHashWrite = true;
             routeHydrating = true;
             try {
+                if ((!route || route.kind !== 'scene') && typeof window.hideSelectionPill === 'function') window.hideSelectionPill();
                 if (!route) {
                     delete document.documentElement.dataset.view;
                     showTab('overview');

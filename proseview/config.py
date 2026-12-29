@@ -371,6 +371,7 @@ class Config:
     source_line_numbers: bool = True
     source_line_number_style: str = "range"
     source_line_breaks: bool = False
+    comment_syntax: str = "html"
     genre: str = DEFAULT_GENRE
     # A floor, read per scene: MATTR over 100-word runs. The old (0.74, 0.77)
     # flagged 38 of the 39 scenes of Alice in Wonderland; 0.66 flags the few
@@ -458,6 +459,7 @@ class Config:
             source_line_numbers=_coerce_source_bool(raw.get("source_line_numbers", True), "source_line_numbers"),
             source_line_number_style=_coerce_source_line_number_style(raw.get("source_line_number_style", "range")),
             source_line_breaks=_coerce_source_bool(raw.get("source_line_breaks", False), "source_line_breaks"),
+            comment_syntax=_coerce_comment_syntax(raw.get("comment_syntax", "html")),
             genre=genre,
             mattr_band=_coerce_band(_current_mattr_band(raw.get("mattr_band", defaults.mattr_band)),
                                     "mattr_band"),
@@ -525,7 +527,7 @@ class Config:
             data["target_words"] = self.target_words
         if self.daily_target != defaults.daily_target or "daily_target" in data:
             data["daily_target"] = self.daily_target
-        for key in ("wrap_width", "wrap_on_save", "source_line_numbers", "source_line_number_style", "source_line_breaks"):
+        for key in ("wrap_width", "wrap_on_save", "source_line_numbers", "source_line_number_style", "source_line_breaks", "comment_syntax"):
             if getattr(self, key) != getattr(defaults, key) or key in data:
                 data[key] = getattr(self, key)
         if self.max_backups != defaults.max_backups or "max_backups" in data:
@@ -802,11 +804,18 @@ def _coerce_source_line_number_style(value: Any) -> str:
     return value
 
 
+def _coerce_comment_syntax(value: Any) -> str:
+    if value not in ("html", "obsidian"):
+        raise ConfigError("comment_syntax must be html or obsidian")
+    return value
+
+
 def _config_field_names() -> tuple[str, ...]:
     return (
         "manuscript_path", "characters_path", "skills_path",
         "target_words", "daily_target", "wrap_width", "wrap_on_save",
         "source_line_numbers", "source_line_number_style", "source_line_breaks",
+        "comment_syntax",
         "genre", "mattr_band", "mtld_band", "chapter_pattern",
         "characters", "locations", "editor", "repo_tab", "story", "labels", "images",
         "discuss", "suggestions", "group", "export", "max_backups", "callouts",

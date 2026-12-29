@@ -1068,6 +1068,15 @@
                 <span class="settings-variety-line">Variety from <input type="number" id="setting_mattr_low" class="settings-input" aria-label="Variety from" min="0" max="1" step="0.01" value="{{ '%g' % bands.mattr[0] }}" oninput="editVariety()"> to <input type="number" id="setting_mattr_high" class="settings-input" aria-label="Variety to" min="0" max="1" step="0.01" value="{{ '%g' % bands.mattr[1] }}" oninput="editVariety()"></span>
                 <span class="settings-variety-line">MTLD from <input type="number" id="setting_mtld_low" class="settings-input" aria-label="MTLD from" min="1" max="1000" step="1" value="{{ '%g' % bands.mtld[0] }}" oninput="editVariety()"> to <input type="number" id="setting_mtld_high" class="settings-input" aria-label="MTLD to" min="1" max="1000" step="1" value="{{ '%g' % bands.mtld[1] }}" oninput="editVariety()"></span>
             </div>
+            <div class="settings-row">
+                <label for="setting_comment_syntax">Comment format<span class="settings-hint">How new comments and TODOs are written to your .md files. Existing <code>&lt;!-- --&gt;</code> and <code>%% %%</code> comments always keep their own format when edited.</span></label>
+                <span class="settings-field">
+                    <select id="setting_comment_syntax" class="settings-input" onchange="markSettingsDirty()">
+                        <option value="html"{% if cfg.comment_syntax | default('html') == 'html' %} selected{% endif %}>Standard Markdown (&lt;!-- --&gt;)</option>
+                        <option value="obsidian"{% if cfg.comment_syntax | default('html') == 'obsidian' %} selected{% endif %}>Obsidian (%% %%)</option>
+                    </select>
+                </span>
+            </div>
 
             {% if not static_snapshot %}
             {#- Shown by 03-privacy.js once the server says a password can be kept here. #}
@@ -1599,6 +1608,7 @@
         const imagesConfig = {{ images_config_json | safe }};
         const manuscriptSubdir = {{ manuscript_path_text | tojson }};
         const sourceWrappingConfig = {width: {{ cfg.wrap_width }}, on_save: {{ 'true' if cfg.wrap_on_save else 'false' }}, line_numbers: {{ 'true' if cfg.source_line_numbers | default(true) else 'false' }}, number_style: {{ cfg.source_line_number_style | default("range") | tojson }}, line_breaks: {{ 'true' if cfg.source_line_breaks | default(false) else 'false' }}};
+        window.commentSyntax = {{ cfg.comment_syntax | default("html") | tojson }};
         const discussSelectionPresets = {{ discuss_presets_json | safe }};
         const discussDefaultAgent = {{ discuss_default_agent_json | safe }};
         const pageSessionToken = {{ session_token_json | safe }};
@@ -1742,11 +1752,6 @@
                     this.dom.className = 'pm-raw-html';
                     this.dom.dataset.tag = 'html';
                     this.dom.title = '';
-                } else if (parsed.kind === 'comment' && parsed.wrapper === '%%' && !this.editing) {
-                    this.dom.className = 'pv-obsidian-comment-block';
-                    this.dom.dataset.obsidianRaw = String(this.node.attrs.raw || '');
-                    this.dom.dataset.tag = 'comment';
-                    this.dom.title = '';
                 } else {
                     const tagVal = parsed.kind === 'note' ? (parsed.tag || 'note').toLowerCase() : parsed.kind;
                     this.dom.className = 'pm-annotation pm-annotation-' + parsed.kind + (this.editing ? ' pm-annotation-editing' : '');
@@ -1863,15 +1868,6 @@
                     this.dom.append(ribbon, icon, text);
                     this.dom.ondblclick = null;
                     this.dom.onclick = null;
-                } else if (parsed.kind === 'comment' && parsed.wrapper === '%%') {
-                    this.dom.textContent = String(this.node.attrs.raw || '');
-                    this.dom.ondblclick = null;
-                    this.dom.onclick = (event) => {
-                        if (!this.view.editable) return;
-                        event.preventDefault();
-                        event.stopPropagation();
-                        this.startEdit(false);
-                    };
                 } else {
                     const icon = document.createElement('span');
                     icon.className = 'pm-annotation-icon';
@@ -2236,8 +2232,12 @@
                 const isCommentLike = parsed.kind === 'todo' || parsed.kind === 'note' || parsed.kind === 'comment';
                 const initialTag = parsed.kind === 'note' && parsed.tag && parsed.tag.toLowerCase() !== 'note'
                     ? parsed.tag.toLowerCase() : '';
-                let todoInput = null;
-                let tagSelect = null;
+                let editMode = parsed.kind === 'todo' ? 'todo' : (parsed.kind === 'note' ? 'note' : 'comment');
+                let editLegacyTag = initialTag;
+                let modeCommentBtn = null;
+                let modeTodoBtn = null;
+                let legacyBadgeEl = null;
+                let previewCodeEl = null;
 
                 const icon = document.createElement('span');
                 icon.className = 'pm-annotation-icon';
@@ -2259,14 +2259,8 @@
                     if (!isCommentLike) {
                         return { kind: parsed.kind, tag: parsed.tag, text: editable.innerText };
                     }
-                    const isTodo = !!(todoInput && todoInput.checked);
-                    const selTag = tagSelect ? tagSelect.value : '';
-                    if (isTodo) return { kind: 'todo', tag: '', text: editable.innerText };
-                    if (selTag) return { kind: 'note', tag: selTag, text: editable.innerText };
-                    if (parsed.kind === 'note' && !initialTag) {
-                        // Preserve legacy untagged NOTE: unless the writer changed type or tag.
-                        return { kind: 'note', tag: '', text: editable.innerText };
-                    }
+                    if (editMode === 'todo') return { kind: 'todo', tag: '', text: editable.innerText };
+                    if (editMode === 'note') return { kind: 'note', tag: editLegacyTag, text: editable.innerText };
                     return { kind: 'comment', tag: '', text: editable.innerText };
                 };
 
@@ -2290,40 +2284,63 @@
                 actions.className = 'pm-annotation-edit-actions';
 
                 let controls = null;
+                let hintEl = null;
+                let previewEl = null;
                 let unstickEdit = null;
                 if (isCommentLike) {
                     controls = document.createElement('div');
                     controls.className = 'pm-annotation-edit-controls';
-                    const toggleLabel = document.createElement('label');
-                    toggleLabel.className = 'pm-annotation-todo-toggle';
-                    todoInput = document.createElement('input');
-                    todoInput.type = 'checkbox';
-                    todoInput.checked = parsed.kind === 'todo';
-                    const toggleText = document.createElement('span');
-                    toggleText.textContent = 'TODO';
-                    toggleLabel.append(todoInput, toggleText);
 
-                    tagSelect = document.createElement('select');
-                    tagSelect.className = 'pm-annotation-tag-select';
-                    tagSelect.setAttribute('aria-label', 'Comment tag');
-                    const tagOptions = [
-                        ['', 'No tag'],
-                        ['continuity', 'continuity'],
-                        ['character', 'character'],
-                        ['theme', 'theme'],
-                        ['question', 'question'],
-                    ];
-                    if (initialTag && !tagOptions.some((o) => o[0] === initialTag)) {
-                        tagOptions.push([initialTag, initialTag]);
-                    }
-                    tagOptions.forEach(([val, lbl]) => {
-                        const opt = document.createElement('option');
-                        opt.value = val;
-                        opt.textContent = lbl;
-                        tagSelect.appendChild(opt);
-                    });
-                    tagSelect.value = initialTag;
-                    controls.append(toggleLabel, tagSelect);
+                    const sw = document.createElement('div');
+                    sw.className = 'pv-comment-switch';
+                    sw.setAttribute('role', 'radiogroup');
+                    sw.setAttribute('aria-label', 'Comment type');
+
+                    modeCommentBtn = document.createElement('button');
+                    modeCommentBtn.type = 'button';
+                    modeCommentBtn.className = 'pv-comment-switch-btn';
+                    modeCommentBtn.setAttribute('role', 'radio');
+                    modeCommentBtn.textContent = 'Comment';
+                    modeCommentBtn.onclick = (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        editMode = 'comment';
+                        editLegacyTag = '';
+                        syncControls();
+                    };
+
+                    modeTodoBtn = document.createElement('button');
+                    modeTodoBtn.type = 'button';
+                    modeTodoBtn.className = 'pv-comment-switch-btn';
+                    modeTodoBtn.setAttribute('role', 'radio');
+                    modeTodoBtn.textContent = 'TODO';
+                    modeTodoBtn.onclick = (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        editMode = 'todo';
+                        editLegacyTag = '';
+                        syncControls();
+                    };
+
+                    sw.append(modeCommentBtn, modeTodoBtn);
+                    controls.appendChild(sw);
+
+                    legacyBadgeEl = document.createElement('span');
+                    legacyBadgeEl.className = 'pm-annotation-legacy-note';
+                    legacyBadgeEl.hidden = !editLegacyTag;
+                    controls.appendChild(legacyBadgeEl);
+
+                    hintEl = document.createElement('p');
+                    hintEl.className = 'pm-annotation-hint';
+
+                    previewEl = document.createElement('div');
+                    previewEl.className = 'pm-annotation-preview';
+                    const previewHead = document.createElement('div');
+                    previewHead.className = 'selection-comment-preview-head';
+                    previewHead.innerHTML = '<span>Saved in your <code>.md</code> file as</span>';
+                    previewCodeEl = document.createElement('code');
+                    previewCodeEl.className = 'selection-comment-preview-code';
+                    previewEl.append(previewHead, previewCodeEl);
                 }
 
                 const cancel = document.createElement('button');
@@ -2396,7 +2413,33 @@
                     if (!isCommentLike) return;
                     const spec = currentSpec();
                     const isTodo = spec.kind === 'todo';
-                    tagSelect.hidden = isTodo;
+                    const isCommentActive = !isTodo;
+                    if (modeCommentBtn) {
+                        modeCommentBtn.classList.toggle('is-comment', isCommentActive);
+                        modeCommentBtn.setAttribute('aria-checked', String(isCommentActive));
+                    }
+                    if (modeTodoBtn) {
+                        modeTodoBtn.classList.toggle('is-todo', isTodo);
+                        modeTodoBtn.setAttribute('aria-checked', String(isTodo));
+                    }
+                    if (legacyBadgeEl) {
+                        legacyBadgeEl.hidden = !editLegacyTag;
+                        legacyBadgeEl.textContent = editLegacyTag ? 'Legacy NOTE[' + editLegacyTag + '] kept' : '';
+                    }
+                    if (hintEl && typeof window.renderCommentModeHint === 'function') {
+                        window.renderCommentModeHint(hintEl, isTodo, editLegacyTag);
+                    } else if (hintEl && typeof window.commentModeHint === 'function') {
+                        hintEl.textContent = window.commentModeHint(isTodo, editLegacyTag);
+                    }
+                    if (previewCodeEl && typeof window.commentFilePreview === 'function') {
+                        previewCodeEl.textContent = window.commentFilePreview({
+                            text: editable.innerText,
+                            isTodo: isTodo,
+                            legacyTag: editLegacyTag,
+                            wrapper: parsed.wrapper || '<!--',
+                            multiline: parsed.multiline,
+                        });
+                    }
                     this.dom.className = 'pm-annotation pm-annotation-' + spec.kind + ' pm-annotation-editing';
                     this.dom.dataset.tag = spec.kind === 'note' ? (spec.tag || 'note') : spec.kind;
                     icon.dataset.label = window.commentPillLabel(spec.kind, spec.kind === 'note' ? spec.tag : '');
@@ -2404,14 +2447,13 @@
                     resolve.textContent = isTodo ? 'Resolve' : 'Delete';
                     if (unstickEdit) unstickEdit.hidden = !isTodo;
                 };
-                if (todoInput && tagSelect) {
-                    todoInput.onchange = syncControls;
-                    tagSelect.onchange = syncControls;
+                if (isCommentLike) {
+                    editable.oninput = syncControls;
                     syncControls();
                 }
 
                 actions.append(cancel, resolve, save);
-                if (controls) form.append(editable, controls, actions);
+                if (controls) form.append(editable, controls, hintEl, previewEl, actions);
                 else form.append(editable, actions);
                 this.dom.append(icon, form);
 
@@ -2443,9 +2485,8 @@
                             if (this.dom.contains(e.target)) return;
                             const currentText = String(editable.innerText || editable.textContent || '').trim();
                             const originalText = String(parsed.body || '').trim();
-                            const sameTodo = !todoInput || todoInput.checked === (parsed.kind === 'todo');
-                            const sameTag = !tagSelect || tagSelect.value === initialTag;
-                            if (currentText === originalText && sameTodo && sameTag) {
+                            const origMode = parsed.kind === 'todo' ? 'todo' : (parsed.kind === 'note' ? 'note' : 'comment');
+                            if (currentText === originalText && editMode === origMode && editLegacyTag === initialTag) {
                                 cancel.click();
                             }
                         };

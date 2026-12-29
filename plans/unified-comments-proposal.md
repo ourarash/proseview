@@ -290,18 +290,23 @@ Explicit boundaries — what is **not** a comment:
 
 ## Decisions (Ari, 2026-12-28)
 
-1. One unified **Comment** concept with a **TODO** toggle (Option A); **Add
-   comment** opens with **TODO** pre-ticked.
-2. Always write `<!-- ... -->` for new comments; preserve `%% ... %%` on edit.
-   No `comments.syntax` setting or `.obsidian/` auto-detection.
-3. No Read-mode comment visibility toggle; block HTML comments and `%% TODO:`
-   / `%% NOTE:` show as quiet pills in scenes, plain `%% ... %%` stay hidden in
-   Scene Read mode (as Obsidian does), and all comments stay hidden in Read the
-   book and exports.
-4. Plain `<!-- ... -->` comments do not appear in **Tasks**; **Tasks** stays
-   scenes-only for now and says so in its header.
-5. Switch the *"Leave a note for next time?"* hook nudge to write
-   `<!-- TODO: ... -->` so it also surfaces in **Quick TODO**.
+1. One unified **Comment** concept with a clean **Comment | TODO** switch
+   (no tag picker in the UI); **Add comment** defaults to **Comment**. Legacy
+   `NOTE[tag]:` comments already in files stay lossless when edited.
+2. Book-level setting in **Settings → General → Comment format**
+   (`comment_syntax: html | obsidian` in `.proseview.yaml`, default `html` /
+   `<!-- -->`) controls the syntax for newly created comments and TODOs.
+   Existing `%% ... %%` and `<!-- ... -->` comments always keep their own
+   wrapper on edit.
+3. No Read-mode comment visibility toggle; standalone block comments (both
+   `<!-- ... -->` and `%% ... %%`) and `TODO:` / `NOTE:` show as quiet pills
+   in Scene view. Mid-sentence inline comments (`%%...%%` and `<!-- ... -->`)
+   stay hidden in Read mode, and all comments stay hidden in Read the book and
+   exports.
+4. Plain `<!-- ... -->` and `%% ... %%` comments do not appear in **Tasks**;
+   **Tasks** stays scenes-only for now and says so in its header.
+5. Switch the *"Leave a note for next time?"* hook nudge to write a `TODO:`
+   (using the book's `comment_syntax`) so it also surfaces in **Quick TODO**.
 6. Ship the two-line plain-comment fallthrough fix immediately on its own; fold
    the three parser copies together during step 1 of
    `plans/unified-editor-proposal.md`.

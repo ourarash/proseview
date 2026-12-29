@@ -1516,6 +1516,9 @@
                 return el('article', {className: 'plan-comment', id: cv.id('plan-comment-' + m.n), dataset: {author: m.author}}, [
                     el('div', {className: 'plan-comment-card'}, [
                         el('div', {className: 'plan-comment-head'}, [author, el('div', {className: 'plan-comment-actions'}, [
+                            AI_ON ? textButton('Mention', function() {
+                                if (typeof mentionInDiscuss === 'function') mentionInDiscuss(commentReference(c, m, 'relative'));
+                            }, {className: 'plan-text-button plan-comment-mention', 'aria-label': 'Mention comment #' + m.n + ' in chat', 'data-tip': 'Mention in chat'}) : null,
                             commentCopy(c, m),
                             textButton('Edit', function() { cv.ui.editing = 'comment-' + m.n; cv.draw(); },
                                        {className: 'plan-text-button plan-comment-edit', 'aria-label': 'Edit comment #' + m.n}),
@@ -1916,6 +1919,7 @@
     var localWrites = 0;   // bumped by every change made here
     function planChanged(c, from) {
         if (from) localWrites++;
+        if (c && c.number && typeof discussInvalidatePlanComments === 'function') discussInvalidatePlanComments(c.number);
         // The echo of a change made here (the file watcher reports our own
         // writes too) is already on screen: keep focus where it is.
         if (from !== 'page' && current && current.number === c.number && current.hash !== c.hash) {

@@ -949,6 +949,37 @@ def test_mentioning_a_plan_in_chat_shows_its_title(page, server):
     expect(composer).to_have_value('Look at @plans/PL-1001.md ')
 
 
+def test_mentioning_a_plan_comment_in_chat(page, server):
+    open_scene(page, server)
+    page.evaluate("""async () => {
+        await fetch('/api/plans/create', {method: 'POST', headers: pvHeaders(),
+            body: JSON.stringify({title: 'Tighten the lighthouse chapter'})});
+        await fetch('/api/plans/comment', {method: 'POST', headers: pvHeaders(),
+            body: JSON.stringify({number: 'PL-1001', text: 'Trim the opening fog beat.'})});
+        await fetch('/api/plans/comment', {method: 'POST', headers: pvHeaders(),
+            body: JSON.stringify({number: 'PL-1001', text: 'Keep the bell warning.'})});
+    }""")
+    page.reload(wait_until="load")
+    page.evaluate("openDiscuss(document.querySelector('#utilityTabCodex'))")
+    composer = page.locator('#discussInput')
+    composer.press_sequentially('Check @PL-1001#')
+    options = page.locator('#discussContextOptions')
+    expect(options.locator('.discuss-context-option')).to_have_count(2)
+    expect(options.locator('.discuss-context-option', has_text='plans/PL-1001.md#comment-1')).to_contain_text('Trim the opening fog beat.')
+    composer.press_sequentially('bell')
+    expect(options.locator('.discuss-context-option')).to_have_count(1)
+    composer.press('Enter')
+    expect(composer).to_have_value('Check @plans/PL-1001.md#comment-2 ')
+    expect(page.locator('#discussInputMirror .discuss-mention')).to_have_text(['@plans/PL-1001.md#comment-2'])
+
+    # The plan page's Mention button inserts the comment reference directly.
+    page.goto(f"{server.base_url}#/plan/PL-1001")
+    plan_page = page.locator('#planPageRoot')
+    expect(plan_page.locator('#plan-comment-1')).to_be_visible()
+    plan_page.get_by_role('button', name='Mention comment #1 in chat').click()
+    expect(composer).to_have_value(re.compile(r'@plans/PL-1001\.md#comment-1 '))
+
+
 def test_dashboard_dropdowns_change_priority_type_and_status(page, server):
     _open_plans(page, server)
     root = page.locator('#plansRoot')

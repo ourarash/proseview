@@ -2121,7 +2121,10 @@
                 menu.replaceChildren();
                 var group = '';
                 choices.forEach(function(option, index) {
-                    var category = option.kind === 'skill' ? 'Skills · ' + option.participant.name + ' · ' + _groupAgentDisplay(option.participant.agent) : option.kind === 'editor' ? 'Editors' : 'Files and folders';
+                    var category = option.kind === 'skill' ? 'Skills · ' + option.participant.name + ' · ' + _groupAgentDisplay(option.participant.agent)
+                        : option.kind === 'editor' ? 'Editors'
+                            : option.kind === 'comment' ? ('Comments · ' + option.planNumber)
+                                : 'Files and folders';
                     if (group !== category) {
                         var heading = elementWith('group-mention-group', category);
                         heading.setAttribute('role', 'presentation');
@@ -2145,7 +2148,7 @@
                         ? (option.description || 'Skill')
                         : option.kind === 'editor'
                             ? (option.isAll ? '@all' : ('@' + option.handle + ((option.aliases || []).includes(option.agent) ? ' \u00b7 @' + _groupAgentDisplay(option.agent) : ' \u00b7 @' + option.handle + '-' + _groupAgentDisplay(option.agent))))
-                            : (option.kind === 'folder' ? 'Folder' : discussPlanTitle(option.path) || 'File');
+                            : (option.kind === 'folder' ? 'Folder' : option.kind === 'comment' ? option.description : discussPlanTitle(option.path) || 'File');
                     button.append(
                         elementWith('group-mention-name', labelText),
                         elementWith('group-mention-handle', handleText)
@@ -2205,13 +2208,33 @@
                         return typeof value === 'string' && value.toLowerCase().indexOf(query) >= 0;
                     });
                 }).map(function(option) { return Object.assign({kind: 'editor'}, option); });
+                var commentQuery = discussPlanCommentQuery(query);
+                if (commentQuery) {
+                    var commentResult = discussPlanCommentChoices(commentQuery, function() {
+                        if (input.isConnected && chatInputHasFocus(input)) render();
+                    });
+                    choices = commentResult.choices;
+                    if (!choices.length) {
+                        menu.textContent = commentResult.loading
+                            ? 'Loading comments…'
+                            : commentQuery.filter ? 'No matching comments' : 'No comments in ' + commentQuery.number;
+                        menu.hidden = false;
+                        input.setAttribute('aria-expanded', 'true');
+                        return;
+                    }
+                    var commentSuffix = /^[\p{L}\p{N}_./#-]*/u.exec(input.value.slice(input.selectionStart))[0];
+                    range = {start: input.selectionStart - match[2].length - 1, end: input.selectionStart + commentSuffix.length};
+                    active = 0;
+                    paint();
+                    return;
+                }
                 discussPlanTitlesFor(discussContextCandidates(), function() { if (input.isConnected && chatInputHasFocus(input)) render(); });
                 var files = discussContextCandidates().filter(function(option) {
                     return discussCandidateMatches(option, query);
                 }).slice(0, 12 - editors.length);
                 choices = editors.concat(files);
                 if (!choices.length) { close(); return; }
-                var suffix = /^[\p{L}\p{N}_./-]*/u.exec(input.value.slice(input.selectionStart))[0];
+                var suffix = /^[\p{L}\p{N}_./#-]*/u.exec(input.value.slice(input.selectionStart))[0];
                 range = {start: input.selectionStart - match[2].length - 1, end: input.selectionStart + suffix.length};
                 active = 0;
                 paint();
@@ -10966,6 +10989,72 @@ function loadDiscussDiffMode(mode) {
             return !query || (candidate.name + ' ' + candidate.path + ' ' + discussPlanTitle(candidate.path)).toLowerCase().includes(query);
         }
 
+        // Lazy cache of comments for `@PL-1001#` / `@plans/PL-1001.md#` completion.
+        var _discussPlanComments = Object.create(null);
+        function discussPlanCommentQuery(query) {
+            var match = /^(?:plans\/)?(pl-\d+)(?:\.md)?#(.*)$/i.exec(query || '');
+            if (!match) return null;
+            return {number: match[1].toUpperCase(), filter: (match[2] || '').toLowerCase()};
+        }
+        function discussInvalidatePlanComments(number) {
+            if (!number) { _discussPlanComments = Object.create(null); return; }
+            delete _discussPlanComments[String(number).toUpperCase()];
+        }
+        function discussLoadPlanComments(number, rerender) {
+            var key = String(number || '').toUpperCase();
+            if (!key || window.PROSEVIEW_STATIC) return null;
+            var entry = _discussPlanComments[key];
+            if (entry) {
+                if (entry.loading && rerender) entry.loading.then(rerender);
+                return entry.comments || null;
+            }
+            entry = _discussPlanComments[key] = {comments: null, path: 'plans/' + key + '.md', loading: null};
+            entry.loading = fetch('/api/plans?number=' + encodeURIComponent(key))
+                .then(function(r) { return r.ok ? r.json() : null; })
+                .then(function(data) {
+                    var plan = data && data.plan;
+                    entry.comments = plan && Array.isArray(plan.comments) ? plan.comments : [];
+                    entry.path = (plan && plan.path) || ('plans/' + key + '.md');
+                    entry.loading = null;
+                    if (rerender) rerender();
+                })
+                .catch(function() {
+                    delete _discussPlanComments[key];
+                    if (rerender) rerender();
+                });
+            return null;
+        }
+        function discussCommentSnippet(comment) {
+            var text = String((comment && comment.body) || '').replace(/\s+/g, ' ').trim();
+            if (text.length > 72) text = text.slice(0, 71) + '…';
+            var who = comment && comment.author === 'agent'
+                ? (comment.agent ? comment.agent.charAt(0).toUpperCase() + comment.agent.slice(1) : 'Agent')
+                : 'You';
+            return '#' + comment.n + ' · ' + who + (text ? ' · ' + text : '');
+        }
+        function discussPlanCommentChoices(commentQuery, rerender) {
+            var comments = discussLoadPlanComments(commentQuery.number, rerender);
+            if (!comments) return {loading: true, choices: []};
+            var path = (_discussPlanComments[commentQuery.number] && _discussPlanComments[commentQuery.number].path) || ('plans/' + commentQuery.number + '.md');
+            var q = commentQuery.filter;
+            var matches = comments.filter(function(comment) {
+                if (!q) return true;
+                var ref = 'comment-' + comment.n;
+                var who = comment.author === 'agent' ? (comment.agent || 'agent') : 'you';
+                return (ref + ' ' + who + ' ' + (comment.body || '')).toLowerCase().indexOf(q) >= 0;
+            }).slice(0, 12).map(function(comment) {
+                return {
+                    kind: 'comment',
+                    path: path + '#comment-' + comment.n,
+                    name: '#' + comment.n,
+                    description: discussCommentSnippet(comment),
+                    planNumber: commentQuery.number,
+                    commentNumber: comment.n,
+                };
+            });
+            return {loading: false, choices: matches};
+        }
+
         function setDiscussContextExpanded(expanded) {
             document.getElementById('discussContextButton').setAttribute('aria-expanded', String(expanded));
             document.getElementById('discussInput').setAttribute('aria-expanded', String(expanded));
@@ -11001,38 +11090,49 @@ function loadDiscussDiffMode(mode) {
             _discussMentionRange = mention;
             var query = mention.query.toLowerCase();
             var skills = mention.trigger === '$';
+            var commentQuery = !skills ? discussPlanCommentQuery(query) : null;
+            var commentResult = null;
             var heading = document.getElementById('discussContextHeading');
-            if (heading) heading.textContent = skills ? discussAgentLabel() + ' skills' : 'Files and folders';
+            if (heading) heading.textContent = skills ? discussAgentLabel() + ' skills' : (commentQuery ? commentQuery.number + ' comments' : 'Files and folders');
             if (skills && !_discussSkillsLoaded) {
                 loadDiscussSkillList().then(function() { if (discussMentionAtCaret()) renderDiscussContextOptions(); });
             }
-            _discussContextChoices = skills
-                ? _discussSkills.filter(function(skill) {
-                    return !query || (skill.name + ' ' + (skill.display_name || '') + ' ' + (skill.description || '')).toLowerCase().includes(query);
-                }).slice(0, 12).map(function(skill) {
-                    return {kind: 'skill', path: skill.path, name: skill.name, description: skill.description || ''};
-                })
-                : discussContextCandidates().filter(function(candidate) {
-                    if (_discussAttachments.some(function(item) { return item.kind === candidate.kind && item.path === candidate.path; })) return false;
-                    return discussCandidateMatches(candidate, query);
-                }).slice(0, 12);
-            if (!skills) discussPlanTitlesFor(discussContextCandidates(), function() { if (discussMentionAtCaret()) renderDiscussContextOptions(); });
+            if (commentQuery) {
+                commentResult = discussPlanCommentChoices(commentQuery, function() { if (discussMentionAtCaret()) renderDiscussContextOptions(); });
+                _discussContextChoices = commentResult.choices.filter(function(candidate) {
+                    return !_discussAttachments.some(function(item) { return item.kind === candidate.kind && item.path === candidate.path; });
+                });
+            } else {
+                _discussContextChoices = skills
+                    ? _discussSkills.filter(function(skill) {
+                        return !query || (skill.name + ' ' + (skill.display_name || '') + ' ' + (skill.description || '')).toLowerCase().includes(query);
+                    }).slice(0, 12).map(function(skill) {
+                        return {kind: 'skill', path: skill.path, name: skill.name, description: skill.description || ''};
+                    })
+                    : discussContextCandidates().filter(function(candidate) {
+                        if (_discussAttachments.some(function(item) { return item.kind === candidate.kind && item.path === candidate.path; })) return false;
+                        return discussCandidateMatches(candidate, query);
+                    }).slice(0, 12);
+                if (!skills) discussPlanTitlesFor(discussContextCandidates(), function() { if (discussMentionAtCaret()) renderDiscussContextOptions(); });
+            }
             _discussContextActiveIndex = Math.min(_discussContextActiveIndex, Math.max(0, _discussContextChoices.length - 1));
             var options = document.getElementById('discussContextOptions'); options.replaceChildren();
             if (!_discussContextChoices.length) {
                 options.appendChild(elementWith('discuss-context-empty', skills
                     ? (!_discussSkillsLoaded ? 'Loading skills…' : query ? 'No matching skills' : 'No skills in this project')
-                    : (query ? 'No matching files or folders' : 'Type to search files and folders')));
+                    : (commentQuery
+                        ? (commentResult.loading ? 'Loading comments…' : commentQuery.filter ? 'No matching comments' : 'No comments in ' + commentQuery.number)
+                        : (query ? 'No matching files or folders' : 'Type to search files and folders'))));
             }
             _discussContextChoices.forEach(function(choice, index) {
                 var option = document.createElement('button');
                 option.type = 'button'; option.className = 'discuss-context-option'; option.id = 'discussContextOption' + index;
                 option.setAttribute('role', 'option'); option.setAttribute('aria-selected', String(index === _discussContextActiveIndex));
                 option.dataset.path = choice.path; option.dataset.kind = choice.kind;
-                var icon = elementWith('discuss-context-option-icon', choice.kind === 'skill' ? '$' : choice.kind === 'file' ? '▤' : '▸'); icon.setAttribute('aria-hidden', 'true');
+                var icon = elementWith('discuss-context-option-icon', choice.kind === 'skill' ? '$' : choice.kind === 'comment' ? '#' : choice.kind === 'file' ? '▤' : '▸'); icon.setAttribute('aria-hidden', 'true');
                 option.appendChild(icon);
                 var label = elementWith('discuss-context-option-path', choice.kind === 'skill' ? choice.name : choice.path);
-                var aboutText = choice.kind === 'skill' ? choice.description : discussPlanTitle(choice.path);
+                var aboutText = (choice.kind === 'skill' || choice.kind === 'comment') ? choice.description : discussPlanTitle(choice.path);
                 if (aboutText) {
                     var about = document.createElement('small');
                     about.className = 'discuss-context-option-about';
@@ -11089,6 +11189,12 @@ function loadDiscussDiffMode(mode) {
             while ((match = pattern.exec(text))) {
                 var at = match.index + match[0].length;
                 var rest = text.slice(at);
+                var commentRef = /^(plans\/PL-\d+\.md)#comment-([1-9]\d*)(?=$|[\s,.;:!?)\]'"])/i.exec(rest);
+                if (commentRef) {
+                    var refPath = 'plans/' + commentRef[1].slice(6, -3).toUpperCase() + '.md#comment-' + commentRef[2];
+                    ranges.push({start: at - 1, end: at + commentRef[0].length, kind: 'comment', path: refPath, planPath: 'plans/' + commentRef[1].slice(6, -3).toUpperCase() + '.md', commentNumber: Number(commentRef[2])});
+                    continue;
+                }
                 var hit = candidates.filter(function(candidate) {
                     if (rest.indexOf(candidate.path) !== 0) return false;
                     var next = rest.charAt(candidate.path.length);

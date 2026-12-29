@@ -257,3 +257,28 @@ def test_a_plan_edited_with_windows_line_endings_keeps_its_comments(tmp_path):
     assert [c["body"] for c in plan["comments"]] == ["First", "Second"]
     raw = path.read_bytes()
     assert b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b"")
+
+
+def test_parse_and_resolve_comment_mention(tmp_path):
+    assert plans.parse_comment_ref("plans/PL-1001.md#comment-3") == ("PL-1001", 3)
+    assert plans.parse_comment_ref("plans/pl-42.md#comment-1") == ("PL-42", 1)
+    assert plans.parse_comment_ref("plans/PL-1001.md#comment-0") is None
+    assert plans.parse_comment_ref("plans/notes.md#comment-1") is None
+    assert plans.parse_comment_ref("../plans/PL-1001.md#comment-1") is None
+
+    plans.create_plan(tmp_path, {"title": "Pacing", "description": "Check Act II"})
+    plans.add_comment(tmp_path, {"number": "PL-1001", "text": "Cut the detour.\nKeep the jar."})
+    plans.add_comment(tmp_path, {"number": "PL-1001", "text": "Agreed.", "agent": "claude"})
+
+    info = plans.resolve_comment_mention(tmp_path, "PL-1001", 1)
+    assert info["ref"] == "plans/PL-1001.md#comment-1"
+    assert info["title"] == "Pacing"
+    assert info["author"] == "you"
+    assert info["body"] == "Cut the detour.\nKeep the jar."
+    lines = (tmp_path / "plans" / "PL-1001.md").read_text(encoding="utf-8").splitlines()
+    chunk = lines[info["start_line"] - 1:info["end_line"]]
+    assert chunk[0].startswith("[//]: # (plan-comment n=1 ")
+    assert chunk[-1] == "Keep the jar."
+
+    with pytest.raises(PlanError):
+        plans.resolve_comment_mention(tmp_path, "PL-1001", 99)

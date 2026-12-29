@@ -430,3 +430,52 @@ def test_reloading_history_keeps_what_each_question_sent():
     assert [m.get("context_sent") for m in restored if m["role"] == "user"] == [
         {"view": "first"}, None, receipt,
     ]
+
+
+def test_context_builder_resolves_plan_comment_mentions(tmp_path: Path):
+    from proseview import plans
+    from proseview.discuss import COMMENT_INLINE_MAX_CHARS
+
+    root = _repo(tmp_path)
+    plans.create_plan(root, {"title": "Harbor pacing"})
+    plans.add_comment(root, {"number": "PL-1001", "text": "Cut the second haggling exchange."})
+    plans.add_comment(root, {"number": "PL-1001", "text": "x" * (COMMENT_INLINE_MAX_CHARS + 50)})
+
+    builder = ContextBuilder(root)
+    short = builder.build_mentions(
+        {"kind": "scene", "path": "ch01/opening.md"},
+        "What do you think?",
+        mentions=[
+            {"kind": "comment", "path": "plans/PL-1001.md#comment-1"},
+            {"kind": "comment", "path": "plans/PL-1001.md#comment-1"},
+        ],
+    )
+    assert short.prompt.count("Mentioned: plans/PL-1001.md#comment-1 (lines ") == 1
+    assert "Cut the second haggling exchange." in short.prompt
+    assert "Harbor pacing" in short.prompt
+
+    long_bundle = builder.build_mentions(
+        {"kind": "scene", "path": "ch01/opening.md"},
+        "Summarize this comment",
+        mentions=[{"kind": "comment", "path": "plans/PL-1001.md#comment-2"}],
+    )
+    assert "plans/PL-1001.md#comment-2 (lines " in long_bundle.prompt
+    assert "x" * 200 not in long_bundle.prompt
+    assert "read lines " in long_bundle.prompt
+
+    full = builder.build(
+        {"kind": "scene", "path": "ch01/opening.md"},
+        "Check this note",
+        include_current_document=False,
+        attachments=[{"kind": "comment", "path": "plans/PL-1001.md#comment-1"}],
+    )
+    assert [item.path for item in full.items] == ["plans/PL-1001.md#comment-1"]
+    assert full.items[0].content == "Cut the second haggling exchange."
+
+    for bad in ("plans/PL-1001.md#comment-99", "../plans/PL-1001.md#comment-1", "plans/notes.md#comment-1"):
+        with pytest.raises(ContextError):
+            builder.build_mentions(
+                {"kind": "scene", "path": "ch01/opening.md"},
+                "Bad ref",
+                mentions=[{"kind": "comment", "path": bad}],
+            )

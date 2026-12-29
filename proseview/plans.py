@@ -76,6 +76,7 @@ _MARKER_TEXT = "[//]: # (plan-comment"
 _MARKER_LINE_RE = re.compile(r"^\[//\]: # \((?:plan|case)-comment", re.MULTILINE)
 # The heading Proseview writes under each marker: "### 3 · You · 2026-…".
 _COMMENT_HEADING_RE = re.compile(r"\A### \d+(?: · [^\n]*)?[ \t]*(?:\n|\Z)")
+COMMENT_REF_RE = re.compile(rf"^{re.escape(PLANS_DIR)}/(PL-[0-9]{{1,9}})\.md#comment-([1-9][0-9]*)$", re.IGNORECASE)
 _META_ORDER = ("number", "title", "type", "status", "priority", "created", "updated",
                "scenes", "threads", "resolution", "last_comment")
 _COMMENT_KEYS = ("n", "author", "created", "updated", "agent", "model", "source")
@@ -237,6 +238,84 @@ def _parse(raw: str) -> tuple[dict[str, Any], str, list[dict[str, Any]]]:
             n = 0
         comments.append({**{k: data[k] for k in _COMMENT_KEYS if k in data}, "n": n, "body": text})
     return meta, description, comments
+
+
+def parse_comment_ref(value: str) -> tuple[str, int] | None:
+    """Parse ``plans/PL-1001.md#comment-3`` into ``("PL-1001", 3)``."""
+    match = COMMENT_REF_RE.fullmatch(str(value or "").strip())
+    if not match:
+        return None
+    return normalize_number(match.group(1)), int(match.group(2))
+
+
+def comment_line_ranges(raw: str) -> dict[int, tuple[int, int]]:
+    """Return 1-based inclusive ``(start_line, end_line)`` for each comment."""
+    text = raw.replace("\r\n", "\n")
+    match = FRONTMATTER_RE.match(text)
+    if not match:
+        return {}
+    body_offset = match.end()
+    body = text[body_offset:]
+    markers = list(_MARKER_RE.finditer(body))
+    ranges: dict[int, tuple[int, int]] = {}
+    for index, marker in enumerate(markers):
+        end = markers[index + 1].start() if index + 1 < len(markers) else len(body)
+        chunk = body[marker.start():end].rstrip("\n")
+        if not chunk:
+            continue
+        start_abs = body_offset + marker.start()
+        end_abs = body_offset + marker.start() + len(chunk)
+        start_line = text.count("\n", 0, start_abs) + 1
+        end_line = text.count("\n", 0, end_abs) + 1
+        data = {}
+        for pair in marker.group(1).split():
+            key, _, value = pair.partition("=")
+            if key == "n":
+                data[key] = unquote(value)
+        try:
+            n = int(data.get("n"))
+        except (TypeError, ValueError):
+            continue
+        if n > 0:
+            ranges[n] = (start_line, end_line)
+    return ranges
+
+
+def resolve_comment_mention(root: Path, number: Any, n: Any) -> dict[str, Any]:
+    """Resolve one plan comment for chat context, including its file line range."""
+    number = normalize_number(number)
+    try:
+        wanted = int(n)
+    except (TypeError, ValueError):
+        raise PlanError("Choose a comment in this plan") from None
+    if wanted < 1:
+        raise PlanError("Choose a comment in this plan")
+    path = plan_path(root, number)
+    if not path.is_file():
+        raise PlanError("Plan not found")
+    try:
+        raw = path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError:
+        raise PlanError("This plan file is not UTF-8 text") from None
+    meta, _, comments = _parse(raw)
+    meta = _normalized_meta(meta, number)
+    comment = _find_comment(comments, wanted)
+    ranges = comment_line_ranges(raw)
+    start_line, end_line = ranges.get(wanted, (1, 1))
+    rel = f"{PLANS_DIR}/{number}.md"
+    return {
+        "number": number,
+        "path": rel,
+        "ref": f"{rel}#comment-{wanted}",
+        "title": meta["title"],
+        "n": wanted,
+        "author": str(comment.get("author") or "you"),
+        "agent": str(comment.get("agent") or ""),
+        "created": str(comment.get("created") or ""),
+        "body": str(comment.get("body") or ""),
+        "start_line": start_line,
+        "end_line": end_line,
+    }
 
 
 def _normalized_meta(meta: dict[str, Any], number: str) -> dict[str, Any]:

@@ -83,10 +83,10 @@ def snapshot_paths(root: Path, cfg: Config) -> Snapshot:
     snapshot: Snapshot = {}
 
     config_path = root / _CONFIG_KEY
-    if config_path.exists():
+    try:
         stat = config_path.stat()
         snapshot[_CONFIG_KEY] = ("file", stat.st_mtime_ns, stat.st_size)
-    else:
+    except OSError:
         snapshot[_CONFIG_KEY] = ("missing", None, None)
 
     for path in _iter_visible_paths(root):

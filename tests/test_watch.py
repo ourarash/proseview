@@ -124,3 +124,21 @@ def test_watch_notifies_changes_made_during_callback(tmp_path: Path, change: str
         watch(tmp_path, on_change, cfg=Config(), debounce=0, sleep_fn=fake_sleep)
 
     assert notifications == [("scene.md",), ("scene.md" if change == "edit" else "other.md",)]
+
+
+def test_snapshot_paths_handles_config_stat_race(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A disappearing .proseview.yaml during snapshot must not kill the watcher."""
+    from pathlib import Path as _Path
+
+    config_path = tmp_path / ".proseview.yaml"
+    config_path.write_text("target_words: 1000\n", encoding="utf-8")
+    real_stat = _Path.stat
+
+    def flaky_stat(self: _Path, *args, **kwargs):
+        if self == config_path:
+            raise FileNotFoundError(str(self))
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(_Path, "stat", flaky_stat)
+    snap = snapshot_paths(tmp_path, Config())
+    assert snap[".proseview.yaml"] == ("missing", None, None)

@@ -132,6 +132,105 @@ def _blank_line_anchor(saved: str, rows: list[dict], line: int | None, end_line:
     return None
 
 
+def _norm_token(text: str) -> str:
+    return (text.replace("\u2018", "'").replace("\u2019", "'").replace("\u2032", "'")
+                .replace("\u201c", '"').replace("\u201d", '"').replace("\u2033", '"'))
+
+
+def _ratio(a: str, b: str) -> float:
+    return difflib.SequenceMatcher(None, _normal(a)[0], _normal(b)[0], autojunk=False).ratio()
+
+
+def _starts_mid_sentence(text: str) -> bool:
+    for ch in text:
+        if ch.isalpha():
+            return ch.islower()
+    return False
+
+
+def _ends_mid_sentence(text: str) -> bool:
+    stripped = text.rstrip()
+    return bool(stripped) and stripped[-1] not in ".!?…\"'”’)]"
+
+
+def _narrow_subspan(text: str, quote: str, *, sliced_start: bool = False,
+                    sliced_end: bool = False) -> tuple[int, int] | None:
+    """Trim unmatched outer text when *quote* clearly targets an interior slice."""
+    src_tokens = list(re.finditer(r"\S+", text))
+    q_tokens = list(re.finditer(r"\S+", quote.strip()))
+    if not src_tokens or not q_tokens:
+        return None
+    sm = difflib.SequenceMatcher(
+        None,
+        [_norm_token(t.group()) for t in src_tokens],
+        [_norm_token(t.group()) for t in q_tokens],
+        autojunk=False,
+    )
+    blocks = [b for b in sm.get_matching_blocks() if b.size > 0]
+    if not blocks:
+        return None
+    first_b, last_b = blocks[0], blocks[-1]
+    min_start = 2 if sliced_start else 3
+    min_end = 2 if sliced_end else 3
+    can_trim_start = first_b.b == 0 and first_b.a > 0 and first_b.size >= min_start
+    can_trim_end = (last_b.b + last_b.size == len(q_tokens)
+                    and last_b.a + last_b.size < len(src_tokens)
+                    and last_b.size >= min_end)
+    trim_start = can_trim_start if sliced_start else (can_trim_start and (_starts_mid_sentence(quote) or can_trim_end))
+    trim_end = can_trim_end if sliced_end else (can_trim_end and (_ends_mid_sentence(quote) or trim_start))
+    if not trim_start and not trim_end:
+        return None
+    new_start = src_tokens[first_b.a].start() if trim_start else 0
+    new_end = src_tokens[last_b.a + last_b.size - 1].end() if trim_end else len(text)
+    if new_start >= new_end:
+        return None
+    if not sliced_start and not sliced_end:
+        full_ratio = _ratio(text, quote)
+        narrow_ratio = _ratio(text[new_start:new_end], quote)
+        if narrow_ratio < 0.70 or narrow_ratio <= full_ratio + 0.10:
+            return None
+    return new_start, new_end
+
+
+def _narrow_paragraph_span(row: dict, quote: str, line: int | None, end_line: int | None) -> tuple[int, int]:
+    """Narrow a whole-paragraph line fallback to the cited lines or matching sub-span."""
+    text = row["text"]
+    base_ratio = _ratio(text, quote)
+    raw_lines = text.split("\n")
+    cand_a: tuple[int, int] | None = None
+    if line and row["end_line"] > row["line"] and len(raw_lines) == row["end_line"] - row["line"] + 1:
+        c_start = max(row["line"], line)
+        c_end = min(row["end_line"], end_line or line)
+        if (c_start, c_end) != (row["line"], row["end_line"]):
+            offsets = [0]
+            for part in raw_lines:
+                offsets.append(offsets[-1] + len(part) + 1)
+            slice_start = offsets[c_start - row["line"]]
+            slice_end = offsets[c_end - row["line"] + 1] - 1
+            sub = _narrow_subspan(
+                text[slice_start:slice_end],
+                quote,
+                sliced_start=c_start > row["line"],
+                sliced_end=c_end < row["end_line"],
+            )
+            a_start, a_end = (slice_start + sub[0], slice_start + sub[1]) if sub else (slice_start, slice_end)
+            a_ratio = _ratio(text[a_start:a_end], quote)
+            explicit_range = end_line is not None and end_line > line
+            if (explicit_range and a_ratio >= base_ratio) or (a_ratio >= 0.55 and a_ratio > base_ratio):
+                cand_a = (a_start, a_end)
+    cand_b = _narrow_subspan(text, quote)
+    best: tuple[int, int] = (0, len(text))
+    best_ratio = base_ratio
+    if cand_a is not None:
+        a_ratio = _ratio(text[cand_a[0]:cand_a[1]], quote)
+        best, best_ratio = cand_a, a_ratio
+    if cand_b is not None:
+        b_ratio = _ratio(text[cand_b[0]:cand_b[1]], quote)
+        if b_ratio > best_ratio:
+            best = cand_b
+    return row["start"] + best[0], row["start"] + best[1]
+
+
 def compare_passage(saved: str, quote: str, *, original: str = "", line: int | None = None,
                     end_line: int | None = None, live: str | None = None,
                     live_line_offset: int = 0, kind: str = "replace", prefer_line: bool = False) -> dict:
@@ -157,6 +256,8 @@ def compare_passage(saved: str, quote: str, *, original: str = "", line: int | N
         if original and difflib.SequenceMatcher(None, _normal(original)[0], _normal(candidate)[0], autojunk=False).ratio() < .55:
             raise ValueError("The cited passage has changed and its original text could not be located. Open the source to check it.")
         span = selected[0]["start"], selected[-1]["end"]
+        if len(selected) == 1 and not original and kind == "replace" and quote.strip():
+            span = _narrow_paragraph_span(selected[0], quote.strip(), line, end_line)
     start, end = span
     if kind == "insert-after" and current[end:].startswith("\n\n" + quote.strip()):
         end += 2 + len(quote.strip())
@@ -171,6 +272,13 @@ def compare_passage(saved: str, quote: str, *, original: str = "", line: int | N
         raise ValueError("The original passage is no longer present in the current document.")
     source_rows = [row for row in rows if row["start"] < end and row["end"] > start]
     first, last = source_rows[0]["line"], source_rows[-1]["end_line"]
+    if len(source_rows) == 1:
+        row = source_rows[0]
+        if row["end_line"] > row["line"] and len(row["text"].split("\n")) == row["end_line"] - row["line"] + 1:
+            rel_start = max(0, start - row["start"])
+            rel_end = max(rel_start, min(len(row["text"]), end - row["start"]))
+            first = row["line"] + row["text"][:rel_start].count("\n")
+            last = row["line"] + row["text"][:rel_end].rstrip("\n").count("\n")
     replacement = quote.strip()
     if kind == "insert-after":
         replacement = source + "\n\n" + replacement

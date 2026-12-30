@@ -86,11 +86,16 @@
         function fileEditPlainReason(body) {
             var PM = window._PM;
             if (!PM) return 'the editor is still loading';
-            // HTML on a line of its own is kept as a block; HTML inside a line
-            // would be dropped by the rich editor.
-            var inline = body.replace(/<!--[\s\S]*?-->/g, '').replace(/^[ \t]*<[^>\n]+>[ \t]*$/gm, '');
-            if (/<\/?[a-zA-Z][^>\n]*>/.test(inline)) return 'it has HTML in its lines';
             try {
+                // Check before the rich editor converts inline HTML to text.
+                // Markdown tokens distinguish tags from literal code examples.
+                var tokens = PM.defaultMarkdownParser.tokenizer.parse(body, {});
+                var hasInlineHtml = tokens.some(function(token) {
+                    return token.children?.some(function(child) {
+                        return child.type === 'html_inline' && !child.content.startsWith('<!--');
+                    });
+                });
+                if (hasInlineHtml) return 'it has HTML in its lines';
                 var doc = proseEditorParser(PM).parse(body);
                 var back = proseEditorSerializer(PM).serialize(doc);
                 if (fileEditWords(back) !== fileEditWords(body)) return 'it uses Markdown the editor cannot keep exactly';

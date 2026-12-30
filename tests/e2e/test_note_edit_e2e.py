@@ -50,6 +50,14 @@ VAULT_SCENE = "---\ntitle: The Vault\n---\n\n" + VAULT_BODY
 QUOTED_TABLE = "# Quoted\n\n> | Who | Knows |\n> | --- | --- |\n> | Alice | the Cat |\n"
 #: Inline HTML in a line still opens as plain Markdown so nothing is dropped.
 INLINE_HTML_NOTE = "# Inline\n\nSome <span>inline</span> HTML.\n"
+AGENT_GUIDE = """# Repo-local skills
+
+Book skills live in `.agents/skills/<skill-name>/SKILL.md`.
+
+```html
+<span>Example markup</span>
+```
+"""
 
 
 @pytest.fixture
@@ -62,6 +70,7 @@ def notes_server(tmp_path: Path, agent_bin: Path, fake_home: Path) -> Iterator[P
     )
     (root / "story-bible" / "quoted.md").write_text(QUOTED_TABLE, encoding="utf-8")
     (root / "story-bible" / "inline-html.md").write_text(INLINE_HTML_NOTE, encoding="utf-8")
+    (root / "AGENTS.md").write_text(AGENT_GUIDE, encoding="utf-8")
     (root / "manuscript" / "ch01" / "04-vault.md").write_text(VAULT_SCENE, encoding="utf-8")
     (root / "story-bible" / "vault.md").write_text("---\ntitle: Vault\n---\n\n" + VAULT_BODY, encoding="utf-8")
     chapter = root / "manuscript" / "ch01"
@@ -147,6 +156,21 @@ def test_a_note_with_inline_html_is_edited_as_plain_markdown(page: Page, notes_s
 
     expect(page.locator("#fileEditBar")).to_be_hidden()
     assert note.read_text(encoding="utf-8") == INLINE_HTML_NOTE + "More.\n"
+
+
+def test_agents_markdown_with_code_examples_opens_in_the_rich_editor(page: Page, notes_server: ProseviewServer):
+    page.goto(notes_server.url("/#/file/AGENTS.md"))
+    page.get_by_role("button", name="Edit", exact=True).click()
+    editor = page.locator(".file-edit-host .ProseMirror")
+    expect(editor.locator("p code")).to_have_text(".agents/skills/<skill-name>/SKILL.md")
+    expect(editor.locator("pre")).to_contain_text("<span>Example markup</span>")
+
+    _type_at_end_of(page, ".file-edit-host", "Book skills live", " See the skill for details.")
+    page.keyboard.press("ControlOrMeta+s")
+    expect(page.locator("#fileEditBar")).to_be_hidden()
+    assert (notes_server.root / "AGENTS.md").read_text(encoding="utf-8") == AGENT_GUIDE.replace(
+        "/SKILL.md`.", "/SKILL.md`. See the skill for details."
+    )
 
 
 def test_selection_bar_formats_text_in_a_note_and_hides_scene_menu(page: Page, notes_server: ProseviewServer):

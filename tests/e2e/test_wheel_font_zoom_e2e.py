@@ -566,6 +566,7 @@ def test_file_explorer_wheel_zoom_requires_focus_and_saves_its_own_size(page: Pa
     wait_for_settled_answers(page, 1)
 
     tree = page.get_by_role("tree", name="Repository files")
+    tree.get_by_role("treeitem", name="story-bible", exact=True).click()
     folder = tree.get_by_role("treeitem", name="index-cards")
     file = tree.get_by_role("treeitem", name="note-22.txt")
     chat = page.locator("#discussLog .chat-message-card.assistant p").first

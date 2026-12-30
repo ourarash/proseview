@@ -182,6 +182,8 @@ class GroupRuntime:
             if action == "state":
                 return self._public(group, unchanged=body.get("after_revision") == group.get("revision"))
             request_id = identifier(body.get("request_id"))
+            if action == "fork":
+                return self._fork(group, request_id, body.get("turn_count"))
             previous = group["commands"].get(request_id)
             if previous:
                 if previous != action:
@@ -273,6 +275,41 @@ class GroupRuntime:
         if run_id:
             self.manager.stop_group_turn(run_id)
         return result
+
+    def _fork(self, group: dict[str, Any], key: str, turn_count: Any) -> dict[str, Any]:
+        turns = group["turns"]
+        if type(turn_count) is not int or not 1 <= turn_count <= len(turns):
+            raise GroupRuntimeError("Choose a Group reply to fork from")
+        if turns[turn_count - 1]["role"] != "critic" or turns[turn_count - 1].get("passed"):
+            raise GroupRuntimeError("Choose a Group reply to fork from")
+
+        parent = {"group_id": group["id"], "turn_count": turn_count}
+        existing = self.groups.get(key) or self.store.read("groups", key)
+        if existing is not None:
+            if existing.get("forked_from") != parent or existing.get("deleted"):
+                raise GroupRuntimeError("A Group request id was reused for another conversation")
+            if self.history.get(key) is None:
+                self.history.save(existing)
+            return self._public(self._load(key))
+        if self.history.get(key) is not None:
+            raise GroupRuntimeError("A Group request id was reused for another conversation")
+
+        fields = ("scene", "participants", "badge", "preset_id", "preset_kind", "question", "source",
+                  "fork_context", "context_options", "context_counts", "handoff_warnings", "summary_missing")
+        branch = copy.deepcopy({field: group[field] for field in fields if field in group})
+        branch.update(id=key, title=f"Fork of {group_title(group)}", forked_from=parent,
+                      created_at=time.time(), managed=True, status="idle", revision=0,
+                      steps=[], commands={}, native_threads={}, active_step="", notice="", error="",
+                      turns=copy.deepcopy(turns[:turn_count]),
+                      plans=copy.deepcopy([plan for plan in group.get("plans", []) if plan["after_turn"] <= turn_count]))
+        for turn in branch["turns"]:
+            # File reviews belong to the conversation that made the edits.
+            turn.pop("tool_conversation_id", None)
+            turn.pop("review_pending", None)
+            turn.pop("review_unavailable", None)
+        self._save(branch)
+        self.groups[key] = branch
+        return self._public(branch)
 
     def _submit(self, group: dict[str, Any], body: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
         text = body.get("text")

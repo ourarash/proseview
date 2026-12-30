@@ -76,7 +76,10 @@ def test_manual_fork_preserves_source_and_routes_untagged_group_messages(page, s
         assert child_calls and child_calls[-1]['session_id'] != child_calls[-1]['resume']
         later = [r for r in rows if r.get('method') == 'query' and 'Remember the previous Group reply' in r.get('prompt', '')]
         assert later[-1]['session_id'] == child_calls[-1]['session_id']
-    pane.get_by_role('button', name='Source chat ↗', exact=True).click()
+    source_chat = pane.get_by_role('button', name='Source chat ↗', exact=True)
+    source_chat.hover()
+    expect(page.locator('.info-tooltip:not([hidden])')).to_have_text('Open the chat that started this Group')
+    source_chat.click()
     page.wait_for_function('() => !!_discussConversationId && !_discussSnapshot.active_request_id && !document.querySelector("#discussLog").hidden')
     assert page.evaluate('_discussSnapshot.messages.length') == original_count
     assert page.evaluate('_discussSnapshot.thread_id') == source_thread

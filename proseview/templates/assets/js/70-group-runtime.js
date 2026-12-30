@@ -44,7 +44,10 @@ function groupRuntimeApply(session, state, options) {
         session.turns = state.turns.map(function(turn, index) {
             var old = previous.find(function(row) { return turn.step_id ? row.step_id === turn.step_id && row.role === turn.role
                 : turn.message_id ? row.message_id === turn.message_id : previous[index] === row && row.role === turn.role && row.text === turn.text; });
-            if (!old && session.runtime && turn.changed_files) groupClearEditedSelection(session.scene, turn.changed_files);
+            if (!old && session.runtime && turn.changed_files) {
+                groupClearEditedSelection(session.scene, turn.changed_files);
+                if (typeof plansFilesChanged === 'function' && turn.changed_files.length) plansFilesChanged(turn.changed_files);
+            }
             return old ? Object.assign(old, turn) : turn;
         });
         if (!options.preserveModels) {
@@ -160,6 +163,26 @@ function attachManagedGroup(session) {
     if (!session.id) return Promise.resolve();
     return groupRuntimeRequest(session, groupRuntimeEnvelope(session, 'state')).then(function() {
         drainGroupOutbox(session);
+    });
+}
+function forkGroupFromReply(session, turnCount, button) {
+    if (!session.id || session.busy || session.forking || (session.outbox || []).length) return;
+    var envelope = groupRuntimeEnvelope(session, 'fork', {turn_count: turnCount});
+    session.forking = true;
+    button.disabled = true;
+    return discussApi('/api/discuss/group-run', envelope).then(function(data) {
+        delete _groupHistoryList.book;
+        if (!groupTabIsOpen() || _groupActiveSession !== session || session.id !== envelope.group_id) return;
+        return openGroupHistorySession(_groupCurrentScenePath(), data.group.id).then(function() {
+            if (!groupTabIsOpen() || session.id !== data.group.id) return;
+            sidebarShowToast('Forked Group conversation. Find the original in History.');
+            focusChatInput(document.getElementById('groupInput'));
+        });
+    }).catch(function(error) {
+        sidebarShowToast(error.message, true);
+    }).finally(function() {
+        session.forking = false;
+        if (groupTabIsOpen() && _groupActiveSession === session) renderSceneGroupPane();
     });
 }
 function groupRuntimeControl(session, action, payload) {

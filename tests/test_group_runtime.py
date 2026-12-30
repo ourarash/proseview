@@ -95,6 +95,33 @@ def test_legacy_missing_review_does_not_block_messages(tmp_path):
         manager.close()
 
 
+def test_forked_group_copies_the_transcript_through_the_reply_and_can_continue(tmp_path, monkeypatch):
+    manager = _manager(_repo(tmp_path), [])
+    monkeypatch.setattr(manager, "run_group_turn", lambda **kw: reply(kw, "A reply in the fork."))
+    try:
+        session = initial(manager)
+        session["turns"] = [
+            {"role": "user", "text": "First question"},
+            {"role": "critic", "seat": 1, "text": "Edited the opening.", "tool_conversation_id": "old-review"},
+            {"role": "critic", "seat": 2, "text": "A later perspective."},
+        ]
+        manager.group_history({"action": "save", "session": session})
+        fork = command(manager, "fork", request_id="forked-group", turn_count=2)
+        assert fork["id"] == "forked-group" and fork["steps"] == []
+        assert [turn["text"] for turn in fork["turns"]] == ["First question", "Edited the opening."]
+        assert not fork["turns"][1].get("tool_conversation_id")
+
+        command(manager, "submit", key=fork["id"], message_id="follow-up", text="Follow up", seats=[1])
+        finished = wait_for(lambda: (state := command(manager, key=fork["id"]))["status"] == "idle" and state)
+        assert finished["turns"][-1]["text"] == "A reply in the fork."
+        retry = command(manager, "fork", request_id="forked-group", turn_count=2)
+        assert retry["turns"] == finished["turns"]
+        assert command(manager)["turns"][-1]["text"] == "A later perspective."
+        assert len(manager.group_history({"action": "list"})["sessions"]) == 2
+    finally:
+        manager.close()
+
+
 def test_server_finishes_all_invitations_without_an_attached_browser_and_deduplicates_submit(tmp_path, monkeypatch):
     manager = _manager(_repo(tmp_path), [])
     started, release = threading.Event(), threading.Event()

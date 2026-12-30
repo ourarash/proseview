@@ -4765,6 +4765,7 @@ def test_dirty_scene_guards_history_file_routes_and_beforeunload(
     assert "Guarded browser draft." in _editor_text(page)
     dialog.get_by_role("button", name="Cancel").click()
 
+    page.locator('#sidebarTree .dir-toggle[data-path="plans"]').click()
     file_item = page.get_by_role("tree", name="Repository files").locator(
         ".file-link[data-path]:not([data-scene-path]):visible"
     ).first
@@ -4902,6 +4903,7 @@ def test_dirty_sidebar_document_navigation_keeps_its_exact_destination(
     server: ProseviewServer,
 ):
     open_scene(page, server)
+    page.locator('#sidebarTree .dir-toggle[data-path="plans"]').click()
     file_item = page.get_by_role("tree", name="Repository files").locator(
         ".file-link[data-path]:not([data-scene-path]):visible"
     ).first
@@ -9266,6 +9268,7 @@ def test_scene_frontmatter_omits_suggested_files_and_notes_open_from_sidebar(
     toggle.click()
     assert page.locator("#sceneFrontmatter .fm-block").is_visible()
 
+    page.locator('#sidebarTree .dir-toggle[data-path="plans"]').click()
     page.locator('#sidebarTree .file-link[data-path="plans/opening-ledger-notes.md"]').click()
     page.wait_for_selector("#file-preview-panel", state="visible")
     expect(page.locator("#filePreviewBody")).to_contain_text("Opening Ledger notes for the first scene.")
@@ -10444,6 +10447,7 @@ def test_mentions_read_as_chips_and_the_file_browser_can_add_one(page: Page, ser
     open_scene(page, server)
     page.evaluate("setSidebarOpen(true)")
     # The file browser's menu puts a file into the question, as @ would.
+    page.locator('#sidebarTree .dir-toggle[data-path="plans"]').click()
     page.locator('.sidebar-row-more[aria-label="More actions for book-plan.md"]').click()
     page.get_by_role("menuitem", name="Mention in chat").click()
     page.wait_for_function("() => document.getElementById('discussInput').value === '@plans/book-plan.md '")

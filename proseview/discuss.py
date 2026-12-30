@@ -5842,7 +5842,7 @@ class DiscussManager:
             "sandbox": "workspace-write",
             "ephemeral": True,
             "allowWrite": True,
-            "developerInstructions": self.SIDE_DEVELOPER_INSTRUCTIONS + "\n\n" + self._links_note(),
+            "developerInstructions": self.SIDE_DEVELOPER_INSTRUCTIONS + "\n\n" + self._links_note() + "\n\n" + self._guide_note(),
         }
         if agent == "claude":
             params["tools"] = list(self.SIDE_CLAUDE_TOOLS)
@@ -7973,10 +7973,22 @@ class DiscussManager:
         from .setup_links import CHAT_NOTE
         return CHAT_NOTE + "\n\n" + ARCS_NOTE
 
+    def _guide_note(self, cfg: Config | None = None) -> str:
+        # What Proseview, this book's layout and plans are: added on top of the
+        # standing instructions, never in place of them.
+        from .agent_guide import guide
+        if cfg is None:
+            try:
+                cfg = Config.load(self.root)
+            except Exception:  # noqa: BLE001 -- intentional: a bad config leaves out the layout, not the chat
+                cfg = None
+        return guide(self.root, cfg)
+
     def _effective_developer_instructions(self, cfg: Config | None = None) -> str:
         config = cfg or Config.load(self.root)
         custom = (config.discuss.developer_instructions or "").strip()
         instructions = (custom or self.DEVELOPER_INSTRUCTIONS) + "\n\n" + self._links_note()
+        instructions += "\n\n" + self._guide_note(config)
         if config.wrap_on_save:
             instructions += (
                 "\n\nThis book enables deterministic source wrapping. After editing a manuscript "

@@ -3071,7 +3071,7 @@ def test_views_open_from_the_activity_bar(page: Page, server: ProseviewServer):
     assert not page.locator("#sidebarOpenBtn").is_visible()
     labels = bar.locator(".activity-btn").evaluate_all("els => els.map(e => e.getAttribute('aria-label'))")
     assert labels == ["Files", "Overview", "Outline", "Analysis", "Timeline", "Links", "Arcs",
-                      "Plans", "Tasks", "Inspiration", "Settings"]
+                      "Plans", "Tasks", "Inspiration", "Hide labels", "Settings"]
     assert bar.locator("[data-tab='overview']").get_attribute("aria-current") == "page"
 
     # The file browser sits to the right of the bar; Files closes and opens it.
@@ -3109,6 +3109,58 @@ def test_views_open_from_the_activity_bar(page: Page, server: ProseviewServer):
     assert page.locator("#settingsOpenBtn").is_visible()
     page.locator(".tab-nav [data-tab='tasks']").scroll_into_view_if_needed()
     assert page.locator(".tab-nav [data-tab='tasks']").is_visible()
+
+
+def test_activity_bar_labels_follow_width_and_remember_choice(page: Page, server: ProseviewServer):
+    page.set_viewport_size({"width": 1400, "height": 900})
+    open_dashboard(page, server)
+    bar = page.locator("#activityBar")
+    files_label = bar.locator("#activityFilesBtn .activity-label")
+    toggle = bar.locator("#activityToggleBtn")
+    expect(files_label).to_be_visible()
+    expect(files_label).to_have_text("Files")
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    assert bar.bounding_box()["width"] == 176
+
+    toggle.focus()
+    tip = page.locator(".info-tooltip")
+    expect(tip).to_contain_text("Hide labels")
+    expect(tip).to_be_visible()
+    page.keyboard.press("Space")
+    expect(toggle).to_be_focused()
+    expect(tip).to_be_hidden()
+    expect(toggle).to_have_accessible_name("Show labels")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(files_label).to_be_hidden()
+    assert bar.bounding_box()["width"] == 48
+    page.reload(wait_until="load")
+    expect(files_label).to_be_hidden()
+
+    toggle.hover()
+    expect(tip.locator(".info-tooltip-title")).to_have_text("Show labels")
+    expect(tip).to_be_visible()
+    assert tip.bounding_box()["height"] < 80
+
+    toggle.click()
+    expect(files_label).to_be_visible()
+    expect(toggle).to_have_accessible_name("Hide labels")
+    page.set_viewport_size({"width": 1120, "height": 900})
+    expect(bar).to_be_visible()
+    expect(toggle).to_be_hidden()
+    expect(files_label).to_be_hidden()
+    assert bar.bounding_box()["width"] == 48
+
+    page.reload(wait_until="load")
+    expect(files_label).to_be_hidden()
+    page.set_viewport_size({"width": 1400, "height": 900})
+    expect(files_label).to_be_visible()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+
+    # The Files control moves only the file browser.
+    files = bar.get_by_role("button", name="Files", exact=True)
+    files.click()
+    expect(files).to_have_attribute("aria-pressed", "false")
+    expect(files_label).to_be_visible()
 
 
 def test_overview_ends_with_cards_for_the_other_views(page: Page, server: ProseviewServer):
@@ -3748,6 +3800,31 @@ def test_repo_tree_previews_a_non_manuscript_file(page: Page, server: ProseviewS
     assert page.locator("#filePreviewBody").inner_text().strip()
 
 
+def test_repo_tree_opens_files_and_finds_folders_across_the_book(page: Page, server: ProseviewServer):
+    (server.root / "exports/empty-archive").mkdir(parents=True)
+    (server.root / "book-notes.md").write_text("Workspace notes.\n", encoding="utf-8")
+    server.restart()
+    open_dashboard(page, server)
+
+    tree = page.get_by_role("tree", name="Repository files")
+    expect(tree.locator('.dir-toggle[data-path="manuscript"]')).to_have_attribute("aria-expanded", "true")
+    expect(tree.locator('.dir-toggle[data-path="scripts"]')).to_have_attribute("aria-expanded", "false")
+    assert page.locator("#sidebarFooter").count() == 0
+
+    tree.get_by_role("treeitem", name="book-notes.md", exact=True).click()
+    expect(page.locator("#filePreviewBody")).to_contain_text("Workspace notes.")
+    expect(tree.locator('.file-link[data-path="book-notes.md"]')).to_have_attribute("aria-current", "page")
+    tree.get_by_role("treeitem", name="scripts", exact=True).click()
+    tree.get_by_role("treeitem", name="check_continuity.py", exact=True).press("Enter")
+    expect(page.locator("#filePreviewBody")).to_contain_text("def check_continuity")
+
+    page.keyboard.press("ControlOrMeta+k")
+    search_for(page, "empty-archive")
+    page.keyboard.press("Enter")
+    expect(tree.get_by_role("treeitem", name="empty-archive", exact=True)).to_be_focused()
+    expect(page.locator("#filePreviewTitle")).to_have_text("scripts/check_continuity.py")
+
+
 def test_repo_tree_supports_keyboard_traversal_and_activation(page: Page, server: ProseviewServer):
     open_dashboard(page, server)
     tree = page.get_by_role("tree", name="Repository files")
@@ -3758,6 +3835,7 @@ def test_repo_tree_supports_keyboard_traversal_and_activation(page: Page, server
     assert page.evaluate("document.activeElement.getAttribute('role')") == "treeitem"
     assert page.evaluate("document.activeElement.innerText") != first_text
 
+    page.keyboard.press("ArrowRight")
     file_item = tree.locator(".file-link:visible").first
     file_item.focus()
     expected_path = file_item.get_attribute("data-scene-path") or file_item.get_attribute("data-path")
@@ -3785,6 +3863,7 @@ def test_file_explorer_copies_absolute_and_repository_relative_paths(
             value: {writeText: text => { window.__sidebarCopiedPath = text; return Promise.resolve(); }}
         })"""
     )
+    page.locator('#sidebarTree .dir-toggle[data-path="plans"]').click()
     relative = "plans/book-plan.md"
     row = page.locator(f'#sidebarTree .file-link[data-path="{relative}"]')
 
@@ -3857,6 +3936,7 @@ def test_file_explorer_option_right_click_leaves_the_browser_menu(page: Page, se
             window.__menuTarget = e.target.className;
         })"""
     )
+    page.locator('#sidebarTree .dir-toggle[data-path="plans"]').click()
     row = page.locator('#sidebarTree .file-link[data-path="plans/book-plan.md"]')
     menu = page.locator("#sidebarContextMenu")
 
@@ -3906,6 +3986,7 @@ def test_file_explorer_folder_menu_renames_and_trashes_nonempty_folders(
     open_dashboard(page, server)
     tree = page.get_by_role("tree", name="Repository files")
     story_bible = tree.locator('.dir-toggle').filter(has_text=re.compile(r"^story-bible$")).first
+    story_bible.click()
     story_bible.click(button="right")
     root_menu = page.locator("#sidebarContextMenu")
     assert root_menu.get_by_role("menuitem").all_inner_texts() == [
@@ -3969,6 +4050,7 @@ def test_file_explorer_keeps_open_folders_open_after_a_change(page: Page, server
     """A change reloads the page; the folders the writer had open stay open."""
     open_dashboard(page, server)
     tree = page.get_by_role("tree", name="Repository files")
+    tree.get_by_role("treeitem", name="story-bible", exact=True).click()
     characters = tree.locator(".dir-toggle").filter(has_text=re.compile(r"^characters$")).first
     characters.click()
     assert characters.get_attribute("aria-expanded") == "true"
@@ -4124,6 +4206,7 @@ def test_file_explorer_collapse_all_keeps_current_scene_then_closes_it(page: Pag
     """First press leaves the open scene's folders; a second press closes those too."""
     open_dashboard(page, server)
     tree = page.get_by_role("tree", name="Repository files")
+    tree.get_by_role("treeitem", name="plans", exact=True).click()
     tree.locator(".dir-toggle:visible").filter(has_text=re.compile(r"^ch01$")).click()
     tree.locator(f'.file-link[data-scene-path="{SCENE_REL}"]').click()
     page.wait_for_selector("#sceneModal", state="visible")

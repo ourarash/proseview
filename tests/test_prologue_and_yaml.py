@@ -72,13 +72,11 @@ def test_a_vault_keeps_its_notes_folders_in_files(tmp_path):
     (tmp_path / "attachments" / "a.png").write_bytes(b"x")
     (tmp_path / ".proseview.yaml").write_text("manuscript_path: Part One/\n", encoding="utf-8")
     names = [node["name"] for node in build_sidebar_tree(tmp_path, Config.load(tmp_path))]
-    assert names[:3] == ["Part One", "Characters", "Daily"]
-    assert "attachments" not in names
+    assert names[:4] == ["Part One", "attachments", "Characters", "Daily"]
 
-    # Outside a vault the default list stands.
+    # The tree uses the same folder layout outside an Obsidian vault.
     (tmp_path / ".obsidian").rmdir()
-    names = [node["name"] for node in build_sidebar_tree(tmp_path, Config.load(tmp_path))]
-    assert "Characters" not in names
+    assert [node["name"] for node in build_sidebar_tree(tmp_path, Config.load(tmp_path))] == names
 
 
 def test_os_errors_reach_the_writer_in_plain_words(tmp_path):

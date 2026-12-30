@@ -283,6 +283,10 @@
                 const mark = markAt(event.target);
                 pressed = mark && mark.matches(DELAYED) ? mark : null;
             }, true);
+            // Keyboard activation also dismisses the navigation button's tip.
+            document.addEventListener('click', function(event) {
+                if (anchor && anchor.matches(BAR) && anchor.contains(event.target)) hide();
+            });
             document.addEventListener('keydown', function(event) {
                 if (event.key !== 'Escape' || !anchor) return;
                 // A button's own tip, once its title, goes with Esc but leaves

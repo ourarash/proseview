@@ -303,8 +303,14 @@ def prose_only(text: str) -> str:
     return strip_markers(_INLINE_COMMENT_RE.sub("", text))
 
 
+# Markup WORD_RE would read as words: footnote markers ([^1], [^1]:), task
+# boxes ([x]), and emphasis marks inside a word (_Un_important is one word).
+_COUNT_MARKUP_RE = re.compile(r"\[\^[^\]\s]+\]:?|^(\s*(?:[-+*]|\d+[.)])\s+)\[[ xX]\]", re.M)
+
+
 def count_words(text: str) -> int:
-    return len(WORD_RE.findall(text))
+    text = _COUNT_MARKUP_RE.sub(lambda m: m.group(1) or " ", text)
+    return len(WORD_RE.findall(text.replace("*", "").replace("_", "")))
 
 
 def lexical_tokens(text: str) -> list[str]:

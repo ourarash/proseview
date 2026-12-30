@@ -2884,8 +2884,9 @@ def test_discuss_tab_shows_ai_not_connected_empty_state_without_codex(page: Page
     # Named per agent now that there are two tabs, and reporting the real
     # reason rather than assuming a missing Codex CLI.
     assert "Codex is not connected" in log_text
-    assert "Everything else in Proseview works without AI" in log_text
+    assert "Discuss is the main place to use AI in Proseview" in log_text
     assert "Codex CLI is not installed or is not on PATH" in log_text
+    expect(page.locator("#discussLog").get_by_role("link", name="Install Codex")).to_be_visible()
     assert "npm install -g @openai/codex" in log_text
     
     # Verify the composer is hidden
@@ -8984,12 +8985,12 @@ def test_leaving_a_scene_keeps_the_dock_open(page: Page, shared_server: Prosevie
     assert page.locator("#discussPanel").is_visible()
     assert page.locator("#discussPanel").bounding_box() == panel_box
     assert page.get_attribute("#utilityTabAnalysis", "aria-selected") == "true"
-    # Disabled scene tabs are hidden; the agent tabs stay visible and enabled.
-    for tab in ("#utilityTabAnalysis", "#utilityTabHistory", "#utilityTabGroup", "#utilityTabBeats"):
+    # Disabled scene tabs are hidden; agent and Group tabs stay visible and enabled.
+    for tab in ("#utilityTabAnalysis", "#utilityTabHistory", "#utilityTabBeats"):
         assert page.locator(tab).is_disabled(), tab
         assert page.locator(tab).is_hidden(), tab
         assert page.get_attribute(tab, "aria-disabled") == "true", tab
-    for tab in ("#utilityTabCodex", "#utilityTabClaude", "#utilityTabAgy"):
+    for tab in ("#utilityTabCodex", "#utilityTabClaude", "#utilityTabAgy", "#utilityTabGroup"):
         assert page.locator(tab).is_enabled(), tab
         assert page.locator(tab).is_visible(), tab
     # The old scene's numbers are not left behind.

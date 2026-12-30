@@ -227,11 +227,12 @@ def test_offline_keeps_the_text_and_retry_reconnects_without_a_reload(phone: Pag
 def test_ask_opens_the_chat_with_the_agent_tabs_and_return_adds_a_line(phone: Page, book_server: ProseviewServer):
     open_home(phone, book_server)
     open_scene(phone)
+    expect(phone.locator("#sceneModal .discuss-open-btn")).to_be_visible()
     phone.locator("#pvAskBtn").tap()
     expect(phone.locator("#discussPanel")).to_be_visible()
-    for tab in ("Codex", "Claude", "Agy"):
+    for tab in ("Codex", "Claude", "Agy", "Group"):
         expect(phone.locator(f"#utilityTab{tab}")).to_be_visible()
-    for tab in ("Analysis", "History", "Beats", "Group"):
+    for tab in ("Analysis", "History", "Beats"):
         expect(phone.locator(f"#utilityTab{tab}")).to_be_hidden()
     expect(phone.locator("#pvSceneBar")).to_be_hidden()
     box = phone.locator("#discussInput")
@@ -612,3 +613,59 @@ def test_settings_say_what_only_the_mac_can_do(phone: Page, book_server: Prosevi
     privacy = phone.locator("#privacySettingsRow")
     expect(privacy.get_by_text("Change it on your Mac")).to_be_visible()
     expect(privacy.locator("#privacySetBtn")).to_be_hidden()
+
+
+def test_plan_global_chat_shows_group_tab_on_phone(phone: Page, book_server: ProseviewServer):
+    (book_server.root / "plans").mkdir(exist_ok=True)
+    (book_server.root / "plans" / "PL-1001.md").write_text(
+        "---\nnumber: PL-1001\ntitle: Mobile group plan\nstatus: open\n---\n\nPlan text.\n",
+        encoding="utf-8",
+    )
+    saved = book_server.post_json("/api/discuss/group-history", {"action": "save", "session": {
+        "id": "phone-group",
+        "scene": SCENE,
+        "title": "Phone group check",
+        "turns": [
+            {"role": "user", "text": "Check this on phone."},
+            {"role": "critic", "seat": 1, "agent": "codex", "text": "Looks tight."},
+        ],
+    }})
+    assert saved.json()["ok"]
+
+    phone.add_init_script("localStorage.setItem('proseview-theme', 'graphite-dark')")
+    phone.goto(book_server.url("/#/plan/PL-1001"))
+    expect(phone.locator("html")).to_have_class("pv-phone")
+    phone.get_by_role("heading", name="Mobile group plan").wait_for()
+    phone.locator("#dashboardAgentBtn").tap()
+    expect(phone.locator("#discussPanel")).to_be_visible()
+
+    switch = phone.get_by_role("group", name="Conversation scope")
+    global_scope = switch.get_by_role("button", name="Global")
+    plan_scope = switch.get_by_role("button", name="Plan PL-1001")
+    group_tab = phone.get_by_role("tab", name="Group", exact=True)
+    group_pane = phone.get_by_role("tabpanel", name="Group", exact=True)
+
+    expect(global_scope).to_have_attribute("aria-pressed", "true")
+    expect(group_tab).to_be_visible()
+    group_tab.tap()
+    expect(group_pane).to_be_visible()
+    expect(group_pane.locator(".is-user")).to_contain_text("Check this on phone.")
+    expect(phone.locator("#utilityTabGroup")).to_have_attribute("aria-selected", "true")
+
+    # Switching back to an agent tab and then Plan scope hides Group again.
+    phone.locator("#utilityTabCodex").tap()
+    expect(group_pane).to_be_hidden()
+    plan_scope.tap()
+    expect(plan_scope).to_have_attribute("aria-pressed", "true")
+    expect(group_tab).to_be_hidden()
+
+    # Dashboard also shows Group on mobile, matching desktop.
+    phone.locator("#discussClose").tap()
+    phone.goto(book_server.url("/#/tab/overview"))
+    expect(phone.locator("#tab-overview .progress-card")).to_be_visible()
+    phone.locator("#dashboardAgentBtn").tap()
+    expect(phone.locator("#discussPanel")).to_be_visible()
+    expect(group_tab).to_be_visible()
+    group_tab.tap()
+    expect(group_pane).to_be_visible()
+    expect(group_pane.locator(".is-user")).to_contain_text("Check this on phone.")

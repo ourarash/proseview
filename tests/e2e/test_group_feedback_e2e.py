@@ -28,6 +28,34 @@ def test_group_displays_streamed_markdown_before_the_agent_finishes(page, server
     assert pane.locator(".group-live-draft").count() == 0
 
 
+def test_group_offers_setup_and_hides_workflows_when_no_assistants_are_available(page, server):
+    from playwright.sync_api import expect
+
+    connected = False
+
+    def availability(route):
+        route.fulfill(json={"ok": True, "agents": [
+            {"id": agent, "label": label, "available": connected}
+            for agent, label in (("codex", "Codex"), ("claude", "Claude"), ("agy", "Agy"))
+        ]})
+
+    page.route("**/api/discuss/agents", availability)
+    open_scene(page, server, SCENE_REL)
+    page.locator("#sceneModal .discuss-open-btn").click()
+    page.locator("#utilityTabGroup").click()
+    pane = page.locator("#sceneGroupPane")
+    expect(pane.get_by_role("heading", name="Connect assistants to use Group")).to_be_visible()
+    expect(pane.get_by_role("link", name="Install Antigravity CLI")).to_be_visible()
+    expect(pane.locator("#groupInput")).to_have_count(0)
+    expect(pane.locator(".group-starter-card")).to_have_count(0)
+    expect(pane.get_by_role("navigation", name="Conversation navigation")).to_have_count(0)
+    expect(pane.get_by_role("button", name="History")).to_be_visible()
+
+    connected = True
+    pane.get_by_role("button", name="Check again").click()
+    expect(pane.locator("#groupInput")).to_be_visible()
+
+
 def test_group_warns_about_an_unavailable_provider_before_starting_a_preset(page, server):
     unavailable = True
     def availability(route):

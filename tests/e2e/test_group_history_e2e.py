@@ -4,6 +4,8 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import expect  # noqa: E402
 
+from proseview import plans
+
 from .conftest import SCENE_REL
 from .test_browser_e2e import _wait_until, open_scene
 from .test_highlight_card_e2e import _group_idle
@@ -55,6 +57,88 @@ def test_group_follows_scene_navigation_and_all_book_history_is_available(page, 
     page.wait_for_function("id => _groupActiveSession.id === id && _groupActiveSession.turns.length === 4", arg=first_id)
     assert pane.locator(".is-user").count() == 2
     assert pane.locator(".discuss-sees").inner_text() == SECOND
+
+
+def test_group_history_stays_in_view_and_moves_the_whole_chat_to_a_plan(page, server):
+    plan = plans.create_plan(server.root, {"title": "Opening revision"})
+    discussion = [
+        {"role": "user", "text": "How should the opening change?"},
+        {"role": "critic", "seat": 1, "agent": "codex", "text": "Start with the rabbit."},
+        {"role": "critic", "seat": 2, "agent": "claude", "text": "Keep Alice's first question."},
+    ]
+    long_chat = [{"role": "user", "text": "Review the walk."}] + [
+        {"role": "critic", "seat": 1, "agent": "codex", "text": f"Reply {i}. " + "Consider the rhythm. " * 36}
+        for i in range(10)
+    ]
+    for id_, scene, turns in [("opening", SCENE_REL, discussion), ("walk", SECOND, long_chat)]:
+        response = server.post_json("/api/discuss/group-history", {"action": "save", "session": {
+            "id": id_, "scene": scene, "turns": turns,
+        }})
+        assert response.json()["ok"]
+
+    page.set_viewport_size({"width": 1120, "height": 850})
+    page.add_init_script("localStorage.setItem('proseview-theme', 'graphite-dark')")
+    page.goto(f"{server.base_url}#/plan/{plan['number']}")
+    page.get_by_role("heading", name=plan["title"]).wait_for()
+    page.get_by_role("button", name="Chat", exact=True).click()
+    page.get_by_role("tab", name="Group", exact=True).click()
+    pane = page.get_by_role("tabpanel", name="Group")
+    transcript = pane.get_by_role("region", name="Group transcript")
+    expect(transcript.locator(".is-critic-1")).to_have_count(10)
+    scroll = transcript.evaluate("el => { el.scrollTop = el.scrollHeight; return el.scrollTop; }")
+    assert scroll > 200
+    history = pane.get_by_role("button", name="History", exact=True)
+    new_chat = pane.get_by_role("button", name="New conversation", exact=True)
+    assert history.locator("svg").inner_html() == page.locator("#discussHistory svg").inner_html()
+    assert new_chat.locator("svg").inner_html() == page.locator("#discussNewConversation svg").inner_html()
+    menu = pane.get_by_role("dialog", name="Group conversation history")
+    history.press("Enter")
+    expect(menu).to_be_in_viewport(ratio=0.95)
+    assert transcript.evaluate("el => el.scrollTop") == scroll
+    page.keyboard.press("Escape")
+    expect(menu).to_be_hidden()
+    expect(history).to_be_focused()
+
+    history.click()
+    opening = menu.locator(".group-history-item", has_text="How should the opening change?")
+    delete = opening.get_by_role("button", name="Delete conversation")
+    delete.press("Enter")
+    confirm = page.locator(".pv-confirm-popover")
+    expect(confirm.get_by_role("button", name="Delete conversation")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(confirm).to_be_hidden()
+    expect(delete).to_be_focused()
+    move = opening.get_by_role("button", name="Move to plan")
+    move.click()
+    picker = page.get_by_role("dialog", name="Move conversation to a plan")
+    picker.get_by_role("option", name=f"{plan['title']} {plan['number']}").click()
+    expect(picker).to_be_hidden()
+    expect(opening).to_have_count(0)
+    assert plans.get_plan(server.root, plan["number"])["threads"] == [
+        {"agent": "group", "thread_id": "opening", "title": "How should the opening change?"},
+    ]
+
+    conversation = page.get_by_role("group", name="Conversations").get_by_role("button", name="Group How should the opening change?")
+    conversation.click()
+    expect(transcript.locator(".is-critic-1 .group-turn-body", has_text="Start with the rabbit.")).to_be_visible()
+    expect(transcript.locator(".is-critic-2")).to_contain_text("Keep Alice's first question.")
+    scope = page.get_by_role("group", name="Conversation scope")
+    plan_scope = scope.get_by_role("button", name=f"Plan {plan['number']}")
+    expect(plan_scope).to_have_attribute("aria-pressed", "true")
+    history.click()
+    expect(menu.locator(".group-history-item")).to_have_count(1)
+    expect(opening).to_be_visible()
+
+    scope.get_by_role("button", name="Global").click()
+    expect(transcript.locator(".is-user")).to_contain_text("Review the walk.")
+    plan_scope.click()
+    expect(transcript.locator(".is-user")).to_contain_text("How should the opening change?")
+
+    page.get_by_role("button", name="Unlink How should the opening change?").click()
+    expect(scope.get_by_role("button", name="Global")).to_have_attribute("aria-pressed", "true")
+    expect(conversation).to_have_count(0)
+    history.click()
+    expect(opening).to_be_visible()
 
 
 def test_queued_scene_context_survives_navigation_and_reload(page, server):

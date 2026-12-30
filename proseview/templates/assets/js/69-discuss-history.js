@@ -11,6 +11,8 @@
         var _discussEditing = null; // {key, text, start, end, error, busy}
 
         var DISCUSS_ICON = {
+            history: document.getElementById('discussHistory').innerHTML,
+            newConversation: document.getElementById('discussNewConversation').innerHTML,
             rename: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
             export: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg>',
             archive: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="4.5" rx="1"/><path d="M5 8.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5"/><path d="M10 12.5h4"/></svg>',
@@ -92,7 +94,7 @@
             }
             function tipTarget(event) {
                 var node = event.target;
-                return node && node.closest ? node.closest('#discussHistoryMenu [data-tip], .chat-message-card > .md-copy-btn[data-tip], .plan-copy [data-tip], .plan-comment-actions [data-tip], [data-bm-tip]') : null;
+                return node && node.closest ? node.closest('#discussHistoryMenu [data-tip], #groupHistoryMenu [data-tip], #groupHistoryBtn[data-tip], #groupResetBtn[data-tip], .chat-message-card > .md-copy-btn[data-tip], .plan-copy [data-tip], .plan-comment-actions [data-tip], [data-bm-tip]') : null;
             }
             // mouseover also fires on whatever the pointer moves onto next, so
             // leaving an icon for empty space hides the bubble; no mouseout needed.
@@ -441,7 +443,8 @@
         // This also opens the dock when it is hidden, so openPlanThread() and
         // other callers need not.
         function whenDiscussReady(agent) {
-            if (_discussAgent !== agent || document.getElementById('discussPanel').hidden) showDiscussAgentTab(agent);
+            var panel = document.getElementById('discussPanel');
+            if (_discussAgent !== agent || panel.hidden || groupChatOnPlanIsOpen() || groupTabIsOpen()) showDiscussAgentTab(agent);
             var deadline = Date.now() + 15000;
             return new Promise(function(resolve, reject) {
                 (function attempt() {
@@ -453,6 +456,7 @@
         }
 
         function openPlanThread(agent, threadId) {
+            if (agent === 'group') return openPlanGroupThread(threadId);
             return whenDiscussReady(agent).then(function() {
                 if (_discussSnapshot.thread_id === threadId) { focusChatInput(document.getElementById('discussInput')); return; }
                 if (discussWorkInProgress()) throw new Error('Wait for ' + discussAgentLabel() + ' to finish before opening another conversation');
@@ -682,6 +686,17 @@
             return button;
         }
 
+        function addReplyPlanButton(card, reply) {
+            if (window.PROSEVIEW_STATIC || typeof keepReplyInPlan !== 'function') return;
+            var button = discussMessageExtraButton('plan', 'Copy to plan', function(opener) {
+                keepReplyInPlan(opener, reply);
+            });
+            button.classList.add('discuss-message-plan');
+            button.setAttribute('aria-haspopup', 'dialog');
+            card.classList.add('has-message-plan');
+            card.insertBefore(button, card.firstChild);
+        }
+
         // Adds "Fork from here" to replies and "Edit" to the writer's last
         // message, and redraws an edit that was in progress before a re-render.
         function decorateDiscussMessageActions(wrap, message, index, messages, snapshot, flags) {
@@ -697,18 +712,10 @@
                 wrap.insertBefore(discussMessageExtraButton('fork', 'Fork from here', function() {
                     forkDiscussConversation({turnId: message.turn_id || '', userMessages: keep});
                 }), wrap.firstChild);
-                if (typeof keepReplyInPlan === 'function') {
-                    var toPlan = discussMessageExtraButton('plan', 'Copy to plan', function(button) {
-                        var firstAsk = messages.filter(function(row) { return row.role === 'user'; })[0];
-                        keepReplyInPlan(button, {text: String(message.text), agent: _discussAgent,
-                                                 model: message.model || '', source: snapshot.thread_id,
-                                                 thread_title: firstAsk ? String(firstAsk.text || '').slice(0, 200) : ''});
-                    });
-                    toPlan.classList.add('discuss-message-plan');
-                    toPlan.setAttribute('aria-haspopup', 'dialog');
-                    wrap.classList.add('has-message-plan');
-                    wrap.insertBefore(toPlan, wrap.firstChild);
-                }
+                var firstAsk = messages.find(function(row) { return row.role === 'user'; });
+                addReplyPlanButton(wrap, {text: String(message.text), agent: _discussAgent,
+                                         model: message.model || '', source: snapshot.thread_id,
+                                         thread_title: firstAsk ? String(firstAsk.text || '').slice(0, 200) : ''});
                 return;
             }
             var lastUser = -1;

@@ -6336,34 +6336,37 @@
         }
 
         .discuss-empty-state {
-            padding: 24px;
-            text-align: center;
+            max-width: 36rem;
+            padding: clamp(14px, 4vw, 24px);
             color: var(--text-muted);
             display: flex;
             flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100%;
-        }
-
-        .discuss-empty-icon {
-            font-size: 32px;
-            margin-bottom: 16px;
-        }
-
-        .discuss-empty-state h3 {
-            color: var(--text-main);
-            margin-bottom: 8px;
-        }
-
-        .discuss-empty-blurb {
-            max-width: 300px;
+            align-items: flex-start;
+            gap: 10px;
             line-height: 1.5;
-            margin-bottom: 16px;
+            overflow-wrap: anywhere;
+        }
+
+        .discuss-empty-state :is(h3, h4, p) {
+            margin: 0;
+        }
+
+        .discuss-empty-state :is(h3, h4) {
+            color: var(--text-main);
+        }
+
+        .discuss-empty-state h4 {
+            font-size: 0.9em;
         }
 
         .discuss-empty-reason {
             font-size: 13px;
+        }
+
+        .discuss-setup-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 14px;
         }
 
         /* No manuscript folder: the dashboard is a Markdown viewer, and the
@@ -6925,7 +6928,8 @@
         }
 
         .discuss-empty-steps {
-            margin: 6px 0 10px;
+            max-width: 100%;
+            margin: 0;
             padding: 8px 10px;
             border-radius: 6px;
             background: var(--surface-muted);
@@ -10630,7 +10634,7 @@
         }
 
         .discuss-diff-viewer {
-            max-height: 320px;
+            max-height: min(60vh, 560px);
             overflow: auto;
             border: 1px solid var(--border);
             border-radius: 6px;
@@ -12521,8 +12525,7 @@
             }
         }
 
-        .discuss-history-row-actions .discuss-icon-button.is-danger:hover,
-        .discuss-history-row-actions .discuss-icon-button.is-danger:focus-visible {
+        :is(.discuss-history-row-actions, .group-history-item) .discuss-icon-button.is-danger:is(:hover, :focus-visible) {
             color: var(--danger);
         }
 
@@ -12634,11 +12637,11 @@
 
         /* An agent's reply keeps its actions (copy, fork, copy to plan) at
            its bottom right, under the text, so the header stays clear. */
-        .discuss-log .chat-message-card.assistant.md-copy-block { padding-bottom: 36px; }
-        .discuss-log .chat-message-card.assistant .chat-message-header { padding-right: 0; }
-        .discuss-log .chat-message-card.assistant>.md-copy-btn { top: auto; bottom: 8px; right: 10px; }
-        .discuss-log .chat-message-card.assistant>.md-copy-btn.discuss-message-extra { right: 38px; }
-        .discuss-log .chat-message-card.assistant>.md-copy-btn.discuss-message-plan { right: 66px; }
+        :is(.discuss-log, .group-turns-list) .chat-message-card.assistant.md-copy-block { padding-bottom: 36px; }
+        :is(.discuss-log, .group-turns-list) .chat-message-card.assistant .chat-message-header { padding-right: 0; }
+        :is(.discuss-log, .group-turns-list) .chat-message-card.assistant>.md-copy-btn { top: auto; bottom: 8px; right: 10px; }
+        :is(.discuss-log, .group-turns-list) .chat-message-card.assistant>.md-copy-btn.discuss-message-extra { right: 38px; }
+        :is(.discuss-log, .group-turns-list) .chat-message-card.assistant.has-message-extra>.md-copy-btn.discuss-message-plan { right: 66px; }
         /* Your own messages too: Edit and Copy under the text, at the right. */
         .discuss-log .chat-message-card.user.md-copy-block:not(.is-queued) { padding-bottom: 34px; }
         .discuss-log .chat-message-card.user:not(.is-queued) .chat-message-header { padding-right: 0; }
@@ -22926,6 +22929,7 @@
         }
 
         .group-header-strip {
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -23227,14 +23231,22 @@
             margin-top: 2px;
         }
 
-        .group-header-btn.is-active {
+        .group-header-btn.is-active,
+        .group-header-actions .discuss-icon-button.is-active {
             color: var(--text-main);
             border-color: var(--text-muted);
         }
 
         .group-history-menu {
+            position: absolute;
+            inset-block-start: calc(100% + 4px);
+            inset-inline-end: 10px;
+            width: min(350px, calc(100% - 20px));
+            z-index: 15;
+            background: var(--surface-card);
             border: 1px solid var(--border);
             border-radius: 7px;
+            box-shadow: var(--shadow-card);
             padding: 8px;
             font-size: 12px;
         }
@@ -23249,7 +23261,7 @@
             display: flex;
             flex-direction: column;
             gap: 2px;
-            max-height: 260px;
+            max-height: min(260px, 40vh);
             overflow-y: auto;
         }
 
@@ -23296,15 +23308,6 @@
         .group-history-meta {
             color: var(--text-muted);
             font-size: 11px;
-        }
-
-        .group-history-delete {
-            background: transparent;
-            border: 0;
-            color: var(--text-muted);
-            font-size: 14px;
-            padding: 2px 8px;
-            cursor: pointer;
         }
 
         .group-live-progress {
@@ -27695,7 +27698,6 @@
         html.pv-phone .export-open-btn,
         html.pv-phone #sceneBeatMapBtn,
         html.pv-phone #sceneImageMenuWrap,
-        html.pv-phone .discuss-open-btn,
         html.pv-phone #sceneEditBtn,
         html.pv-phone .scene-toolbar-nav,
         html.pv-phone #sceneBeatMapStripContainer,
@@ -27711,7 +27713,6 @@
         html.pv-phone #utilityTabAnalysis,
         html.pv-phone #utilityTabHistory,
         html.pv-phone #utilityTabBeats,
-        html.pv-phone #utilityTabGroup,
         html.pv-phone .discuss-resize-handle { display: none !important; }
 
         /* The phone opens on the same Overview as the laptop (Ari's choice,

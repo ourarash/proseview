@@ -326,16 +326,6 @@
             if (tab) tab.focus({preventScroll: true});
         }
 
-        // The Group header's gear: Settings, opened on the Group tab.
-        function openGroupSettings() {
-            var dlg = document.getElementById('settingsDialog');
-            if (dlg && dlg.parentElement !== document.body) document.body.appendChild(dlg);
-            if (typeof openSettings === 'function') openSettings();
-            selectSettingsTab('group');
-            var tab = document.getElementById('settingsTabGroup');
-            if (tab) tab.focus({preventScroll: true});
-        }
-
         // ── Settings › Group ───────────────────────────────────
         var _rm = null;
         var _rmDirty = false;

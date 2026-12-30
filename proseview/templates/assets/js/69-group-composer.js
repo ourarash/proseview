@@ -93,6 +93,11 @@ var _groupProviderStatus = null;
 var _groupProviderStatusAt = 0;
 var _groupProviderRequest = null;
 
+function groupHasNoProviders() {
+    return !!(_groupProviderStatus && _groupProviderStatus.length &&
+        _groupProviderStatus.every(function(provider) { return provider.available === false; }));
+}
+
 function groupLoadProviderStatus(force) {
     if (!force && _groupProviderStatus && Date.now() - _groupProviderStatusAt < 30000) return Promise.resolve(_groupProviderStatus);
     if (!_groupProviderRequest) _groupProviderRequest = discussApi('/api/discuss/agents', {}).then(function(data) {
@@ -360,9 +365,10 @@ function createGroupComposer(session) {
     actions.appendChild(plus); (session.participants || []).forEach(function(profile) { actions.appendChild(createGroupModelControl(session, profile)); });
     // Away from the scene the Group still works on it, so say which one.
     var away = typeof _sceneScopedViewIsOpen === 'function' && !_sceneScopedViewIsOpen();
-    var sees = elementWith('discuss-sees-slot'), current = elementWith('discuss-sees', (away ? 'Last scene: ' : '') + session.scene);
+    var scenePrefix = away ? (paths[curIdx] ? 'Last scene: ' : 'Scene: ') : '';
+    var sees = elementWith('discuss-sees-slot'), current = elementWith('discuss-sees', scenePrefix + session.scene);
     current.dataset.scene = session.scene; current.dataset.away = String(away);
-    current.title = (away ? 'The Group works on the last scene you had open: ' : 'Current scene shared with the Group: ') + session.scene;
+    current.title = 'Scene shared with the Group: ' + session.scene;
     sees.appendChild(current); targetRow.appendChild(sees);
     var sendActions = elementWith('group-send-actions');
     var sendNow = document.createElement('button'); sendNow.type = 'button'; sendNow.id = 'groupSendNowBtn'; sendNow.className = 'group-send-now-btn'; sendNow.textContent = 'Send now';

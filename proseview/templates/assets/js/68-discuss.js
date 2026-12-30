@@ -348,8 +348,13 @@
             // thing on screen. The dock being open on Scene or Analysis is not
             // the same as Codex being live in it, and treating it as such left
             // the tab showing an empty log that never connected.
-            var live = panel && !panel.hidden && log && !log.hidden && _discussConversationId;
-            if (live && agent === _discussAgent) { _showDiscussBody(); return; }
+            var returningFromGroup = panel && panel.dataset.sceneTab === 'group' && AI_ON;
+            var live = panel && !panel.hidden && log && (!log.hidden || returningFromGroup) && _discussConversationId;
+            if (live && agent === _discussAgent) {
+                _showDiscussBody();
+                if (returningFromGroup) discussPlanScopeSync();
+                return;
+            }
             resetChatHistoryCursor(_discussAgent);
             resetChatHistoryCursor(agent);
             closeDiscussHistoryMenu();
@@ -991,6 +996,7 @@
         }
 
         function closeDiscuss() {
+            closeGroupHistoryMenu();
             saveDiscussDraft();
             _saveDiscussAgentLocal();
             if (typeof _flushBtwDraft === 'function') _flushBtwDraft();
@@ -1141,6 +1147,7 @@
         function _showScenePanelAway(name) {
             const away = _scenePanelAwayEl();
             if (!away) return;
+            closeGroupHistoryMenu();
             Object.keys(SCENE_PANEL_PANES).forEach(function(key) {
                 const pane = document.getElementById(SCENE_PANEL_PANES[key].id);
                 if (pane && !_scenePaneIsPinned(key)) pane.hidden = true;
@@ -1158,17 +1165,28 @@
             return tab;
         }
 
-        function _syncSceneTabsEnabled(enabled) {
-            Object.keys(SCENE_PANEL_PANES).forEach(function(key) {
-                UTILITY_TAB_IDS[key].forEach(function(id) {
-                    const el = document.getElementById(id);
-                    if (!el) return;
-                    el.disabled = !enabled;
-                    el.hidden = !enabled;
-                    if (enabled) el.removeAttribute('aria-disabled');
-                    else el.setAttribute('aria-disabled', 'true');
-                });
+        function _setSceneTabEnabled(name, enabled) {
+            UTILITY_TAB_IDS[name].forEach(function(id) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.disabled = !enabled;
+                el.hidden = !enabled;
+                if (enabled) el.removeAttribute('aria-disabled');
+                else el.setAttribute('aria-disabled', 'true');
             });
+        }
+
+        function _groupChatOnPlanPage() {
+            return AI_ON && !!discussPlanPageDocument();
+        }
+
+        function groupChatOnPlanIsOpen() {
+            return _groupChatOnPlanPage() && !document.getElementById('sceneGroupPane').hidden;
+        }
+
+        function syncGroupTabAvailability() {
+            const planSelected = document.querySelector('#discussPlanScope:not([hidden]) [data-chat-scope="plan"][aria-pressed="true"]');
+            _setSceneTabEnabled('group', AI_ON && (!planSelected || groupChatOnPlanIsOpen()));
         }
 
         function showScenePanelTab(name) {
@@ -1187,7 +1205,8 @@
             }
             const pane = document.getElementById(spec.id);
             if (!pane) return;
-            const away = !_sceneScopedViewIsOpen();
+            const away = !_sceneScopedViewIsOpen() && !(name === 'group' && AI_ON);
+            if (name !== 'group' || away) closeGroupHistoryMenu();
             panel.hidden = false;
             // The chat keeps updating its own status and composer while
             // another tab is up; this keeps them out of that tab whatever they do.
@@ -1200,19 +1219,23 @@
             _setDockHeading(spec.heading, false);
             _setUtilityTab(name);
             renderBtwSplit();
-            if (away) { _showScenePanelAway(name); return; }
-            _hideScenePanelAway();
-            Object.keys(SCENE_PANEL_PANES).forEach(function(key) {
-                const other = document.getElementById(SCENE_PANEL_PANES[key].id);
-                if (other && !_scenePaneIsPinned(key)) other.hidden = key !== name;
-            });
-            spec.render();
+            if (away) _showScenePanelAway(name);
+            else {
+                _hideScenePanelAway();
+                Object.keys(SCENE_PANEL_PANES).forEach(function(key) {
+                    const other = document.getElementById(SCENE_PANEL_PANES[key].id);
+                    if (other && !_scenePaneIsPinned(key)) other.hidden = key !== name;
+                });
+                spec.render();
+            }
+            if (typeof discussPlanScopeSync === 'function') discussPlanScopeSync();
         }
 
         function showSceneBeatMapTab() { showScenePanelTab('beats'); }
         function showSceneAnalysisTab() { showScenePanelTab('analysis'); }
 
         function _showDiscussBody() {
+            closeGroupHistoryMenu();
             var panel = document.getElementById('discussPanel');
             if (panel) delete panel.dataset.sceneTab;
             _hideScenePanelAway();
@@ -1244,10 +1267,16 @@
             const scoped = _sceneScopedViewIsOpen();
             var openPanel = document.getElementById('discussPanel');
             if (openPanel && !openPanel.hidden) { renderDiscussContext(); syncGroupPaneScene(); }
-            _syncSceneTabsEnabled(scoped);
-            if (!scoped) {
-                if (document.documentElement.dataset.view === 'book') closeScenePanel();
-                else if (openPanel && !openPanel.hidden) {
+            Object.keys(SCENE_PANEL_PANES).forEach(function(name) {
+                if (name !== 'group') _setSceneTabEnabled(name, scoped);
+            });
+            syncGroupTabAvailability();
+            const isBook = document.documentElement.dataset.view === 'book';
+            const groupInScope = AI_ON && !isBook && _readScenePanelTab() === 'group';
+            if (isBook) {
+                closeScenePanel();
+            } else if (!scoped && !groupInScope) {
+                if (openPanel && !openPanel.hidden) {
                     var shown = Object.keys(SCENE_PANEL_PANES).filter(function(key) {
                         var pane = document.getElementById(SCENE_PANEL_PANES[key].id);
                         return pane && !pane.hidden && !_scenePaneIsPinned(key);
@@ -1259,7 +1288,7 @@
                 var shouldBeOpen = false;
                 try { shouldBeOpen = sessionStorage.getItem('proseview-panel-open') === 'true'; } catch(e) {}
                 var panel = document.getElementById('discussPanel');
-                if (shouldBeOpen && panel && panel.hidden) {
+                if (shouldBeOpen && panel && panel.hidden && !(!scoped && document.documentElement.classList.contains('pv-phone'))) {
                     var tab = _readScenePanelTab();
                     if (DISCUSS_AGENTS.indexOf(tab) >= 0) {
                         var doc = discussDocument() || _discussDockDocument;
@@ -1285,12 +1314,11 @@
         }
         window.addEventListener('hashchange', function() { setTimeout(_refreshSceneHistoryPane, 0); });
 
-        // Observed rather than called from each transition: `data-view` is set
-        // and cleared in seven places across three files, and the dock being
-        // left on a stale scene is exactly what happens when one is missed.
+        // These attributes track scene, file and plan navigation, including
+        // transitions between a plan and the dashboard.
         new MutationObserver(syncScenePanelScope).observe(
             document.documentElement,
-            {attributes: true, attributeFilter: ['data-view']}
+            {attributes: true, attributeFilter: ['data-view', 'data-plan-page']}
         );
         document.addEventListener('DOMContentLoaded', syncScenePanelScope);
 
@@ -2319,7 +2347,7 @@
         // this book; each message freezes its own scene context when sent.
         var _groupHistoryChecked = Object.create(null);
         var _groupHistoryList = Object.create(null);
-        var _groupHistoryOpen = false;
+        var _groupHistoryScene = '';
         // A passage picked with Ask or Polish, sent with the next message.
         var _groupPendingSelection = '';
         var _groupPendingSelectionScene = '';
@@ -2400,7 +2428,7 @@
         }
 
         function _groupCurrentScenePath() {
-            return (typeof paths !== 'undefined' && typeof curIdx !== 'undefined' && paths[curIdx]) ? paths[curIdx] : null;
+            return paths[curIdx] || _groupHistoryScene || null;
         }
 
         function _groupSessionFor(scenePath) {
@@ -2467,18 +2495,20 @@
             return _groupSettingsLoading;
         }
 
-        function resetGroupSession() {
+        function resetGroupSession(options) {
             var path = _groupCurrentScenePath();
             if (!path) return;
             _groupRunToken++;
-            _groupDraftInput = ''; _groupPendingSelection = ''; _groupPendingSelectionScene = ''; _groupTargetChoice = 'auto';
-            var input = document.getElementById('groupInput'); if (input) input.value = '';
-            resetChatHistoryCursor('group');
-            try { sessionStorage.removeItem(groupDraftKey(path)); } catch (error) {}
+            if (!options || !options.keepDraft) {
+                _groupDraftInput = ''; _groupPendingSelection = ''; _groupPendingSelectionScene = ''; _groupTargetChoice = 'auto';
+                var input = document.getElementById('groupInput'); if (input) input.value = '';
+                resetChatHistoryCursor('group');
+                try { sessionStorage.removeItem(groupDraftKey(path)); } catch (error) {}
+            }
             Object.keys(_groupSessionsByScene).forEach(function(key) { if (_groupSessionsByScene[key] === _groupActiveSession) delete _groupSessionsByScene[key]; });
             _groupActiveSession = null;
             _groupHistoryChecked.book = true;
-            _groupHistoryOpen = false;
+            closeGroupHistoryMenu();
             renderSceneGroupPane();
         }
 
@@ -2570,24 +2600,41 @@
             });
         }
 
-        function _loadGroupHistoryList(scenePath) {
+        function _loadGroupHistoryList() {
             if (_groupHistoryList.book) return Promise.resolve(_groupHistoryList.book);
             return _groupHistoryRequest({action: 'list'}).then(function(data) {
                 var rows = (data && data.ok && Array.isArray(data.sessions)) ? data.sessions : [];
                 _groupHistoryList.book = rows;
                 return rows;
-            }).catch(function() { return []; });
+            });
         }
 
-        function openGroupHistorySession(scenePath, sessionId) {
+        function groupSwitchBlocked(session) {
+            return !!(session && (session.busy || session.sendingOutbox || (session.outbox || []).length));
+        }
+
+        function openPlanGroupThread(sessionId) {
+            if (_groupActiveSession && _groupActiveSession.id === sessionId && _groupActiveSession.managed) {
+                closeGroupHistoryMenu();
+                showScenePanelTab('group');
+                return Promise.resolve();
+            }
+            return openGroupHistorySession(_groupCurrentScenePath(), sessionId, {fromPlan: true}).then(function() {
+                showScenePanelTab('group');
+            });
+        }
+
+        function openGroupHistorySession(scenePath, sessionId, options) {
+            options = options || {};
             return _ensureGroupSettingsLoaded().then(function() {
                 return _groupHistoryRequest({action: 'get', id: sessionId});
             }).then(function(data) {
-                if (!data || !data.ok || !data.session) return;
                 var saved = data.session;
-                var current = _groupSessionsByScene[scenePath];
-                if (current && current.busy) return;
-                var session = _groupSessionFor(_groupCurrentScenePath() || scenePath);
+                if (!saved) throw new Error('That Group conversation is no longer saved.');
+                if (groupSwitchBlocked(_groupActiveSession)) throw new Error('Wait for the current Group conversation to finish.');
+                _groupHistoryChecked.book = true;
+                _groupHistoryScene = saved.scene || scenePath;
+                var session = _groupSessionFor(_groupCurrentScenePath());
                 session.id = saved.id;
                 session.originScene = saved.scene;
                 session.createdAt = saved.created_at || 0;
@@ -2636,9 +2683,16 @@
                 session.error = '';
                 session.queue = [];
                 session.live = null;
-                _groupHistoryOpen = false;
-                return attachManagedGroup(session).then(function() { if (session.scene === _groupCurrentScenePath()) renderSceneGroupPane(); });
-            }).catch(function(error) { var session = _groupSessionFor(scenePath); session.error = error.message; if (scenePath === _groupCurrentScenePath()) renderSceneGroupPane(); });
+                if (!options.restoring) closeGroupHistoryMenu();
+                return attachManagedGroup(session).then(function() {
+                    if (session.scene === _groupCurrentScenePath()) renderSceneGroupPane();
+                    discussPlanScopeSync();
+                    if (options.restoring) refreshGroupHistoryMenu();
+                });
+            }).catch(function(error) {
+                if (options.fromPlan) throw error;
+                sidebarShowToast(error.message, true);
+            });
         }
 
         function deleteGroupHistorySession(scenePath, sessionId) {
@@ -2650,6 +2704,7 @@
                     _groupActiveSession = null;
                 }
                 renderSceneGroupPane();
+                refreshGroupHistoryMenu();
             }).catch(function() {});
         }
 
@@ -2665,11 +2720,17 @@
                 return;
             }
             var draftAtStart = _groupDraftInput;
-            _loadGroupHistoryList(scenePath).then(function(rows) {
+            Promise.all([_loadGroupHistoryList(), discussHistoryScopeReady()]).then(function(result) {
                 var session = _groupSessionsByScene[scenePath];
-                if (_groupActiveSession !== pending || !rows.length || (session && (session.turns.length || session.busy)) || _groupDraftInput !== draftAtStart) return;
+                if (_groupActiveSession !== pending || (session && (session.turns.length || session.busy)) || _groupDraftInput !== draftAtStart) return;
+                var rows = result[0];
                 var selected = session && rows.find(function(row) { return row.id === session.id; });
-                openGroupHistorySession(_groupCurrentScenePath(), (selected || rows[0]).id);
+                var filter = discussHistoryScopeFilter('group', null);
+                var fallback = rows.find(function(row) { return !filter || filter.test({thread_id: row.id}); });
+                var entry = selected || fallback;
+                if (entry) openGroupHistorySession(_groupCurrentScenePath(), entry.id, {restoring: true});
+            }).catch(function() {
+                delete _groupHistoryChecked.book;
             });
         }
 
@@ -2722,21 +2783,64 @@
             return meta;
         }
 
-        function _renderGroupHistoryMenu(body, scenePath, session) {
+        function syncGroupHistoryButton(button) {
+            if (!button) return;
+            var open = !!document.getElementById('groupHistoryMenu');
+            button.classList.toggle('is-active', open);
+            button.setAttribute('aria-expanded', String(open));
+        }
+
+        function closeGroupHistoryMenu(restoreFocus) {
+            var menu = document.getElementById('groupHistoryMenu');
+            if (!menu) return;
+            menu.querySelector('.pv-confirm-pop-open')?._pvConfirmPop?.close(false);
+            menu.remove();
+            var button = document.getElementById('groupHistoryBtn');
+            syncGroupHistoryButton(button);
+            if (restoreFocus && button) button.focus({preventScroll: true});
+        }
+
+        function toggleGroupHistoryMenu(button) {
+            if (document.getElementById('groupHistoryMenu')) { closeGroupHistoryMenu(true); return; }
             var menu = elementWith('group-history-menu');
-            menu.appendChild(elementWith('group-history-head', 'Group conversations in this book'));
+            menu.id = 'groupHistoryMenu';
+            menu.setAttribute('role', 'dialog');
+            menu.setAttribute('aria-label', 'Group conversation history');
+            menu.tabIndex = -1;
+            menu.appendChild(elementWith('group-history-head', 'Group conversations'));
             var list = elementWith('group-history-list');
-            list.appendChild(elementWith('group-history-empty', 'Loading\u2026'));
+            var loading = elementWith('reentry-skeleton');
+            loading.setAttribute('aria-hidden', 'true');
+            loading.append(document.createElement('span'), document.createElement('span'));
+            var status = elementWith('sr-only', 'Loading Group conversations');
+            status.setAttribute('role', 'status');
+            list.append(loading, status);
             menu.appendChild(list);
-            body.appendChild(menu);
-            _loadGroupHistoryList(scenePath).then(function(rows) {
+            button.closest('.group-header-strip').appendChild(menu);
+            syncGroupHistoryButton(button);
+            menu.focus({preventScroll: true});
+            refreshGroupHistoryMenu();
+        }
+
+        function refreshGroupHistoryMenu() {
+            var menu = document.getElementById('groupHistoryMenu');
+            if (!menu) return;
+            var list = menu.querySelector('.group-history-list');
+            var request = menu._historyRequest = (menu._historyRequest || 0) + 1;
+            Promise.all([_loadGroupHistoryList(), discussHistoryScopeReady()]).then(function(result) {
+                if (!menu.isConnected || menu._historyRequest !== request) return;
+                var id = _groupActiveSession && _groupActiveSession.id;
+                var filter = discussHistoryScopeFilter('group', id);
+                var rows = result[0].filter(function(row) {
+                    return !filter || filter.test({thread_id: row.id, current: row.id === id});
+                });
                 list.replaceChildren();
                 if (!rows.length) {
-                    list.appendChild(elementWith('group-history-empty', 'No saved debates yet.'));
+                    list.appendChild(elementWith('group-history-empty', result[0].length && filter ? filter.empty : 'No saved Group conversations yet.'));
                     return;
                 }
                 rows.forEach(function(row) {
-                    var item = elementWith('group-history-item' + (row.id === session.id ? ' is-current' : ''));
+                    var item = elementWith('group-history-item' + (row.id === id ? ' is-current' : ''));
                     var open = document.createElement('button');
                     open.type = 'button';
                     open.className = 'group-history-open';
@@ -2745,20 +2849,47 @@
                         elementWith('group-history-meta', (row.scene ? row.scene + ' · ' : '') + row.turns + (row.turns === 1 ? ' reply' : ' replies')
                             + (row.has_plan ? ' \u00b7 plan' : '') + ' \u00b7 ' + _formatGroupWhen(row.updated_at))
                     );
-                    open.disabled = !!session.busy;
-                    open.onclick = function() { openGroupHistorySession(scenePath, row.id); };
-                    var del = document.createElement('button');
-                    del.type = 'button';
-                    del.className = 'group-history-delete';
-                    del.textContent = '\u00d7';
-                    del.setAttribute('aria-label', 'Delete this debate');
-                    del.setAttribute('data-tip', 'Delete this debate');
-                    del.onclick = function() { deleteGroupHistorySession(scenePath, row.id); };
-                    item.append(open, del);
+                    open.disabled = groupSwitchBlocked(_groupActiveSession);
+                    open.onclick = function() { openGroupHistorySession(_groupCurrentScenePath(), row.id); };
+                    item.appendChild(open);
+                    if (!window.PROSEVIEW_STATIC) {
+                        var move = discussHistoryIconButton('plan', 'Move to plan', function(button) {
+                            moveChatToPlan(button, {agent: 'group', thread_id: row.id, title: row.title});
+                        });
+                        move.setAttribute('aria-haspopup', 'dialog');
+                        item.appendChild(move);
+                    }
+                    var del = discussHistoryIconButton('remove', 'Delete conversation', function(button) {
+                        pvConfirmInline(button, 'Delete conversation', function() {
+                            deleteGroupHistorySession(_groupCurrentScenePath(), row.id);
+                        }, {popover: true, hint: row.title});
+                    }, 'is-danger');
+                    del.setAttribute('aria-haspopup', 'dialog');
+                    item.appendChild(del);
                     list.appendChild(item);
                 });
+            }).catch(function() {
+                if (!menu.isConnected || menu._historyRequest !== request) return;
+                var retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'group-header-btn';
+                retry.textContent = 'Retry';
+                retry.onclick = refreshGroupHistoryMenu;
+                list.replaceChildren(elementWith('group-history-empty', 'Could not load Group history.'), retry);
             });
         }
+
+        document.addEventListener('mousedown', function(event) {
+            if (event.target.closest && !event.target.closest('#groupHistoryMenu, #groupHistoryBtn, .plan-picker, .pv-confirm-popover')) closeGroupHistoryMenu();
+        }, true);
+        document.addEventListener('keydown', function(event) {
+            var menu = document.getElementById('groupHistoryMenu');
+            if (!menu || !groupTabIsOpen() || event.key !== 'Escape' || event.defaultPrevented ||
+                event.target.closest?.('.plan-picker') || menu.querySelector('.pv-confirm-pop-open')) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            closeGroupHistoryMenu(true);
+        }, true);
 
         function stopGroupDebate() {
             var session = _groupSessionFor(_groupCurrentScenePath());
@@ -2793,6 +2924,7 @@
         }
 
         function startGroupDebate(options) {
+            if (groupHasNoProviders()) return;
             options = options || {};
             var path = _groupCurrentScenePath();
             if (!path) return;
@@ -3022,7 +3154,7 @@
         }
 
         function sendGroupComposerMessage(options) {
-            if (!chatInputReady(document.getElementById('groupInput'))) return;
+            if (groupHasNoProviders() || !chatInputReady(document.getElementById('groupInput'))) return;
             return submitGroupComposerMessage(options);
         }
 
@@ -3180,11 +3312,45 @@
             if (!pane) return;
             const path = _groupCurrentScenePath();
             if (!path) {
+                if (AI_ON && !window.PROSEVIEW_STATIC) {
+                    if (pane.dataset.loadingHistory) return;
+                    pane.dataset.loadingHistory = 'true';
+                    var skeleton = elementWith('analysis-skeleton');
+                    skeleton.setAttribute('aria-hidden', 'true');
+                    var status = elementWith('sr-only', 'Loading Group conversations');
+                    status.setAttribute('role', 'status');
+                    pane.replaceChildren(skeleton, status);
+                    _loadGroupHistoryList().then(function(rows) {
+                        delete pane.dataset.loadingHistory;
+                        if (pane.hidden || _groupCurrentScenePath()) return;
+                        _groupHistoryScene = rows[0]?.scene || '';
+                        if (_groupHistoryScene) renderSceneGroupPane();
+                        else pane.replaceChildren(_scenePanelEmpty('Open a scene to start a Group conversation.'));
+                    }, function() {
+                        delete pane.dataset.loadingHistory;
+                        if (!pane.hidden) pane.replaceChildren(_scenePanelEmpty('Could not load Group history. Reopen the Group to try again.'));
+                    });
+                    return;
+                }
                 pane.replaceChildren(_scenePanelEmpty('Open a scene to run the Group.'));
                 return;
             }
             if (window.PROSEVIEW_STATIC) {
                 pane.replaceChildren(discussAgentsUnavailableState('group'));
+                return;
+            }
+            if (_groupProviderStatus === null) {
+                if (!pane.dataset.checkingAssistants) {
+                    pane.dataset.checkingAssistants = 'true';
+                    pane.replaceChildren(_scenePanelEmpty('Checking for local assistants…'));
+                    groupLoadProviderStatus(false).catch(function() {
+                        // A failed check is different from finding no assistants.
+                        _groupProviderStatus = [];
+                    }).finally(function() {
+                        delete pane.dataset.checkingAssistants;
+                        if (!pane.hidden) renderSceneGroupPane();
+                    });
+                }
                 return;
             }
             if (!_groupSettings) {
@@ -3211,6 +3377,9 @@
 
             var oldBody = document.getElementById('groupBody');
             var bodyFocused = document.activeElement === oldBody;
+            var historyMenu = document.getElementById('groupHistoryMenu');
+            var historyButtonFocused = document.activeElement === document.getElementById('groupHistoryBtn');
+            var historyFocus = historyMenu && historyMenu.contains(document.activeElement) ? document.activeElement : null;
             groupRememberScroll(oldBody);
             if (oldBody && oldBody._groupDisconnectScroll) oldBody._groupDisconnectScroll();
             if (prevInput && prevInput._chatRich) {
@@ -3226,51 +3395,41 @@
             var session = _groupSessionFor(path);
             _restoreLatestGroupSession(path);
             _groupEnsureParticipants(session);
+            var groupUnavailable = !session.busy && groupHasNoProviders();
+            document.getElementById('utilityTabGroup')?.classList.toggle('utility-tab-unavailable', groupUnavailable);
 
             // 1. Header strip
             var header = elementWith('group-header-strip');
-            var summary = elementWith('group-header-summary', _groupHeaderSummaryText());
+            var summary = elementWith('group-header-summary', groupUnavailable ? 'Group' : _groupHeaderSummaryText());
             summary.id = 'groupHeaderSummary';
             var actions = elementWith('group-header-actions');
             if (session.turns.length > 0 || session.busy || session.error || session.managed) {
-                var resetBtn = document.createElement('button');
-                resetBtn.type = 'button';
+                var resetBtn = discussHistoryIconButton('newConversation', 'New conversation', function() { resetGroupSession(); });
                 resetBtn.id = 'groupResetBtn';
-                resetBtn.className = 'group-header-btn';
-                resetBtn.textContent = '\u21ba New';
-                resetBtn.setAttribute('data-tip', 'Clear this group session and return to the starter cards');
-                resetBtn.onclick = resetGroupSession;
                 resetBtn.disabled = session.busy;
                 actions.appendChild(resetBtn);
             }
-            var historyBtn = document.createElement('button');
-            historyBtn.type = 'button';
+            var historyBtn = discussHistoryIconButton('history', 'History', toggleGroupHistoryMenu);
             historyBtn.id = 'groupHistoryBtn';
-            historyBtn.className = 'group-header-btn' + (_groupHistoryOpen ? ' is-active' : '');
-            historyBtn.textContent = 'History';
-            historyBtn.setAttribute('aria-expanded', _groupHistoryOpen ? 'true' : 'false');
-            historyBtn.setAttribute('data-tip', 'Open a previous Group debate on this scene');
-            historyBtn.onclick = function() {
-                _groupHistoryOpen = !_groupHistoryOpen;
-                renderSceneGroupPane();
-            };
+            historyBtn.setAttribute('aria-haspopup', 'dialog');
+            historyBtn.setAttribute('aria-controls', 'groupHistoryMenu');
+            historyBtn.dataset.tip = 'Conversation history';
             actions.appendChild(historyBtn);
             if (session.source) {
                 var sourceBtn = document.createElement('button'); sourceBtn.type = 'button'; sourceBtn.className = 'group-header-btn'; sourceBtn.textContent = 'Source chat ↗';
+                sourceBtn.title = 'Open the chat that started this Group';
+                sourceBtn.dataset.tipAlways = '';
                 sourceBtn.onclick = function() { openGroupForkSource(session.source); }; actions.appendChild(sourceBtn);
             }
-            var gearBtn = document.createElement('button');
-            gearBtn.type = 'button';
-            gearBtn.id = 'groupSettingsBtn';
-            gearBtn.className = 'group-header-btn';
-            gearBtn.textContent = '\u2699 Settings';
-            gearBtn.setAttribute('data-tip', 'Choose reusable profiles and discussion presets in Settings → Group');
-            gearBtn.onclick = function() {
-                if (typeof openGroupSettings === 'function') openGroupSettings();
-            };
-            actions.appendChild(gearBtn);
             header.append(summary, actions);
+            if (historyMenu) {
+                historyMenu.querySelectorAll('.group-history-open').forEach(function(button) { button.disabled = groupSwitchBlocked(session); });
+                header.appendChild(historyMenu);
+            }
             pane.appendChild(header);
+            syncGroupHistoryButton(historyBtn);
+            if (historyButtonFocused) historyBtn.focus({preventScroll: true});
+            else if (historyFocus) historyFocus.focus({preventScroll: true});
 
             // 2. Scrollable body
             var body = elementWith('group-body');
@@ -3278,15 +3437,15 @@
             body.tabIndex = 0;
             body.setAttribute('role', 'region');
             body.setAttribute('aria-label', 'Group transcript');
-            if (_groupHistoryOpen) _renderGroupHistoryMenu(body, path, session);
             if (session.runtime && session.runtime.summary_missing || session.summaryMissing) {
                 var missingSummary = (session.runtime && session.runtime.handoff_warnings || session.handoffWarnings || []).find(function(w) { return w.indexOf('Summary missing.') === 0; });
                 var missingNotice = elementWith('group-runtime-notice group-summary-missing', missingSummary || 'Summary missing. This Group received recent exchanges and the current scene only.');
                 missingNotice.setAttribute('role', 'status'); body.appendChild(missingNotice);
             }
-            if (session.turns.length && !session.busy) renderGroupWorkflowPicker(session, body);
+            if (groupUnavailable) body.appendChild(groupSetupState());
+            if (!groupUnavailable && session.turns.length && !session.busy) renderGroupWorkflowPicker(session, body);
 
-            if (session.turns.length === 0 && !session.busy && !session.error && !(session.outbox || []).length) {
+            if (!groupUnavailable && session.turns.length === 0 && !session.busy && !session.error && !(session.outbox || []).length) {
                 var empty = elementWith('discuss-empty group-empty');
                 var title = document.createElement('strong');
                 title.textContent = session.pendingPreset ? 'Preview discussion' : 'What should we discuss?';
@@ -3320,7 +3479,7 @@
                 });
                 }
                 body.appendChild(empty);
-            } else {
+            } else if (!groupUnavailable || session.turns.length) {
                 // Active session topic banner
                 if (session.topicLabel || session.question) {
                     var banner = elementWith('group-topic-banner');
@@ -3410,7 +3569,7 @@
                     }
                     var seatNum = turn.seat === 3 ? 3 : (turn.seat === 2 ? 2 : 1);
                     var seatCls = 'is-critic-' + seatNum;
-                    var card = elementWith('group-turn-card chat-message-card ' + seatCls);
+                    var card = elementWith('group-turn-card chat-message-card assistant ' + seatCls);
                     var head = elementWith('group-turn-head chat-message-header');
                     var left = elementWith('group-turn-head-left');
                     left.appendChild(elementWith('chat-message-name', _groupSpeakerName(turn.seat, turn.agent)));
@@ -3433,7 +3592,8 @@
                     }
                     card.appendChild(head);
                     var textWrap = elementWith('group-turn-body discuss-message assistant');
-                    renderDiscussMarkdown(textWrap, _groupLinkLines(groupVisibleReply(turn.text, false), turn.scene || session.originScene || path));
+                    var reply = groupVisibleReply(turn.text, false);
+                    renderDiscussMarkdown(textWrap, _groupLinkLines(reply, turn.scene || session.originScene || path));
                     highlightChatMentions(textWrap, session.participants);
                     card.appendChild(textWrap);
                     if (turn.tag === 'Recap' || Array.from(textWrap.querySelectorAll('h1,h2')).some(function(node) { return /^Agreed edits\b/i.test(node.textContent); })) {
@@ -3445,7 +3605,18 @@
                     if (turn.model_inferred) head.appendChild(elementWith('group-turn-model', 'model inferred'));
                     if (turn.tag === 'Recap' && (turn.preset_kind ? turn.preset_kind !== 'workflow' : session.presetId !== 'second_opinion')) card.insertBefore(elementWith('group-plan-title', 'Revision plan'), textWrap);
                     if (turn.positions) card.appendChild(groupPositionsCard(session, turn));
-                    addCopyButton(card, function() { return groupVisibleReply(turn.text, false); }, 'Copy message');
+                    addCopyButton(card, function() { return reply; }, 'Copy message');
+                    if (reply.trim() && !session.busy) {
+                        if (session.id && !(session.outbox || []).length) {
+                            card.classList.add('has-message-extra');
+                            var fork = discussMessageExtraButton('fork', 'Fork from here', function(button) {
+                                forkGroupFromReply(session, turnIdx + 1, button);
+                            });
+                            fork.disabled = !!session.forking;
+                            card.insertBefore(fork, card.firstChild);
+                        }
+                        addReplyPlanButton(card, {text: reply, agent: turn.agent, model: turn.model || ''});
+                    }
                     groupMessageDisclosure(card, head, session, turn, turnIdx);
                     turnsWrap.appendChild(card);
                     if (turn.review_pending && turn.tool_conversation_id) turnsWrap.appendChild(_groupToolReview(session, turn));
@@ -3459,7 +3630,7 @@
                     }
                 });
                 var doneInvitations = typeof groupPresetDebateInvitationCount === 'function' ? groupPresetDebateInvitationCount(session) : 0;
-                if (!session.busy && !session.queuePaused && !(session.outbox || []).length && !(session.pendingMessages || []).length
+                if (!groupUnavailable && !session.busy && !session.queuePaused && !(session.outbox || []).length && !(session.pendingMessages || []).length
                     && session.presetId && session.presetId !== 'second_opinion' && doneInvitations >= 2 && doneInvitations < 5) {
                     var contBar = elementWith('group-continue-bar');
                     var contBtn = document.createElement('button');
@@ -3507,10 +3678,10 @@
                 }
 
             }
-            renderManagedGroupQueue(session, body);
+            if (!groupUnavailable) renderManagedGroupQueue(session, body);
             pane.appendChild(body);
             // Append the composer before restoring scroll so body already has its final flex height:
-            pane.appendChild(createGroupComposer(session));
+            if (!groupUnavailable) pane.appendChild(createGroupComposer(session));
             queueMicrotask(function() { groupHydrateRecapReviews(session); });
             body.dataset.scene = path;
             groupInstallScroll(body, session);
@@ -4489,7 +4660,12 @@
             if (!pane || pane.hidden) return;
             var sees = pane.querySelector('.discuss-sees');
             var path = _groupCurrentScenePath();
-            if (!sees || !path) return;
+            if (!path) return;
+            if (!sees) {
+                var body = pane.querySelector('#groupBody');
+                if (body && body.dataset.scene !== path) renderSceneGroupPane();
+                return;
+            }
             if (sees.dataset.scene !== path || sees.dataset.away !== String(!_sceneScopedViewIsOpen())) renderSceneGroupPane();
         }
 
@@ -7839,98 +8015,99 @@
             return String(name || '') === 'Agy' ? 'Antigravity' : String(name || '');
         }
 
-        function discussAgentIntro(displayName) {
-            if (displayName === 'Antigravity') {
-                return 'Antigravity is Google\'s AI assistant (powered by Gemini). ';
-            }
-            if (displayName === 'Claude') {
-                return 'Claude is an AI writing and coding assistant (Claude Code, using your Claude plan). ';
-            }
-            if (displayName === 'Codex') {
-                return 'Codex is OpenAI\'s AI assistant (using your ChatGPT or OpenAI plan). ';
-            }
-            return '';
+        function discussSetupCard(title, description) {
+            var card = elementWith('discuss-empty-state');
+            var heading = document.createElement('h3');
+            heading.textContent = title;
+            var intro = document.createElement('p');
+            intro.textContent = description;
+            card.append(heading, intro);
+            return card;
         }
 
-        // What a tab shows when its agent cannot run here: why, and the
-        // commands that fix it. Built as nodes, not markup: the reason is an
-        // error string and must never be interpolated into innerHTML.
-        // The sample book and shared snapshots run in the browser with no
-        // Proseview server behind them, so no agent can answer there. Say what
-        // the feature does and how to get it, rather than reporting a failure.
+        function discussSetupLink(url, label) {
+            var link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = label;
+            return link;
+        }
+
+        var DISCUSS_AGENT_SETUP = {
+            Codex: ['https://developers.openai.com/codex/cli/', 'Install Codex'],
+            Claude: ['https://code.claude.com/docs/en/setup', 'Install Claude Code'],
+            Antigravity: ['https://antigravity.google/docs/overview/?tab=cli', 'Install Antigravity CLI'],
+        };
+
         function discussAgentsUnavailableState(feature) {
             var group = feature === 'group';
-            var displayName = group ? '' : discussAgentDisplayName(feature);
-            var empty = elementWith('discuss-empty-state discuss-agents-unavailable');
-            empty.appendChild(elementWith('discuss-empty-icon', group ? '💬' : '🤖'));
-            var heading = document.createElement('h3');
-            heading.textContent = group ? 'No agents detected' : displayName + ' was not detected';
-            empty.appendChild(heading);
-            empty.appendChild(elementWith('discuss-empty-blurb', group
-                ? 'The Group puts two or three AI agents—Codex (OpenAI), Claude, and Antigravity (Google Gemini)—into one conversation to debate your scene from different angles (story, voice, and continuity) and summarize agreed edits.'
-                : discussAgentIntro(displayName) + 'With it connected, you can ask questions about your scene, run critiques that quote passages and suggest rewrites, map scene beats, illustrate scenes, and apply the edits you approve—with one-click Undo.'));
-            empty.appendChild(elementWith('discuss-empty-blurb',
-                'This copy of the book runs in your browser, where no local AI agent can connect. Install Proseview on your computer (free, no API keys needed) and ' + (group ? 'the Group uses' : 'it uses') + ' the Codex, Claude, or Antigravity you already sign in to. Everything else in Proseview works without AI.'));
-            var installLink = document.createElement('a');
-            installLink.href = 'https://ourarash.github.io/proseview/#get-started';
-            installLink.target = '_blank';
-            installLink.rel = 'noopener';
-            installLink.textContent = 'Install Proseview on your computer';
-            empty.appendChild(installLink);
+            var name = discussAgentDisplayName(feature);
+            var card = discussSetupCard('Discuss your writing',
+                'Discuss is the main place to use AI in Proseview. Ask about a scene, get feedback, or try a revision.');
+            card.classList.add('discuss-agents-unavailable');
+            var heading = document.createElement('h4');
+            heading.textContent = group ? 'No agents detected' : name + ' was not detected';
+            card.appendChild(heading);
+            var note = document.createElement('p');
+            note.textContent = group
+                ? 'Group brings two or three assistants into one discussion. Install Proseview to connect local assistants.'
+                : (name === 'Antigravity' ? 'Antigravity uses Google Gemini. ' : '') +
+                    'Install Proseview on your computer to connect your own assistant.';
+            card.appendChild(note);
+            card.appendChild(discussSetupLink('https://ourarash.github.io/proseview/#get-started', 'Install Proseview'));
             var code = document.createElement('pre');
             code.className = 'discuss-empty-steps';
             code.textContent = 'pipx install proseview\nproseview';
-            empty.appendChild(code);
-            var more = document.createElement('a');
-            more.href = 'https://ourarash.github.io/proseview/#' + (group ? 'group' : 'reviews');
-            more.target = '_blank';
-            more.rel = 'noopener';
-            more.textContent = group ? 'See the agents debate' : 'See a review in action';
-            empty.appendChild(more);
-            return empty;
+            card.appendChild(code);
+            return card;
         }
 
         function discussNotInstalledState(label, reasonText) {
-            var displayName = discussAgentDisplayName(label);
-            var empty = elementWith('discuss-empty-state');
-            empty.appendChild(elementWith('discuss-empty-icon', '🤖'));
-            var heading = document.createElement('h3');
-            heading.textContent = displayName + ' is not connected';
-            empty.appendChild(heading);
-            empty.appendChild(elementWith('discuss-empty-blurb',
-                discussAgentIntro(displayName) + 'Once connected, it can critique scenes, suggest rewrites, map beats, and illustrate scenes—using your own login, with no API keys. Everything else in Proseview works without AI.'));
-            var reason = elementWith('discuss-empty-reason');
-            var em = document.createElement('em');
-            em.textContent = String(reasonText || '');
-            reason.appendChild(em);
-            empty.appendChild(reason);
-            var text = String(reasonText || '');
-            var how, steps;
-            if (/claude-agent-sdk/.test(text)) {
-                how = 'Install the Claude connector in a terminal, then restart Proseview:';
-                steps = ['uv tool install --upgrade "proseview[claude]"', '# or with pipx:', 'pipx inject proseview claude-agent-sdk'];
-            } else if (/Claude/.test(displayName)) {
-                how = 'Install Claude Code from claude.com/claude-code, sign in once in a terminal, then reopen this tab:';
-                steps = ['claude'];
-            } else if (/Antigravity/.test(displayName)) {
-                how = 'Install the Antigravity CLI (agy), sign in once in a terminal, then reopen this tab:';
-                steps = ['agy'];
-            } else {
-                how = 'Install Codex and sign in once in a terminal, then reopen this tab:';
-                steps = ['npm install -g @openai/codex', 'codex'];
-            }
-            empty.appendChild(elementWith('discuss-empty-blurb', how));
+            var name = discussAgentDisplayName(label);
+            var card = discussSetupCard('Discuss your writing',
+                'Discuss is the main place to use AI in Proseview. Ask about a scene, get feedback, or try a revision.');
+            var heading = document.createElement('h4');
+            heading.textContent = name + ' is not connected';
+            card.appendChild(heading);
+            var reason = String(reasonText || '');
+            if (reason) card.appendChild(elementWith('discuss-empty-reason', reason));
+            var setup = DISCUSS_AGENT_SETUP[name];
+            var needsConnector = name === 'Claude' && reason.includes('claude-agent-sdk');
+            var commands = needsConnector ? ['uv tool install --upgrade "proseview[claude]"', 'pipx inject proseview claude-agent-sdk']
+                : name === 'Claude' ? ['claude'] : name === 'Antigravity' ? ['agy'] : ['npm install -g @openai/codex', 'codex'];
+            var instructions = document.createElement('p');
+            instructions.textContent = needsConnector
+                ? 'Add the Claude connector with uv or pipx, then restart Proseview.'
+                : 'Install the assistant, sign in from Terminal, then reopen this tab.';
+            card.appendChild(instructions);
+            if (setup && !needsConnector) card.appendChild(discussSetupLink(setup[0], setup[1]));
             var code = document.createElement('pre');
             code.className = 'discuss-empty-steps';
-            code.textContent = steps.join('\n');
-            empty.appendChild(code);
-            var more = document.createElement('a');
-            more.href = 'https://github.com/ourarash/proseview/blob/main/docs/ai.md';
-            more.target = '_blank';
-            more.rel = 'noopener';
-            more.textContent = 'How the AI features work';
-            empty.appendChild(more);
-            return empty;
+            code.textContent = commands.join('\n');
+            card.appendChild(code);
+            card.appendChild(discussSetupLink('https://github.com/ourarash/proseview/blob/main/docs/ai.md', 'AI setup guide'));
+            return card;
+        }
+
+        function groupSetupState() {
+            var card = discussSetupCard('Connect assistants to use Group',
+                'Discuss is the main place to use AI in Proseview. Group brings two or three assistants into one conversation about your scene.');
+            var links = elementWith('discuss-setup-links');
+            Object.values(DISCUSS_AGENT_SETUP).forEach(function(setup) {
+                links.appendChild(discussSetupLink(setup[0], setup[1]));
+            });
+            card.appendChild(links);
+            var retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'group-header-btn';
+            retry.textContent = 'Check again';
+            retry.onclick = function() {
+                _groupProviderStatus = null;
+                renderSceneGroupPane();
+            };
+            card.appendChild(retry);
+            return card;
         }
 
         function renderDiscussSnapshot() {
@@ -8006,6 +8183,7 @@
                 && /not installed|not on PATH/i.test(snapshot.unavailable_reason || '');
             document.getElementById('discussComposerArea').hidden = notInstalled && hasNoDiscussActivity;
             if (notInstalled && hasNoDiscussActivity) {
+                setDiscussConnection('Not connected', '');
                 log.appendChild(discussNotInstalledState(discussAgentLabel(), snapshot.unavailable_reason));
             } else if (hasNoDiscussActivity && !_discussCraftState.active) {
                 var empty = elementWith('discuss-empty');

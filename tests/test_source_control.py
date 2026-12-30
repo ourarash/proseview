@@ -879,6 +879,7 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
 
         def request(self, method, params, *, timeout=None):
             if method == "turn/start" and params.get("outputSchema"):
+                self.prompts.append(params["input"][0]["text"])
                 tid = params["threadId"]
                 turn_id = "turn-smart-1"
                 text = json.dumps(self.reply_payload)
@@ -901,11 +902,17 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
             return super().request(method, params, timeout=timeout)
 
     import time
+    opening_path = "manuscript/ch01/01-opening.md"
+    opening_message = (
+        "Expansion: Add Rena’s second attempt to open the safe\n\n"
+        "In Opening Ledger, Rena tries the combination again before leaving for the shop. "
+        "The safe still will not open."
+    )
     fake_holder: dict[str, object] = {
         "reply_payload": {
             "groups": [{
-                "paths": ["manuscript/ch01/01-opening.md", "does/not/exist.md"],
-                "message": "feat: add beat to opening\n\nExpand opening.\n\nBREAKING CHANGE: No breaking change.",
+                "paths": [opening_path, "does/not/exist.md"],
+                "message": opening_message,
             }]
         }
     }
@@ -927,18 +934,16 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
         settings_ids = [s["id"] for s in dm.discuss_settings()["skills"]]
         assert "git_commit" in settings_ids
 
-        # Override via discuss.skill_prompts works in action_instruction & _attach_skill_input
-        dm.save_discuss_settings({"book": {"skill_prompts": {"git_commit": "Custom commit rule for this book."}}})
-        assert action_instruction(book, "git_commit") == "Custom commit rule for this book."
-        inp = [{"type": "text", "text": "Commit please"}]
-        _attach_skill_input(inp, {"name": "git_commit", "path": "proseview:git_commit"}, root=book)
-        assert "Custom commit rule for this book." in inp[0]["text"]
-
         # Create 2 dirty files; fake returns 1 group + 1 hallucinated path (leaving 1 file omitted)
-        opening = book / "manuscript" / "ch01" / "01-opening.md"
-        opening.write_text(opening.read_text(encoding="utf-8") + "\nNew beat.\n", encoding="utf-8")
+        opening = book / opening_path
+        opening.write_text(
+            opening.read_text(encoding="utf-8")
+            + "\nRena turned the dial once more. It stopped at the same notch. She left for the shop.\n",
+            encoding="utf-8",
+        )
         extra = book / "notes-extra.md"
         extra.write_text("Extra notes.\n", encoding="utf-8")
+        _git(["add", opening_path], book)
 
         # Trigger plan via HTTP route /api/git/smart-plan and execute via /api/git/commit-group
         token = "test-smart-token"
@@ -973,11 +978,31 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
 
             code, plan = post("/api/git/smart-plan", {"mode": "group", "agent": "codex"})
             assert code == 200 and plan["ok"] is True
-            # Hallucinated path dropped; omitted .proseview.yaml (edited by save_discuss_settings)
-            # and notes-extra.md are captured in the fallback group.
             assert len(plan["groups"]) == 2
-            assert plan["groups"][0]["paths"] == ["manuscript/ch01/01-opening.md"]
-            assert sorted(plan["groups"][1]["paths"]) == [".proseview.yaml", "notes-extra.md"]
+            assert plan["groups"][0]["paths"] == [opening_path]
+            assert plan["groups"][0]["subject"] == opening_message.splitlines()[0]
+            assert plan["groups"][0]["message"] == opening_message
+            assert plan["groups"][1]["paths"] == ["notes-extra.md"]
+            assert "Smart Commit did not summarize these changes:\n\n- notes-extra.md" in plan["groups"][1]["message"]
+
+            staged_code, staged = post("/api/git/smart-plan", {"mode": "staged", "agent": "codex"})
+            assert staged_code == 200 and staged["staged_only"] is True
+            assert staged["groups"] == plan["groups"][:1]
+
+            client = fake_holder["client"]
+            client.reply_payload = {"message": opening_message}
+            draft_code, draft = post("/api/git/smart-plan", {"mode": "draft", "agent": "codex"})
+            assert draft_code == 200 and draft["staged_only"] is True
+            assert draft["message"] == opening_message
+
+            assert len(client.prompts) == 3
+            for prompt in client.prompts:
+                for prefix in ("Revision:", "Correction:", "Draft:", "Expansion:"):
+                    assert f"`{prefix}`" in prompt
+                assert "Revision: Cut the repeated exchange in Chapter 4" in prompt
+                assert "Correction: Remove the duplicate paragraph in Chapter 4" in prompt
+                assert "why the change was made or what it affects" in prompt
+                assert "Conventional Commit" not in prompt
 
             # Execute group 1 via /api/git/commit-group
             c_code, c_res = post("/api/git/commit-group", {
@@ -985,16 +1010,22 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
                 "message": plan["groups"][0]["message"],
             })
             assert c_code == 200 and c_res["ok"] is True and c_res["hash"]
-            assert sorted(r["path"] for r in git_status(book, Config.load(book))["changes"]) == [
-                ".proseview.yaml",
-                "notes-extra.md",
-            ]
+            assert _git(["log", "-1", "--format=%B"], book).stdout.strip() == opening_message
+            assert [r["path"] for r in git_status(book, Config.load(book))["changes"]] == ["notes-extra.md"]
 
-            # Draft mode
-            fake_holder["client"].reply_payload = {"message": "docs: add extra notes\n\nBREAKING CHANGE: No breaking change."}
+            custom_rule = "Use the author’s custom commit format for this book."
+            dm.save_discuss_settings({"book": {"skill_prompts": {"git_commit": custom_rule}}})
+            assert action_instruction(book, "git_commit") == custom_rule
+            inp = [{"type": "text", "text": "Commit please"}]
+            _attach_skill_input(inp, {"name": "git_commit", "path": "proseview:git_commit"}, root=book)
+            assert custom_rule in inp[0]["text"]
+
+            client.reply_payload = {"message": "docs: add extra notes\n\nSave the new notes for reference."}
             d_code, d_res = post("/api/git/smart-plan", {"mode": "draft", "agent": "codex"})
             assert d_code == 200 and d_res["ok"] is True
+            assert d_res["staged_only"] is False
             assert d_res["message"].startswith("docs: add extra notes")
+            assert custom_rule in client.prompts[-1]
         finally:
             server.shutdown()
             server.server_close()

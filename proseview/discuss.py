@@ -7605,7 +7605,7 @@ class DiscussManager:
         effort: str = "",
         timeout: float = 90.0,
     ) -> dict[str, Any]:
-        """Plan grouped Conventional Commits (or draft one message) via a read-only turn."""
+        """Plan grouped commits (or draft one message) via a read-only turn."""
         from .source_control import git_smart_commit_context
 
         clean_mode = str(mode or "group").strip().lower()
@@ -7635,7 +7635,7 @@ class DiscussManager:
 
         if clean_mode == "draft":
             task_instruction = (
-                "Draft ONE complete Conventional Commit message in TEXT_ONLY format covering "
+                "Draft ONE complete plain-text commit message covering "
                 f"the {'staged' if staged_only else 'uncommitted'} changes below.\n"
                 "Return JSON matching the schema with a single `message` string."
             )
@@ -7650,8 +7650,8 @@ class DiscussManager:
         elif clean_mode == "staged":
             task_instruction = (
                 "Return ONE commit group covering ONLY the staged paths listed below. "
-                "Include every eligible path exactly once. Write the complete TEXT_ONLY "
-                "Conventional Commit message in `message`."
+                "Include every eligible path exactly once. Write the complete plain-text "
+                "commit message in `message`."
             )
             schema = {
                 "type": "object",
@@ -7676,9 +7676,10 @@ class DiscussManager:
             }
         else:
             task_instruction = (
-                "Group ALL eligible paths below into logical, single-purpose Conventional Commits "
+                "Group ALL eligible paths below into logical, single-purpose commits "
                 "in a sensible commit order (for example, manuscript edits together, supporting "
                 "docs/plans/story-bible together, config/workflow edits together). "
+                "Write a complete plain-text commit message for each group in `message`. "
                 "Include every eligible path in exactly one group. Use only exact paths from "
                 "the Eligible paths list. Do not warn or pause about TODO comments."
             )
@@ -7708,6 +7709,7 @@ class DiscussManager:
             f"BEGIN PROSEVIEW SKILL ({GIT_COMMIT_SKILL})\n{skill_text}\nEND PROSEVIEW SKILL\n\n"
             f"{task_instruction}\n\n"
             "Respond ONLY with valid JSON matching the required schema.\n\n"
+            f"Configured manuscript path: {cfg.manuscript_path}\n"
             f"{ctx['prompt_context']}"
         )
 
@@ -7842,22 +7844,13 @@ class DiscussManager:
             if clean_mode == "staged" and groups:
                 groups[0]["paths"].extend(missing)
             else:
-                lines = [
-                    f"chore: update {len(missing)} remaining {'file' if len(missing) == 1 else 'files'}",
-                    "",
-                    "Include remaining changed files that were not assigned to another group.",
-                    "",
-                    "Changes:",
-                    *[f"- {p}: update" for p in missing],
-                    "",
-                    "BREAKING CHANGE: No breaking change.",
-                ]
-                msg_text = "\n".join(lines)
+                subject = f"Record changes in {len(missing)} ungrouped {'file' if len(missing) == 1 else 'files'}"
+                paths_list = "\n".join(f"- {path}" for path in missing)
                 groups.append({
                     "id": f"grp-{len(groups) + 1}",
                     "paths": missing,
-                    "subject": lines[0],
-                    "message": msg_text,
+                    "subject": subject,
+                    "message": f"{subject}\n\nSmart Commit did not summarize these changes:\n\n{paths_list}",
                 })
 
         if clean_mode == "staged" and len(groups) > 1:

@@ -668,6 +668,8 @@ def test_drafting_momentum_todo_insertion_word_delta_and_sprint_timer(page: Page
 
 
 def test_scene_edit_word_counts_toggle_format_between_exact_and_compact(page: Page, server: ProseviewServer):
+    # The edit pill's scene / book total shows only with the word stats bar off.
+    page.add_init_script("localStorage.setItem('proseview-word-stats-bar', 'off')")
     open_scene(page, server, SCENE_REL)
     page.click("#sceneEditBtn")
     page.wait_for_function("window._pmEditMode === true")

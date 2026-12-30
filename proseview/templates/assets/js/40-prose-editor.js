@@ -617,16 +617,29 @@
         var _sceneSprintTimer = null;
         var _sceneSprintEndAt = 0;
 
-        function _countDocWords(doc) {
-            if (!doc) return 0;
-            var total = 0;
-            doc.forEach(function(node) {
-                if (node.type.name === 'annotation') return;
-                var txt = node.textContent.trim();
-                if (!txt) return;
-                total += txt.split(/\s+/).filter(Boolean).length;
+        // Words as lexical.WORD_RE finds them.
+        var PROSE_WORD_RE = /[A-Za-z0-9]+(?:['\u2019-][A-Za-z0-9]+)*/g;
+        function countProseWords(text) {
+            var found = String(text || '').match(PROSE_WORD_RE);
+            return found ? found.length : 0;
+        }
+
+        // Prose from *from* to *to* as Analysis counts it: no notes or comments.
+        function proseDocText(doc, from, to) {
+            var out = '';
+            doc.nodesBetween(from, to, function(node, pos) {
+                var name = node.type.name;
+                if (/^(annotation|obsidian_comment(_block)?|footnote_ref)$/.test(name)) return false;
+                if (name === 'obsidian_wikilink') { out += ' ' + obsidianSplitWikilink(node.attrs.raw).display + ' '; return false; }
+                if (node.isText) { out += node.text.slice(Math.max(from, pos) - pos, to - pos); return false; }
+                out += ' ';
+                return !node.isLeaf;
             });
-            return total;
+            return out.replace(/<!--[\s\S]*?-->|%%[\s\S]*?%%/g, ' ');
+        }
+
+        function _countDocWords(doc) {
+            return doc ? countProseWords(proseDocText(doc, 0, doc.content.size)) : 0;
         }
 
         var WORD_COUNT_COMPACT_KEY = 'proseview-edit-word-compact';
@@ -709,6 +722,7 @@
             } else {
                 el.dataset.tip = tip;
             }
+            if (typeof window.updateWordStatsBar === 'function') window.updateWordStatsBar();
         }
 
         window._getBookBaselineWords = _getBookBaselineWords;

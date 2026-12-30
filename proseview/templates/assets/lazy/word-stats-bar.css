@@ -1,0 +1,58 @@
+/* Word stats bar (lazy/word-stats-bar.js): a quiet strip in the
+   open page's bottom-right corner, like Obsidian's status bar. */
+.word-stats-bar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 26px;
+    padding: 0 12px;
+    background: var(--surface-card);
+    border-top: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+    border-top-left-radius: 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: default;
+    user-select: none;
+}
+.word-stats-bar[hidden] { display: none; }
+.word-stats-bar[data-click="true"] { cursor: pointer; }
+.word-stats-bar:hover { color: var(--text-main); }
+.word-stats-label { opacity: 0.75; }
+/* The edit pill rises above the bar, and its scene / book total
+   gives way to the bar's. */
+html.has-word-stats-bar .scene-edit-bar { bottom: 36px; }
+html.has-word-stats-bar #sceneEditWordTotal { display: none; }
+@media (max-width: 700px) {
+    .word-stats-bar { display: none !important; }
+    html.has-word-stats-bar .scene-edit-bar { bottom: 14px; }
+    html.has-word-stats-bar #sceneEditWordTotal { display: inline; }
+}
+/* Chapter and Book open Outline and the Overview. */
+.word-stats-go:hover { color: var(--text-main); text-decoration: underline; text-underline-offset: 3px; }
+/* The scene tooltip's diagrams. */
+.word-stats-tip { width: 280px; max-width: calc(100vw - 16px); cursor: pointer; }
+.word-stats-tip[hidden] { display: none; }
+.wst-block { margin-top: 10px; }
+.wst-row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-size: 11.5px; }
+.wst-note { margin-top: 4px; font-size: 11.5px; }
+.wst-bars { display: block; overflow: visible; }
+.wst-bars rect { fill: var(--border); }
+.wst-bars rect.is-current { fill: var(--primary); }
+.wst-bars rect.is-hover { fill: var(--text-muted); }
+.wst-bars .wst-hit { fill: transparent; cursor: pointer; }
+.wst-bars text { font-size: 10px; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
+.wst-bars text.is-current { fill: var(--text-main); font-weight: 600; }
+.wst-bars text, .wst-typical { pointer-events: none; }
+.wst-typical { stroke: var(--text-muted); stroke-dasharray: 3 3; opacity: 0.7; }
+.wst-track { position: relative; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.wst-done, .wst-today { position: absolute; top: 0; bottom: 0; background: var(--primary); }
+.wst-done { left: 0; opacity: 0.45; }
+.word-stats-tip .tip-list { margin-top: 10px; }

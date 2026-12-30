@@ -129,7 +129,7 @@ def _load_app_css() -> str:
 # Features served from ``assets/lazy/`` and loaded on first use. A static copy
 # of the book has no server to fetch them from, so it carries these inline.
 STATIC_INLINE_LAZY_JS = ("assets/lazy/beatmap.js", "assets/lazy/export.js", "assets/lazy/highlight-card.js",
-                         "assets/lazy/around-book.js")
+                         "assets/lazy/around-book.js", "assets/lazy/word-stats-bar.js")
 
 
 def _load_app_js(*, static_snapshot: bool = False) -> str:
@@ -334,6 +334,32 @@ def _recent_jump_rows(
         )
         (scene_rows if is_scene else file_rows).append(row)
     return scene_rows + file_rows
+
+
+def _today_label(goals: Goals) -> str:
+    """What the Overview's "Today" figure is called: the same tests as
+    ``_render_progress_card``, so the word stats bar names it the same way."""
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    kind = goals.ledger.baseline_kind if goals.ledger is not None else "commit"
+    since = _short_date(goals.baseline_date) if goals.baseline_date else ""
+    if goals.baseline_date == date.today().isoformat():
+        return "Today"
+    if kind == "commit" and since:
+        return f"Since {since} (last commit)"
+    if goals.baseline_date and goals.baseline_date < yesterday:
+        return f"Since {since}"
+    return "Today"
+
+
+def _word_stats_payload(cfg: Config, goals: Goals | None) -> dict[str, object]:
+    """The goals the word stats bar shows beside a scene's counts."""
+    payload: dict[str, object] = {"target_words": cfg.target_words, "daily_target": cfg.daily_target}
+    if goals is not None:
+        payload["today"] = goals.words_added_today
+        label = _today_label(goals)
+        if label != "Today":
+            payload["today_label"] = label
+    return payload
 
 
 def _render_where_next(rows: list[str], shown: int = 6) -> str:
@@ -1883,6 +1909,7 @@ def render_html_report(
             }
         ),
         "writing_rhythm_json": _js_json(goals.rhythm if goals is not None else {}),
+        "word_stats_json": _js_json(_word_stats_payload(cfg, goals)),
         "skills_json": _js_json(_load_skills(root, cfg.skills_dir)),
         "story_json": _js_json(story_model_payload),
         "label_catalog": story_model_payload["label_catalog"],

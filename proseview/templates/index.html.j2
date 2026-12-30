@@ -1204,6 +1204,10 @@
                 <label for="setting_daily_target">Daily goal<span class="info-tip" tabindex="0" role="img" aria-label="How many words a day you aim to write. It sets the days-to-finish figure." data-tip="How many words a day you aim to write. It sets the days-to-finish figure.">i</span></label>
                 <span class="settings-field"><input type="number" id="setting_daily_target" class="settings-input" min="0" step="50" value="{{ cfg.daily_target }}" oninput="markSettingsDirty()"> <span class="settings-unit">words a day</span></span>
             </div>
+            <div class="settings-row">
+                <label for="settingWordStatsBar">Word stats bar<span class="settings-hint">Word counts at the bottom of scenes and files. Saved on this computer.</span></label>
+                <span class="settings-field"><label class="export-switch"><input type="checkbox" id="settingWordStatsBar" role="switch" checked onchange="setWordStatsBar(this)"><span class="export-switch-track" aria-hidden="true"></span></label></span>
+            </div>
             <div class="settings-row settings-variety">
                 <label for="setting_variety">Word variety<span class="settings-hint">What counts as typical for Variety and MTLD in the Analysis tab. Values outside it turn amber.</span></label>
                 <span class="settings-field">
@@ -1805,6 +1809,7 @@
         const locationChartData = {{ location_chart_json | safe }};
         const coOccurChartData = {{ cooccur_chart_json | safe }};
         const writingRhythmData = {{ writing_rhythm_json | default('{}') | safe }};
+        window.wordStatsData = {{ word_stats_json | default('{}') | safe }};
     </script>
     <script id="proseview-app">
 {{ app_js | safe }}

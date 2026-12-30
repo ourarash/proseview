@@ -140,12 +140,13 @@
             vaultBookRequest('/api/books/open').then(data => {
                 if (!data.books.length) return;
                 const title = document.createElement('p');
-                title.textContent = 'Your Obsidian vaults';
+                title.textContent = 'Recent books and Obsidian vaults';
                 list.append(title);
                 data.books.forEach(book => {
                     const button = document.createElement('button');
                     button.type = 'button';
                     button.textContent = book.name;
+                    button.dataset.bookChoice = '';
                     button.title = book.path;
                     button.onclick = () => switchVaultBook(book.path);
                     list.append(button);
@@ -154,23 +155,32 @@
         }
 
         function switchVaultBook(path) {
+            const dialog = document.getElementById('vaultOpenDialog');
             const status = document.getElementById('vaultOpenError');
+            if (dialog.dataset.switching) return;
             const probe = new Event('beforeunload', {cancelable: true});
             window.dispatchEvent(probe);
             if (probe.defaultPrevented) {
                 status.textContent = 'Save or discard your unsaved edits before opening another book.';
                 return;
             }
+            function setSwitching(switching) {
+                dialog.dataset.switching = switching ? 'true' : '';
+                dialog.querySelectorAll('[data-book-choice]').forEach(button => button.disabled = switching);
+            }
+            setSwitching(true);
+            status.textContent = '';
             vaultBookRequest('/api/books/open', {path: path}).then(data => {
-                if (data.cancelled) return;
-                if (data.path === repoRoot) {
-                    document.getElementById('vaultOpenDialog').close();
+                if (data.cancelled || data.path === repoRoot) {
+                    setSwitching(false);
+                    if (!data.cancelled) dialog.close();
                     return;
                 }
                 status.textContent = 'Opening the book…';
                 let attempts = 0;
                 function waitForBook() {
                     if (++attempts > 60) {
+                        setSwitching(false);
                         status.textContent = 'The book is taking longer to open. Reload to try again.';
                         return;
                     }
@@ -180,7 +190,10 @@
                     }).catch(() => setTimeout(waitForBook, 400));
                 }
                 setTimeout(waitForBook, 400);
-            }).catch(error => status.textContent = error.message);
+            }).catch(error => {
+                setSwitching(false);
+                status.textContent = error.message;
+            });
         }
 
         function longformQuitGate(path, anchor, run, cancel) {

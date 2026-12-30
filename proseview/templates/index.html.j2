@@ -646,14 +646,6 @@
             </div>
         </form>
     </dialog>
-    <dialog id="vaultOpenDialog" class="sidebar-file-dialog" aria-labelledby="vaultOpenTitle">
-        <form method="dialog">
-            <h2 id="vaultOpenTitle">Open a book</h2>
-            <div id="vaultOpenList"></div>
-            <p id="vaultOpenError" role="alert"></p>
-            <div class="sidebar-dialog-actions"><button>Cancel</button><button type="button" onclick="switchVaultBook('')">Open folder…</button></div>
-        </form>
-    </dialog>
     {% endif %}
     {#- One header for every tab: its name, large, and a quiet line on what it
         is for. Plans draws the same markup itself (lazy/plans.js), with its
@@ -1109,6 +1101,22 @@
         </nav>
     </div>
     </main>
+
+    {% if not static_snapshot %}
+    <dialog id="vaultOpenDialog" class="sidebar-file-dialog" aria-labelledby="vaultOpenTitle">
+        <form method="dialog">
+            <h2 id="vaultOpenTitle">Open a book</h2>
+            <button type="button" class="sidebar-dialog-primary" data-book-choice onclick="switchVaultBook('sample')">Explore Alice</button>
+            <div id="vaultOpenList"></div>
+            <p id="vaultOpenError" role="alert"></p>
+            <div class="sidebar-dialog-actions">
+                <button>Cancel</button>
+                <button type="button" data-book-choice onclick="switchVaultBook('')">Open my book…</button>
+                <button type="button" data-book-choice onclick="switchVaultBook('new')">Start a new book</button>
+            </div>
+        </form>
+    </dialog>
+    {% endif %}
 
     <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
         <section class="card settings-page" aria-labelledby="settingsTitle">

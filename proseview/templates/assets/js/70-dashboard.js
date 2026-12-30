@@ -2019,6 +2019,7 @@
 
         function applyHashRoute() {
             const route = parseHashRoute();
+            const planReturn = _diffPageIsOpen() ? _diffPage.planReturn : null;
             if (restoringGuardedTraversal) {
                 const pending = restoringGuardedTraversal;
                 restoringGuardedTraversal = null;
@@ -2111,6 +2112,7 @@
                 routeHydrating = false;
                 suppressHashWrite = false;
                 restoreActiveScrollPosition();
+                if (planReturn && planReturn.routeIndex === routeHistoryIndex) scReturnToPlanGroup(planReturn);
             }
         }
 

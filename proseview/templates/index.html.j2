@@ -100,6 +100,15 @@
             }
         })();
         (function() {
+            // Restore the preferred navigation before the first paint. CSS
+            // still uses icons only when the viewport is too narrow for labels.
+            try {
+                if (localStorage.getItem('proseview-activity-bar') === 'compact') {
+                    document.documentElement.dataset.activityBar = 'compact';
+                }
+            } catch (err) {}
+        })();
+        (function() {
             // A refresh on a plan, scene or other view must not show Overview
             // while the rest of the page is still arriving, which takes
             // seconds on a phone. A placeholder stands in until
@@ -209,8 +218,8 @@
     {#- The activity bar: every view of the book, and the lists the writer
         works from, one click away from anywhere, as in VS Code. Files opens
         and closes the file browser; the rest open their #/tab/ view in the
-        main area. Below 700px and on a phone it hides and the tab strip
-        holds the views instead. -#}
+        main area. Wide windows have room for labels beside the icons.
+        Below 700px and on a phone, the tab strip holds the views instead. -#}
     {%- set story_views = [
         ('overview', 'Overview', '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>'),
         ('outline', 'Outline', '<path d="M4 6h16"/><path d="M8.5 12H20"/><path d="M8.5 18H20"/><path d="M4.5 10v6.5a1.5 1.5 0 0 0 1.5 1.5"/>'),
@@ -239,21 +248,22 @@
     {%- set work_views = [('plans', 'Plans', '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>')] + work_views + [('reading-room', 'Inspiration', '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/>')] -%}
     {%- endif %}
     <nav id="activityBar" class="activity-bar" aria-label="Views">
-        <button type="button" id="activityFilesBtn" class="activity-btn" onclick="toggleSidebarMode('files')" aria-pressed="false" aria-keyshortcuts="B" aria-label="Files" aria-description="Your book's folders and files" data-tip="Your book's folders and files" data-tip-key="B"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg></button>
-        {% if is_git_repo %}<button type="button" id="activitySourceControlBtn" class="activity-btn" onclick="toggleSidebarMode('source-control')" aria-pressed="false" aria-label="Source Control" aria-description="Uncommitted changes, diffs and commits" data-tip="Uncommitted changes, diffs and commits"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 8.2c0 4-4 4.8-12 5.3"/></svg><span id="activityScBadge" class="activity-badge" hidden></span></button>{% endif %}
+        <button type="button" id="activityFilesBtn" class="activity-btn" onclick="toggleSidebarMode('files')" aria-pressed="false" aria-keyshortcuts="B" aria-label="Files" aria-description="Your book's folders and files" data-tip="Your book's folders and files" data-tip-key="B"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg><span class="activity-label" aria-hidden="true">Files</span></button>
+        {% if is_git_repo %}<button type="button" id="activitySourceControlBtn" class="activity-btn" onclick="toggleSidebarMode('source-control')" aria-pressed="false" aria-label="Source Control" aria-description="Uncommitted changes, diffs and commits" data-tip="Uncommitted changes, diffs and commits"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 8.2c0 4-4 4.8-12 5.3"/></svg><span class="activity-label" aria-hidden="true">Source Control</span><span id="activityScBadge" class="activity-badge" hidden></span></button>{% endif %}
         <div class="activity-group activity-book-views" role="group" aria-label="Book views">
         {%- for tab, label, icon in story_views %}
-            <button type="button" class="activity-btn{% if tab == 'overview' %} active{% endif %}" data-tab="{{ tab }}" onclick="openWorkView('{{ tab }}')" aria-label="{{ label }}" aria-description="{{ view_tips[tab] }}" data-tip="{{ view_tips[tab] }}"{% if tab == 'overview' %} aria-current="page"{% endif %}><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ icon | safe }}</svg></button>
+            <button type="button" class="activity-btn{% if tab == 'overview' %} active{% endif %}" data-tab="{{ tab }}" onclick="openWorkView('{{ tab }}')" aria-label="{{ label }}" aria-description="{{ view_tips[tab] }}" data-tip="{{ view_tips[tab] }}"{% if tab == 'overview' %} aria-current="page"{% endif %}><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ icon | safe }}</svg><span class="activity-label" aria-hidden="true">{{ label }}</span></button>
         {%- endfor %}
         </div>
         <div class="activity-group activity-work-views" role="group" aria-label="Plans and tasks">
         {%- for tab, label, icon in work_views %}
-            <button type="button" class="activity-btn" data-tab="{{ tab }}" onclick="openWorkView('{{ tab }}')" aria-label="{{ label }}" aria-description="{{ view_tips[tab] }}" data-tip="{{ view_tips[tab] }}"{% if tab == 'reading-room' and not reading_room_enabled %} hidden{% endif %}><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ icon | safe }}</svg></button>
+            <button type="button" class="activity-btn" data-tab="{{ tab }}" onclick="openWorkView('{{ tab }}')" aria-label="{{ label }}" aria-description="{{ view_tips[tab] }}" data-tip="{{ view_tips[tab] }}"{% if tab == 'reading-room' and not reading_room_enabled %} hidden{% endif %}><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ icon | safe }}</svg><span class="activity-label" aria-hidden="true">{{ label }}</span></button>
         {%- endfor %}
         </div>
         <span class="activity-spacer" aria-hidden="true"></span>
-        {% if not ai %}<button type="button" id="dashboardAiOffBtn" class="activity-btn activity-ai-off ai-off-btn" onclick="openAiFeaturesSetting()" aria-label="AI features are off. Turn them on in Settings &gt; General." data-tip="AI features are off. Turn them on in Settings &gt; General."><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"></circle><path d="M7.9 15.4 10.3 8.6l2.4 6.8M8.75 13h3.1M15.8 8.6v6.8"></path><path d="m5.3 5.3 2.1 2.1m9.2 9.2 2.1 2.1"></path></svg></button>{% endif %}
-        <button type="button" id="activitySettingsBtn" class="activity-btn" onclick="openSettings()" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="Settings" aria-description="Preferences for Proseview and this book" data-tip="Preferences for Proseview and this book"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
+        {% if not ai %}<button type="button" id="dashboardAiOffBtn" class="activity-btn activity-ai-off ai-off-btn" onclick="openAiFeaturesSetting()" aria-label="AI features are off. Turn them on in Settings &gt; General." data-tip="AI features are off. Turn them on in Settings &gt; General."><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"></circle><path d="M7.9 15.4 10.3 8.6l2.4 6.8M8.75 13h3.1M15.8 8.6v6.8"></path><path d="m5.3 5.3 2.1 2.1m9.2 9.2 2.1 2.1"></path></svg><span class="activity-label" aria-hidden="true">AI off</span></button>{% endif %}
+        <button type="button" id="activityToggleBtn" class="activity-btn activity-nav-toggle" aria-label="Hide labels" aria-expanded="true" aria-controls="activityBar" data-tip="Show or hide labels beside the icons"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M9 5v14"/><path class="activity-toggle-arrow" d="m16 9-3 3 3 3"/></svg><span class="activity-label" aria-hidden="true">Hide labels</span></button>
+        <button type="button" id="activitySettingsBtn" class="activity-btn" onclick="openSettings()" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="Settings" aria-description="Preferences for Proseview and this book" data-tip="Preferences for Proseview and this book"><svg class="sidebar-chrome-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg><span class="activity-label" aria-hidden="true">Settings</span></button>
     </nav>
     <nav id="repoSidebar" class="repo-sidebar" aria-label="Repository files">
         <div class="sidebar-header">
@@ -270,13 +280,6 @@
             </div>
         </div>
         <div id="sidebarTree" class="repo-tree sidebar-tree" tabindex="-1"></div>
-        <div id="sidebarFooter" class="sidebar-footer">
-            <div class="sidebar-footer-row">
-                <span id="sidebarFooterLabel" class="sidebar-footer-label"></span>
-                <button id="sidebarFooterAction" type="button" class="sidebar-footer-link" onclick="previewRepoFile('.proseview.yaml', {focus: true})" title="Configure repo_tab.folders in .proseview.yaml">+ Show more</button>
-            </div>
-            <div id="sidebarFooterCaption" class="sidebar-footer-caption">Configured in <code>repo_tab.folders</code></div>
-        </div>
         {% if is_git_repo %}<section id="sidebarSourceControl" class="git-sc-panel" aria-label="Source Control" hidden>
             <div id="scBranchBar" class="git-sc-branch-bar" hidden>
                 <span id="scBranchLabel" class="git-sc-branch-pill has-tip" data-tip-always data-tip-fast>
@@ -1760,7 +1763,7 @@
         const repoRoot = {{ repo_root_json | safe }};
         const repoTree = {{ repo_tree_json | safe }};
         const sidebarTree = {{ sidebar_tree_json | safe }};
-        const sidebarWholeFolder = {{ sidebar_whole_folder_json | safe }};
+        const sidebarManagedRoots = {{ sidebar_managed_roots_json | safe }};
         const repositoryTree = {{ repository_tree_json | safe }};
         window.obsidianVaultIndex = {{ obsidian_index_json | default('{"files":[],"aliases":{}}') | safe }};
         const repoPreviewMax = {{ repo_preview_max }};

@@ -254,8 +254,7 @@ def _portable_entry_name(value: str) -> str:
 
 
 def lists_whole_folder(root: Path, cfg: Config) -> bool:
-    """True when the file browser lists the whole folder: it is the manuscript
-    (``manuscript_path: .``), or there is no manuscript folder at all."""
+    """True when book operations use the repository root as their scope."""
     from .scenes import manuscript_missing, resolve_manuscript_dir
 
     resolved = root.resolve()
@@ -265,11 +264,10 @@ def lists_whole_folder(root: Path, cfg: Config) -> bool:
     )
 
 
-def _managed_repository_roots(root: Path, cfg: Config) -> tuple[Path, ...]:
-    """Existing top-level folders represented by the file-browser sidebar."""
+def managed_repository_roots(root: Path, cfg: Config) -> tuple[Path, ...]:
+    """Existing folders where the file browser can create, rename or trash entries."""
     resolved_root = root.resolve()
     if lists_whole_folder(resolved_root, cfg):
-        # The whole folder is the manuscript, and the sidebar lists all of it.
         return (resolved_root,)
     configured = (cfg.manuscript_subdir, *cfg.repo_tab.folders)
     managed: list[Path] = []
@@ -289,7 +287,7 @@ def _managed_repository_roots(root: Path, cfg: Config) -> tuple[Path, ...]:
 def _resolve_managed_repository_path(root: Path, cfg: Config, value: str) -> tuple[Path, tuple[Path, ...]]:
     resolved_root = root.resolve()
     candidate = resolve_visible_repository_path(resolved_root, value)
-    managed = _managed_repository_roots(resolved_root, cfg)
+    managed = managed_repository_roots(resolved_root, cfg)
     if not any(candidate == folder or candidate.is_relative_to(folder) for folder in managed):
         raise PermissionError("path is outside a managed file-browser folder")
     return candidate, managed
@@ -320,7 +318,7 @@ def create_repository_entry(
     never overwritten. The returned path is repository-relative POSIX text.
     """
     resolved_root = root.resolve()
-    if not str(parent_path or "").strip("/").strip() and resolved_root in _managed_repository_roots(resolved_root, cfg):
+    if not str(parent_path or "").strip("/").strip() and resolved_root in managed_repository_roots(resolved_root, cfg):
         parent = resolved_root  # the top level of a folder that is all manuscript
     else:
         parent, _managed = _resolve_managed_repository_path(resolved_root, cfg, parent_path)
@@ -554,36 +552,11 @@ def _dir_node(path: Path, root: Path, preview_max: int, excluded: set[str]) -> d
     }
 
 
-def _file_node_scene(
-    path: Path, root: Path, scene_keys: dict[str, str],
-) -> dict[str, Any]:
-    """Lightweight node for a manuscript Markdown file (body omitted).
-
-    Files the scene index does not carry (READMEs, notes nested below a
-    chapter dir) stay in the sidebar but are marked as ordinary files, so the
-    click handler previews them instead of opening an absent scene.
-    """
-    rel = path.relative_to(root).as_posix()
-    scene_path = scene_keys.get(rel)
-    return {
-        "name": path.name,
-        "path": rel,
-        "abs_path": str(path.resolve()),
-        "is_file": True,
-        "is_scene": scene_path is not None,
-        "scene_path": scene_path,
-        "modified_at": _iso_mtime(path),
-        "size": path.stat().st_size,
-        "is_text": True,
-        "too_large": False,
-        "body": None,
-    }
-
-
 def _dir_node_manuscript(
     path: Path, root: Path, scene_keys: dict[str, str], ranks: dict[str, int],
+    *, show_root_dotfiles: bool = False,
 ) -> dict[str, Any] | None:
-    """Keep manuscript files in book order within the file tree."""
+    """Walk the sidebar without reading bodies, ordering scenes by the spine."""
     children: list[dict[str, Any]] = []
     try:
         entries = sorted(path.iterdir(), key=lambda p: (
@@ -592,39 +565,38 @@ def _dir_node_manuscript(
     except OSError:
         entries = []
     for child in entries:
-        if _is_hidden(child.name) or child.name in CONTEXT_SKIP_DIRS or child.is_symlink():
+        if child.name in CONTEXT_SKIP_DIRS or child.is_symlink():
+            continue
+        if _is_hidden(child.name):
+            if show_root_dotfiles and path == root and child.name in _SAFE_ROOT_DOTFILES and child.is_file():
+                children.append(_file_node_meta(child, root))
             continue
         if child.is_dir():
             sub = _dir_node_manuscript(child, root, scene_keys, ranks)
             if sub is not None:
                 children.append(sub)
-        elif child.is_file() and child.suffix.lower() in {".md", ".markdown"}:
-            children.append(_file_node_scene(child, root, scene_keys))
         elif child.is_file():
-            # Images and other files beside the prose are listed so they can
-            # be found and opened, but they are never scenes.
-            children.append(_file_node_meta(child, root))
+            children.append(_file_node_meta(child, root, scene_keys))
     return {
         "name": path.name,
         "path": path.relative_to(root).as_posix(),
         "is_file": False,
-        "modified_at": _iso_mtime(path),
         "children": children,
     }
 
 
-def _file_node_meta(path: Path, root: Path) -> dict[str, Any]:
-    """Minimal sidebar node for a non-manuscript file. No body embedded.
-
-    The JS sidebar click handler uses ``repoFileByPath`` (built from
-    ``repoTree``) for the actual body, so there is no need to duplicate it
-    here.
-    """
+def _file_node_meta(
+    path: Path, root: Path, scene_keys: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Store the path to open, using a scene route when it is in the spine."""
+    relative = path.relative_to(root).as_posix()
+    scene_path = scene_keys.get(relative) if scene_keys is not None else None
     return {
         "name": path.name,
-        "path": path.relative_to(root).as_posix(),
+        "path": relative,
         "is_file": True,
-        "is_scene": False,
+        "is_scene": scene_path is not None,
+        "scene_path": scene_path,
     }
 
 
@@ -682,14 +654,9 @@ def _listed_folders(root: Path, cfg: Config) -> list[str]:
 
 def build_sidebar_tree(
     root: Path, cfg: Config, *, spine: list[SpineScene] | None = None,
+    configured_only: bool = False,
 ) -> list[dict[str, Any]]:
-    """Return tree nodes for the persistent sidebar.
-
-    Manuscript directory is listed first with ``is_scene`` markers so the
-    sidebar JS can open the scene modal on click. Non-manuscript repo folders
-    follow as metadata-only nodes; their file bodies live in ``repoTree`` /
-    ``repoFileByPath`` and are looked up there at click time.
-    """
+    """List the workspace, or use the configured scope for snapshots and replace."""
     from .scenes import resolve_manuscript_dir, spine_scene_keys
 
     nodes: list[dict[str, Any]] = []
@@ -701,6 +668,15 @@ def build_sidebar_tree(
             ranks.setdefault(path.as_posix(), index)
 
     ms = resolve_manuscript_dir(root, cfg.manuscript_subdir)
+    if not configured_only:
+        # Prioritize the manuscript branch even if it has no scenes yet.
+        if ms.is_relative_to(root):
+            relative = ms.relative_to(root)
+            for path in (relative, *relative.parents):
+                ranks[path.as_posix()] = -1
+        root_node = _dir_node_manuscript(root, root, scene_keys, ranks, show_root_dotfiles=True)
+        return root_node["children"] if root_node else []
+
     whole_folder = lists_whole_folder(root, cfg)
     if whole_folder:
         root_node = _dir_node_manuscript(root, root, scene_keys, ranks)

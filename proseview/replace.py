@@ -67,7 +67,7 @@ class ReplaceOptions:
     preserve_case: bool = False
     include_frontmatter: bool = False
     #: ``"scenes"`` for the manuscript only, ``"all"`` for every Markdown file
-    #: the sidebar lists (story bible, notes, plans) as well.
+    #: in the manuscript and configured support folders.
     scope: str = "scenes"
     #: For ``"scene"`` and ``"chapter"``: the scene the writer has open, as
     #: its scene path; the chapter is that scene's folder.
@@ -183,10 +183,9 @@ def _context(raw: str, match: re.Match[str]) -> tuple[str, str]:
 def candidate_files(root: Path, cfg: Config, scope: str, within: str = "") -> list[tuple[str, str | None]]:
     """``(repo path, scene path or None)`` for every file a replace may touch.
 
-    The sidebar's own listing, so a replace reaches exactly the files the
-    writer can open, in the order they appear there.
+    Book operations run over the manuscript and configured support folders.
     """
-    files = sidebar_files(build_sidebar_tree(root, cfg))
+    files = sidebar_files(build_sidebar_tree(root, cfg, configured_only=True))
     out: list[tuple[str, str | None]] = []
     for path, scene_path in files.items():
         if not path.lower().endswith(MARKDOWN_SUFFIXES):

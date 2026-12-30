@@ -18,6 +18,18 @@
             return found;
         }
 
+        function sidebarCanManage(path) {
+            return sidebarManagedRoots.some(function(root) {
+                return root === '.' || path === root || path.startsWith(root + '/');
+            });
+        }
+
+        function sidebarFolderHasScenes(node) {
+            return (node.children || []).some(function(child) {
+                return child.is_scene || (!child.is_file && sidebarFolderHasScenes(child));
+            });
+        }
+
         function sidebarCurrentPath() {
             var active = document.querySelector('#sidebarTree .file-link.active');
             if (active && active.dataset.path) return active.dataset.path;
@@ -283,7 +295,7 @@
                     menu.appendChild(labelBtn);
                 }
                 menu.appendChild(document.createElement('hr'));
-            } else {
+            } else if (sidebarCanManage(node.path)) {
                 menu.appendChild(sidebarMenuButton('New file here', 'new-file', function() {
                     sidebarOpenCreateDialog('file', node.path);
                 }));
@@ -301,8 +313,7 @@
             // from the manuscript folder.
             if (!node.is_file && !window.PROSEVIEW_STATIC && typeof openBulkWrapping === 'function') {
                 var wrapChapter = typeof sidebarChapterFolder === 'function' ? sidebarChapterFolder(node) : '';
-                var holdsScenes = function holds(n) { return (n.children || []).some(function(c) { return c.is_scene || (!c.is_file && holds(c)); }); };
-                if (wrapChapter || holdsScenes(node)) {
+                if (wrapChapter || sidebarFolderHasScenes(node)) {
                     menu.appendChild(sidebarMenuButton(wrapChapter ? 'Rewrap this chapter…' : 'Rewrap scenes…', 'rewrap', function() {
                         openBulkWrapping(anchor, wrapChapter ? wrapChapter.slice(0, -1) : '');
                     }));
@@ -346,11 +357,8 @@
             menu.appendChild(sidebarMenuButton('Copy relative path', 'copy-relative-path', function() {
                 sidebarCopyNodePath(node, anchor, true);
             }));
-            // A top-level folder is the manuscript or a configured folder and
-            // keeps its name, unless the whole folder is what is listed.
-            var wholeFolder = typeof sidebarWholeFolder !== 'undefined' && sidebarWholeFolder;
-            var protectedRoot = !wholeFolder && Number(anchor.dataset.depth || '0') === 0;
-            if (!protectedRoot) {
+            if (sidebarCanManage(node.path) && !sidebarManagedRoots.includes(node.path)
+                && node.path !== '.proseview.yaml') {
                 menu.appendChild(document.createElement('hr'));
                 menu.appendChild(sidebarMenuButton('Rename', 'rename', function() {
                     sidebarRunAfterDirtyGuard(function() { sidebarBeginRename(node, anchor); });
@@ -379,13 +387,10 @@
             sidebarFocusMenu(menu);
         }
 
-        function sidebarAttachRowActions(node, li, primary, depth) {
-            // Top-level configured folders and the project config file are
-            // protected from rename/delete, but copying their paths is safe.
+        function sidebarAttachRowActions(node, li, primary) {
             var more = document.createElement('button');
             more.type = 'button';
             more.className = 'sidebar-row-more';
-            more.dataset.depth = String(depth);
             more.setAttribute('aria-label', 'More actions for ' + node.name);
             more.setAttribute('aria-haspopup', 'menu');
             more.setAttribute('aria-expanded', 'false');
@@ -409,14 +414,14 @@
             var select = document.getElementById('sidebarCreateLocation');
             if (!select) return;
             select.innerHTML = '';
-            if (typeof sidebarWholeFolder !== 'undefined' && sidebarWholeFolder) {
+            if (sidebarCanManage('')) {
                 var top = document.createElement('option');
                 top.value = '';
                 top.textContent = 'Top level';
                 select.appendChild(top);
             }
             sidebarWalk(sidebarTree, function(node) {
-                if (node.is_file) return;
+                if (node.is_file || !sidebarCanManage(node.path)) return;
                 var option = document.createElement('option');
                 option.value = node.path;
                 option.textContent = node.path.split('/').join(' / ');
@@ -429,10 +434,9 @@
 
         function sidebarDefaultCreateParent() {
             var current = sidebarCurrentPath();
-            if (current) return current.split('/').slice(0, -1).join('/');
-            if (typeof sidebarWholeFolder !== 'undefined' && sidebarWholeFolder) return '';
-            var manuscript = (sidebarTree || []).find(function(node) { return !node.is_file && node.path === 'manuscript'; });
-            return manuscript ? manuscript.path : ((sidebarTree || []).find(function(node) { return !node.is_file; }) || {}).path || '';
+            var parent = current.split('/').slice(0, -1).join('/');
+            if (sidebarCanManage(parent)) return parent;
+            return sidebarManagedRoots[0] || '';
         }
 
         function sidebarCreatePreview() {

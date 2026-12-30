@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Iterator
+from urllib.parse import quote
 
 import pytest
 
@@ -125,8 +126,10 @@ def test_a_tab_whose_agent_is_not_installed_says_how_to_install_it(
     page.wait_for_selector("#sceneProseHost .ProseMirror")
     page.evaluate("agent => showDiscussAgentTab(agent)", agent)
     state = page.locator("#discussLog .discuss-empty-state")
+    expect(state).to_contain_text("Discuss is the main place to use AI in Proseview")
     expect(state).to_contain_text("is not connected")
     expect(state.locator(".discuss-empty-steps")).to_contain_text(command)
+    expect(state.get_by_role("link", name="Install Codex" if agent == "codex" else "Install Claude Code")).to_be_visible()
     expect(page.locator("#discussComposerArea")).to_be_hidden()
     expect(page.locator(".discuss-story-action")).to_have_count(0)
 
@@ -198,6 +201,36 @@ def test_without_a_manuscript_folder_the_folder_opens_as_markdown(page: Page, vi
     page.get_by_role("button", name="Save to .proseview.yaml").click()
     page.wait_for_function("document.querySelector('#sidebarFileToast').textContent.includes('Saved book setup')")
     assert "manuscript_path: Book/" in (viewer_server.root / ".proseview.yaml").read_text(encoding="utf-8")
+
+
+def test_book_switcher_reopens_the_edited_alice_sample(page: Page, vault_server: ProseviewServer):
+    page.goto(vault_server.url("/"))
+
+    def choose_book(name):
+        page.locator("#activitySettingsBtn").click()
+        page.get_by_role("button", name="Open another book…").click()
+        page.locator("#vaultOpenDialog").get_by_role("button", name=name).click()
+
+    choose_book("Explore Alice")
+    page.wait_for_function("paths.length === 39")
+    first = page.evaluate("paths[0]")
+    scene_route = "/#/scene/" + quote(first, safe="")
+    page.goto(vault_server.url(scene_route))
+    page.click("#sceneEditBtn")
+    page.wait_for_function("window._pmEditMode === true")
+    editor = page.locator("#sceneProseHost .ProseMirror")
+    editor.locator("p").first.click()
+    page.keyboard.press("End")
+    page.keyboard.type(" A note from this reader.")
+    page.keyboard.press("ControlOrMeta+s")
+    page.wait_for_function("window._pmEditMode === false")
+
+    choose_book("Start a new book")
+    page.wait_for_function("paths.length === 1 && paths[0] === 'ch01/01-first-scene.md'")
+    choose_book("Explore Alice")
+    page.wait_for_function("paths.length === 39")
+    page.goto(vault_server.url(scene_route))
+    expect(editor).to_contain_text("A note from this reader.")
 
 
 def test_chooser_shares_a_new_book_only_through_the_explicit_save(tmp_path, page, agent_bin, fake_home):

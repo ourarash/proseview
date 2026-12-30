@@ -93,8 +93,10 @@ def test_file_list_change_refreshes_the_sidebar_in_place():
 
     assert "location.reload" not in body
     assert "_dashboardStale" not in body
-    assert "renderSidebarTree()" in body
-    assert "sidebarRememberExpanded({})" in body
+    assert "refreshSidebarTree()" in body
+    sidebar_body = _strip_line_comments(_function_body(source, "refreshSidebarTree"))
+    assert "renderSidebarTree()" in sidebar_body
+    assert "sidebarRememberExpanded({})" in sidebar_body
     assert "history.replaceState" in body
     assert "refreshFileList(files)" in _function_body(source, "reloadOrDefer")
 

@@ -58,7 +58,8 @@ from .reentry import (
     select_hero_scene,
 )
 from .repo import (
-    build_repository_tree, build_sidebar_tree, build_tree, lists_whole_folder, read_repo_text, recent_changes,
+    build_repository_tree, build_sidebar_tree, build_tree, managed_repository_roots,
+    read_repo_text, recent_changes,
 )
 from .story import resolve_label_catalog, story_payload
 from .scenes import (
@@ -974,7 +975,7 @@ def build_dashboard(
                 or delta.day_totals or delta.day_changes) else None
     )
     tree_nodes = build_tree(root, cfg)
-    sidebar_nodes = build_sidebar_tree(root, cfg, spine=spine)
+    sidebar_nodes = build_sidebar_tree(root, cfg, spine=spine, configured_only=bool(static_snapshot))
     repository_nodes = build_repository_tree(root, cfg, spine=spine)
     recent_entries, recent_git = recent_changes(root, cfg, spine=spine)
     return render_html_report(
@@ -1683,7 +1684,7 @@ def render_html_report(
     if tree_nodes is None:
         tree_nodes = build_tree(root, cfg)
     if sidebar_nodes is None:
-        sidebar_nodes = build_sidebar_tree(root, cfg)
+        sidebar_nodes = build_sidebar_tree(root, cfg, configured_only=bool(static_snapshot))
     if repository_nodes is None:
         repository_nodes = build_repository_tree(root, cfg)
     if recent_entries is None:
@@ -1833,9 +1834,9 @@ def render_html_report(
         # published snapshot has no server to ask, so it carries the text.
         "repo_tree_json": _js_json(tree_nodes if static_snapshot else _without_bodies(tree_nodes)),
         "sidebar_tree_json": _js_json(sidebar_nodes),
-        # No manuscript/ folder: the whole folder is the manuscript, so new
-        # files can go at its top level.
-        "sidebar_whole_folder_json": _js_json(lists_whole_folder(root, cfg)),
+        "sidebar_managed_roots_json": _js_json([
+            path.relative_to(root.resolve()).as_posix() for path in managed_repository_roots(root, cfg)
+        ]),
         # No manuscript folder: the folder opens as plain Markdown, and the
         # book features wait for the writer to say where the book is.
         "manuscript_missing": cfg.book_setup_required or manuscript_missing(root, cfg.manuscript_subdir),

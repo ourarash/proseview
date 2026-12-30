@@ -297,6 +297,31 @@ def test_sidebar_lists_images_and_other_files_beside_the_prose(tmp_path: Path):
     assert [p.name for p in iter_scene_paths(tmp_path / "manuscript")] == ["01-opening.md"]
 
 
+def test_sidebar_lists_the_book_folder_including_files_outside_the_configured_scope(tmp_path: Path):
+    for folder in ("manuscript/ch10", "manuscript/ch2", "exports", "scripts", ".git", "node_modules"):
+        (tmp_path / folder).mkdir(parents=True)
+    for chapter in ("ch10", "ch2"):
+        (tmp_path / "manuscript" / chapter / "opening.md").write_text("Scene.\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("About the book.\n", encoding="utf-8")
+    (tmp_path / "scripts/check.py").write_text("print('check')\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("exports/\n", encoding="utf-8")
+    cfg = Config(parts=True)
+    tree = build_sidebar_tree(tmp_path, cfg)
+
+    assert [node["name"] for node in tree] == [
+        "manuscript", "exports", "scripts", ".gitignore", "README.md",
+    ]
+    assert [chapter["name"] for chapter in tree[0]["children"]] == ["ch2", "ch10"]
+    assert tree[1]["children"] == []
+    files = sidebar_files(tree)
+    assert files["manuscript/ch2/opening.md"] == "ch2/opening.md"
+    assert files["README.md"] is None
+    assert files["scripts/check.py"] is None
+    assert list(sidebar_files(build_sidebar_tree(tmp_path, cfg, configured_only=True))) == [
+        "manuscript/ch2/opening.md", "manuscript/ch10/opening.md",
+    ]
+
+
 def test_sidebar_lists_a_folder_without_a_manuscript_subfolder(tmp_path: Path):
     """With no manuscript folder the browser lists everything as plain files;
     once the folder is named the book, its scenes are marked as scenes."""

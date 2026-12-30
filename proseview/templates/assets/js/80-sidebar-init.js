@@ -1,5 +1,30 @@
         // ── Sidebar ──────────────────────────────────────────────────────────
 
+        (function initActivityBar() {
+            const toggle = document.getElementById('activityToggleBtn');
+            const root = document.documentElement;
+            const label = toggle.querySelector('.activity-label');
+
+            function syncToggle() {
+                const expanded = root.dataset.activityBar !== 'compact';
+                const text = expanded ? 'Hide labels' : 'Show labels';
+                toggle.setAttribute('aria-expanded', String(expanded));
+                toggle.setAttribute('aria-label', text);
+                label.textContent = text;
+            }
+
+            syncToggle();
+            toggle.addEventListener('click', function() {
+                const compact = root.dataset.activityBar !== 'compact';
+                if (compact) root.dataset.activityBar = 'compact';
+                else delete root.dataset.activityBar;
+                try { localStorage.setItem('proseview-activity-bar', compact ? 'compact' : 'expanded'); } catch (err) {}
+                syncToggle();
+                // The file browser and side panel recalculate their width limits.
+                window.dispatchEvent(new Event('proseview:workspace-metrics'));
+            });
+        })();
+
         (function initSidebarResize() {
             var handle = document.getElementById('sidebarResizeHandle');
             if (!handle) return;
@@ -175,7 +200,6 @@
             // The tree is rendered lazily (first open) and rebuilt wholesale,
             // so re-apply whatever the active document is.
             applySidebarReveal();
-            updateSidebarFooter();
             sidebarFoldersChanged();
         }
 
@@ -239,69 +263,6 @@
                 });
             }
             sidebarFoldersChanged();
-        }
-
-        function updateSidebarFooter() {
-            var footer = document.getElementById('sidebarFooter');
-            var label = document.getElementById('sidebarFooterLabel');
-            var action = document.getElementById('sidebarFooterAction');
-            var caption = document.getElementById('sidebarFooterCaption');
-            if (!footer || !label) return;
-
-            if (typeof sidebarWholeFolder !== 'undefined' && sidebarWholeFolder) {
-                label.textContent = 'All repository folders';
-                if (action) action.hidden = true;
-                if (caption) caption.textContent = 'Whole folder listed';
-                return;
-            }
-
-            var dirCount = 0;
-            if (typeof sidebarTree !== 'undefined' && Array.isArray(sidebarTree)) {
-                for (var i = 0; i < sidebarTree.length; i++) {
-                    var n = sidebarTree[i];
-                    if (n && !n.is_file && n.path !== '.proseview.yaml') {
-                        dirCount++;
-                    }
-                }
-            }
-            var extraFolders = dirCount > 1 ? dirCount - 1 : 0;
-            if (extraFolders > 0) {
-                label.textContent = 'Showing manuscript & ' + extraFolders + (extraFolders === 1 ? ' folder' : ' folders');
-            } else if (dirCount === 1) {
-                label.textContent = 'Showing manuscript';
-            } else {
-                label.textContent = 'Files list';
-            }
-
-            var unlistedNames = [];
-            if (typeof repositoryTree !== 'undefined' && Array.isArray(repositoryTree)) {
-                var listedSet = new Set();
-                if (typeof sidebarTree !== 'undefined' && Array.isArray(sidebarTree)) {
-                    for (var j = 0; j < sidebarTree.length; j++) {
-                        if (sidebarTree[j] && sidebarTree[j].name) listedSet.add(sidebarTree[j].name);
-                    }
-                }
-                for (var k = 0; k < repositoryTree.length; k++) {
-                    var rn = repositoryTree[k];
-                    if (rn && !rn.is_file && rn.name && !listedSet.has(rn.name)) {
-                        unlistedNames.push(rn.name);
-                    }
-                }
-            }
-            if (caption) {
-                if (unlistedNames.length > 0) {
-                    var pills = unlistedNames.map(function(name) {
-                        return '<button type="button" class="sidebar-add-folder-pill" onclick="_addFolderToFiles(\''
-                            + _searchEscHtml(name) + '\', event)" title="Add ' + _searchEscHtml(name) + ' to Files in .proseview.yaml">+ '
-                            + _searchEscHtml(name) + '</button>';
-                    }).join(' ');
-                    caption.title = 'Other folders on disk: ' + unlistedNames.join(', ');
-                    caption.innerHTML = '<span>On disk:</span> ' + pills;
-                } else {
-                    caption.title = '';
-                    caption.innerHTML = 'Configured in <code>repo_tab.folders</code>';
-                }
-            }
         }
 
         var _sidebarExpandedBefore = null;
@@ -429,14 +390,18 @@
                     a.onclick = () => { closeSidebarIfCovering(); previewRepoFile(node.path); };
                 }
                 li.appendChild(a);
-                if (typeof sidebarAttachRowActions === 'function') sidebarAttachRowActions(node, li, a, depth);
+                if (typeof sidebarAttachRowActions === 'function') sidebarAttachRowActions(node, li, a);
             } else {
                 const tog = document.createElement('button');
                 tog.type = 'button';
                 tog.className = 'dir-toggle';
                 tog.setAttribute('role', 'treeitem');
                 tog.setAttribute('aria-level', String(depth + 1));
-                const open = _sidebarExpandedBefore ? _sidebarExpandedBefore.has(node.path) : depth === 0;
+                const manuscript = String(manuscriptSubdir || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+                let open = manuscript === node.path || manuscript.startsWith(node.path + '/');
+                if (manuscript === '.') open = depth === 0 && sidebarFolderHasScenes(node);
+                if (window.PROSEVIEW_STATIC) open = depth === 0;
+                if (_sidebarExpandedBefore) open = _sidebarExpandedBefore.has(node.path);
                 tog.setAttribute('aria-expanded', open ? 'true' : 'false');
                 tog.dataset.path = node.path;
                 tog.tabIndex = -1;
@@ -453,7 +418,7 @@
                     sidebarFoldersChanged();
                 };
                 li.appendChild(tog);
-                if (typeof sidebarAttachRowActions === 'function') sidebarAttachRowActions(node, li, tog, depth);
+                if (typeof sidebarAttachRowActions === 'function') sidebarAttachRowActions(node, li, tog);
                 if (node.children && node.children.length)
                     li.appendChild(buildSidebarList(node.children, depth + 1));
                 if (open) li.classList.add('expanded');
@@ -553,6 +518,26 @@
             revealSidebarItem({ path: fullPath });
         }
 
+        function openSidebarAncestors(tree, item) {
+            for (let li = item.closest('li'); li && tree.contains(li);
+                 li = li.parentElement && li.parentElement.closest('li')) {
+                setSidebarFolderOpen(li, true);
+            }
+            sidebarFoldersChanged();
+            item.scrollIntoView({ block: 'nearest' });
+        }
+
+        function revealSidebarFolder(path) {
+            if (typeof setSidebarMode === 'function') setSidebarMode('files', {open: true});
+            else setSidebarOpen(true);
+            const tree = document.getElementById('sidebarTree');
+            const folder = tree.querySelector('.dir-toggle[data-path="' + CSS.escape(path) + '"]');
+            if (folder) {
+                openSidebarAncestors(tree, folder);
+                focusSidebarTreeItem(tree, folder);
+            }
+        }
+
         function applySidebarReveal() {
             const tree = document.getElementById('sidebarTree');
             if (!tree) return;
@@ -568,16 +553,7 @@
                 else el.removeAttribute('aria-current');
                 if (hit) match = el;
             });
-            // Files outside the sidebar's folders (search reaches the whole
-            // repository) simply have nothing to reveal.
-            if (!match) return;
-            // Expand every ancestor folder so the file is actually on screen.
-            for (var li = match.closest('li'); li && tree.contains(li);
-                 li = li.parentElement && li.parentElement.closest('li')) {
-                setSidebarFolderOpen(li, true);
-            }
-            sidebarFoldersChanged();
-            match.scrollIntoView({ block: 'nearest' });
+            if (match) openSidebarAncestors(tree, match);
         }
 
         // Defer sidebar render so it does not block or interfere with initial
@@ -591,7 +567,6 @@
                     console.error('proseview: sidebar render failed', e);
                 }
             }
-            updateSidebarFooter();
         });
 
         function sortTable(n) { sortTableEl(document.getElementById("sceneTable"), n); }

@@ -25,7 +25,7 @@ import uuid
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from . import group as group_module
 from .citations import verify_review_citations
@@ -2886,8 +2886,9 @@ class _OneOff:
             self.status = str(event.get("status") or "completed")
             self.error = self.error or str(event.get("error") or "")
             self.done.set()
-        if self.on_event is not None:
-            self.on_event(event)
+        on_event = self.on_event
+        if on_event is not None:
+            on_event(event)
 
 
 class DiscussManager:
@@ -7604,10 +7605,13 @@ class DiscussManager:
         model: str = "",
         effort: str = "",
         timeout: float = 90.0,
+        on_progress: Callable[[str], None] | None = None,
+        on_group: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         """Plan grouped commits (or draft one message) via a read-only turn."""
-        from .source_control import git_smart_commit_context
+        from .source_control import SmartCommitPreview, git_smart_commit_context, smart_commit_group
 
+        report_progress = on_progress or (lambda _stage: None)
         clean_mode = str(mode or "group").strip().lower()
         if clean_mode not in {"group", "staged", "draft"}:
             raise ContextError("unknown smart commit mode")
@@ -7729,6 +7733,7 @@ class DiscussManager:
             thread_params["settingSources"] = ["user"]
             thread_params["mcpServers"] = {}
 
+        report_progress("starting-agent")
         client = self._client_for(agent)
         started = client.request("thread/start", thread_params)
         thread = started.get("thread") if isinstance(started.get("thread"), dict) else {}
@@ -7738,6 +7743,24 @@ class DiscussManager:
 
         key = self._thread_key(agent, thread_id)
         one_off = _OneOff()
+        preview = SmartCommitPreview(eligible_set) if on_group is not None and clean_mode != "draft" else None
+        receiving = False
+
+        def report_response(event: dict[str, Any]) -> None:
+            nonlocal receiving
+            kind = event.get("type")
+            text = event.get("text")
+            if kind not in {"response.delta", "response.completed"} or not text:
+                return
+            if not receiving:
+                receiving = True
+                report_progress("receiving")
+            if kind == "response.delta" and preview is not None and on_group is not None:
+                for group in preview.feed(text):
+                    on_group(group)
+
+        if on_progress is not None or on_group is not None:
+            one_off.on_event = report_response
         self._one_offs[key] = one_off
         try:
             turn_params: dict[str, Any] = {
@@ -7753,6 +7776,7 @@ class DiscussManager:
                 turn_params["model"] = model
             if effort:
                 turn_params["effort"] = effort
+            report_progress("planning")
             turn = client.request("turn/start", turn_params)
             if not one_off.done.wait(timeout=timeout):
                 turn_id = str((turn.get("turn") or {}).get("id") or "")
@@ -7763,6 +7787,7 @@ class DiscussManager:
                 raise ContextError("The agent took too long to plan commits; try again.")
         finally:
             self._one_offs.pop(key, None)
+            one_off.on_event = None
             discard = getattr(client, "discard_ephemeral_thread", None)
             if callable(discard):
                 try:
@@ -7773,6 +7798,7 @@ class DiscussManager:
         if one_off.status != "completed" or not one_off.text:
             raise ContextError(one_off.error or "The agent did not return a commit plan; try again.")
 
+        report_progress("checking")
         raw_text = one_off.text.strip()
         if raw_text.startswith("```"):
             raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.IGNORECASE | re.DOTALL).strip()
@@ -7816,28 +7842,10 @@ class DiscussManager:
 
         groups: list[dict[str, Any]] = []
         claimed: set[str] = set()
-        for idx, item in enumerate(raw_groups):
-            if not isinstance(item, dict):
-                continue
-            item_paths_raw = item.get("paths")
-            item_msg = str(item.get("message") or "").strip()
-            if not isinstance(item_paths_raw, list) or not item_msg:
-                continue
-            kept: list[str] = []
-            for p in item_paths_raw:
-                rel = str(p or "").strip().replace("\\", "/")
-                if rel in eligible_set and rel not in claimed:
-                    claimed.add(rel)
-                    kept.append(rel)
-            if not kept:
-                continue
-            subject = next((ln.strip() for ln in item_msg.splitlines() if ln.strip()), item_msg)
-            groups.append({
-                "id": f"grp-{idx + 1}",
-                "paths": kept,
-                "subject": subject,
-                "message": item_msg,
-            })
+        for number, item in enumerate(raw_groups, start=1):
+            group = smart_commit_group(item, number, eligible_set, claimed)
+            if group:
+                groups.append(group)
 
         missing = [p for p in eligible_paths if p not in claimed]
         if missing:

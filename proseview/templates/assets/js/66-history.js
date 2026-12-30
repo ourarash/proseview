@@ -104,7 +104,7 @@ let currentDiffContext = 'changes';
 let currentDiffRaw = false;
 let _diffChangeAt = -1;
 let _diffLoadSeq = 0;
-//: The file open as a page: {kind: 'changes' | 'staged' | 'history', path, ts}.
+//: The file open as a page, with its comparison scope and optional plan origin.
 let _diffPage = null;
 //: What the last load answered, so a change is taken from the diff on screen.
 let _diffShown = null;
@@ -112,16 +112,19 @@ let _diffShown = null;
 const _diffPlaces = {};
 
 function _diffPageKey(page) {
+    if (page.kind === 'plan') return 'plan/' + (page.staged ? 'staged/' : 'changes/') + page.path;
     return page.kind + '/' + (page.kind === 'history' ? page.ts + '/' : '') + page.path;
 }
 
 function diffPageTarget(arg) {
     const parts = String(arg || '').split('/');
     const kind = parts.shift();
-    if (['changes', 'staged', 'history'].indexOf(kind) < 0) return null;
+    if (['changes', 'staged', 'history', 'plan'].indexOf(kind) < 0) return null;
     const ts = kind === 'history' ? parts.shift() : '';
+    const scope = kind === 'plan' ? parts.shift() : '';
+    if (kind === 'plan' && scope !== 'staged' && scope !== 'changes') return null;
     const path = parts.join('/');
-    return path ? {kind: kind, path: path, ts: ts} : null;
+    return path ? {kind: kind, path: path, ts: ts, staged: scope === 'staged'} : null;
 }
 
 function _diffPageIsOpen() {
@@ -142,13 +145,21 @@ function openDiffPage(target, options) {
     }
     const root = document.documentElement;
     const from = root.dataset.view;
+    const enterPlan = target.kind === 'plan' && (from !== 'diff' || _diffPage?.kind !== 'plan');
     if (from !== 'diff') {
         saveActiveScrollPosition();
         // Draw it afresh: a diff left on a hidden page has lost its place.
         _diffShown = null;
     }
     _diffPage = target;
-    if (options.route !== false) routeToHash('/diff/' + encodeURIComponent(_diffPageKey(target)), from !== 'diff');
+    if (options.route !== false) {
+        routeToHash('/diff/' + encodeURIComponent(_diffPageKey(target)), from !== 'diff' || enterPlan);
+        if (target.planReturn) {
+            history.replaceState({...history.state, planDiffReturn: target.planReturn}, '');
+        }
+    } else if (target.kind === 'plan') {
+        target.planReturn = history.state?.planDiffReturn;
+    }
     if (from === 'scene' && !closeSceneModal({route: false})) return;
     if (from === 'file' && typeof fileEditActive === 'function' && fileEditActive()) unmountFileEditor();
     root.dataset.view = 'diff';
@@ -161,7 +172,7 @@ function openDiffPage(target, options) {
         document.getElementById('diffModalOverlay').hidden = true;
         document.getElementById('diff-panel').appendChild(review);
         if (target.kind === 'history') _showHistoryDiff(target.path, target.ts);
-        else scShowDiffPage(target.path, target.kind === 'staged');
+        else scShowDiffPage(target);
     };
     // A page opened at a diff is routed before the rest of it has loaded.
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, {once: true});
@@ -180,7 +191,7 @@ function _leaveDiffPage() {
 
 // A page with nothing to compare: the file was committed, discarded or staged
 // while it was open.
-function showDiffPageNote(title, text) {
+function showDiffPageNote(title, text, actions, files) {
     _diffLoadSeq += 1;
     _diffShown = null;
     document.getElementById("diffModalTitle").textContent = title;
@@ -189,27 +200,51 @@ function showDiffPageNote(title, text) {
     note.className = 'pd-note';
     note.textContent = text;
     document.getElementById("diffModalContent").replaceChildren(note);
-    _renderDiffModalActions([]);
-    _syncDiffFileNav(null);
+    _renderDiffModalActions(actions || []);
+    _syncDiffFileNav(files);
     _syncDiffTools(null);
 }
 //: Re-opens whatever the modal is currently showing, so the inline/split, raw
 //: and "show entire file" toggles work the same for history and for a conflict.
 let currentDiffReopen = null;
 let _diffModalOpener = null;
+let _diffModalController = null;
+
+function syncDiffModalModeUI(mode, raw, showFull) {
+    document.getElementById("diffToggleInline")?.classList.toggle("active", mode === "inline");
+    document.getElementById("diffToggleSideBySide")?.classList.toggle("active", mode === "side-by-side");
+    const showFullBox = document.getElementById("diffShowFull");
+    if (showFullBox) showFullBox.checked = !!showFull;
+    const rawBox = document.getElementById("diffRaw");
+    if (rawBox) rawBox.checked = !!raw;
+}
+window.syncDiffModalModeUI = syncDiffModalModeUI;
 
 function toggleDiffContext() {
     const showFull = document.getElementById("diffShowFull").checked;
+    if (_diffModalController && typeof _diffModalController.setContext === 'function') {
+        _diffModalController.setContext(showFull ? 'full' : 'changes');
+        return;
+    }
     currentDiffContext = showFull ? 'full' : 'changes';
     if (currentDiffReopen) currentDiffReopen();
 }
 
 function toggleDiffRaw() {
-    currentDiffRaw = document.getElementById("diffRaw").checked;
+    const raw = document.getElementById("diffRaw").checked;
+    if (_diffModalController && typeof _diffModalController.setRaw === 'function') {
+        _diffModalController.setRaw(raw);
+        return;
+    }
+    currentDiffRaw = raw;
     if (currentDiffReopen) currentDiffReopen();
 }
 
 function setDiffMode(mode) {
+    if (_diffModalController && typeof _diffModalController.setMode === 'function') {
+        _diffModalController.setMode(mode);
+        return;
+    }
     if (currentDiffMode === mode) return;
     currentDiffMode = mode;
     if (currentDiffReopen) currentDiffReopen();

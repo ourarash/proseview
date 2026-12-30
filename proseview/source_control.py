@@ -9,8 +9,10 @@ enforces a timeout so a request can never hang waiting for credentials.
 from __future__ import annotations
 
 import html
+import json
 import os
 from pathlib import Path
+import re
 import subprocess
 from typing import Any, Callable
 
@@ -474,6 +476,7 @@ def git_diff(
     path: str,
     *,
     staged: bool = False,
+    against_head: bool = False,
     mode: str = "inline",
     context: str = "changes",
     orig_path: str = "",
@@ -487,15 +490,17 @@ def git_diff(
         clean_orig, _ = resolve_git_path(root, orig_path)
 
     has_head = _has_head(root)
-    if staged:
+    if staged or against_head:
         if not clean_orig:
             clean_orig = _find_staged_orig_path(root, rel)
             if clean_orig and _is_internal_path(clean_orig):
                 clean_orig = ""
         old_bytes = _read_blob_bytes(root, f"HEAD:{clean_orig or rel}") if has_head else None
-        new_bytes = _read_blob_bytes(root, f":{rel}")
     else:
         old_bytes = _read_blob_bytes(root, f":{rel}")
+    if staged:
+        new_bytes = _read_blob_bytes(root, f":{rel}")
+    else:
         new_bytes = target.read_bytes() if target.is_file() else None
 
     if _is_binary(old_bytes) or _is_binary(new_bytes):
@@ -836,6 +841,90 @@ def git_smart_commit_context(
         "files": files_meta,
         "prompt_context": "\n".join(meta_header) + "\n\n".join(sections),
     }
+
+
+def smart_commit_group(
+    item: Any, number: int, eligible: set[str], claimed: set[str],
+) -> dict[str, Any] | None:
+    """Keep only eligible paths that have not been assigned to an earlier group."""
+    if not isinstance(item, dict) or not isinstance(item.get("paths"), list):
+        return None
+    message = str(item.get("message") or "").strip()
+    if not message:
+        return None
+    paths: list[str] = []
+    for path in item["paths"]:
+        rel = str(path or "").strip().replace("\\", "/")
+        if rel in eligible and rel not in claimed:
+            claimed.add(rel)
+            paths.append(rel)
+    if not paths:
+        return None
+    return {
+        "id": f"grp-{number}",
+        "paths": paths,
+        "subject": message.splitlines()[0].strip(),
+        "message": message,
+    }
+
+
+class SmartCommitPreview:
+    """Read complete group objects from a streamed JSON plan."""
+
+    _opening = re.compile(r'\{\s*"groups"\s*:\s*\[')
+
+    def __init__(self, eligible: set[str]) -> None:
+        self.eligible = eligible
+        self.claimed: set[str] = set()
+        self.pending = ""
+        self.decoder = json.JSONDecoder()
+        self.number = 0
+        self.opened = False
+        self.needs_comma = False
+        self.finished = False
+
+    def feed(self, delta: str) -> list[dict[str, Any]]:
+        if self.finished:
+            return []
+        self.pending += delta
+        if len(self.pending) > 524_288:
+            self.finished = True
+            return []
+        if not self.opened:
+            opening = self._opening.search(self.pending)
+            if opening is None:
+                return []
+            self.opened = True
+            self.pending = self.pending[opening.end():]
+
+        groups = []
+        while self.number < 20:
+            self.pending = self.pending.lstrip()
+            if not self.pending:
+                break
+            if self.needs_comma and self.pending.startswith(","):
+                self.pending = self.pending[1:]
+                self.needs_comma = False
+                continue
+            if self.needs_comma or not self.pending.startswith("{"):
+                self.finished = True
+                break
+            try:
+                item, end = self.decoder.raw_decode(self.pending)
+            except json.JSONDecodeError:
+                break  # The next chunk may complete this object.
+            except RecursionError:
+                self.finished = True
+                break
+            self.pending = self.pending[end:]
+            self.needs_comma = True
+            self.number += 1
+            group = smart_commit_group(item, self.number, self.eligible, self.claimed)
+            if group:
+                groups.append(group)
+        if self.number == 20:
+            self.finished = True
+        return groups
 
 
 def git_commit_paths(

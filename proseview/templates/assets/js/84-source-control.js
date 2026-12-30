@@ -22,7 +22,7 @@
             smartExecutingPush: false,
             smartExecPushState: '', // '' | 'running' | 'done' | 'error' | 'skipped'
             smartExecPushError: '',
-            smartAbort: null,
+            smartRequest: null,
             smartAgents: [],
             smartAgentsLoaded: false,
             smartAgentsLoading: null,
@@ -177,7 +177,6 @@
             var isSc = (mode === 'source-control');
             var title = document.getElementById('sidebarTitle');
             var tree = document.getElementById('sidebarTree');
-            var footer = document.getElementById('sidebarFooter');
             var scPanel = document.getElementById('sidebarSourceControl');
             var collapseBtn = document.getElementById('sidebarCollapseAllBtn');
             var createWrap = document.getElementById('sidebarCreateWrap');
@@ -187,7 +186,6 @@
             if (title) title.textContent = isSc ? 'Source Control' : 'Files';
             if (sidebar) sidebar.setAttribute('aria-label', isSc ? 'Source Control' : 'Repository files');
             if (tree) tree.hidden = isSc;
-            if (footer) footer.hidden = isSc;
             if (scPanel) scPanel.hidden = !isSc;
             if (collapseBtn) collapseBtn.hidden = isSc;
             if (createWrap) createWrap.hidden = isSc;
@@ -551,6 +549,33 @@
             };
         }
 
+        function _scPlanDiffFiles(target) {
+            var origin = target.planReturn;
+            if (!origin || _scState.smartPlan?.id !== origin.planId) return null;
+            var paths = target.groupPaths;
+            if (!paths) {
+                var group = _scState.smartRequest?.previewGroups.get(origin.groupId)
+                    || _scState.smartGroups.find(function(g) { return g.id === origin.groupId; });
+                paths = group?.paths;
+            }
+            var index = paths ? paths.indexOf(target.path) : -1;
+            if (index < 0) return null;
+            return {
+                index: index,
+                total: paths.length,
+                go: function(i) {
+                    var path = paths[i];
+                    if (!path) return;
+                    openDiffPage({
+                        ...target,
+                        path: path,
+                        groupPaths: paths,
+                        planReturn: {...origin, path: path},
+                    });
+                },
+            };
+        }
+
         function _scOpenDiff(row, staged) {
             if (row) openDiffPage({kind: staged ? 'staged' : 'changes', path: row.path});
         }
@@ -564,27 +589,39 @@
             return rows.find(function(r) { return r.path === path; }) || null;
         }
 
-        // The diff page's own file, which a reload or a link opens before the
-        // panel has asked Git anything.
-        function scShowDiffPage(path, staged) {
+        function _scDiffBackToPlan(target) {
+            var label = target.planReturn && target.planReturn.planId === _scState.smartPlan?.id ? 'Back to commit plan' : 'Back';
+            return [{label: label, className: 'git-sc-diff-btn', onClick: closeDiffModal}];
+        }
+
+        // A reload or link can open a diff before the panel has asked Git about its file.
+        function scShowDiffPage(target) {
+            var path = target.path;
+            var plan = target.kind === 'plan';
+            var staged = target.kind === 'staged' || (plan && target.staged);
+            var actions = plan ? _scDiffBackToPlan(target) : [];
+            var files = plan ? _scPlanDiffFiles(target) : null;
             var show = function() {
-                if (!_diffPage || _diffPage.path !== path || (_diffPage.kind === 'staged') !== staged) return;
+                if (_diffPage !== target || !_diffPageIsOpen()) return;
                 var row = _scDiffRow(path, staged);
-                if (row) _scShowDiff(row, staged);
-                else showDiffPageNote(path.split('/').pop(), staged ? 'This file has nothing staged now.' : 'This file has no uncommitted changes now.');
+                if (plan && !staged) row = _scDiffRow(path, true) || row;
+                if (row) _scShowDiff(row, staged, target);
+                else showDiffPageNote(path.split('/').pop(), staged ? 'This file has nothing staged now.' : 'This file has no uncommitted changes now.', actions, files);
                 _scMarkOpenRow();
             };
             if (_scState.data) show();
             else {
-                showDiffPageNote(path.split('/').pop(), 'Loading\u2026');
+                showDiffPageNote(path.split('/').pop(), 'Loading\u2026', actions, files);
                 refreshSourceControl().then(show);
             }
         }
 
         function _scMarkOpenRow() {
             var open = typeof _diffPageIsOpen === 'function' && _diffPageIsOpen() ? _diffPage : null;
+            var kind = open && open.kind;
+            if (kind === 'plan') kind = open.staged || !_scDiffRow(open.path, false) ? 'staged' : 'changes';
             document.querySelectorAll('#scLists .git-sc-row').forEach(function(li) {
-                var on = !!open && li.dataset.path === open.path && li.dataset.kind === open.kind;
+                var on = !!open && li.dataset.path === open.path && li.dataset.kind === kind;
                 li.classList.toggle('is-open', on);
                 li.querySelector('.git-sc-row-main').setAttribute('aria-current', on ? 'true' : 'false');
             });
@@ -595,9 +632,13 @@
         function _scSyncDiffPage() {
             _scMarkOpenRow();
             if (typeof _diffPageIsOpen !== 'function' || !_diffPageIsOpen() || _diffPage.kind === 'history' || !_scState.data) return;
+            if (_diffPage.kind === 'plan') {
+                scShowDiffPage(_diffPage);
+                return;
+            }
             var staged = _diffPage.kind === 'staged';
             var row = _scDiffRow(_diffPage.path, staged);
-            if (!row || !_diffShown) scShowDiffPage(_diffPage.path, staged);
+            if (!row || !_diffShown) scShowDiffPage(_diffPage);
             else _syncDiffFileNav(_scDiffFiles(row, staged));
         }
 
@@ -613,9 +654,10 @@
             };
         }
 
-        function _scShowDiff(row, staged) {
+        function _scShowDiff(row, staged, target) {
+            var plan = target.kind === 'plan';
             var inProgress = !!(_scState.data && _scState.data.in_progress);
-            currentDiffReopen = function() { scShowDiffPage(row.path, staged); };
+            currentDiffReopen = function() { scShowDiffPage(target); };
             currentDiffScene = null;
             currentDiffTs = null;
 
@@ -624,15 +666,15 @@
                 : row.path + ' (since your last commit)';
             if (row.orig_path) subtitle = row.orig_path + ' \u2192 ' + row.path + ' (staged rename)';
 
-            var actions = [];
-            if (row.openable) {
+            var actions = plan ? _scDiffBackToPlan(target) : [];
+            if (!plan && row.openable) {
                 actions.push({
                     label: 'Open',
                     className: 'git-sc-diff-btn',
                     onClick: function() { _scOpenEntry(row); },
                 });
             }
-            if (staged) {
+            if (!plan && staged) {
                 actions.push({
                     label: 'Unstage',
                     className: 'git-sc-diff-btn',
@@ -641,7 +683,7 @@
                         _scStageAction('/api/git/unstage', {paths: _scUnstagePaths(row)}, _scDiffAdvance(row, staged));
                     },
                 });
-            } else {
+            } else if (!plan) {
                 actions.push({
                     label: 'Stage',
                     className: 'git-sc-diff-btn',
@@ -667,11 +709,12 @@
                 page: true,
                 scene: row.scene_path || '',
                 // What is staged is changed by unstaging it, not piece by piece.
-                can: {take: !staged && !inProgress && row.status === 'M', edit: !staged && !!row.openable},
-                files: _scDiffFiles(row, staged),
+                can: {take: !plan && !staged && !inProgress && row.status === 'M', edit: !plan && !staged && !!row.openable},
+                files: plan ? _scPlanDiffFiles(target) : _scDiffFiles(row, staged),
                 actions: actions,
                 load: function() {
                     var params = new URLSearchParams({path: row.path, staged: staged ? '1' : '0', ...diffViewOptions()});
+                    if (plan && !staged) params.set('against_head', '1');
                     if (row.orig_path) params.set('orig_path', row.orig_path);
                     return fetch('/api/git/diff?' + params.toString(), {
                         headers: pvHeaders(),
@@ -1486,11 +1529,6 @@
             };
         }
 
-        function _scIsPathStaged(relPath) {
-            var data = _scState.data || {};
-            return (data.staged || []).some(function(r) { return r.path === relPath; });
-        }
-
         function _scSubjectOf(msg) {
             var lines = String(msg || '').split('\n');
             for (var i = 0; i < lines.length; i++) {
@@ -1499,11 +1537,204 @@
             return '(empty commit message)';
         }
 
-        function _scCancelSmartFlow() {
-            if (_scState.smartAbort) {
-                try { _scState.smartAbort.abort(); } catch (e) {}
-                _scState.smartAbort = null;
+        function _scEndSmartRequest() {
+            var request = _scState.smartRequest;
+            if (!request) return;
+            _scState.smartRequest = null;
+            clearInterval(request.timer);
+            if (request.controller) request.controller.abort();
+        }
+
+        function _scShowSmartProgress(event) {
+            var request = _scState.smartRequest;
+            if (!request || event.request_id !== request.id) return;
+            var messages = {
+                'starting-agent': 'Starting ' + request.info.agentLabel + '\u2026',
+                planning: request.mode === 'staged'
+                    ? 'Drafting a message for the staged changes\u2026'
+                    : 'Grouping related changes and drafting messages\u2026',
+                receiving: 'Receiving the agent\'s response\u2026',
+                checking: 'Checking the proposed commits against the changed files\u2026',
+            };
+            var message = messages[event.stage];
+            var status = document.getElementById('scSmartProgress');
+            if (status && typeof message === 'string' && status.textContent !== message) {
+                status.textContent = message;
             }
+        }
+
+        function _scPlanSummary(subject, paths) {
+            var meta = _scEl('span', 'git-sc-plan-meta');
+            var preview = paths.slice(0, 3).map(function(path) { return path.split('/').slice(-2).join('/'); }).join(', ');
+            meta.append(
+                _scEl('span', 'git-sc-plan-subject', subject),
+                _scEl('span', 'git-sc-plan-sub', paths.length + (paths.length === 1 ? ' file \u00b7 ' : ' files \u00b7 ') + preview)
+            );
+            return meta;
+        }
+
+        function _scOpenPlanFileDiff(group, path, file) {
+            var plan = _scState.smartPlan;
+            var body = file.closest('.git-sc-smart-body');
+            var previous = _diffPageIsOpen() && _diffPage.kind === 'plan' && _diffPage.planReturn;
+            openDiffPage({
+                kind: 'plan', path: path, staged: plan.staged,
+                groupPaths: group.paths,
+                planReturn: {
+                    planId: plan.id,
+                    groupId: group.id,
+                    path: path,
+                    routeIndex: previous ? previous.routeIndex : routeHistoryIndex,
+                    offset: file.getBoundingClientRect().top - body.getBoundingClientRect().top,
+                },
+            });
+        }
+
+        function scReturnToPlanGroup(origin) {
+            if (!_scState.smartPlan || _scState.smartPlan.id !== origin.planId) return;
+            if (_scActiveMode() !== 'source-control' || document.documentElement.dataset.sidebar === 'closed') {
+                setSidebarMode('source-control', {open: true});
+            }
+            requestAnimationFrame(function() {
+                if (_scState.smartPlan?.id !== origin.planId || routeHistoryIndex !== origin.routeIndex) return;
+                var body = document.querySelector('#scSmartCard:not([hidden]) .git-sc-smart-body');
+                if (!body) return;
+                var selector = '[data-sc-plan-path="' + CSS.escape(origin.path) + '"]';
+                var group = body.querySelector('[data-sc-plan-group="' + CSS.escape(origin.groupId) + '"]');
+                var file = body.querySelector(selector);
+                if (file) group = file.closest('.git-sc-plan-group');
+                if (!group) return;
+                var toggle = group.querySelector('.git-sc-plan-toggle');
+                if (toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+                var target = file || toggle;
+                var bounds = target.getBoundingClientRect();
+                var offset = Math.max(0, Math.min(origin.offset, body.clientHeight - bounds.height));
+                body.scrollTop += bounds.top - body.getBoundingClientRect().top - offset;
+                target.focus({preventScroll: true});
+            });
+        }
+
+        function _scPlanGroup(group, onChange) {
+            var reviewing = typeof onChange === 'function';
+            var box = _scEl('div', 'git-sc-plan-group');
+            box.dataset.scPlanGroup = group.id;
+            var row = _scEl('div', 'git-sc-plan-row');
+            var subject = _scSubjectOf(group.message);
+            var summary = _scPlanSummary(subject, group.paths);
+            var toggle = _scEl('button', 'git-sc-plan-toggle');
+            toggle.type = 'button';
+            var chevron = _scEl('span', 'git-sc-plan-chev', '\u25b8');
+            chevron.setAttribute('aria-hidden', 'true');
+            toggle.append(summary, chevron);
+
+            var detail = _scEl('div', 'git-sc-plan-detail');
+            function syncDisclosure() {
+                box.classList.toggle('is-expanded', !!group.expanded);
+                toggle.setAttribute('aria-expanded', String(!!group.expanded));
+                detail.hidden = !group.expanded;
+            }
+            toggle.addEventListener('click', function() {
+                group.expanded = !group.expanded;
+                syncDisclosure();
+            });
+            syncDisclosure();
+
+            var message = _scEl('textarea', 'git-sc-plan-textarea');
+            message.value = group.message;
+            message.readOnly = !reviewing;
+            message.setAttribute('aria-label', 'Commit message for group');
+            if (reviewing) {
+                var include = _scEl('input', 'git-sc-plan-check');
+                include.type = 'checkbox';
+                include.checked = !!group.checked;
+                include.setAttribute('aria-label', 'Include commit: ' + subject);
+                box.classList.toggle('is-unchecked', !group.checked);
+                include.addEventListener('change', function() {
+                    group.checked = include.checked;
+                    box.classList.toggle('is-unchecked', !group.checked);
+                    onChange();
+                });
+                message.addEventListener('input', function() {
+                    group.message = message.value;
+                    group.subject = _scSubjectOf(message.value);
+                    summary.firstElementChild.textContent = group.subject;
+                    include.setAttribute('aria-label', 'Include commit: ' + group.subject);
+                    onChange();
+                });
+                row.appendChild(include);
+            }
+            row.appendChild(toggle);
+
+            var files = _scEl('ul', 'git-sc-plan-files');
+            group.paths.forEach(function(path) {
+                var item = _scEl('li');
+                var file = _scEl('button', 'git-sc-plan-file git-sc-plan-file-btn');
+                file.type = 'button';
+                file.title = 'Open diff for ' + path;
+                file.setAttribute('aria-label', file.title);
+                file.dataset.scPlanPath = path;
+                var fileRow = _scFindFileRow(path);
+                var status = String(fileRow.status || 'M');
+                file.append(
+                    _scEl('span', 'git-sc-plan-file-path', path),
+                    _scEl('span', 'git-sc-row-status is-' + status.toLowerCase(), status)
+                );
+                file.addEventListener('click', function() { _scOpenPlanFileDiff(group, path, file); });
+                item.appendChild(file);
+                files.appendChild(item);
+            });
+            detail.append(
+                _scEl('span', 'git-sc-plan-label', 'Commit message'), message,
+                _scEl('span', 'git-sc-plan-label', 'Files (' + group.paths.length + ')'), files
+            );
+            box.append(row, detail);
+            return box;
+        }
+
+        function _scShowSmartGroup(request, group) {
+            var preview = document.getElementById('scSmartPreview');
+            if (!preview) return;
+            request.previewGroups.set(group.id, group);
+            preview.appendChild(_scPlanGroup(group));
+            if (preview.childElementCount === 1) {
+                Array.from(preview.parentElement.querySelectorAll('.git-sc-smart-skel-group')).slice(1)
+                    .forEach(function(placeholder) { placeholder.remove(); });
+            }
+        }
+
+        async function _scReadSmartPlan(response, request) {
+            if (!(response.headers.get('Content-Type') || '').includes('application/x-ndjson')) {
+                return response.json().catch(function() { return {ok: false, error: 'Request failed (' + response.status + ').'}; });
+            }
+            var reader = response.body.getReader();
+            var decoder = new TextDecoder();
+            var pending = '';
+            try {
+                while (_scState.smartRequest === request) {
+                    var chunk = await reader.read();
+                    if (chunk.done || _scState.smartRequest !== request) break;
+                    pending += decoder.decode(chunk.value, {stream: true});
+                    var lines = pending.split('\n');
+                    pending = lines.pop();
+                    for (var line of lines) {
+                        var event = JSON.parse(line);
+                        if (event.type === 'result') return event.result;
+                        if (event.type === 'progress') {
+                            _scShowSmartProgress({request_id: request.id, stage: event.stage});
+                        } else if (event.type === 'group') {
+                            _scShowSmartGroup(request, event);
+                        }
+                    }
+                }
+            } finally {
+                reader.releaseLock();
+            }
+            return {ok: false, error: 'The connection closed before the full commit plan was ready.'};
+        }
+
+        function _scCancelSmartFlow() {
+            _scEndSmartRequest();
+            _scState.smartPlan = null;
             _scState.busy = false;
             _scState.smartExecutingPush = false;
             _scState.smartPhase = 'idle';
@@ -1616,21 +1847,37 @@
 
             if (_scState.smartPhase === 'analyzing') {
                 var data = _scState.data || {};
-                var scopeCount = _scState.smartMode === 'staged'
+                var request = _scState.smartRequest;
+                var staged = request.mode === 'staged';
+                var scopeCount = staged
                     ? (data.staged || []).length
                     : (typeof data.count === 'number'
                         ? data.count
                         : (data.staged || []).length + (data.changes || []).length);
-                var info = _scSmartModelSummary();
                 card.appendChild(makeHead(
-                    'Grouping ' + scopeCount + ' changed ' + (scopeCount === 1 ? 'file' : 'files') + '\u2026',
+                    (staged ? 'Reviewing ' + scopeCount + ' staged ' : 'Grouping ' + scopeCount + ' changed ')
+                        + (scopeCount === 1 ? 'file' : 'files') + '\u2026',
                     true,
                     [dismissBtn('Cancel')]
                 ));
                 var aBody = _scEl('div', 'git-sc-smart-body');
-                aBody.appendChild(_scEl('p', 'git-sc-smart-note', 'Using ' + info.compact));
+                var status = _scEl('p', 'git-sc-smart-status', 'Reading file changes\u2026');
+                status.id = 'scSmartProgress';
+                var meta = _scEl('div', 'git-sc-smart-progress-meta');
+                var elapsed = _scEl('span', 'git-sc-smart-elapsed', '0:00');
+                elapsed.id = 'scSmartElapsed';
+                elapsed.setAttribute('aria-hidden', 'true');
+                meta.append(_scEl('p', 'git-sc-smart-note', 'Using ' + request.info.compact), elapsed);
+                aBody.append(status, meta);
+                if (request.review) {
+                    var preview = _scEl('section', 'git-sc-smart-preview');
+                    preview.id = 'scSmartPreview';
+                    preview.setAttribute('aria-label', 'Proposed commit groups');
+                    aBody.appendChild(preview);
+                }
                 [86, 72, 58].forEach(function(w) {
                     var grp = _scEl('div', 'git-sc-smart-skel-group');
+                    grp.setAttribute('aria-hidden', 'true');
                     var l1 = _scEl('div', 'git-sc-smart-skel-line');
                     l1.style.width = w + '%';
                     var l2 = _scEl('div', 'git-sc-smart-skel-line');
@@ -1655,6 +1902,21 @@
                 var stData = _scState.data || {};
                 var wantsPush = _scState.smartMode === 'group-push';
                 var canPush = _scCanPushNow(stData);
+                var willPushNow = wantsPush && canPush;
+                var branchSuffix = (stData.branch && stData.branch !== 'DETACHED') ? ' (' + stData.branch + ')' : '';
+                var runBtn = _scEl('button', 'git-sc-smart-primary');
+                var selected;
+
+                function updateRunButton() {
+                    selected = _scState.smartGroups.filter(function(g) { return g.checked && String(g.message || '').trim(); });
+                    runBtn.disabled = selected.length === 0;
+                    runBtn.textContent = selected.length === 0
+                        ? 'Select a group'
+                        : willPushNow
+                            ? 'Commit ' + selected.length + ' & Push' + branchSuffix
+                            : 'Commit ' + selected.length;
+                }
+
                 if (wantsPush && !canPush) {
                     var why = stData.behind > 0
                         ? 'Branch is behind ' + stData.upstream + ' \u2014 will commit locally without pushing.'
@@ -1665,87 +1927,13 @@
                 }
 
                 _scState.smartGroups.forEach(function(g) {
-                    var box = _scEl('div', 'git-sc-plan-group' + (g.checked ? '' : ' is-unchecked') + (g.expanded ? ' is-expanded' : ''));
-                    var row = _scEl('div', 'git-sc-plan-row');
-                    var chk = document.createElement('input');
-                    chk.type = 'checkbox';
-                    chk.className = 'git-sc-plan-check';
-                    chk.checked = !!g.checked;
-                    chk.setAttribute('aria-label', 'Include commit: ' + _scSubjectOf(g.message));
-                    chk.addEventListener('change', function() {
-                        g.checked = chk.checked;
-                        _scRenderSmartCard();
-                    });
-
-                    var toggle = _scEl('button', 'git-sc-plan-toggle');
-                    toggle.type = 'button';
-                    toggle.setAttribute('aria-expanded', g.expanded ? 'true' : 'false');
-                    var meta = _scEl('span', 'git-sc-plan-meta');
-                    var subjEl = _scEl('span', 'git-sc-plan-subject', _scSubjectOf(g.message));
-                    var preview = g.paths.map(function(p) {
-                        var parts = p.split('/');
-                        return parts.length > 1 ? parts.slice(-2).join('/') : p;
-                    }).join(', ');
-                    var subEl = _scEl('span', 'git-sc-plan-sub', g.paths.length + (g.paths.length === 1 ? ' file \u00b7 ' : ' files \u00b7 ') + preview);
-                    meta.append(subjEl, subEl);
-                    meta.style.display = 'block';
-                    subjEl.style.display = 'block';
-                    subEl.style.display = 'block';
-                    toggle.append(meta, _scEl('span', 'git-sc-plan-chev', '\u25b8'));
-                    toggle.addEventListener('click', function() {
-                        g.expanded = !g.expanded;
-                        _scRenderSmartCard();
-                    });
-                    row.append(chk, toggle);
-                    box.appendChild(row);
-
-                    var detail = _scEl('div', 'git-sc-plan-detail');
-                    detail.hidden = !g.expanded;
-                    detail.appendChild(_scEl('span', 'git-sc-plan-label', 'Commit message'));
-                    var msgTa = _scEl('textarea', 'git-sc-plan-textarea');
-                    msgTa.value = g.message;
-                    msgTa.setAttribute('aria-label', 'Commit message for group');
-                    msgTa.addEventListener('input', function() {
-                        g.message = msgTa.value;
-                        g.subject = _scSubjectOf(msgTa.value);
-                        subjEl.textContent = g.subject;
-                    });
-                    detail.appendChild(msgTa);
-
-                    detail.appendChild(_scEl('span', 'git-sc-plan-label', 'Files (' + g.paths.length + ')'));
-                    var fList = _scEl('ul', 'git-sc-plan-files');
-                    g.paths.forEach(function(relPath) {
-                        var li = document.createElement('li');
-                        var fBtn = _scEl('button', 'git-sc-plan-file-btn');
-                        fBtn.type = 'button';
-                        fBtn.title = 'Open diff for ' + relPath;
-                        var fRow = _scFindFileRow(relPath);
-                        fBtn.appendChild(_scEl('span', 'git-sc-plan-file-path', relPath));
-                        fBtn.appendChild(_scEl('span', 'git-sc-row-status is-' + String(fRow.status || 'M').toLowerCase(), fRow.status || 'M'));
-                        fBtn.addEventListener('click', function() {
-                            _scOpenDiff(fRow, _scIsPathStaged(relPath), fBtn);
-                        });
-                        li.appendChild(fBtn);
-                        fList.appendChild(li);
-                    });
-                    detail.appendChild(fList);
-                    box.appendChild(detail);
-                    pBody.appendChild(box);
+                    pBody.appendChild(_scPlanGroup(g, updateRunButton));
                 });
                 card.appendChild(pBody);
 
-                var selected = _scState.smartGroups.filter(function(g) { return g.checked && String(g.message || '').trim(); });
-                var willPushNow = wantsPush && canPush;
-                var branchSuffix = (stData.branch && stData.branch !== 'DETACHED') ? ' (' + stData.branch + ')' : '';
-                var ctaLabel = selected.length === 0
-                    ? 'Select a group'
-                    : willPushNow
-                        ? 'Commit ' + selected.length + ' & Push' + branchSuffix
-                        : 'Commit ' + selected.length;
                 var pFoot = _scEl('div', 'git-sc-smart-foot');
-                var runBtn = _scEl('button', 'git-sc-smart-primary', ctaLabel);
                 runBtn.type = 'button';
-                runBtn.disabled = selected.length === 0;
+                updateRunButton();
                 runBtn.addEventListener('click', function() {
                     _scExecuteSmartPlan(selected, willPushNow, _scState.smartMode === 'staged');
                 });
@@ -1869,34 +2057,47 @@
         }
 
         function _scBeginSmartAnalyze(fromRegen) {
-            if (_scState.smartAbort) {
-                try { _scState.smartAbort.abort(); } catch (e) {}
-            }
-            var controller = typeof AbortController === 'function' ? new AbortController() : null;
-            _scState.smartAbort = controller;
+            _scEndSmartRequest();
+            var info = _scSmartModelSummary();
+            var request = {
+                id: crypto.randomUUID ? crypto.randomUUID() : 'pv-' + Date.now() + '-' + Math.random().toString(36).slice(2),
+                controller: typeof AbortController === 'function' ? new AbortController() : null,
+                info: info,
+                mode: _scState.smartMode === 'staged' ? 'staged' : 'group',
+                review: fromRegen || _scState.smartReview,
+                previewGroups: new Map(),
+            };
+            _scState.smartRequest = request;
+            _scState.smartPlan = {id: request.id, staged: request.mode === 'staged'};
             _scState.busy = true;
             _scState.smartPhase = 'analyzing';
             _scSetFeedback('', '');
             _scRenderSmartCard();
             _scSyncControls();
 
-            var info = _scSmartModelSummary();
-            var mode = _scState.smartMode === 'staged' ? 'staged' : 'group';
+            var elapsed = document.getElementById('scSmartElapsed');
+            if (elapsed) {
+                var started = performance.now();
+                request.timer = setInterval(function() {
+                    elapsed.textContent = discussFormatDuration(performance.now() - started);
+                }, 1000);
+            }
             fetch('/api/git/smart-plan', {
                 method: 'POST',
-                headers: pvHeaders(),
-                signal: controller ? controller.signal : undefined,
+                headers: request.review ? Object.assign(pvHeaders(), {Accept: 'application/x-ndjson'}) : pvHeaders(),
+                signal: request.controller ? request.controller.signal : undefined,
                 body: JSON.stringify({
-                    mode: mode,
+                    client_request_id: request.id,
+                    mode: request.mode,
                     agent: info.agent,
                     model: info.model,
                     effort: info.effort,
                 }),
             }).then(function(r) {
-                return r.json().catch(function() { return {ok: false, error: 'Request failed (' + r.status + ').'}; });
+                return _scReadSmartPlan(r, request);
             }).then(function(res) {
-                if (_scState.smartAbort !== controller) return;
-                _scState.smartAbort = null;
+                if (_scState.smartRequest !== request) return;
+                _scEndSmartRequest();
                 _scState.busy = false;
                 if (!res || !res.ok) {
                     _scState.smartPhase = 'idle';
@@ -1905,18 +2106,22 @@
                     _scSyncControls();
                     return;
                 }
-                _scState.smartPlan = res;
                 _scState.smartGroups = (res.groups || []).map(function(g, idx) {
+                    var id = g.id || ('grp-' + (idx + 1));
+                    var paths = Array.isArray(g.paths) ? g.paths.slice() : [];
+                    var proposed = request.previewGroups.get(id);
+                    var keepOpen = proposed && proposed.expanded && proposed.paths.length === paths.length
+                        && proposed.paths.every(function(path, i) { return path === paths[i]; });
                     return {
-                        id: g.id || ('grp-' + (idx + 1)),
-                        paths: Array.isArray(g.paths) ? g.paths.slice() : [],
+                        id: id,
+                        paths: paths,
                         subject: g.subject || _scSubjectOf(g.message),
                         message: g.message || '',
                         checked: true,
-                        expanded: (res.groups || []).length === 1,
+                        expanded: !!keepOpen || res.groups.length === 1,
                     };
                 });
-                if (!fromRegen && !_scState.smartReview) {
+                if (!request.review) {
                     var willPush = _scState.smartMode === 'group-push' && _scCanPushNow(_scState.data);
                     _scExecuteSmartPlan(_scState.smartGroups.slice(), willPush, _scState.smartMode === 'staged');
                     return;
@@ -1925,8 +2130,8 @@
                 _scRenderSmartCard();
                 _scSyncControls();
             }).catch(function(err) {
-                if (_scState.smartAbort !== controller) return;
-                _scState.smartAbort = null;
+                if (_scState.smartRequest !== request) return;
+                _scEndSmartRequest();
                 _scState.busy = false;
                 if (err && err.name === 'AbortError') return;
                 _scState.smartPhase = 'idle';

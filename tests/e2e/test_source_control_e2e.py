@@ -13,6 +13,8 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import expect
 
+from .test_browser_e2e import _track_event_sources
+
 pytestmark = pytest.mark.e2e_browser
 
 
@@ -443,6 +445,219 @@ def test_source_control_hover_tooltips_show_for_row_icons_and_push(page, server)
     mid.locator(".git-sc-row-btn", has_text="+").hover()
     expect(tip).to_be_visible(timeout=2000)
     expect(tip).to_have_text("Stage file for next commit")
+
+
+def test_source_control_smart_plan_keeps_rows_readable_with_many_changes(page, server):
+    root = _init_git_server(server)
+    paths = [f"plans/change-{i:02}.md" for i in range(58)]
+    for path in paths:
+        (root / path).write_text("A draft change.\n", encoding="utf-8")
+    groups = [
+        {"message": f"Revise draft group {i + 1}", "paths": paths[i::6]}
+        for i in range(6)
+    ]
+    pending = []
+
+    def hold_plan(route):
+        pending.append(route)
+
+    page.route("**/api/git/smart-plan", hold_plan)
+    page.add_init_script("localStorage.setItem('proseview-theme', 'graphite-dark')")
+    _track_event_sources(page)
+    _open_sc(page, server)
+
+    page.locator("#scSmartBtn").click()
+    card = page.locator("#scSmartCard")
+    expect(card).to_contain_text("Grouping 58 changed files")
+    expect(card.locator(".git-sc-smart-note")).to_be_in_viewport(ratio=1)
+    expect(card.locator(".git-sc-smart-skel-group").nth(1)).to_be_in_viewport(ratio=1)
+    status = card.locator("#scSmartProgress")
+    expect(status).to_have_text("Reading file changes…")
+    cancel = card.get_by_role("button", name="Cancel")
+    cancel.focus()
+    request_id = pending[0].request.post_data_json["client_request_id"]
+
+    def publish_progress(stage, request_id=request_id):
+        page.evaluate("""payload => {
+            const source = window.__trackedEventSources.find(es => new URL(es.url).pathname === '/events');
+            source.dispatchEvent(new MessageEvent('message', {data: JSON.stringify(payload)}));
+        }""", {"type": "git:smart-progress", "request_id": request_id, "stage": stage})
+
+    publish_progress("planning", "another-request")
+    expect(status).to_have_text("Reading file changes…")
+    publish_progress("planning")
+    expect(status).to_have_text("Grouping related changes and drafting messages…")
+    expect(cancel).to_be_focused()
+    expect(card.locator("#scSmartElapsed")).not_to_have_text("0:00")
+    publish_progress("receiving")
+    expect(status).to_have_text("Receiving the agent's response…")
+    publish_progress("checking")
+    expect(status).to_have_text("Checking the proposed commits against the changed files…")
+    pending.pop().fulfill(json={"ok": True, "groups": groups})
+
+    page.set_viewport_size({"width": 950, "height": 580})
+    expect(card).to_contain_text("Commit plan (6)")
+    publish_progress("planning")
+    expect(status).to_have_count(0)
+    expect(page.locator("#scLists .git-sc-row").first).to_be_in_viewport(ratio=1)
+    subjects = card.locator(".git-sc-plan-subject")
+    expect(subjects).to_have_text([group["message"] for group in groups])
+    expect(subjects.first).to_be_in_viewport(ratio=1)
+
+    last_group = card.get_by_role("button", name=re.compile("Revise draft group 6"))
+    last_group.scroll_into_view_if_needed()
+    expect(subjects.last).to_be_in_viewport(ratio=1)
+    last_group.press("Space")
+    expect(last_group).to_be_focused()
+    expect(last_group).to_have_attribute("aria-expanded", "true")
+    expect(card.get_by_role("textbox", name="Commit message for group")).to_be_visible()
+
+    include = card.get_by_role("checkbox", name="Include commit: Revise draft group 6")
+    include.press("Space")
+    expect(include).to_be_focused()
+    expect(include).not_to_be_checked()
+    expect(card.get_by_role("button", name="Commit 5", exact=True)).to_be_in_viewport(ratio=1)
+    card.get_by_role("button", name="Cancel").click()
+    expect(card).to_be_hidden()
+
+
+def test_source_control_smart_plan_previews_groups_before_full_review(page, server):
+    root = _init_git_server(server)
+    opening_paths = [f"plans/opening-note-{i}.md" for i in (1, 2, 0, 3)]
+    departure_paths = ["plans/departure-scene.md", "plans/departure-notes.md"]
+    for path in [*opening_paths, *departure_paths]:
+        (root / path).write_text("A draft change.\n", encoding="utf-8")
+    mixed_path = opening_paths[-1]
+    _git(["add", mixed_path], root)
+    (root / mixed_path).write_text("A draft change.\n\nA paragraph added after staging.\n", encoding="utf-8")
+
+    page.add_init_script("""(() => {
+        const fetchJson = window.fetch;
+        const encoder = new TextEncoder();
+        window.fetch = (url, options) => {
+            if (url !== '/api/git/smart-plan') return fetchJson(url, options);
+            window.planAccept = options.headers.Accept;
+            return Promise.resolve(new Response(new ReadableStream({
+                start(controller) {
+                    window.sendPlanEvent = (event) => {
+                        const line = encoder.encode(JSON.stringify(event) + '\\n');
+                        controller.enqueue(line.slice(0, 16));
+                        controller.enqueue(line.slice(16));
+                        if (event.type === 'result') controller.close();
+                    };
+                }
+            }), {headers: {'Content-Type': 'application/x-ndjson; charset=utf-8'}}));
+        };
+    })()""")
+    commits = []
+
+    def hold_commit(route):
+        commits.append(route.request.post_data_json)
+        route.fulfill(json={"ok": True, "hash": "abc123"})
+
+    page.route("**/api/git/commit-group", hold_commit)
+    _open_sc(page, server)
+    page.locator("#scSmartBtn").click()
+    page.wait_for_function("() => !!window.sendPlanEvent")
+    assert page.evaluate("window.planAccept") == "application/x-ndjson"
+
+    card = page.locator("#scSmartCard")
+    preview = card.get_by_role("region", name="Proposed commit groups")
+    opening_title = "Revision: Rework the opening"
+    departure_title = "Expansion: Add a beat to the departure"
+    groups = [
+        {
+            "id": "grp-1", "paths": opening_paths,
+            "message": f"{opening_title}\n\nBring the first encounter forward.\n\nKeep the scene notes in sync.",
+        },
+        {
+            "id": "grp-2", "paths": departure_paths,
+            "message": f"{departure_title}\n\nShow Nima pause at the gate before leaving.",
+        },
+    ]
+    for group, title in zip(groups, [opening_title, departure_title]):
+        page.evaluate("event => window.sendPlanEvent(event)", {
+            "type": "group", "subject": title, **group,
+        })
+        box = preview.locator(".git-sc-plan-group", has_text=title)
+        toggle = box.get_by_role("button", name=re.compile(title))
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        toggle.press("Enter")
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        message = box.get_by_role("textbox", name="Commit message for group")
+        expect(message).to_be_visible()
+        expect(message).to_have_value(group["message"])
+        expect(message).not_to_be_editable()
+        expect(box.locator(".git-sc-plan-file-path")).to_have_text(group["paths"])
+        expect(card.get_by_role("checkbox")).to_have_count(0)
+        expect(card.locator(".git-sc-smart-primary")).to_have_count(0)
+    opening_toggle = preview.get_by_role("button", name=re.compile(opening_title))
+    expect(opening_toggle).to_have_attribute("aria-expanded", "true")
+    opening_file = preview.get_by_role("button", name=f"Open diff for {mixed_path}")
+    opening_file.press("Enter")
+    diff = page.locator("#diff-panel")
+    expect(diff).to_be_visible()
+    expect(page.locator("#diffModalContent .is-add")).to_contain_text(["A draft change.", "A paragraph added after staging."])
+    expect(diff.get_by_role("button", name=re.compile("^(Stage|Unstage|Discard|Edit here)$"))).to_have_count(0)
+    expect(diff.locator(".pd-act")).to_have_count(0)
+    prev_file = diff.get_by_role("button", name="Previous file")
+    next_file = diff.get_by_role("button", name="Next file")
+    file_count = page.locator("#diffFileLabel")
+    diff_title = page.locator("#diffModalTitle")
+    expect(file_count).to_have_text("File 4 of 4")
+    expect(next_file).to_be_disabled()
+    prev_file.click()
+    expect(file_count).to_have_text("File 3 of 4")
+    expect(diff_title).to_have_text(Path(opening_paths[2]).name)
+    next_file.click()
+    expect(diff_title).to_have_text(Path(mixed_path).name)
+    prev_file.click()
+    last_opening_file = preview.get_by_role("button", name=f"Open diff for {opening_paths[2]}")
+    diff.get_by_role("button", name="Back to commit plan").click()
+    expect(diff).to_be_hidden()
+    expect(opening_toggle).to_have_attribute("aria-expanded", "true")
+    expect(last_opening_file).to_be_focused()
+    expect(last_opening_file).to_be_in_viewport(ratio=1)
+    opening_toggle.click()
+    expect(opening_toggle).to_have_attribute("aria-expanded", "false")
+    expect(card.locator(".git-sc-smart-skel-group")).to_be_visible()
+    assert not commits
+
+    page.set_viewport_size({"width": 550, "height": 800})
+    expect(page.locator("html")).to_have_attribute("data-sidebar", "closed")
+    page.evaluate("() => setSidebarMode('source-control', {open: true})")
+    preview.get_by_role("button", name=f"Open diff for {departure_paths[0]}").click()
+    expect(diff).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("data-sidebar", "closed")
+    expect(file_count).to_have_text("File 1 of 2")
+    expect(prev_file).to_be_disabled()
+    page.evaluate("event => window.sendPlanEvent(event)", {"type": "result", "result": {"ok": True, "groups": [
+        {**groups[0], "message": "Revision: Tighten the opening"},
+        groups[1],
+    ]}})
+    expect(preview).to_have_count(0)
+    expect(card).to_contain_text("Commit plan (2)")
+    assert not commits
+    next_file.click()
+    expect(file_count).to_have_text("File 2 of 2")
+    expect(diff_title).to_have_text(Path(departure_paths[1]).name)
+    expect(next_file).to_be_disabled()
+    page.go_back()
+    expect(diff).to_be_hidden()
+    expect(page.locator("html")).to_have_attribute("data-sidebar", "open")
+    expect(card).to_contain_text("Revision: Tighten the opening")
+    expect(card.get_by_role("button", name=re.compile(departure_title))).to_have_attribute("aria-expanded", "true")
+    departure_file = card.get_by_role("button", name=f"Open diff for {departure_paths[1]}")
+    expect(departure_file).to_be_focused()
+    expect(departure_file).to_be_in_viewport(ratio=1)
+    message = card.get_by_role("textbox", name="Commit message for group")
+    expect(message).to_be_editable()
+    revised_message = f"{departure_title}\n\nShow Nima look back at the gate before leaving."
+    message.fill(revised_message)
+    card.get_by_role("checkbox", name="Include commit: Revision: Tighten the opening").uncheck()
+    card.get_by_role("button", name="Commit 1", exact=True).click()
+    expect(card).to_contain_text("Committed locally")
+    assert [(commit["paths"], commit["message"]) for commit in commits] == [(departure_paths, revised_message)]
 
 
 def test_source_control_commit_and_push_two_phases_and_manual_refresh_progress(page, server):

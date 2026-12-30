@@ -3215,7 +3215,20 @@ class _Handler(BaseHTTPRequestHandler):
                 mode = str(body.get("mode") or "group").strip().lower()
                 model = str(body.get("model") or "").strip()
                 effort = str(body.get("effort") or "").strip()
-                res = dm.plan_smart_commits(agent, mode=mode, model=model, effort=effort)
+                if mode in {"group", "staged"} and self.headers.get("Accept") == "application/x-ndjson":
+                    self._stream_git_smart_plan(dm, agent, mode, model, effort)
+                    return
+                request_id = body.get("client_request_id")
+
+                def publish_progress(stage: str) -> None:
+                    self.publish_event({"type": "git:smart-progress", "request_id": request_id, "stage": stage})
+
+                report_progress = (
+                    publish_progress
+                    if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9-]{1,80}", request_id)
+                    else None
+                )
+                res = dm.plan_smart_commits(agent, mode=mode, model=model, effort=effort, on_progress=report_progress)
             elif path == "/api/git/push":
                 res = _git_push(root)
             else:
@@ -3225,6 +3238,48 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json({"ok": False, "error": str(exc)}, 400, cache_control="no-store")
         except Exception as exc:  # noqa: BLE001
             self._send_json({"ok": False, "error": str(exc)}, 500, cache_control="no-store")
+
+    def _stream_git_smart_plan(
+        self, manager: DiscussManager, agent: str, mode: str, model: str, effort: str,
+    ) -> None:
+        """Send previews only on the authenticated request that started the plan."""
+        self.close_connection = True
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+        except OSError:
+            return
+
+        lock = threading.Lock()
+        connected = True
+
+        def emit(event: dict[str, Any]) -> None:
+            nonlocal connected
+            with lock:
+                if not connected:
+                    return
+                try:
+                    self.wfile.write((json.dumps(event) + "\n").encode("utf-8"))
+                    self.wfile.flush()
+                except OSError:
+                    connected = False  # The user may have canceled the request.
+
+        def preview_group(group: dict[str, Any]) -> None:
+            emit({"type": "group", **group})
+
+        try:
+            result = manager.plan_smart_commits(
+                agent, mode=mode, model=model, effort=effort,
+                on_progress=lambda stage: emit({"type": "progress", "stage": stage}),
+                on_group=preview_group,
+            )
+        except Exception as exc:  # noqa: BLE001
+            result = {"ok": False, "error": plain_error(str(exc), self.repo_root)}
+        emit({"type": "result", "result": result})
 
     def _handle_repo_file(self) -> None:
         """Return a fresh single-file node so the client can refresh a preview
@@ -4060,6 +4115,7 @@ class _Handler(BaseHTTPRequestHandler):
                         Config.load(root),
                         pick("path"),
                         staged=staged,
+                        against_head=pick("against_head") == "1",
                         mode=pick("mode", "inline"),
                         context=pick("context", "changes"),
                         orig_path=pick("orig_path"),

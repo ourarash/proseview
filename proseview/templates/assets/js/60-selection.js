@@ -1879,13 +1879,15 @@
                 }
                 if (payload && payload.type === 'ai:proposal' && typeof handleAiProposalEvent === 'function') {
                     handleAiProposalEvent(payload);
+                } else if (payload && payload.type === 'git:smart-progress' && typeof _scShowSmartProgress === 'function') {
+                    _scShowSmartProgress(payload);
                 } else if (payload && payload.type === 'privacy') {
                     privacyFollowServer(payload);
                 } else if (payload && payload.type === 'remote') {
                     if (typeof window.pvRemotePhones === 'function') window.pvRemotePhones(payload.phones, payload);
                 } else if ((payload && (payload.type === 'reload' || payload.type === 'reload:content')) ||
                     e.data === 'reload' || e.data === 'reload:content') {
-                    if (payload && Array.isArray(payload.paths) && typeof plansFilesChanged === 'function') plansFilesChanged(payload.paths);
+                    if (typeof plansFilesChanged === 'function') plansFilesChanged(payload && Array.isArray(payload.paths) ? payload.paths : null);
                     if (typeof scScheduleRefresh === 'function') scScheduleRefresh(300);
                     reloadOrDefer(
                         payload && Array.isArray(payload.paths) ? payload.paths : null,

@@ -24,6 +24,7 @@ from proseview.config import Config  # noqa: E402
 from proseview.generator import build_dashboard  # noqa: E402
 from proseview.server import _make_handler, render_scene_diff_html  # noqa: E402
 from proseview.source_control import (  # noqa: E402
+    SmartCommitPreview,
     _run_git_sc,
     git_commit,
     git_commit_paths,
@@ -185,6 +186,9 @@ def test_status_covers_modified_new_deleted_renamed_binary_mm_and_new_folder(boo
     assert "v2" in mm_work["diff_html"] and "v3" in mm_work["diff_html"]
     mm_stg = git_diff(book, cfg, "notes.md", staged=True, render_diff=render_scene_diff_html)
     assert "v1" in mm_stg["diff_html"] and "v2" in mm_stg["diff_html"]
+    plan_diff = git_diff(book, cfg, "notes.md", against_head=True, render_diff=render_scene_diff_html)
+    assert "v1" in plan_diff["diff_html"] and "v3" in plan_diff["diff_html"]
+    assert "v2" not in plan_diff["diff_html"]
 
     # Binary file shows Binary file changed notice
     bin_diff = git_diff(book, cfg, "cover.bin", staged=False, render_diff=render_scene_diff_html)
@@ -864,6 +868,25 @@ def test_git_commit_paths_unborn_repo_and_hook_failure(tmp_path: Path):
     assert [r["path"] for r in git_status(repo, cfg)["staged"]] == ["b.md"]
 
 
+def test_smart_commit_preview_waits_for_whole_groups_and_checks_paths():
+    preview = SmartCommitPreview({"draft/one.md", "draft/two.md"})
+    first = {"message": 'Revision: Keep "{this}"\n\nFirst body.', "paths": ["draft/one.md", "other.md"]}
+    second = {"paths": ["draft/one.md", "draft/two.md"], "message": "Correction: Fix the date"}
+    text = json.dumps({"groups": [first, second]})
+    first_end = text.index("}, {") + 1
+
+    assert preview.feed(text[:10]) == []
+    assert preview.feed(text[10:first_end - 1]) == []
+    assert preview.feed(text[first_end - 1:first_end]) == [{
+        "id": "grp-1", "paths": ["draft/one.md"],
+        "subject": 'Revision: Keep "{this}"', "message": first["message"],
+    }]
+    assert preview.feed(text[first_end:]) == [{
+        "id": "grp-2", "paths": ["draft/two.md"],
+        "subject": second["message"], "message": second["message"],
+    }]
+
+
 def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
     import queue
     import urllib.error
@@ -876,6 +899,7 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
         def __init__(self, callback, _agent=None):
             super().__init__(callback, agent="codex")
             self.reply_payload = {}
+            self.preview_gate = None
 
         def request(self, method, params, *, timeout=None):
             if method == "turn/start" and params.get("outputSchema"):
@@ -883,8 +907,17 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
                 tid = params["threadId"]
                 turn_id = "turn-smart-1"
                 text = json.dumps(self.reply_payload)
+                gate = self.preview_gate
                 def emit():
                     time.sleep(0.01)
+                    deltas = [text[:16], text[16:-2]] if gate else [text[:16]]
+                    for delta in deltas:
+                        self.callback({
+                            "method": "item/agentMessage/delta",
+                            "params": {"threadId": tid, "turnId": turn_id, "delta": delta},
+                        })
+                    if gate:
+                        gate.wait(5)
                     self.callback({
                         "method": "item/completed",
                         "params": {
@@ -903,6 +936,7 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
 
     import time
     opening_path = "manuscript/ch01/01-opening.md"
+    group_paths = [opening_path, *(f"plans/opening-note-{i}.md" for i in range(3))]
     opening_message = (
         "Expansion: Add Rena’s second attempt to open the safe\n\n"
         "In Opening Ledger, Rena tries the combination again before leaving for the shop. "
@@ -911,7 +945,7 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
     fake_holder: dict[str, object] = {
         "reply_payload": {
             "groups": [{
-                "paths": [opening_path, "does/not/exist.md"],
+                "paths": [*group_paths, "does/not/exist.md"],
                 "message": opening_message,
             }]
         }
@@ -934,7 +968,7 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
         settings_ids = [s["id"] for s in dm.discuss_settings()["skills"]]
         assert "git_commit" in settings_ids
 
-        # Create 2 dirty files; fake returns 1 group + 1 hallucinated path (leaving 1 file omitted)
+        # Leave a file outside the proposed group to exercise the fallback group.
         opening = book / opening_path
         opening.write_text(
             opening.read_text(encoding="utf-8")
@@ -943,17 +977,20 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
         )
         extra = book / "notes-extra.md"
         extra.write_text("Extra notes.\n", encoding="utf-8")
-        _git(["add", opening_path], book)
+        for path in group_paths[1:]:
+            (book / path).write_text("Notes for the opening scene.\n", encoding="utf-8")
+        _git(["add", *group_paths], book)
 
         # Trigger plan via HTTP route /api/git/smart-plan and execute via /api/git/commit-group
         token = "test-smart-token"
+        progress_events = []
         handler_cls = _make_handler(
             get_html=lambda: "<html></html>",
             get_analysis_json=lambda part="": b"{}",
             invalidate=lambda kind="content", changed_paths=(): None,
             subscribe=lambda: queue.Queue(),
             unsubscribe=lambda q: None,
-            publish_event=lambda ev: None,
+            publish_event=progress_events.append,
             repo_root=str(book),
             discuss_manager=dm,
             session_token=token,
@@ -976,26 +1013,57 @@ def test_git_commit_skill_and_smart_plan_routes(book: Path, monkeypatch):
                 except urllib.error.HTTPError as err:
                     return err.code, json.loads(err.read().decode("utf-8"))
 
-            code, plan = post("/api/git/smart-plan", {"mode": "group", "agent": "codex"})
+            code, plan = post("/api/git/smart-plan", {
+                "mode": "group", "agent": "codex", "client_request_id": "smart-request-1",
+            })
             assert code == 200 and plan["ok"] is True
+            assert progress_events == [
+                {"type": "git:smart-progress", "request_id": "smart-request-1", "stage": stage}
+                for stage in ("starting-agent", "planning", "receiving", "checking")
+            ]
             assert len(plan["groups"]) == 2
-            assert plan["groups"][0]["paths"] == [opening_path]
+            assert plan["groups"][0]["paths"] == group_paths
             assert plan["groups"][0]["subject"] == opening_message.splitlines()[0]
             assert plan["groups"][0]["message"] == opening_message
             assert plan["groups"][1]["paths"] == ["notes-extra.md"]
             assert "Smart Commit did not summarize these changes:\n\n- notes-extra.md" in plan["groups"][1]["message"]
 
+            client = fake_holder["client"]
+            gate = client.preview_gate = threading.Event()
+            stream_request = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/git/smart-plan",
+                data=json.dumps({"mode": "group", "agent": "codex"}).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json", "X-Proseview-Session": token,
+                    "Accept": "application/x-ndjson",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(stream_request, timeout=3) as stream:
+                try:
+                    assert stream.headers.get_content_type() == "application/x-ndjson"
+                    assert [json.loads(stream.readline())["stage"] for _ in range(3)] == [
+                        "starting-agent", "planning", "receiving",
+                    ]
+                    assert json.loads(stream.readline()) == {
+                        "type": "group", **plan["groups"][0],
+                    }
+                finally:
+                    gate.set()
+                    client.preview_gate = None
+                assert json.loads(stream.readline()) == {"type": "progress", "stage": "checking"}
+                assert json.loads(stream.readline()) == {"type": "result", "result": plan}
+
             staged_code, staged = post("/api/git/smart-plan", {"mode": "staged", "agent": "codex"})
             assert staged_code == 200 and staged["staged_only"] is True
             assert staged["groups"] == plan["groups"][:1]
 
-            client = fake_holder["client"]
             client.reply_payload = {"message": opening_message}
             draft_code, draft = post("/api/git/smart-plan", {"mode": "draft", "agent": "codex"})
             assert draft_code == 200 and draft["staged_only"] is True
             assert draft["message"] == opening_message
 
-            assert len(client.prompts) == 3
+            assert len(client.prompts) == 4
             for prompt in client.prompts:
                 for prefix in ("Revision:", "Correction:", "Draft:", "Expansion:"):
                     assert f"`{prefix}`" in prompt

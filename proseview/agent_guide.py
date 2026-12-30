@@ -49,6 +49,20 @@ PLANS = (
     "its scenes @-mentioned, so \"tighten the description\" means edit that plan file."
 )
 
+CHECKLISTS = (
+    "Plan checklists: whenever you write or update a plan that takes two or more concrete steps, give it a "
+    "checklist, so the writer sees what to do next and how much is left. Put it at the end of the description, "
+    "above `## Progress`, under a `## Checklist` heading, as task items: `- [ ] Draft the reply in "
+    "[The Letter](manuscript/ch02/01-the-letter.md) (~30m)`. One action per item, starting with a verb, in the "
+    "order to do them, linking the scene by its real path. End the item's line with a rough guess of the time the "
+    "writer needs, written exactly like `(~30m)`, `(~2h)` or `(~1h 30m)`; leave it out when you can't tell. Put "
+    "longer detail in an indented bullet under the item. Proseview shows the first unticked item as the next step "
+    "and adds up the guesses. Keep one checklist per plan: add to the one there instead of starting another. Tick "
+    "an item (`- [x]`) only when the writer says it is done or you made that change yourself in this chat, and "
+    "keep ticked items. When every item is ticked, suggest closing the plan; don't close it yourself. A plan "
+    "with no clear steps yet, such as a loose idea, needs no checklist."
+)
+
 SUBPLANS = (
     "Subplans: a plan can be part of another plan. The subplan's frontmatter has `parent: PL-1002`; only the "
     "subplan stores the link, so to find a plan's subplans, look for plan files whose `parent:` is its number. One "
@@ -110,4 +124,4 @@ def guide(root: Path, cfg: "Config | None") -> str:
         book = BOOK.format(layout=layout(root, cfg)) if cfg is not None else ""
     except Exception:  # noqa: BLE001 -- intentional: the guide must never block a chat
         book = ""
-    return "\n\n".join(part for part in (ABOUT, book, PLANS, SUBPLANS) if part)
+    return "\n\n".join(part for part in (ABOUT, book, PLANS, CHECKLISTS, SUBPLANS) if part)

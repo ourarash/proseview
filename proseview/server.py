@@ -2601,6 +2601,7 @@ class _Handler(BaseHTTPRequestHandler):
     _PLAN_ACTIONS = {
         "/api/plans/create": "create_plan",
         "/api/plans/save": "save_plan",
+        "/api/plans/step": "tick_step",
         "/api/plans/comment": "add_comment",
         "/api/plans/comment/save": "edit_comment",
         "/api/plans/comment/delete": "delete_comment",

@@ -26,6 +26,7 @@ def test_the_guide_says_what_proseview_plans_and_subplans_are(tmp_path):
     assert "`plans/PL-1001.md`" in text and "`idea`, `revision` or `research`" in text
     assert "edit an existing comment's body only when the writer explicitly asks" in text
     assert "Don't add, delete or renumber comments" in text
+    assert "`## Checklist` heading" in text and "`(~30m)`" in text and "don't close it yourself" in text
     assert "`parent: PL-1002`" in text and "One level only" in text
 
 

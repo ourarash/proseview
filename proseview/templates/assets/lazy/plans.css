@@ -395,6 +395,59 @@
 .plan-markdown strong { font-weight: 600; color: var(--text-main); }
 .plan-markdown a { text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--accent, var(--primary)) 40%, transparent); text-underline-offset: 3px; }
 .plan-markdown a:hover { text-decoration-color: currentColor; }
+/* Checklist: the description's task items (drawChecklist in plans.js) */
+.plan-markdown ul.plan-steps, .plan-markdown ol.plan-steps { padding-left: 0; }
+.plan-markdown li.plan-step {
+    display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 12px; align-items: start;
+    margin: 0 -10px 2px; padding: 5px 10px; border-radius: 8px; line-height: 1.55;
+}
+.plan-markdown li.plan-step:hover { background: color-mix(in srgb, var(--text-main) 4%, transparent); }
+/* The next step: the tint typewriter scrolling puts on the line being written (.typewriter-line-highlight). */
+.plan-markdown li.plan-step.is-next, .plan-markdown li.plan-step.is-next:hover {
+    background: linear-gradient(90deg, transparent,
+        color-mix(in srgb, var(--primary) 6%, transparent) 8%,
+        color-mix(in srgb, var(--primary) 6%, transparent) 92%, transparent);
+}
+.plan-markdown li.plan-step li.plan-step { margin-inline: 0; padding-inline: 0; }
+:is(#planPageRoot, #planPinHost) li.plan-step > input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none; display: grid; place-content: center; box-sizing: border-box;
+    width: 18px; height: 18px; min-height: 0; margin: calc((1.55em - 18px) / 2) 0 0; padding: 0;
+    border: 1.5px solid var(--text-muted); border-radius: 5px; background: transparent; font-size: inherit; cursor: pointer;
+}
+:is(#planPageRoot, #planPinHost) li.plan-step > input[type="checkbox"]:hover { border-color: var(--text-main); }
+:is(#planPageRoot, #planPinHost) li.plan-step > input[type="checkbox"]:checked { background: var(--success); border-color: var(--success); }
+:is(#planPageRoot, #planPinHost) li.plan-step > input[type="checkbox"]:checked::after {
+    content: ""; width: 8px; height: 4px; border: solid var(--surface-card); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg);
+}
+:is(#planPageRoot, #planPinHost) li.plan-step > input[type="checkbox"]:focus-visible { outline-offset: 2px; }
+.plan-step-body { min-width: 0; }
+.plan-markdown .plan-step-body > p { margin: 0; line-height: inherit; }
+.plan-markdown li.plan-step.is-done > .plan-step-body { color: var(--text-muted); }
+.plan-markdown .plan-step-body > :is(ul, ol) { margin: 3px 0 0; }
+.plan-markdown .plan-step-body > ul:not(.plan-steps) { padding-left: 0; list-style: none; }
+.plan-markdown .plan-step-body > :is(ul, ol):not(.plan-steps) li { margin: 0 0 2px; font-size: calc(14px * var(--plan-text-scale, 1)); line-height: 1.55; color: var(--text-muted); }
+.plan-step-time { justify-self: start; margin-top: 2px; padding: 0 8px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; line-height: 18px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-row-next-label { flex: none; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.plan-steps-count { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.plan-steps-alone .plan-steps-count { margin-left: 0; }
+.plan-steps-time[title] { cursor: help; }
+.plan-steps-bar { display: inline-block; vertical-align: middle; width: 96px; height: 4px; margin-left: 12px; border-radius: 2px; overflow: hidden; background: var(--border); }
+.plan-steps-bar > span { display: block; height: 100%; border-radius: 2px; background: var(--success); }
+.plan-steps-done { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 0; padding: 8px 8px 8px 14px; border-radius: 8px; font-size: 14px; background: color-mix(in srgb, var(--success) 10%, transparent); }
+.plan-steps-done[hidden] { display: none; }
+/* A phone or the pinned plan: the tags go under the step, the count under its heading. */
+.plan-description { container-type: inline-size; }
+@container (max-width: 460px) {
+    .plan-markdown li.plan-step { grid-template-columns: 18px minmax(0, 1fr); }
+    .plan-step-time { grid-column: 2; margin-top: 4px; }
+    .plan-steps-count { display: block; margin: 2px 0 0; }
+    .plan-steps-count .plan-steps-bar { display: block; margin: 6px 0 0; }
+}
+.plan-row-next { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 4px; max-width: 80ch; }
+.plan-row-next .plan-markdown p { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-soft); }
+.plan-row-steps { display: inline-flex; align-items: center; gap: 7px; }
+.plan-row-meta > .plan-row-steps:not(:last-child)::after { margin-left: 3px; }
+.plan-row-steps .plan-steps-bar { width: 48px; margin: 0; }
 .plan-markdown blockquote { margin: 0 0 10px; padding: 2px 0 2px 12px; border-left: 3px solid var(--border-strong, var(--border)); color: var(--text-soft); }
 .plan-markdown hr { border: 0; border-top: 1px solid var(--border); margin: 12px 0; }
 .plan-markdown table { border-collapse: collapse; margin: 0 0 10px; font-size: 13.5px; }

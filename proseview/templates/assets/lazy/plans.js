@@ -362,6 +362,55 @@
         return text || (c.status === 'open' ? 'Open plan · Ready for notes' : 'Closed plan');
     }
 
+    // ── Checklist ────────────────────────────────────────────────────
+    // A plan's steps are the task items in its description, read by plans.py
+    // (checklist()): done or not, the text, and the time guess written at the
+    // end as "(~30m)". The first one not done is the next step.
+    function stepStats(steps) {
+        var left = steps.filter(function(step) { return !step.checked; });
+        return {
+            total: steps.length,
+            left: left.length,
+            next: steps.findIndex(function(step) { return !step.checked; }),
+            minutes: left.reduce(function(sum, step) { return sum + (step.minutes || 0); }, 0),
+            unguessed: left.filter(function(step) { return !step.minutes; }).length,
+        };
+    }
+    function stepTime(minutes) {
+        var hours = Math.floor(minutes / 60);
+        return '~' + [hours ? hours + 'h' : '', minutes % 60 ? minutes % 60 + 'm' : ''].filter(Boolean).join(' ');
+    }
+    // The guesses are rough, so past an hour their sum is given to the half hour.
+    function stepsTime(stats) {
+        if (!stats.minutes) return null;
+        var hours = Math.round(stats.minutes / 30) / 2;
+        return el('span', {className: 'plan-steps-time',
+            title: 'Rough guesses for the steps left, added up.' + (stats.unguessed
+                ? ' ' + stats.unguessed + (stats.unguessed === 1 ? ' step has' : ' steps have') + ' no guess.' : ''),
+            text: 'about ' + (stats.minutes < 60 ? stats.minutes + ' min' : hours + ' h')});
+    }
+    function stepsBar(stats) {
+        var fill = el('span', {});
+        fill.style.width = (stats.total - stats.left) / stats.total * 100 + '%';
+        return el('span', {className: 'plan-steps-bar', 'aria-hidden': 'true'}, [fill]);
+    }
+    // The Plans list: the next step in place of the summary, and what is left.
+    function openSteps(c) { return c.status === 'open' && (c.steps || []).length ? c.steps : null; }
+    function rowNextStep(c) {
+        var stats = stepStats(c.steps);
+        if (!stats.left) return el('p', {className: 'plan-row-summary', text: 'Every step is done. Ready to close.'});
+        return el('div', {className: 'plan-row-next'}, [
+            el('span', {className: 'plan-row-next-label', text: 'Next:'}), markdown(c.steps[stats.next].text)]);
+    }
+    function rowStepsLeft(c) {
+        var stats = stepStats(c.steps);
+        var time = stepsTime(stats);
+        return el('span', {className: 'plan-row-steps'}, [stepsBar(stats), el('span', {}, [
+            stats.left ? stats.left + ' of ' + stats.total + (stats.total === 1 ? ' step' : ' steps') + ' left'
+                : stats.total === 1 ? '1 step done' : 'All ' + stats.total + ' steps done',
+            time ? ' · ' : null, time])]);
+    }
+
     function matches(item) {
         if (filters.status && item.status !== filters.status) return false;
         if (filters.type && planType(item) !== filters.type) return false;
@@ -938,9 +987,10 @@
                 ]),
                 statusDropdown(c),
             ]),
-            opts.child || opts.compact ? null : el('p', {className: 'plan-row-summary', text: planSummary(c)}),
+            opts.child || opts.compact ? null : openSteps(c) ? rowNextStep(c) : el('p', {className: 'plan-row-summary', text: planSummary(c)}),
             opts.compact ? null : el('div', {className: 'plan-row-meta'}, [
                 opts.child ? el('span', {className: 'sr-only', text: 'Subplan of ' + c.parent}) : null,
+                openSteps(c) ? rowStepsLeft(c) : null,
                 scenes ? el('span', {text: scenes}) : null,
                 opts.context ? el('span', {text: 'Parent of matching subplans'}) : null,
                 children.length ? el('span', {text: children.length + (children.length === 1 ? ' subplan' : ' subplans') + ' · ' + closedCount(children) + ' closed'}) : null,
@@ -1120,6 +1170,7 @@
         var linkUndos = new Map();
         var pendingRedraw = false;
         var noticeDismissed = false;
+        var ticking = Promise.resolve();
 
         function applySavedPlan(plan) {
             if (cv.current && cv.current.number === plan.number) cv.set(plan);
@@ -1297,7 +1348,7 @@
                                           html: PENCIL, onclick: function() { cv.ui.editing = 'title'; cv.draw(); }}),
                         ]),
                         el('div', {className: 'plan-prop-meta'}, [
-                            el('span', {text: 'Updated ' + displayDate(c.updated)}),
+                            el('span', {className: 'plan-updated', text: 'Updated ' + displayDate(c.updated)}),
                             el('span', {role: 'status', id: cv.id('planMetadataStatus'), 'aria-live': 'polite'}),
                         ]),
                     ]),
@@ -1526,7 +1577,111 @@
                                 onclick: function() { cv.ui.editing = 'description'; cv.draw(); },
                                 onkeydown: function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cv.ui.editing = 'description'; cv.draw(); } }});
             }
-            return markdown(cv.current.description);
+            var node = markdown(cv.current.description);
+            drawChecklist(node, cv.current);
+            return node;
+        }
+
+        // The description's task items as a checklist: boxes that save when
+        // clicked, the next step marked, and how much is left by the heading.
+        // A click repaints these in place and never redraws the plan, so
+        // focus, scroll and a comment being written stay put.
+        function drawChecklist(node, c) {
+            var steps = (c.steps || []).map(function(step) { return Object.assign({}, step); });
+            var boxes = Array.prototype.slice.call(node.querySelectorAll('li.task-list-item > input[type="checkbox"]'));
+            // The server and the page read Markdown separately. Should they ever
+            // disagree on the items, a click could tick the wrong one: stay read-only.
+            if (!steps.length || boxes.length !== steps.length) return;
+            boxes.forEach(function(box, index) {
+                var item = box.parentNode;
+                var body = el('div', {className: 'plan-step-body'});
+                while (box.nextSibling) body.appendChild(box.nextSibling);
+                if (steps[index].minutes) hideStepTime(body);
+                item.classList.add('plan-step');
+                item.parentNode.classList.add('plan-steps');
+                item.append(body);
+                if (steps[index].minutes) item.append(el('span', {className: 'plan-step-time', title: 'A rough guess. Change it in the description.', text: stepTime(steps[index].minutes)}));
+                box.disabled = false;
+                box.setAttribute('aria-label', (body.firstElementChild && body.firstElementChild.tagName === 'P' ? body.firstElementChild : body).textContent.trim());
+                box.addEventListener('change', function() { tick(index, box); });
+            });
+            var count = el('span', {className: 'plan-steps-count', role: 'status'});
+            var list = boxes[0].closest('.plan-markdown > *');
+            var heading = list.previousElementSibling;
+            if (heading && /^H[1-6]$/.test(heading.tagName)) heading.append(' ', count);
+            else node.insertBefore(el('p', {className: 'plan-steps-alone'}, [count]), list);
+            var last = boxes[boxes.length - 1].closest('.plan-markdown > *');
+            var finished = c.status === 'open' ? el('div', {className: 'plan-steps-done', hidden: true}, [
+                el('span', {text: 'Every step is done.'}),
+                pill('Close plan', function() {
+                    // The same change as picking Closed in the Status pill.
+                    var status = cv.root.querySelector('select[name="status"]');
+                    status.value = 'closed';
+                    status.dispatchEvent(new Event('change'));
+                }),
+            ]) : null;
+            if (finished) last.after(finished);
+
+            function paint() {
+                var stats = stepStats(steps);
+                boxes.forEach(function(box, index) {
+                    box.checked = steps[index].checked;
+                    var item = box.parentNode;
+                    var isNext = c.status === 'open' && index === stats.next;
+                    item.classList.toggle('is-done', steps[index].checked);
+                    item.classList.toggle('is-next', isNext);
+                    if (isNext) item.setAttribute('aria-current', 'step'); else item.removeAttribute('aria-current');
+                });
+                var time = stepsTime(stats);
+                put(count, [stats.left ? stats.total - stats.left + ' of ' + stats.total + ' done · ' + stats.left + ' left' : stats.total === 1 ? 'Done' : 'All ' + stats.total + ' done',
+                    time ? ' · ' : null, time, stepsBar(stats)]);
+                if (finished) finished.hidden = stats.left > 0;
+            }
+
+            function tick(index, box, undoing) {
+                var checked = box.checked;
+                steps[index].checked = checked;
+                paint();
+                // One at a time, so quick clicks reach the file in order.
+                ticking = ticking.then(function() {
+                    return api('/api/plans/step', {number: c.number, index: index, text: steps[index].text, checked: checked});
+                }).then(function(data) {
+                    // Undo can come after this checklist was redrawn or left.
+                    if (!node.isConnected) { planChanged(data.plan, 'here'); }
+                    else {
+                        applySavedPlan(data.plan);
+                        var updated = cv.root.querySelector('.plan-updated');
+                        if (updated) updated.textContent = 'Updated ' + displayDate(data.plan.updated);
+                    }
+                    savedToast(undoing ? 'Undone.' : checked ? 'Step done. Saved.' : 'Step reopened. Saved.', undoing ? null : function() {
+                        box.checked = !checked;
+                        tick(index, box, true);
+                        if (node.isConnected) box.focus({preventScroll: true});
+                    });
+                }, function(error) {
+                    steps[index].checked = !checked;
+                    paint();
+                    fail(error);
+                });
+            }
+
+            paint();
+        }
+
+        function savedToast(message, undo) {
+            sidebarShowToast(message + (undo ? ' ' : ''));
+            if (undo) document.getElementById('sidebarFileToast').appendChild(
+                el('button', {type: 'button', className: 'sidebar-toast-action', text: 'Undo', onclick: undo}));
+        }
+
+        // The guess shows as a tag, so take "(~30m)" out of the step's own text.
+        function hideStepTime(body) {
+            var walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+                var text = walker.currentNode.nodeValue;
+                var shorter = text.replace(/[ \t]*\(~(?=\d)(?:\d{1,3}(?:\.\d+)?h)?[ ]?(?:\d{1,4}m)?\)[ \t]*$/m, '');
+                if (shorter !== text) { walker.currentNode.nodeValue = shorter; return; }
+            }
         }
 
         function descriptionForm() {

@@ -77,6 +77,13 @@ _MARKER_LINE_RE = re.compile(r"^\[//\]: # \((?:plan|case)-comment", re.MULTILINE
 # The heading Proseview writes under each marker: "### 3 · You · 2026-…".
 _COMMENT_HEADING_RE = re.compile(r"\A### \d+(?: · [^\n]*)?[ \t]*(?:\n|\Z)")
 COMMENT_REF_RE = re.compile(rf"^{re.escape(PLANS_DIR)}/(PL-[0-9]{{1,9}})\.md#comment-([1-9][0-9]*)$", re.IGNORECASE)
+# A checklist step: a Markdown task item, "- [ ] Draft the reply (~30m)".
+_STEP_RE = re.compile(r"^[ \t]*(?:>[ \t]*)*(?:[-*+]|\d{1,9}[.)])[ \t]+\[([ xX])\][ \t]+(\S.*?)[ \t]*$")
+_STEP_BREAK_RE = re.compile(r"^[ \t]*(?:>[ \t]*)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]|#{1,6}[ \t]|$)")
+_FENCE_RE = re.compile(r"^[ \t]*(?:>[ \t]*)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}|~{3,})(.*)$")
+_HTML_COMMENT_RE = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+# A step's time guess, at the end of a line: (~30m), (~2h), (~1.5h), (~1h 30m).
+_STEP_TIME_RE = re.compile(r"\(~(?=\d)(?:(\d{1,3}(?:\.\d+)?)h)?[ ]?(?:(\d{1,4})m)?\)[ \t]*$", re.MULTILINE)
 _META_ORDER = ("number", "title", "type", "status", "priority", "parent", "related", "created", "updated",
                "scenes", "threads", "resolution", "last_comment")
 _COMMENT_KEYS = ("n", "author", "created", "updated", "agent", "model", "source")
@@ -401,6 +408,53 @@ def _write(root: Path, meta: dict[str, Any], description: str, comments: list[di
     atomic_write_text(path, _render(meta, description, comments))
 
 
+def _step_spans(text: str) -> list[dict[str, Any]]:
+    """The checklist steps in Markdown, in order, with where each box's mark is.
+
+    Task items inside code blocks and HTML comments are text, not steps.
+    """
+    masked = _HTML_COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+    rows: list[dict[str, Any]] = []
+    fence = ""
+    open_step = False
+    offset = 0
+    for line in masked.split("\n"):
+        start, offset = offset, offset + len(line) + 1
+        mark = _FENCE_RE.match(line)
+        if fence:
+            if mark and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence) and not mark.group(2).strip():
+                fence = ""
+            continue
+        if mark:
+            fence, open_step = mark.group(1), False
+            continue
+        step = _STEP_RE.match(line)
+        if step:
+            rows.append({"checked": step.group(1) != " ", "text": step.group(2), "at": start + step.start(1)})
+            open_step = True
+        elif _STEP_BREAK_RE.match(line):
+            open_step = False
+        elif open_step:
+            rows[-1]["text"] += "\n" + line.strip()
+    return rows
+
+
+def checklist(description: str) -> list[dict[str, Any]]:
+    """A plan's steps: whether each is done, its text and its time guess.
+
+    ``minutes`` is None for a step without a guess: nothing is made up for it.
+    """
+    steps = []
+    for row in _step_spans(description):
+        time = _STEP_TIME_RE.search(row["text"])
+        minutes = round(float(time.group(1) or 0) * 60 + int(time.group(2) or 0)) if time else 0
+        text = row["text"]
+        if time and minutes:
+            text = (text[:time.start()].rstrip() + text[time.end():]).strip()
+        steps.append({"checked": row["checked"], "text": text, "minutes": minutes or None})
+    return steps
+
+
 def _view(root: Path, meta: dict[str, Any], description: str, comments: list[dict[str, Any]], digest: str) -> dict[str, Any]:
     meta = dict(meta)
     parent = meta.pop("parent", None)
@@ -414,6 +468,7 @@ def _view(root: Path, meta: dict[str, Any], description: str, comments: list[dic
         "priority_label": PRIORITY_LABELS[meta["priority"]],
         "type_label": meta["type"].title(),
         "description": description,
+        "steps": checklist(description),
         "comments": comments,
         "comment_count": len(comments),
         "path": f"{PLANS_DIR}/{meta['number']}.md",
@@ -624,6 +679,40 @@ def save_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
             description = str(data["description"] or "").strip()
         meta["updated"] = _now()
         _write(root, meta, description, comments)
+        return get_plan(root, number)
+
+
+def tick_step(root: Path, data: dict[str, Any]) -> dict[str, Any]:
+    """Tick or untick one checklist step.
+
+    Changes only that box and the ``updated`` line, so a file the writer
+    formatted by hand stays as they wrote it. Like a comment change it takes no
+    ``hash``: it re-reads the file under the lock and refuses when the step at
+    ``index`` is no longer the one the writer clicked.
+    """
+    number = normalize_number(data.get("number"))
+    index = data.get("index")
+    checked = data.get("checked")
+    if type(index) is not int or index < 0 or type(checked) is not bool:
+        raise PlanError("Choose a step in this plan's checklist")
+    with _lock(root):
+        meta, description, _, _ = _read(root, number)
+        steps = checklist(description)
+        if index >= len(steps) or steps[index]["text"] != data.get("text"):
+            raise PlanError("This checklist changed since you opened it. Reload the plan and try again.")
+        if steps[index]["checked"] == checked:
+            return get_plan(root, number)
+        path = plan_path(root, number)
+        raw = path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+        front = FRONTMATTER_RE.match(raw)
+        head, body = raw[:front.end()], raw[front.end():]
+        first_comment = _MARKER_RE.search(body)
+        spans = _step_spans(body[:first_comment.start()] if first_comment else body)
+        at = spans[index]["at"]
+        body = body[:at] + ("x" if checked else " ") + body[at + 1:]
+        head = re.sub(r"^updated:.*$", f"updated: '{_now()}'", head, count=1, flags=re.MULTILINE)
+        # atomic_write_text() puts Windows line endings back.
+        atomic_write_text(path, head + body)
         return get_plan(root, number)
 
 

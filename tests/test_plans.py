@@ -380,3 +380,62 @@ def test_related_plans_list_validation_and_omission(tmp_path):
     cleared = plans.save_plan(tmp_path, {"number": b["number"], "hash": b["hash"], "related": []})
     assert cleared["related"] == []
     assert "related:" not in (tmp_path / "plans" / "PL-1002.md").read_text(encoding="utf-8")
+
+
+STEPS = """Give the tarts a line.
+
+## Checklist
+
+- [x] Add the tray to [The Croquet-Ground](manuscript/ch08/03.md) (~15m)
+- [ ] Draft the soldier's line (~1h 30m)
+  - Keep it a glance.
+- [ ] Check the Timeline
+  before the game (~2h)
+
+```
+- [ ] not a step
+```
+<!-- - [ ] nor this -->
+"""
+
+
+def test_checklist_reads_steps_text_and_time_guesses(tmp_path):
+    plan = plans.create_plan(tmp_path, {"title": "Plant the tarts", "description": STEPS})
+    assert plan["steps"] == [
+        {"checked": True, "text": "Add the tray to [The Croquet-Ground](manuscript/ch08/03.md)", "minutes": 15},
+        {"checked": False, "text": "Draft the soldier's line", "minutes": 90},
+        {"checked": False, "text": "Check the Timeline\nbefore the game", "minutes": 120},
+    ]
+    assert plans.list_plans(tmp_path)["plans"][0]["steps"] == plan["steps"]
+    assert [s["minutes"] for s in plans.checklist("1. [ ] a (~1.5h)\n2) [X] b (~30)\n* [ ] c (30m)\n- [ ]\n- [y] d")] == [90, None, None]
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_ticking_a_step_changes_only_its_box(tmp_path, newline):
+    plan = plans.create_plan(tmp_path, {"title": "Plant the tarts", "description": STEPS})
+    plan = plans.add_comment(tmp_path, {"number": plan["number"], "text": "- [ ] a box in a comment"})
+    path = tmp_path / plan["path"]
+    # Hand formatting a full save would tidy away.
+    source = path.read_text().replace("title: Plant the tarts", 'title:   "Plant the tarts"  # mine')
+    source = source.replace("\n", newline)
+    path.write_bytes(source.encode())
+    step = {"number": plan["number"], "index": 1, "text": "Draft the soldier's line"}
+    ticked = plans.tick_step(tmp_path, {**step, "checked": True})
+    assert [s["checked"] for s in ticked["steps"]] == [True, True, False]
+    after = path.read_bytes().decode()
+    changed = [(a, b) for a, b in zip(source.split(newline), after.split(newline), strict=True) if a != b]
+    changed = [pair for pair in changed if not pair[0].startswith("updated:")]
+    assert changed == [("- [ ] Draft the soldier's line (~1h 30m)", "- [x] Draft the soldier's line (~1h 30m)")]
+    plans.tick_step(tmp_path, {**step, "checked": False})
+    assert "- [ ] Draft the soldier's line" in path.read_text()
+
+
+def test_ticking_refuses_a_step_that_moved(tmp_path):
+    plan = plans.create_plan(tmp_path, {"title": "Plant the tarts", "description": STEPS})
+    before = (tmp_path / plan["path"]).read_bytes()
+    for index, text in ((1, "Check the Timeline"), (9, "Draft the soldier's line")):
+        with pytest.raises(PlanError, match="changed since"):
+            plans.tick_step(tmp_path, {"number": plan["number"], "index": index, "text": text, "checked": True})
+    with pytest.raises(PlanError, match="Choose a step"):
+        plans.tick_step(tmp_path, {"number": plan["number"], "index": 0, "text": "x"})
+    assert (tmp_path / plan["path"]).read_bytes() == before

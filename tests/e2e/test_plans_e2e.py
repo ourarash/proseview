@@ -1464,3 +1464,105 @@ def test_related_plans_link_two_way_unlink_undo_and_unified_toolbar(page, server
     expect(page.locator('#fileMoreMenu')).to_contain_text('Find and replace')
     page.keyboard.press('Escape')
     expect(file_tools).to_be_focused()
+
+
+def test_checklist_ticks_counts_and_closes(page, server):
+    plan = plans.create_plan(server.root, {'title': 'Plant the tarts', 'description':
+        'Give them a line.\n\n## Checklist\n\n- [x] Add the tray (~15m)\n\n- [ ] Draft the reply (~30m)\n  - Keep it a glance.\n\n'
+        '- [ ] Check the Timeline (~1h)\n\n- [ ] Reread it'})
+    path = server.root / plan['path']
+    page.goto(f"{server.base_url}#/plan/{plan['number']}")
+    root = page.locator('#planPageRoot')
+    count = root.locator('.plan-steps-count')
+    steps = root.locator('li.plan-step')
+    expect(count).to_have_text('1 of 4 done · 3 left · about 1.5 h')
+    expect(steps.nth(1)).to_have_attribute('aria-current', 'step')
+    expect(steps.nth(1).locator('.plan-step-body')).not_to_contain_text('~30m')
+    expect(steps.nth(1).locator('.plan-step-time')).to_have_text('~30m')
+    draft = root.get_by_label('New comment')
+    draft.fill('Leave this draft alone.')
+
+    box = root.get_by_role('checkbox', name='Draft the reply')
+    box.focus()
+    page.keyboard.press('Space')
+    expect(count).to_have_text('2 of 4 done · 2 left · about 1 h')
+    expect(steps.nth(2)).to_have_attribute('aria-current', 'step')
+    expect(root.locator('li.is-next')).to_have_count(1)
+    # Quick clicks all reach the file, and nothing is redrawn under the writer.
+    root.get_by_role('checkbox', name='Check the Timeline').click()
+    root.get_by_role('checkbox', name='Reread it').click()
+    expect(count).to_have_text('All 4 done')
+    expect(root.locator('.plan-steps-done')).to_be_visible()
+    for _ in range(50):
+        if '- [ ]' not in path.read_text():
+            break
+        page.wait_for_timeout(100)
+    assert path.read_text().count('- [x]') == 4 and '(~30m)' in path.read_text()
+    expect(draft).to_have_value('Leave this draft alone.')
+
+    root.get_by_role('button', name='Close plan').click()
+    expect(root.get_by_label('Plan status')).to_have_value('closed')
+    expect(root.locator('.plan-steps-done')).to_have_count(0)
+    expect(draft).to_have_value('Leave this draft alone.')
+    assert plans.get_plan(server.root, plan['number'])['status'] == 'closed'
+
+
+def test_ticking_a_step_says_it_saved_and_can_be_undone(page, server):
+    plan = plans.create_plan(server.root, {'title': 'Plant the tarts', 'description': '- [ ] Add the tray\n- [ ] Draft the reply'})
+    page.goto(f"{server.base_url}#/plan/{plan['number']}")
+    root = page.locator('#planPageRoot')
+    count = root.locator('.plan-steps-count')
+    toast = page.locator('#sidebarFileToast')
+    box = root.get_by_role('checkbox', name='Add the tray')
+
+    def saved():
+        return [s['checked'] for s in plans.get_plan(server.root, plan['number'])['steps']]
+    box.click()
+    expect(toast).to_contain_text('Step done. Saved.')
+    assert saved() == [True, False]
+    toast.get_by_role('button', name='Undo').click()
+    expect(toast).to_have_text('Undone.')
+    expect(box).not_to_be_checked()
+    expect(box).to_be_focused()
+    assert saved() == [False, False]
+    # Undo still works once the plan has been redrawn.
+    box.click()
+    expect(toast).to_contain_text('Step done. Saved.')
+    root.get_by_role('button', name='Edit plan description').click()
+    root.get_by_role('button', name='Cancel').click()
+    expect(count).to_have_text('1 of 2 done · 1 left')
+    toast.get_by_role('button', name='Undo').click()
+    expect(count).to_have_text('0 of 2 done · 2 left')
+    assert saved() == [False, False]
+
+
+def test_ticking_a_step_changed_on_disk_reloads_the_plan(page, server):
+    plan = plans.create_plan(server.root, {'title': 'Plant the tarts', 'description': '- [ ] Add the tray\n- [ ] Draft the reply'})
+    path = server.root / plan['path']
+    page.goto(f"{server.base_url}#/plan/{plan['number']}")
+    root = page.locator('#planPageRoot')
+    expect(root.locator('.plan-steps-count')).to_have_text('0 of 2 done · 2 left')
+
+    def edit_then_send(route):
+        path.write_text(path.read_text().replace('- [ ] Add the tray', '- [ ] Ask the Queen\n- [ ] Add the tray'))
+        route.continue_()
+    page.route('**/api/plans/step', edit_then_send)
+    root.get_by_role('checkbox', name='Add the tray').click()
+    expect(root.locator('.plan-steps-count')).to_have_text('0 of 3 done · 3 left')
+    assert '- [x]' not in path.read_text()
+
+
+def test_plans_list_shows_the_next_step_and_what_is_left(page, server):
+    plans.create_plan(server.root, {'title': 'Plant the tarts', 'description':
+        'Why.\n\n- [x] Add the tray\n- [ ] Draft **the reply** (~30m)\n- [ ] Reread it'})
+    plans.create_plan(server.root, {'title': 'Trim the fall', 'description': '- [x] Cut the aside'})
+    plans.create_plan(server.root, {'title': 'A second grin', 'description': 'In the courtroom.'})
+    _open_plans(page, server)
+    row = page.locator('.plan-list-row', has_text='Plant the tarts')
+    expect(row.locator('.plan-row-next')).to_have_text('Next:Draft the reply')
+    expect(row.locator('.plan-row-steps')).to_have_text('2 of 3 steps left · about 30 min')
+    done = page.locator('.plan-list-row', has_text='Trim the fall')
+    expect(done).to_contain_text('Every step is done. Ready to close.')
+    plain = page.locator('.plan-list-row', has_text='A second grin')
+    expect(plain.locator('.plan-row-summary')).to_have_text('In the courtroom.')
+    expect(plain.locator('.plan-row-steps')).to_have_count(0)

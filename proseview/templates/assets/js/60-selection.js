@@ -1508,6 +1508,17 @@
                 }
             });
 
+            // Links resolve against these, so a link to a new file works at once.
+            var added = {};
+            (files.added || []).forEach(function(p) { added[p] = true; });
+            sidebarWalk(sidebarTree, function(node) {
+                if (!node.is_file || !added[node.path]) return;
+                [repoFileByPath, repositoryFileByPath].forEach(function(index) {
+                    if (!index[node.path]) index[node.path] = Object.assign({}, node, {body: null, body_omitted: true});
+                });
+            });
+            if (window.proseviewPlans && window.proseviewPlans.filesAdded) window.proseviewPlans.filesAdded(Object.keys(added));
+
             refreshSidebarTree();
             return movedScenes;
         }

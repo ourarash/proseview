@@ -428,13 +428,13 @@
 
         // A scene added since the page loaded is not in its scene index yet,
         // so it is read first. If it cannot be, it opens as a plain file.
+        // Resolves to true once the scene is open.
         function sidebarOpenScene(node) {
             const p = node.scene_path;
             if (paths.indexOf(p) >= 0) {
-                openSceneModal(p);
-                return;
+                return Promise.resolve(openSceneModal(p) !== false);
             }
-            fetch('/scene-data?path=' + encodeURIComponent(p), { cache: 'no-store' }).then(function(r) {
+            return fetch('/scene-data?path=' + encodeURIComponent(p), { cache: 'no-store' }).then(function(r) {
                 if (!r.ok) throw new Error('scene not found');
                 return r.json();
             }).then(function(data) {
@@ -447,9 +447,10 @@
                     if (data.highlightsByPath && data.highlightsByPath[p]) highlightsByPath[p] = data.highlightsByPath[p];
                     paths.push(p);
                 }
-                openSceneModal(p);
+                return openSceneModal(p) !== false;
             }).catch(function() {
                 previewRepoFile(node.path);
+                return false;
             });
         }
 

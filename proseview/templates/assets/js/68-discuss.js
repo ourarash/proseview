@@ -6140,6 +6140,14 @@
                 document.getElementById('discussAnnouncement').textContent = 'Opened ' + target.path + (rangeLabel ? ' at line ' + rangeLabel : '');
                 return;
             }
+            // A scene added since the page loaded is linked as a file until it is read.
+            var added = repoFileByPath[target.path];
+            if (added && added.is_scene && added.scene_path) {
+                sidebarOpenScene(added).then(function(opened) {
+                    if (opened) focusProsviewSourceLine(target.line, target.endLine);
+                });
+                return;
+            }
             if (document.documentElement.dataset.view === 'scene' && typeof closeSceneModal === 'function') {
                 if (!closeSceneModal({route: false})) return;
             }

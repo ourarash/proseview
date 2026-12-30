@@ -1254,9 +1254,11 @@
             if (notice) notice.hidden = !pendingRedraw || noticeDismissed;
         }
 
-        function setPendingRedraw(pending) {
+        // quiet: nothing in the plan changed, so redraw later without the notice.
+        function setPendingRedraw(pending, quiet) {
+            if (quiet && pendingRedraw) return;
             pendingRedraw = !!pending;
-            noticeDismissed = false;
+            noticeDismissed = !!quiet;
             syncDiskNotice();
         }
 
@@ -2644,9 +2646,7 @@
         }
         if (from !== 'pin' && pinned.number === c.number && !(pinned.plan && pinned.plan.hash === c.hash)) {
             pinned.plan = c; pinned.at = Date.now();
-            var pinBusy = busyEditing(pinned.host, pinned.ui) || (pinned.host && pinned.host.contains(document.activeElement) &&
-                document.activeElement.matches('input, textarea, select'));
-            if (pinBusy) {
+            if (pinBusy()) {
                 pinView.setPendingRedraw(true);
             } else {
                 pinView.setPendingRedraw(false);
@@ -2669,6 +2669,33 @@
 
     function plansSignature() {
         return plans.map(function(p) { return p.number + ':' + p.hash; }).sort().join('|') + '#' + errors.length;
+    }
+
+    function pinBusy() {
+        return busyEditing(pinned.host, pinned.ui) || (pinned.host && pinned.host.contains(document.activeElement) &&
+            document.activeElement.matches('input, textarea, select'));
+    }
+
+    // Files that appeared since the page loaded: a link to one was drawn as
+    // plain text, so draw again what mentions it.
+    function filesAdded(added) {
+        var names = added.map(function(path) { return path.split('/').pop(); });
+        function mentions(c) {
+            var text = [c.description, c.resolution].concat((c.comments || []).map(function(m) { return m.body; })).join('\n');
+            return names.some(function(name) { return text.indexOf(name) !== -1 || text.indexOf(encodeURI(name)) !== -1; });
+        }
+        if (view === 'plan' && currentTab === 'plan' && current && pageRoot && pageSource.view !== 'markdown' && mentions(current)) {
+            if (busyEditing(pageRoot, ui)) pageView.setPendingRedraw(true, true);
+            else draw();
+        }
+        if (pinned.host && pinned.plan && mentions(pinned.plan)) {
+            if (pinBusy()) pinView.setPendingRedraw(true, true);
+            else drawPin();
+        }
+        if (view === 'list' && currentTab === 'plans' && plans.some(mentions)) {
+            if (activeRowMenu) pendingRowsRedraw = true;
+            else drawRows();
+        }
     }
 
     function filesChanged(paths) {
@@ -3294,6 +3321,7 @@
         historyFilter: historyFilter,
         historyReady: loadThreadIndex,
         filesChanged: filesChanged,
+        filesAdded: filesAdded,
         showComment: showComment,
         moveChat: moveChat,
         pin: pin,

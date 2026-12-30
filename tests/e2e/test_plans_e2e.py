@@ -1566,3 +1566,36 @@ def test_plans_list_shows_the_next_step_and_what_is_left(page, server):
     plain = page.locator('.plan-list-row', has_text='A second grin')
     expect(plain.locator('.plan-row-summary')).to_have_text('In the courtroom.')
     expect(plain.locator('.plan-row-steps')).to_have_count(0)
+
+
+def test_links_to_files_added_after_the_page_loaded(page, server):
+    """A link to a file an agent just made works with no reload, and never
+    disturbs a comment being written."""
+    scene = next((server.root / 'manuscript').rglob('*.md'))
+    new_scene = scene.with_name('99-brand-new.md')
+    link = new_scene.relative_to(server.root).as_posix()
+    plan = plans.create_plan(server.root, {'title': 'Plant the tarts', 'description':
+        f'- [ ] Follow [the next plan](plans/PL-1002.md)\n- [ ] Reread [the new scene]({link})\n- [ ] See [nothing](plans/PL-9999.md)'})
+    page.goto(f"{server.base_url}#/plan/{plan['number']}")
+    root = page.locator('#planPageRoot')
+    links = root.locator('.plan-step-body a')
+    expect(root.locator('li.plan-step')).to_have_count(3)
+    expect(links).to_have_count(0)
+    page.evaluate('window.__same = true')
+
+    draft = root.get_by_label('New comment')
+    draft.fill('Leave this draft alone.')
+    assert plans.create_plan(server.root, {'title': 'The next plan'})['number'] == 'PL-1002'
+    new_scene.write_text('---\ntitle: Brand new\n---\n\nA first line.\n\nA second line.\n', encoding='utf-8')
+    page.wait_for_function('p => p.every(x => repoFileByPath[x])', arg=['plans/PL-1002.md', link])
+    expect(draft).to_have_value('Leave this draft alone.')
+    expect(root.locator('#planDiskChangeNotice')).to_be_hidden()
+    draft.fill('')
+    expect(links).to_have_text(['the next plan', 'the new scene'])
+
+    links.nth(1).click()
+    expect(page.locator('#sceneProseHost')).to_contain_text('A second line.')
+    page.go_back()
+    links.nth(0).click()
+    expect(root.locator('.plan-title')).to_have_text('The next plan')
+    assert page.evaluate('window.__same') is True

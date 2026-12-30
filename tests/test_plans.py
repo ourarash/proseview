@@ -277,15 +277,27 @@ def test_a_cases_folder_of_the_writers_own_is_left_alone(tmp_path):
     assert sorted(p.name for p in (tmp_path / "cases").iterdir()) == ["CS-1002.md", "murder.md"]
 
 
-def test_plan_types_default_to_revision_and_ideas_have_no_priority(tmp_path):
+def test_plan_types_default_to_revision_and_ideas_keep_their_priority(tmp_path):
     plain = plans.create_plan(tmp_path, {"title": "Chapter 3 pacing"})
     idea = plans.create_plan(tmp_path, {"title": "The Hatter met the Queen before", "type": "Idea", "priority": "P0"})
+    jotted = plans.create_plan(tmp_path, {"title": "A quick thought", "type": "idea"})
     assert plain["type"] == "revision" and plain["type_label"] == "Revision"
-    assert idea["type"] == "idea"
-    raw = (tmp_path / "plans" / f"{idea['number']}.md").read_text(encoding="utf-8")
-    assert "type: idea\n" in raw and "priority:" not in raw
+    assert idea["type"] == "idea" and idea["priority"] == "P0"
+    assert jotted["priority"] == "P1"
+    raw = (tmp_path / "plans" / f"{idea['number']}.md").read_text()
+    assert "type: idea\n" in raw and "priority: P0\n" in raw
     with pytest.raises(PlanError):
         plans.create_plan(tmp_path, {"title": "x", "type": "bug"})
+
+
+def test_an_idea_saved_without_a_priority_reads_as_p1(tmp_path):
+    folder = tmp_path / "plans"
+    folder.mkdir()
+    (folder / "PL-1001.md").write_text("---\nnumber: PL-1001\ntitle: Old idea\ntype: idea\nstatus: open\n---\n# Old idea\n")
+    plan = plans.get_plan(tmp_path, "PL-1001")
+    saved = plans.save_plan(tmp_path, {"number": "PL-1001", "hash": plan["hash"], "priority": "P2"})
+    assert plan["priority"] == "P1" and saved["priority"] == "P2"
+    assert "priority: P2\n" in (folder / "PL-1001.md").read_text()
 
 
 def test_a_plan_file_with_no_type_reads_as_a_revision(tmp_path):
@@ -343,3 +355,28 @@ def test_parse_and_resolve_comment_mention(tmp_path):
 
     with pytest.raises(PlanError):
         plans.resolve_comment_mention(tmp_path, "PL-1001", 99)
+
+
+def test_related_plans_list_validation_and_omission(tmp_path):
+    a = plans.create_plan(tmp_path, {"title": "Plan A"})
+    b = plans.create_plan(tmp_path, {"title": "Plan B", "related": [a["number"], "1001"]})
+    assert b["related"] == ["PL-1001"]
+    assert "related:" in (tmp_path / "plans" / "PL-1002.md").read_text(encoding="utf-8")
+    assert "related:" not in (tmp_path / "plans" / "PL-1001.md").read_text(encoding="utf-8")
+
+    # Reject self-link and non-list values.
+    with pytest.raises(PlanError, match="itself"):
+        plans.save_plan(tmp_path, {"number": a["number"], "hash": a["hash"], "related": [a["number"]]})
+    with pytest.raises(PlanError, match="list"):
+        plans.save_plan(tmp_path, {"number": a["number"], "hash": a["hash"], "related": "PL-1002"})
+
+    # Reject self-link via Markdown source save.
+    src = plans.get_plan_source(tmp_path, a["number"])
+    bad_src = src["source"].replace("status: open\n", f"status: open\nrelated:\n- {a['number']}\n", 1)
+    with pytest.raises(PlanError, match="itself"):
+        plans.save_plan_source(tmp_path, {"number": a["number"], "hash": src["hash"], "source": bad_src})
+
+    # Clearing related omits the field from frontmatter again.
+    cleared = plans.save_plan(tmp_path, {"number": b["number"], "hash": b["hash"], "related": []})
+    assert cleared["related"] == []
+    assert "related:" not in (tmp_path / "plans" / "PL-1002.md").read_text(encoding="utf-8")

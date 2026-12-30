@@ -207,6 +207,8 @@
 
 /* One plan */
 .plan-ticket { font-size: 16px; line-height: 1.55; min-width: 0; }
+.plan-disk-change-notice { max-width: none; width: 100%; box-sizing: border-box; margin: 0 0 12px; position: sticky; top: 10px; z-index: 5; }
+.plan-disk-change-notice[hidden] { display: none; }
 .plan-metadata { margin: 2px 0 8px; }
 .plan-topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .plan-topbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
@@ -329,8 +331,19 @@
 .plan-conclusion { border-top: 1px solid var(--border); }
 .plan-description-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .plan-description-heading h2 { margin: 0; font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
-.plan-subplans { margin-top: 14px; padding: 16px 22px 8px; }
-.plan-subplans .plan-description-heading { flex-wrap: wrap; }
+.plan-subplans { margin: 0 0 14px; padding: 14px 22px 6px; }
+.plan-subplans[hidden] { display: none; }
+.plan-subplans .plan-description-heading { flex-wrap: wrap; align-items: center; }
+.plan-subplan-heading-title { display: inline-flex; align-items: center; gap: 8px; }
+.plan-subplan-count:empty { display: none; }
+.plan-subplans.is-empty {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap;
+    margin: 0 0 12px; padding: 2px 2px; background: transparent; border: 0; border-radius: 0; box-shadow: none;
+}
+.plan-subplans.is-empty .plan-description-heading { margin: 0; order: 2; }
+.plan-subplans.is-empty .plan-subplan-heading-title { display: none; }
+.plan-subplans.is-empty .plan-subplan-rows { order: 1; }
+.plan-subplans.is-empty .plan-subplan-rows > .plan-help { margin: 0; }
 .plan-subplan-rows .plan-list-row { padding-block: 10px; border-bottom: 0; }
 .plan-subplan-rows .plan-list-row:not(:last-child) { padding-block-end: 0; }
 .plan-subplan-rows .plan-list-row:not(:last-child)::after {

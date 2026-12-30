@@ -505,6 +505,99 @@ def test_plan_chat_and_the_plan_global_switch(page, server):
     expect(switch).to_be_hidden()
 
 
+def test_plan_global_chat_opens_saved_group_conversations(page, server):
+    plan = plans.create_plan(server.root, {'title': 'Chapter 1 pacing'})
+    for id_, scene, question in [
+        ('opening-group', 'ch01/01-opening.md', 'Check the opening.'),
+        ('walk-group', 'ch01/02-walk.md', 'Check the walk.'),
+    ]:
+        turns = [{'role': 'user', 'text': question}]
+        if id_ == 'opening-group':
+            turns.extend([
+                {'role': 'critic', 'seat': 1, 'agent': 'codex', 'model': 'test-model', 'text': 'Cut the first paragraph.'},
+                {'role': 'critic', 'seat': 2, 'agent': 'claude', 'text': 'Keep the rabbit reveal.'},
+            ])
+        saved = server.post_json('/api/discuss/group-history', {'action': 'save', 'session': {
+            'id': id_, 'scene': scene, 'title': question, 'turns': turns,
+        }})
+        assert saved.json()['ok']
+
+    page.set_viewport_size({'width': 1280, 'height': 900})
+    page.add_init_script("localStorage.setItem('proseview-theme', 'graphite-dark')")
+    page.goto(f"{server.base_url}#/plan/{plan['number']}")
+    page.get_by_role('heading', name=plan['title']).wait_for()
+    files = page.locator('#activityFilesBtn')
+    if files.get_attribute('aria-pressed') != 'true':
+        files.click()
+    page.locator('#dashboardAgentBtn').click()
+    expect(files).to_have_attribute('aria-pressed', 'true')
+    switch = page.get_by_role('group', name='Conversation scope')
+    global_scope = switch.get_by_role('button', name='Global')
+    plan_scope = switch.get_by_role('button', name=f"Plan {plan['number']}")
+    group_tab = page.get_by_role('tab', name='Group', exact=True)
+    group_pane = page.get_by_role('tabpanel', name='Group', exact=True)
+    expect(global_scope).to_have_attribute('aria-pressed', 'true')
+    expect(group_tab).to_be_visible()
+    group_tab.press('Enter')
+    expect(global_scope).to_have_attribute('aria-pressed', 'true')
+    expect(group_pane.locator('.is-user')).to_contain_text('Check the walk.')
+    group_pane.get_by_role('button', name='History', exact=True).click()
+    history = group_pane.locator('.group-history-open')
+    expect(history).to_have_count(2)
+    history.filter(has_text='Check the opening.').click()
+    expect(group_pane.locator('.is-user')).to_contain_text('Check the opening.')
+
+    page.set_viewport_size({'width': 1120, 'height': 900})
+    reply = group_pane.locator('.chat-message-card.assistant').first
+    reply.hover()
+    for label in ('Copy message', 'Fork from here', 'Copy to plan'):
+        icon = reply.get_by_role('button', name=label)
+        expect(icon).to_be_in_viewport()
+        assert icon.bounding_box()['y'] > reply.bounding_box()['y'] + reply.bounding_box()['height'] - 36
+    copy_to_plan = reply.get_by_role('button', name='Copy to plan')
+    copy_to_plan.press('Enter')
+    picker = page.get_by_role('dialog', name='Copy reply to a plan')
+    expect(picker).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(copy_to_plan).to_be_focused()
+    copy_to_plan.click()
+    with page.expect_response(re.compile(r'/api/plans/comment$'), timeout=5000) as saved_comment:
+        picker.get_by_role('option', name=re.compile(plan['title'])).click()
+    assert saved_comment.value.ok, saved_comment.value.text()
+    expect(page.locator('#plan-comment-1')).to_contain_text('Cut the first paragraph.')
+    comment = plans.get_plan(server.root, plan['number'])['comments'][0]
+    assert comment['agent'] == 'codex' and comment['model'] == 'test-model'
+    expect(global_scope).to_have_attribute('aria-pressed', 'true')
+
+    plan_scope.click()
+    expect(plan_scope).to_have_attribute('aria-pressed', 'true')
+    expect(group_tab).to_be_hidden()
+    expect(page.locator('#discussInput')).to_have_value(f"@{plan['path']} ")
+    global_scope.click()
+    group_tab.click()
+    expect(group_pane.locator('.is-user')).to_contain_text('Check the opening.')
+
+    reply.get_by_role('button', name='Fork from here').click()
+    expect(group_pane.locator('.group-topic-title')).to_have_text('Fork of Check the opening.')
+    expect(group_pane.locator('.chat-message-card.assistant')).to_have_count(1)
+    expect(reply).to_contain_text('Cut the first paragraph.')
+    group_pane.get_by_role('button', name='History', exact=True).click()
+    expect(history).to_have_count(3)
+    history.filter(has=page.get_by_text('Check the opening.', exact=True)).click()
+    expect(group_pane.locator('.chat-message-card.assistant')).to_have_count(2)
+    expect(group_pane.locator('.is-critic-2')).to_contain_text('Keep the rabbit reveal.')
+
+    page.reload()
+    expect(group_tab).to_have_attribute('aria-selected', 'true')
+    expect(global_scope).to_have_attribute('aria-pressed', 'true')
+    expect(group_pane.locator('.is-user')).to_contain_text('Check the opening.')
+
+    page.locator('#planPageRoot').get_by_role('button', name='← Plans').click()
+    expect(switch).to_be_hidden()
+    expect(group_tab).to_be_visible()
+    expect(group_pane.locator('.is-user')).to_contain_text('Check the opening.')
+
+
 def test_pin_a_plan_beside_a_scene(page, server):
     page.set_viewport_size({'width': 1600, 'height': 900})
     _open_plans(page, server)
@@ -1201,7 +1294,8 @@ def test_dashboard_dropdowns_change_priority_type_and_status(page, server):
     idea_row = root.locator('.plan-list-row[data-number="PL-1002"]')
     expect(rev_row).to_be_visible()
     expect(idea_row).to_be_visible()
-    expect(idea_row.locator('[data-plan-control="priority"]')).to_have_count(0)
+    # An idea has a priority like any plan, P1 when jotted.
+    expect(idea_row.locator('[data-plan-control="priority"]')).to_have_attribute('data-value', 'P1')
 
     # Priority dropdown: change P1 -> P0 with keyboard and verify focus returns.
     prio_btn = rev_row.locator('[data-plan-control="priority"]')
@@ -1228,7 +1322,7 @@ def test_dashboard_dropdowns_change_priority_type_and_status(page, server):
     root.locator('.plans-page-header').click()
     expect(page.locator('#plan-row-menu-status-PL-1001')).to_be_hidden()
 
-    # Type dropdown on an idea: switching Idea -> Research reveals Priority.
+    # Type dropdown on an idea: switching Idea -> Research keeps its priority.
     idea_row.locator('[data-plan-control="type"]').click()
     type_menu = page.locator('#plan-row-menu-type-PL-1002')
     expect(type_menu).to_be_visible()
@@ -1255,3 +1349,118 @@ def test_dashboard_dropdowns_change_priority_type_and_status(page, server):
     page.locator('#plan-row-menu-status-PL-1002 [data-value="closed"]').click()
     expect(idea_row).to_have_count(0)
     expect(page.locator('#sidebarFileToast')).to_contain_text('hidden by current filter')
+
+
+def test_plan_disk_change_defers_while_editing_and_flushes_or_applies(page, server):
+    plan = plans.create_plan(server.root, {'title': 'Live reload safety'})
+    plans.add_comment(server.root, {'number': plan['number'], 'text': 'Original comment one'})
+    plans.add_comment(server.root, {'number': plan['number'], 'text': 'Second comment'})
+    md = server.root / 'plans' / f"{plan['number']}.md"
+
+    page.goto(f"{server.base_url}#/plan/{plan['number']}", wait_until='load')
+    c1 = page.locator('#plan-comment-1')
+    expect(c1).to_contain_text('Original comment one')
+
+    # Draft in the comment composer defers redraw and shows the notice.
+    composer = page.locator('#planComment textarea')
+    composer.fill('my draft note')
+    md.write_text(md.read_text(encoding='utf-8').replace('Original comment one', 'Edited comment one'), encoding='utf-8')
+    page.evaluate("paths => plansFilesChanged(paths)", [f"plans/{plan['number']}.md"])
+
+    notice = page.locator('#planDiskChangeNotice')
+    expect(notice).to_be_visible()
+    expect(c1).to_contain_text('Original comment one')
+    expect(composer).to_have_value('my draft note')
+
+    # Clearing the draft flushes the pending redraw automatically.
+    composer.fill('')
+    expect(c1).to_contain_text('Edited comment one')
+    expect(notice).to_be_hidden()
+
+    # Clicking Show latest refreshes while preserving a new comment draft.
+    composer.fill('keep this draft')
+    md.write_text(md.read_text(encoding='utf-8').replace('Edited comment one', 'Updated again'), encoding='utf-8')
+    page.evaluate("paths => plansFilesChanged(paths)", [f"plans/{plan['number']}.md"])
+    expect(notice).to_be_visible()
+    notice.get_by_role('button', name='Show latest').click()
+    expect(c1).to_contain_text('Updated again')
+    expect(composer).to_have_value('keep this draft')
+    expect(notice).to_be_hidden()
+
+    # Editing comment #2 also defers redraw until Cancel or Show latest.
+    composer.fill('')
+    page.locator('#plan-comment-2 .plan-comment-edit').click()
+    md.write_text(md.read_text(encoding='utf-8').replace('Updated again', 'Third version'), encoding='utf-8')
+    page.evaluate("paths => plansFilesChanged(paths)", [f"plans/{plan['number']}.md"])
+    expect(notice).to_be_visible()
+    expect(c1).to_contain_text('Updated again')
+    page.locator('.plan-comment-edit-form').get_by_role('button', name='Cancel').click()
+    expect(c1).to_contain_text('Third version')
+    expect(notice).to_be_hidden()
+
+    # Bare null paths (from a coalesced SSE reload) refresh the open plan too.
+    md.write_text(md.read_text(encoding='utf-8').replace('Third version', 'Coalesced version'), encoding='utf-8')
+    page.evaluate("() => plansFilesChanged(null)")
+    expect(c1).to_contain_text('Coalesced version')
+
+
+def test_related_plans_link_two_way_unlink_undo_and_unified_toolbar(page, server):
+    a = plans.create_plan(server.root, {'title': 'Tighten courtroom pacing'})
+    b = plans.create_plan(server.root, {'title': 'Seed the tarts early'})
+    c = plans.create_plan(server.root, {'title': 'Clarify the King voice'})
+
+    page.goto(f"{server.base_url}#/plan/{a['number']}", wait_until='load')
+    root = page.locator('#planPageRoot')
+    related = root.get_by_role('group', name='Related')
+    expect(related).to_be_visible()
+
+    # Add two related plans from A; only A stores related: on disk.
+    add = related.get_by_role('button', name='+ Add related plan')
+    add.click()
+    picker = page.get_by_role('dialog', name='Link a related plan')
+    picker.get_by_role('option', name=re.compile(b['title'])).click()
+    expect(related).to_contain_text(b['title'])
+    add.click()
+    picker.get_by_role('option', name=re.compile(c['title'])).click()
+    expect(related).to_contain_text(c['title'])
+    assert plans.get_plan(server.root, a['number'])['related'] == [b['number'], c['number']]
+    assert plans.get_plan(server.root, b['number'])['related'] == []
+
+    # Open B: A shows up automatically on the other side, and unlinking removes it from A.
+    related.get_by_role('link', name=re.compile(b['title'])).click()
+    expect(page).to_have_url(re.compile(rf"#/plan/{b['number']}$"))
+    expect(related).to_contain_text(a['title'])
+    related.get_by_role('button', name=f"Unlink related plan {a['title']}").click()
+    expect(related).not_to_contain_text(a['title'])
+    assert plans.get_plan(server.root, a['number'])['related'] == [c['number']]
+
+    # Undo restores the link back on A.
+    root.get_by_role('button', name=f"Undo unlink {a['title']}").click()
+    expect(related).to_contain_text(a['title'])
+    assert b['number'] in plans.get_plan(server.root, a['number'])['related']
+
+    # Unified plan toolbar: title/path, compact search/chat, copy path, tools menu (Escape restores focus).
+    expect(page.locator('#planToolbarDisplayTitle')).to_have_text(b['title'])
+    expect(page.locator('#planToolbarPath')).to_have_text(f"plans/{b['number']}.md")
+    expect(page.locator('#planCopyPathBtn')).to_be_visible()
+    expect(page.locator('#dashboardSearchBtn .search-pill-label')).to_be_hidden()
+    expect(page.locator('#dashboardAgentBtn .theme-toggle-label')).to_be_hidden()
+    tools = page.locator('#planMoreBtn')
+    expect(tools).to_be_visible()
+    tools.click()
+    expect(page.locator('#planMoreMenu')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(page.locator('#planMoreMenu')).to_be_hidden()
+    expect(tools).to_be_focused()
+
+    # Unified file toolbar: title/path + wrench tools icon with File actions + Workspace.
+    page.goto(f"{server.base_url}#/file/README.md", wait_until='load')
+    expect(page.locator('#filePreviewDisplayTitle')).to_have_text(re.compile(r'.+'))
+    expect(page.locator('#filePreviewTitle')).to_have_text('README.md')
+    file_tools = page.locator('#fileMoreBtn')
+    expect(file_tools).to_be_visible()
+    expect(file_tools).to_have_attribute('aria-label', 'File tools')
+    file_tools.click()
+    expect(page.locator('#fileMoreMenu')).to_contain_text('Find and replace')
+    page.keyboard.press('Escape')
+    expect(file_tools).to_be_focused()

@@ -123,8 +123,8 @@
         function discussPlanScopeSync() {
             if (window.proseviewPlans && window.proseviewPlans.chatSync) window.proseviewPlans.chatSync();
         }
-        function discussHistoryScopeFilter() {
-            return window.proseviewPlans && window.proseviewPlans.historyFilter ? window.proseviewPlans.historyFilter() : null;
+        function discussHistoryScopeFilter(agent, threadId) {
+            return window.proseviewPlans && window.proseviewPlans.historyFilter ? window.proseviewPlans.historyFilter(agent, threadId) : null;
         }
         // History lists a conversation moved into a plan under the plan only.
         function discussHistoryScopeReady() {
@@ -132,12 +132,38 @@
             return ensurePlansScript().then(function() { return window.proseviewPlans.historyReady(); }).catch(function() {});
         }
         function moveChatToPlan(opener, conversation) {
-            ensurePlansScript().then(function() { window.proseviewPlans.moveChat(opener, conversation); }, function() {});
+            ensurePlansScript().then(function() {
+                if (opener.isConnected) window.proseviewPlans.moveChat(opener, conversation);
+            }, function() { sidebarShowToast('Plans could not load. Try again.', true); });
         }
         // A plan file changed on disk (an agent edited it): refresh what shows it.
         function plansFilesChanged(paths) {
             if (window.proseviewPlans && window.proseviewPlans.filesChanged) window.proseviewPlans.filesChanged(paths);
-            if (_scenePlans && (paths || []).some(function(p) { return /^plans\//.test(p); })) { _scenePlans.list = null; scenePlansSync(); }
+            if (_scenePlans && (!Array.isArray(paths) || paths.some(function(p) { return /^plans\//.test(p); }))) { _scenePlans.list = null; scenePlansSync(); }
+        }
+        function planToolbarRefresh() {
+            var match = /^#\/plan\/(PL-\d+)/i.exec(location.hash || '');
+            if (!match) return;
+            plansFilesChanged(['plans/' + match[1].toUpperCase() + '.md']);
+        }
+        function planToolbarSyncEditorLink() {
+            var link = document.getElementById('planEditorBtn');
+            var toggle = document.getElementById('planMoreToggleSourceBtn');
+            var match = /^#\/plan\/(PL-\d+)(?:\/(markdown))?/i.exec(location.hash || '');
+            if (link && match) {
+                var planPath = 'plans/' + match[1].toUpperCase() + '.md';
+                var abs = (repoFileByPath[planPath] || {}).abs_path || sidebarAbsolutePath(planPath);
+                if (typeof buildEditorUrl === 'function') link.href = buildEditorUrl(abs);
+            }
+            if (toggle && match) {
+                toggle.innerHTML = match[2] ? '<span aria-hidden="true">&#9776;</span> View as plan' : '<span aria-hidden="true">&#9998;</span> Edit Markdown source';
+            }
+        }
+        function planToolbarToggleSource() {
+            var match = /^#\/plan\/(PL-\d+)(?:\/(markdown))?/i.exec(location.hash || '');
+            if (!match) return;
+            var number = match[1].toUpperCase();
+            showPlanPage(match[2] ? number : number + '/markdown');
         }
 
         // Plans that reach the open scene: linked to it, to its chapter, or to

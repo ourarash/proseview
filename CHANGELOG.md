@@ -26,8 +26,8 @@ section here becomes the release notes on GitHub.
 - **Activity bar.** Above 700px every view, Files and Settings sit in a
   narrow bar on the left. Phones and zoomed pages keep the tab strip.
 - **Ideas in Plans.** Every plan now has a type: **Idea**, **Revision** or
-  **Research**. Plans from before read as revisions. An idea needs no
-  priority. Jot one in the box at the top of Plans and press Enter. Ideas get
+  **Research**. Plans from before read as revisions. Ideas have a
+  priority like every plan (P1 unless you pick another). Jot one in the box at the top of Plans and press Enter. Ideas get
   an amber mark and an Ideas filter, and **Make it a revision** or **Drop**
   sorts them later.
 - **Footnotes.** Write `[^1]` in a scene and `[^1]: the note` below it, the

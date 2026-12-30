@@ -61,8 +61,8 @@ PRIORITIES = ("P0", "P1", "P2")
 PRIORITY_LABELS = {"P0": "High", "P1": "Medium", "P2": "Low"}
 STATUSES = ("open", "closed")
 # What kind of plan it is. A file with no type is a revision, as every plan
-# was before types; an idea is a thought caught on the fly, with no priority
-# until it becomes a revision or research.
+# was before types; an idea is a thought caught on the fly. Every type has a
+# priority; an idea saved before ideas had one reads as P1.
 TYPES = ("idea", "revision", "research")
 DEFAULT_TYPE = "revision"
 TITLE_MAX = 160
@@ -77,7 +77,7 @@ _MARKER_LINE_RE = re.compile(r"^\[//\]: # \((?:plan|case)-comment", re.MULTILINE
 # The heading Proseview writes under each marker: "### 3 · You · 2026-…".
 _COMMENT_HEADING_RE = re.compile(r"\A### \d+(?: · [^\n]*)?[ \t]*(?:\n|\Z)")
 COMMENT_REF_RE = re.compile(rf"^{re.escape(PLANS_DIR)}/(PL-[0-9]{{1,9}})\.md#comment-([1-9][0-9]*)$", re.IGNORECASE)
-_META_ORDER = ("number", "title", "type", "status", "priority", "parent", "created", "updated",
+_META_ORDER = ("number", "title", "type", "status", "priority", "parent", "related", "created", "updated",
                "scenes", "threads", "resolution", "last_comment")
 _COMMENT_KEYS = ("n", "author", "created", "updated", "agent", "model", "source")
 
@@ -181,12 +181,9 @@ def _render(meta: dict[str, Any], description: str, comments: list[dict[str, Any
     ordered.update({k: v for k, v in meta.items() if k not in ordered})
     # Bookkeeping with nothing to say stays out of the file: no conclusion
     # yet, no comments yet, no linked chats.
-    for key, empty in (("resolution", ""), ("last_comment", 0), ("threads", []), ("parent", None)):
+    for key, empty in (("resolution", ""), ("last_comment", 0), ("threads", []), ("related", []), ("parent", None)):
         if key in ordered and ordered[key] in (empty, None):
             del ordered[key]
-    # An idea has no priority yet; it gets one when it becomes a plan to do.
-    if ordered.get("type") == "idea":
-        ordered.pop("priority", None)
     front = yaml.safe_dump(ordered, sort_keys=False, allow_unicode=True, default_flow_style=False, width=1000)
     parts = [f"---\n{front}---\n# {meta['title']}\n"]
     if description.strip():
@@ -324,6 +321,37 @@ def _parent_number(value: Any) -> str | None:
     return normalize_number(value)
 
 
+def _clean_related(value: Any, own_number: str = "") -> list[str]:
+    """Read-time cleanup for ``related:``; skips malformed, self, and duplicate refs."""
+    if not isinstance(value, list):
+        return []
+    seen: list[str] = []
+    for item in value:
+        try:
+            ref = normalize_number(item)
+        except PlanError:
+            continue
+        if ref == own_number or ref in seen:
+            continue
+        seen.append(ref)
+    return seen
+
+
+def _validate_related(value: Any, number: str) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise PlanError("related must be a list of plan numbers")
+    seen: list[str] = []
+    for item in value:
+        ref = normalize_number(item)
+        if ref == number:
+            raise PlanError("A plan cannot be related to itself.")
+        if ref not in seen:
+            seen.append(ref)
+    return seen
+
+
 def _normalized_meta(meta: dict[str, Any], number: str) -> dict[str, Any]:
     status = meta.get("status") if meta.get("status") in STATUSES else "open"
     priority = str(meta.get("priority") or "").upper()
@@ -343,6 +371,7 @@ def _normalized_meta(meta: dict[str, Any], number: str) -> dict[str, Any]:
         "priority": priority if priority in PRIORITIES else "P1",
         "created": str(meta.get("created") or ""),
         "updated": str(meta.get("updated") or meta.get("created") or ""),
+        "related": _clean_related(meta.get("related"), number),
         "scenes": _clean_scenes(meta.get("scenes")),
         "threads": _clean_threads(meta.get("threads")),
         "resolution": str(meta.get("resolution") or ""),
@@ -542,10 +571,11 @@ def create_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
         number = f"PL-{max([FIRST_NUMBER - 1, *taken]) + 1}"
         parent = _parent_number(data.get("parent"))
         _validate_parent(root, number, parent)
+        related = _validate_related(data.get("related"), number)
         stamp = _now()
         meta = {
             "number": number, "title": title, "type": kind, "status": "open", "priority": priority,
-            "created": stamp, "updated": stamp, "parent": parent,
+            "created": stamp, "updated": stamp, "parent": parent, "related": related,
             "scenes": _clean_scenes(data.get("scenes")),
             "threads": _clean_threads(data.get("threads")),
             "resolution": "", "last_comment": 0,
@@ -588,6 +618,8 @@ def save_plan(root: Path, data: dict[str, Any]) -> dict[str, Any]:
             parent = _parent_number(data["parent"])
             _validate_parent(root, number, parent, meta.get("parent"))
             meta["parent"] = parent
+        if "related" in data:
+            meta["related"] = _validate_related(data["related"], number)
         if "description" in data:
             description = str(data["description"] or "").strip()
         meta["updated"] = _now()
@@ -630,6 +662,8 @@ def save_plan_source(root: Path, data: dict[str, Any]) -> dict[str, Any]:
         try:
             meta, _, _ = _parse(source)
             _validate_parent(root, number, meta.get("parent"), old_meta.get("parent"))
+            if "related" in meta:
+                _validate_related(meta["related"], number)
         except PlanError as exc:
             raise PlanError(f"Not saved: {exc}") from None
         atomic_write_text(plan_path(root, number), source.rstrip("\n") + "\n")

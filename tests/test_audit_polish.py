@@ -20,7 +20,7 @@ def test_the_tab_names_the_book_not_a_generic_dashboard(tmp_path):
     html = build_dashboard(root, cfg.with_overrides(export=ExportConfig()))
     title = re.search(r"<title>(.*?)</title>", html).group(1)
     assert title == "The Glass Harbor · Proseview"
-    html = build_dashboard(root, cfg)
+    html = build_dashboard(root, cfg.with_overrides(export=ExportConfig(title="Alice's Adventures in Wonderland")))
     title = re.search(r"<title>(.*?)</title>", html).group(1)
     assert title == "Alice&#39;s Adventures in Wonderland · Proseview"
 

@@ -120,6 +120,8 @@ def test_browser_picker_offers_the_sample_and_both_other_paths(tmp_path, monkeyp
 
 def test_the_sample_is_an_editable_copy_that_survives_reopening():
     root = books.select_book("sample")
+    from proseview.config import Config
+    assert Config.load(root).export.title == books.SAMPLE_TITLE
     manuscript = root / "manuscript"
     scenes = sorted(manuscript.glob("*/*.md"))
     assert len(scenes) == 39

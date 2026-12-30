@@ -76,6 +76,9 @@ def open_sample_book() -> Path:
                 destination = copy / file.relative_to(source)
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(file, destination)
+        config = copy / ".proseview.yaml"
+        with config.open("a", encoding="utf-8") as stream:
+            stream.write("\nexport:\n  title: \"Alice's Adventures in Wonderland\"\n")
         try:
             copy.rename(target)
         except OSError:

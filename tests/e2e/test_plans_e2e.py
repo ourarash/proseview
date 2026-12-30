@@ -237,7 +237,7 @@ def test_create_work_on_and_close_a_plan(page, server):
     composer.fill('Cut the second **haggling** exchange.')
     root.get_by_role('button', name='Add comment').click()
     expect(root.locator('.plan-comment')).to_contain_text('Cut the second haggling exchange.')
-    expect(root.locator('.plan-count-pill')).to_have_text('1')
+    expect(root.get_by_role('region', name='Comments').locator('.plan-count-pill')).to_have_text('1')
     expect(root.get_by_label('New comment')).to_be_focused()
 
     # Edit, then delete asks inline first.

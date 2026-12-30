@@ -166,6 +166,7 @@ NOT_AI_ROUTES = {
     '/api/plans/delete',
     '/api/plans/save',
     '/api/plans/source/save',
+    '/api/plans/step',
     '/api/privacy',
     '/api/privacy/activity',
     '/api/privacy/idle',

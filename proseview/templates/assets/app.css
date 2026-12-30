@@ -3579,10 +3579,76 @@
         }
 
         /* An open plan is a page of its own: the section tabs step aside
-           (keeping their space, so the toolbar doesn't shift), and so do
-           Read and Export, which are about the book. */
-        html[data-plan-page]:not([data-view]) .tab-nav { visibility: hidden; }
+           (keeping their space, so the toolbar doesn't shift), Read and
+           Export step aside, and the toolbar matches Scene and File views
+           with compact Copy path, Search, Chat, and Tools icon controls. */
+        .plan-only-toolbar { display: none; }
+        html[data-plan-page]:not([data-view]) .plan-only-toolbar { display: inline-flex; align-items: center; }
+        html[data-plan-page]:not([data-view]) .plan-toolbar-title {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1 1 auto;
+            min-width: 52px;
+            margin: 0 8px;
+            text-align: center;
+            overflow: hidden;
+        }
+        .plan-toolbar-title > span {
+            display: block;
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .plan-toolbar-title > .scene-literary-title {
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        html[data-plan-page]:not([data-view]) .tab-nav { display: none; }
         html[data-plan-page]:not([data-view]) :is(#bookOpenBtn, #exportOpenBtn) { display: none; }
+        html[data-plan-page]:not([data-view]) .top-banner .toolbar-actions {
+            flex: 0 0 auto !important;
+            margin-left: auto;
+            gap: 4px;
+        }
+        html[data-plan-page]:not([data-view]) .top-banner #dashboardSearchBtn {
+            width: 34px !important;
+            min-width: 34px !important;
+            height: 34px !important;
+            margin-inline: 0 !important;
+            padding: 0 !important;
+            justify-content: center !important;
+            border-color: transparent !important;
+            background: transparent !important;
+            color: var(--text-soft) !important;
+        }
+        html[data-plan-page]:not([data-view]) .top-banner #dashboardSearchBtn:hover {
+            border-color: var(--border) !important;
+            background: var(--button-hover) !important;
+            color: var(--text-main) !important;
+        }
+        html[data-plan-page]:not([data-view]) .top-banner #dashboardSearchBtn :is(.search-pill-label, .search-pill-kbd) {
+            display: none !important;
+        }
+        html[data-plan-page]:not([data-view]) .top-banner #dashboardAgentBtn {
+            width: 34px !important;
+            min-width: 34px !important;
+            height: 34px !important;
+            padding: 0 !important;
+            justify-content: center !important;
+            border-color: transparent !important;
+            background: transparent !important;
+        }
+        html[data-plan-page]:not([data-view]) .top-banner #dashboardAgentBtn:hover {
+            border-color: var(--border) !important;
+            background: var(--button-hover) !important;
+        }
+        html[data-plan-page]:not([data-view]) .top-banner #dashboardAgentBtn .theme-toggle-label {
+            display: none !important;
+        }
 
         .tab-nav button {
             background: transparent;
@@ -4317,15 +4383,25 @@
             flex: 1 1 auto;
             min-width: 52px;
             text-align: center;
+            overflow: hidden;
         }
 
-        #filePreviewTitle {
-            margin: 0;
+        .file-preview-display-title {
+            display: block;
             font-size: 13px;
             font-weight: 700;
+            line-height: 1.2;
             color: var(--text-main);
         }
 
+        #filePreviewTitle {
+            margin: 1px 0 0;
+            font-size: 9px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        .file-preview-display-title,
         #filePreviewTitle,
         .file-preview-meta {
             white-space: nowrap;

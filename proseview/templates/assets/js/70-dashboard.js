@@ -2145,9 +2145,13 @@
             highlightSidebarItem(path);
             if (options.route !== false) routeToHash('/file/' + encodeURIComponent(path), true);
             document.getElementById('filePreviewTitle').textContent = node.path;
+            const displayTitleEl = document.getElementById('filePreviewDisplayTitle');
+            if (displayTitleEl) displayTitleEl.textContent = fileDisplayTitle(node);
             const sizeKb = (node.size / 1024).toFixed(1);
-            document.getElementById('filePreviewMeta').textContent =
-                'Last modified ' + node.modified_at + ' \u00b7 ' + sizeKb + ' KB';
+            const metaText = 'Last modified ' + node.modified_at + ' \u00b7 ' + sizeKb + ' KB';
+            document.getElementById('filePreviewMeta').textContent = metaText;
+            const headingEl = document.querySelector('#file-preview-panel .file-preview-heading');
+            if (headingEl) headingEl.title = metaText;
             const editorBtn = document.getElementById('filePreviewEditorBtn');
             editorBtn.href = buildEditorUrl(node.abs_path);
             editorBtn.title = 'Open in ' + editorLabel;
@@ -2238,6 +2242,25 @@
             return _repoFileLoads[path];
         }
 
+        function fileDisplayTitle(node) {
+            if (!node) return '';
+            if (node.title && String(node.title).trim()) return String(node.title).trim();
+            const content = typeof node.body === 'string' ? node.body : (typeof node.content === 'string' ? node.content : '');
+            const isMd = /\.(md|markdown)$/i.test(node.name || node.path || '');
+            if (isMd && content) {
+                const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
+                if (fm) {
+                    const fmTitle = /^title:[ \t]*(.+)$/m.exec(fm[1]);
+                    if (fmTitle) return fmTitle[1].trim().replace(/^["']|["']$/g, '');
+                }
+                const body = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
+                const h1 = /^#\s+(.+?)\s*#*$/m.exec(body);
+                if (h1) return h1[1].trim().replace(/[*_`]+/g, '');
+            }
+            const base = String(node.path || node.name || '').split('/').pop();
+            return base.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || base;
+        }
+
         // A plan's file opens as its plan page, which has a Plan | Markdown
         // switch; a link to the file opens the Markdown there. A broken plan
         // file (options.markdown) stays in the file view, to be fixed.
@@ -2275,6 +2298,8 @@
             highlightSidebarItem(path);
             if (options.route !== false) routeToHash('/file/' + encodeURIComponent(path), true);
             document.getElementById('filePreviewTitle').textContent = path;
+            const loadingDisplayEl = document.getElementById('filePreviewDisplayTitle');
+            if (loadingDisplayEl) loadingDisplayEl.textContent = fileDisplayTitle({path: path});
             const absPathForEditor = (typeof repoRoot !== 'undefined' ? repoRoot + '/' : '') + path;
             const editorBtn = document.getElementById('filePreviewEditorBtn');
             editorBtn.href = typeof buildEditorUrl === 'function' ? buildEditorUrl(absPathForEditor) : '#';

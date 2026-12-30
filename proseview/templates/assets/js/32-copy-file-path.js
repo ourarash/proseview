@@ -18,6 +18,16 @@
                     scene_path: scenePath
                 };
             }
+            if (view === 'plan') {
+                var planMatch = /^#\/plan\/(PL-\d+)/i.exec(location.hash || '');
+                if (!planMatch) return null;
+                var planNumber = planMatch[1].toUpperCase();
+                var planPath = 'plans/' + planNumber + '.md';
+                return {
+                    path: planPath,
+                    abs_path: (repoFileByPath[planPath] || {}).abs_path || sidebarAbsolutePath(planPath)
+                };
+            }
             var path = document.getElementById('filePreviewTitle').textContent;
             if (!path) return null;
             return {path: path, abs_path: (repoFileByPath[path] || {}).abs_path || sidebarAbsolutePath(path)};

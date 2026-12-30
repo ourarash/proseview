@@ -13,7 +13,9 @@ import os
 import shutil
 import subprocess
 import sys
+from itertools import count
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 #: The scene a new book starts with: enough to show where writing happens and
 #: how the rest of the book grows.
@@ -35,6 +37,65 @@ A few things you can try right away:
 
 def default_new_book() -> Path:
     return Path.home() / "Documents" / "Proseview" / "MyNovel"
+
+
+SAMPLE_TITLE = "Alice's Adventures in Wonderland"
+# Only copy the manuscript and its sample data. Live state and backups can
+# also be present under .proseview in a development checkout.
+_SAMPLE_FILES = (
+    "README.md", ".proseview.yaml", "manuscript/*/*.md", "plans/*.md",
+    "story-bible/characters/*.md", "skills/*/SKILL.md", "skills/*/agents/*.yaml",
+    ".proseview/arcs.json", ".proseview/setup_links.json", ".proseview/beatmaps/*.json",
+)
+
+
+def sample_book_path() -> Path:
+    return default_new_book().parent / "Samples" / SAMPLE_TITLE
+
+
+def open_sample_book() -> Path:
+    """Create one editable copy and reopen it without replacing the writer's edits."""
+    target = sample_book_path()
+    if (target / "manuscript").is_dir():
+        return target.resolve()
+    if target.exists() or target.is_symlink():
+        raise FileExistsError(f"The sample location already has files. Open or move that folder first: {target}")
+
+    source = Path(__file__).with_name("sample_book")
+    if not source.is_dir():
+        # Editable installs use the same source that goes into the wheel.
+        source = Path(__file__).resolve().parent.parent / "fixtures" / "demo-book"
+    if not (source / "manuscript").is_dir():
+        raise FileNotFoundError("The Alice sample is missing from this Proseview installation.")
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".alice-", dir=target.parent) as temporary:
+        copy = Path(temporary) / "book"
+        for pattern in _SAMPLE_FILES:
+            for file in source.glob(pattern):
+                destination = copy / file.relative_to(source)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(file, destination)
+        try:
+            copy.rename(target)
+        except OSError:
+            if not (target / "manuscript").is_dir():
+                raise
+    return target.resolve()
+
+
+def start_new_book() -> Path:
+    """Claim an unused book folder before seeding its first scene."""
+    default = default_new_book()
+    default.parent.mkdir(parents=True, exist_ok=True)
+    for number in count(1):
+        root = default if number == 1 else default.with_name(f"{default.name} {number}")
+        try:
+            root.mkdir()
+        except FileExistsError:
+            continue
+        seed_book(root)
+        return root.resolve()
 
 
 def _books_file() -> Path:
@@ -92,10 +153,18 @@ def obsidian_vaults() -> list[Path]:
 
 def available_books() -> list[Path]:
     recent = last_book()
-    return list(dict.fromkeys(([recent] if recent is not None else []) + obsidian_vaults()))
+    sample = sample_book_path()
+    return list(dict.fromkeys(
+        ([recent] if recent is not None and recent != sample else [])
+        + [vault for vault in obsidian_vaults() if vault != sample]
+    ))
 
 
 def select_book(value: str) -> Path | None:
+    if value == "sample":
+        return open_sample_book()
+    if value == "new":
+        return start_new_book()
     if not value:
         return choose_folder()
     root = Path(value).resolve()
@@ -125,12 +194,23 @@ def choose_book_in_browser(port: int) -> tuple[Path, int] | None:
             html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
               <meta name="viewport" content="width=device-width">
               <title>Open a book · Proseview</title>
-              <style>body{{font:1rem system-ui;max-width:36rem;margin:8vh auto;padding:0 1.5rem;
-              color-scheme:light dark}} form{{display:grid;gap:.75rem}} button{{font:inherit;padding:.55rem}}</style>
+              <style>
+              :root{{color-scheme:light dark}}
+              body{{font:1rem/1.45 system-ui;max-width:36rem;margin:8vh auto;padding:0 1.5rem}}
+              form{{display:grid;gap:.75rem}}
+              button{{font:inherit;text-align:left;padding:.65rem .85rem;border-radius:.5rem;cursor:pointer;
+                background:Canvas;color:CanvasText;border:1px solid color-mix(in srgb,CanvasText 22%,Canvas)}}
+              button:focus-visible{{outline:2px solid AccentColor;outline-offset:2px}}
+              .sample-choice{{background:AccentColor;color:AccentColorText;border-color:AccentColor;font-weight:600}}
+              .sample-description{{margin:0 .85rem .4rem;font-size:.95rem}}
+              </style>
               <h1>Open a book</h1><p role="status">{escape(message)}</p>
               <form method="post"><input type="hidden" name="token" value="{token}">
-              {"<h2>Your Obsidian vaults</h2>" if actions else ""}{actions}
-              <button name="path" value="">Open folder…</button></form></html>"""
+              <button name="path" value="sample" class="sample-choice" aria-describedby="sample-description" autofocus>Explore Alice</button>
+              <p class="sample-description" id="sample-description">An editable copy of Alice’s Adventures in Wonderland, with 39 scenes across 12 chapters.</p>
+              <button name="path" value="">Open my book…</button>
+              <button name="path" value="new">Start a new book</button>
+              {"<h2>Your Obsidian vaults</h2>" if actions else ""}{actions}</form></html>"""
             data = html.encode()
             self.send_response(status)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -160,7 +240,7 @@ def choose_book_in_browser(port: int) -> tuple[Path, int] | None:
                 self.render(str(exc), 400)
                 return
             if selected is None:
-                self.render("Choose a vault or open a folder.")
+                self.render("Choose a book to continue.")
                 return
             result.append(selected)
             self.send_response(200)

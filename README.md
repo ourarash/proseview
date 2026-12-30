@@ -39,7 +39,7 @@ curl -LsSf https://ourarash.github.io/proseview/install.sh | sh
 irm https://raw.githubusercontent.com/ourarash/proseview/main/site/install.ps1 | iex
 ```
 
-The installer needs no Python setup or admin password. It installs Proseview with [uv](https://docs.astral.sh/uv/), asks for your book folder, and adds a **Proseview** launcher. Run it again to update. If you already use Python 3.11 or later, `pipx install proseview` works too.
+The installer needs no Python setup or admin password. It installs Proseview with [uv](https://docs.astral.sh/uv/) and adds a **Proseview** launcher. On first launch, explore an editable local copy of *Alice’s Adventures in Wonderland*, open your own book, or start a new one. To return to Alice, use **Settings → Open another book**. Run the installer again to update. If you already use Python 3.11 or later, `pipx install proseview` works too.
 
 ```bash
 proseview         # Open your last book, or the book in this folder

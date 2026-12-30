@@ -65,9 +65,9 @@ Issues = "https://github.com/ourarash/proseview/issues"
 [project.scripts]
 proseview = "proseview.cli:main"
 
-[tool.setuptools.packages.find]
-include = ["proseview*"]
-exclude = ["tests*", "fixtures*"]
+[tool.setuptools]
+packages = ["proseview", "proseview.book_styles", "proseview.sample_book"]
+package-dir = { "proseview.sample_book" = "fixtures/demo-book" }
 
 [tool.setuptools.package-data]
 proseview = [
@@ -90,6 +90,19 @@ proseview = [
     "templates/vendor/pm/*",
     "templates/vendor/pdfjs/*",
     "templates/app/*",
+]
+
+"proseview.sample_book" = [
+    "README.md",
+    ".proseview.yaml",
+    "manuscript/*/*.md",
+    "plans/*.md",
+    "story-bible/characters/*.md",
+    "skills/*/SKILL.md",
+    "skills/*/agents/*.yaml",
+    ".proseview/arcs.json",
+    ".proseview/setup_links.json",
+    ".proseview/beatmaps/*.json",
 ]
 
 [tool.pytest.ini_options]

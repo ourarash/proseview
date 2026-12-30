@@ -2,6 +2,9 @@
 target_words: 30000
 daily_target: 500
 
+export:
+  title: "Alice's Adventures in Wonderland"
+
 # The cast as the prose names it. Without this, names are derived from the
 # story-bible filenames, and "the Queen" would never match a file called
 # queen-of-hearts.md.

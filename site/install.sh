@@ -5,8 +5,8 @@
 #
 # Nothing else needs to be installed first, and no administrator password is
 # asked for. It installs uv (https://docs.astral.sh/uv/), which brings its own
-# Python, uses it to install Proseview, asks where your book is, puts a
-# Proseview icon on the Desktop and opens the book. Run it again to update.
+# Python. The installer adds a Proseview launcher and opens the book picker
+# on first launch. Run the installer again to update.
 set -eu
 
 PACKAGE="${PROSEVIEW_PACKAGE:-proseview[claude]}"  # A local path or wheel, for testing.
@@ -38,39 +38,7 @@ BIN_DIR="$(uv tool dir --bin)"
 PROSEVIEW="$BIN_DIR/proseview"
 [ -x "$PROSEVIEW" ] || fail "Proseview was installed but $PROSEVIEW is missing."
 
-# 3. Where the book is. A piped install has no keyboard on stdin; ask the
-#    terminal itself, and fall back to a new book when there is none.
-DEFAULT_BOOK="$HOME/Documents/Proseview/MyNovel"
-answer=""
-if ( : </dev/tty >/dev/tty ) 2>/dev/null; then
-    {
-        say ""
-        say "Where is your book?"
-        say "  - Press Enter to start a new one in Documents/Proseview/MyNovel"
-        say "  - Or drag your book's folder into this window, then press Enter"
-        printf "> "
-    } >/dev/tty
-    IFS= read -r answer </dev/tty || answer=""
-fi
-
-# A folder dragged into Terminal arrives quoted or with escaped spaces.
-answer=$(printf '%s' "$answer" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
-    -e "s/^'\\(.*\\)'\$/\\1/" -e 's/^"\(.*\)"$/\1/' -e 's/\\\(.\)/\1/g')
-case "$answer" in
-    "~") answer="$HOME" ;;
-    "~/"*) answer="$HOME/${answer#\~/}" ;;
-esac
-
-if [ -z "$answer" ]; then
-    "$PROSEVIEW" new "$DEFAULT_BOOK" --no-serve
-    BOOK="$DEFAULT_BOOK"
-else
-    [ -d "$answer" ] || fail "\"$answer\" is not a folder. Run the installer again and drag in your book's folder."
-    "$PROSEVIEW" open "$answer" --no-serve
-    BOOK="$answer"
-fi
-
-# 4. A Proseview icon: double-click it to open the last book.
+# 3. A Proseview icon: double-click it to open the last book.
 case "$(uname -s)" in
     Darwin)
         if [ -d "$HOME/Desktop" ]; then
@@ -92,7 +60,7 @@ EOF
 Type=Application
 Name=Proseview
 Comment=A writing studio for novels in plain Markdown
-Exec="$PROSEVIEW"
+Exec="$PROSEVIEW" --open
 Terminal=true
 Categories=Office;TextEditor;
 EOF
@@ -107,7 +75,8 @@ say "  Choose another book: proseview open"
 say "  Start a new book:    proseview new"
 say "  Update Proseview:    run this installer again"
 say ""
-say "Opening $BOOK now. Keep this window open while you write; close it to stop."
+say "Opening Proseview. Keep this window open while you write; close it to stop."
 say ""
 [ -n "${PROSEVIEW_NO_LAUNCH:-}" ] && exit 0  # For testing the installer.
-exec "$PROSEVIEW" --root "$BOOK" </dev/null
+cd "$HOME"
+exec "$PROSEVIEW" --open </dev/null

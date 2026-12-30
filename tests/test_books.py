@@ -87,7 +87,8 @@ def test_a_cancelled_picker_explains_what_to_run(monkeypatch, served, capsys):
     assert served == []
 
 
-def test_browser_picker_opens_the_selected_folder(tmp_path, monkeypatch):
+@pytest.mark.parametrize("action", ["sample", "", "new"])
+def test_browser_picker_offers_the_sample_and_both_other_paths(tmp_path, monkeypatch, action):
     import re
     import threading
     from urllib.parse import urlencode
@@ -95,20 +96,52 @@ def test_browser_picker_opens_the_selected_folder(tmp_path, monkeypatch):
 
     chosen = _book(tmp_path / "Browser choice")
     monkeypatch.setattr(books, "choose_folder", lambda: chosen)
+    screens = []
 
     def open_browser(url):
         def submit():
             with urlopen(url, timeout=3) as page:
-                token = re.search(r'name="token" value="([^"]+)"', page.read().decode())[1]
-            with urlopen(url, data=urlencode({"token": token, "path": ""}).encode(), timeout=3) as page:
-                assert b"Opening the book" in page.read()
+                screens.append(page.read().decode())
+                token = re.search(r'name="token" value="([^"]+)"', screens[-1])[1]
+            with urlopen(url, data=urlencode({"token": token, "path": action}).encode(), timeout=3) as page:
+                screens.append(page.read().decode())
         threading.Thread(target=submit, daemon=True).start()
 
     monkeypatch.setattr("webbrowser.open", open_browser)
     root, port = books.choose_book_in_browser(0)
-    assert root == chosen.resolve()
+    expected = {"sample": books.sample_book_path(), "": chosen, "new": books.default_new_book()}
+    assert root == expected[action].resolve()
     assert port > 0
     assert books.last_book() == root
+    assert 'value="sample"' in screens[0] and 'autofocus' in screens[0]
+    assert screens[0].index("Explore Alice") < screens[0].index("Open my book")
+    assert "Start a new book" in screens[0]
+
+
+def test_the_sample_is_an_editable_copy_that_survives_reopening():
+    root = books.select_book("sample")
+    manuscript = root / "manuscript"
+    scenes = sorted(manuscript.glob("*/*.md"))
+    assert len(scenes) == 39
+    assert len({scene.parent for scene in scenes}) == 12
+    assert (root / "story-bible" / "characters" / "alice.md").is_file()
+    assert (root / "plans" / "PL-1001.md").is_file()
+    assert not (root / ".proseview" / "server.json").exists()
+    note = "\n\nA reader added this sentence.\n"
+    scenes[0].write_text(scenes[0].read_text(encoding="utf-8") + note, encoding="utf-8")
+    books.remember_book(books.select_book("new"))
+
+    assert books.select_book("sample") == root
+    assert scenes[0].read_text(encoding="utf-8").endswith(note)
+
+
+def test_starting_a_second_book_preserves_the_first():
+    first = books.select_book("new")
+    starter = first / "manuscript" / "ch01" / "01-first-scene.md"
+    starter.write_text("A finished opening.", encoding="utf-8")
+    second = books.select_book("new")
+    assert first != second
+    assert starter.read_text(encoding="utf-8") == "A finished opening."
 
 
 def test_open_without_a_path_uses_the_picker(tmp_path: Path, monkeypatch, served):

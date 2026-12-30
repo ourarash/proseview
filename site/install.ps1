@@ -6,8 +6,8 @@
 #
 # Nothing else needs to be installed first, and no administrator rights are
 # needed. It installs uv (https://docs.astral.sh/uv/), which brings its own
-# Python, uses it to install Proseview, asks where your book is, adds a
-# Proseview shortcut to the Desktop and the Start menu, and opens the book.
+# Python. The installer adds Desktop and Start menu shortcuts and opens the
+# book picker on first launch.
 # Run it again to update.
 
 $ErrorActionPreference = 'Stop'
@@ -36,41 +36,21 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 
 # 2. Proseview itself. Running this again updates it.
 Write-Host 'Installing Proseview...'
-uv tool install --quiet --upgrade $Package
+uv tool install --quiet --upgrade --python '>=3.11' $Package
 if ($LASTEXITCODE -ne 0) { Fail 'uv could not install Proseview.' }
 uv tool update-shell *> $null  # So `proseview` works in new windows.
 $BinDir = (uv tool dir --bin).Trim()
 $Proseview = Join-Path $BinDir 'proseview.exe'
 if (-not (Test-Path $Proseview)) { Fail "Proseview was installed but $Proseview is missing." }
 
-# 3. Where the book is.
-$Documents = [Environment]::GetFolderPath('MyDocuments')
-$DefaultBook = Join-Path $Documents 'Proseview\MyNovel'
-Write-Host ''
-Write-Host 'Where is your book?'
-Write-Host '  - Press Enter to start a new one in Documents\Proseview\MyNovel'
-Write-Host "  - Or drag your book's folder into this window, then press Enter"
-$answer = (Read-Host '>').Trim().Trim('"').Trim("'")
-
-if (-not $answer) {
-    & $Proseview new $DefaultBook --no-serve
-    $Book = $DefaultBook
-} else {
-    if (-not (Test-Path -LiteralPath $answer -PathType Container)) {
-        Fail "`"$answer`" is not a folder. Run the installer again and drag in your book's folder."
-    }
-    & $Proseview open $answer --no-serve
-    $Book = $answer
-}
-if ($LASTEXITCODE -ne 0) { Fail 'Proseview could not set up your book.' }
-
-# 4. Shortcuts: double-click one to open the last book.
+# 3. Shortcuts: double-click one to open the last book.
 $Shell = New-Object -ComObject WScript.Shell
 $Places = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('Programs')) ''))
 foreach ($place in $Places) {
     if (-not $place -or -not (Test-Path $place)) { continue }
     $link = $Shell.CreateShortcut((Join-Path $place 'Proseview.lnk'))
     $link.TargetPath = $Proseview
+    $link.Arguments = '--open'
     $link.WorkingDirectory = [Environment]::GetFolderPath('UserProfile')
     $link.Description = 'Open your book in Proseview'
     $link.Save()
@@ -84,6 +64,9 @@ Write-Host '  Choose another book: proseview open'
 Write-Host '  Start a new book:    proseview new'
 Write-Host '  Update Proseview:    run this installer again'
 Write-Host ''
-Write-Host "Opening $Book now. Keep this window open while you write; close it to stop."
+Write-Host 'Opening Proseview. Keep this window open while you write; close it to stop.'
 Write-Host ''
-& $Proseview --root $Book
+if ($env:PROSEVIEW_NO_LAUNCH) { return }  # For testing the installer.
+Push-Location ([Environment]::GetFolderPath('UserProfile'))
+try { & $Proseview --open }
+finally { Pop-Location }

@@ -957,6 +957,12 @@ def _group_idle(page):
     page.wait_for_function("() => { const s = _groupSessionsByScene[_groupCurrentScenePath()]; return s && s.turns.length && !s.busy && !s.queue.length && !(s.outbox || []).length && !s.sendingOutbox && (!s.runtime || ['idle', 'review'].includes(s.runtime.status)); }")
 
 
+def _open_group_settings(page: Page) -> None:
+    page.locator("#activitySettingsBtn").click()
+    page.locator("#settingsDialog").get_by_role("tab", name="Group", exact=True).click()
+    page.wait_for_selector("#settingsPanelGroup:not([hidden]) .group-library-card")
+
+
 def test_writers_group_previews_explicit_invitations_and_optional_recap(page: Page, server: ProseviewServer):
     requests, moderators = _GroupCalls(page), []
     page.on("request", lambda req: moderators.append(req.url) if req.url.endswith('/api/discuss/group-moderator') else None)
@@ -1006,8 +1012,9 @@ def test_group_profiles_presets_and_snapshot_names_survive_reload(page: Page, se
     open_scene(page, server, SCENE_REL)
     page.evaluate("showScenePanelTab('group')")
     pane = page.locator("#sceneGroupPane")
-    page.click("#groupSettingsBtn")
-    page.wait_for_selector("#settingsPanelGroup:not([hidden]) .group-library-card")
+    pane.get_by_role("button", name="History", exact=True).wait_for()
+    assert pane.get_by_role("button", name="Settings").count() == 0
+    _open_group_settings(page)
     cards = page.locator("#groupSettingsBody .group-library-card")
     cards.nth(0).locator("summary").click()
     page.get_by_role("textbox", name="Profile 1 name", exact=True).fill("Plot & Stakes <b>")
@@ -1030,7 +1037,7 @@ def test_group_profiles_presets_and_snapshot_names_survive_reload(page: Page, se
     assert pane.locator(".is-critic-1 .chat-message-name").inner_text() == "Plot & Stakes <b> · Codex"
     assert pane.locator(".is-critic-1 .chat-message-name b").count() == 0
     # Settings edits do not rename an ongoing or saved conversation.
-    page.click("#groupSettingsBtn")
+    _open_group_settings(page)
     profile = page.locator("#groupSettingsBody .group-library-card").first
     if profile.get_attribute("open") is None:
         profile.locator("summary").click()
@@ -1085,8 +1092,7 @@ def test_group_settings_can_create_profiles_and_presets_and_preview_a_different_
     open_scene(page, server, SCENE_REL)
     page.evaluate("showScenePanelTab('group')")
     pane = page.locator("#sceneGroupPane")
-    page.click("#groupSettingsBtn")
-    page.wait_for_selector("#settingsPanelGroup:not([hidden]) .group-library-card")
+    _open_group_settings(page)
     page.get_by_role("button", name="+ Add profile", exact=True).click()
     page.get_by_role("textbox", name="Profile 4 name", exact=True).fill("First Reader")
     page.get_by_role("textbox", name="Profile 4 specialty", exact=True).fill("Reader expectations and unanswered questions")
@@ -1186,8 +1192,7 @@ def test_group_mentions_pick_and_route_only_the_addressed_editors(page: Page, se
     pane.locator("#groupInput").press("Escape")
     assert picker.is_hidden()
     assert pane.locator("#groupInput").input_value() == "@"
-    page.click("#groupSettingsBtn")
-    page.wait_for_selector("#settingsPanelGroup:not([hidden]) .group-library-card")
+    _open_group_settings(page)
     page.locator("#groupSettingsBody .group-library-card").nth(0).locator("summary").click()
     page.locator("#groupSettingsBody .group-library-card").nth(1).locator("summary").click()
     page.get_by_role("textbox", name="Profile 1 name", exact=True).fill("Editor")

@@ -353,7 +353,7 @@
 
             for (const [view, selector] of Object.entries({
                 scene: '#sceneModal .modal-content', file: '#file-preview-panel', book: '#book-panel',
-                diff: '#diffModalContent, #discussDiffModalContent', plan: '#planPageRoot', inspiration: '#rrReaderDialog',
+                diff: '#diffModalContent', plan: '#planPageRoot', inspiration: '#rrReaderDialog',
                 fileExplorer: '#sidebarTree', pinnedPlan: '#planPinHost', transcript: '#discussLog, #sceneGroupPane, #btwTabPanel',
             })) {
                 document.querySelectorAll(selector).forEach(surface => {

@@ -331,15 +331,31 @@ class _Side(NamedTuple):
     lines: list[str]
     frontmatter: str | None
     spans: list[_Span]
+    fm_lines: int = 0
 
 
 def _side(text: str) -> _Side:
     text = plain_text(text)
     match = _FRONTMATTER.match(text)
     offset = text[:match.end()].count("\n") if match else 0
+    fm_lines = (offset + (0 if match[0].endswith("\n") else 1)) if match else 0
     spans = [_Span(span.text, span.start + offset, span.end + offset)
              for span in _spans(text[match.end():] if match else text)]
-    return _Side(text.split("\n"), match[1] if match else None, spans)
+    return _Side(text.split("\n"), match[1] if match else None, spans, fm_lines)
+
+
+def _overlaps(s1: int, e1: int, s2: int, e2: int) -> bool:
+    return s1 < e1 and s2 < e2 and s1 < e2 and s2 < e1
+
+
+def _overlap_block_ids(hunks: list, old_range: tuple[int, int], new_range: tuple[int, int]) -> list[int]:
+    out: list[int] = []
+    for block in hunks:
+        b_start, b_end = block.before_start, block.before_start + len(block.before)
+        a_start, a_end = block.after_start, block.after_start + len(block.after)
+        if _overlaps(*old_range, b_start, b_end) or _overlaps(*new_range, a_start, a_end):
+            out.append(block.index)
+    return out
 
 
 def _line_at(side: _Side, index: int) -> int:
@@ -426,18 +442,30 @@ def _take_field(src: _Side, dst: _Side, key: str) -> str:
     return "\n".join([dst.lines[0], *block, *dst.lines[1 + size:]])
 
 
-def render_prose_diff(old_raw: str, new_raw: str, mode: str = "inline", show_full: bool = False) -> str:
+def render_prose_diff(
+    old_raw: str, new_raw: str, mode: str = "inline", show_full: bool = False, *, review_blocks: bool = False
+) -> str:
     """Render *old_raw* -> *new_raw* as marked-up prose."""
     split = mode == "side-by-side"
     old, new = _side(old_raw), _side(new_raw)
     whole = not "".join(old.lines).strip() or not "".join(new.lines).strip()
+    hunks: list = []
+    if review_blocks:
+        from .hunks import changed_blocks
+
+        hunks = changed_blocks(plain_text(old_raw), plain_text(new_raw))
 
     out: list[str] = []
     changes = added = cut = 0
     rows = _frontmatter_rows(old.frontmatter, new.frontmatter, split)
     if rows:
         changes += 1
-        out.append('<div class="pd-meta pd-change">' + "".join(rows) + "</div>")
+        meta_attr = ""
+        if review_blocks:
+            fm_ids = _overlap_block_ids(hunks, (0, old.fm_lines), (0, new.fm_lines))
+            if fm_ids:
+                meta_attr = f' data-review-blocks="{",".join(map(str, fm_ids))}"'
+        out.append(f'<div class="pd-meta pd-change"{meta_attr}>' + "".join(rows) + "</div>")
 
     blocks = list(_blocks(old.spans, new.spans))
     seen = 0
@@ -459,6 +487,12 @@ def render_prose_diff(old_raw: str, new_raw: str, mode: str = "inline", show_ful
         changes += 1
         # A whole new or deleted file is one change, and Discard covers it.
         where = "" if whole else _where(str(seen), _line_at(old, block.i1), _line_at(new, block.j1))
+        if review_blocks and not whole:
+            old_range = (old.spans[block.i1].start, old.spans[block.i2 - 1].end) if block.i2 > block.i1 else (0, 0)
+            new_range = (new.spans[block.j1].start, new.spans[block.j2 - 1].end) if block.j2 > block.j1 else (0, 0)
+            ids = _overlap_block_ids(hunks, old_range, new_range)
+            if ids:
+                where += f' data-review-blocks="{",".join(map(str, ids))}"'
         seen += 1
         if kind == "edit":
             before, after = old.spans[block.i1].text, new.spans[block.j1].text
@@ -489,6 +523,9 @@ def render_prose_diff(old_raw: str, new_raw: str, mode: str = "inline", show_ful
                 '<button type="button" class="pd-raw-link" data-diff-raw>Show raw</button></p></div>')
 
     css = f"pd {'pd-split' if split else 'pd-inline'}{' pd-full' if show_full else ''}{' pd-whole' if whole else ''}"
+    whole_attr = ""
+    if review_blocks and whole and hunks:
+        whole_attr = f' data-review-blocks="{",".join(str(b.index) for b in hunks)}"'
     head = ('<div class="pd-sides"><span data-diff-side="0">Before</span><span data-diff-side="1">After</span></div>'
             if split else "")
-    return f'<div class="{css}" data-changes="{changes}" data-added="{added}" data-cut="{cut}">{head}' + "".join(out) + "</div>"
+    return f'<div class="{css}" data-changes="{changes}" data-added="{added}" data-cut="{cut}"{whole_attr}>{head}' + "".join(out) + "</div>"

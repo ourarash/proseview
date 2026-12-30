@@ -915,12 +915,12 @@ def test_expanded_chat_diff_wheel_zoom_uses_its_text_size_slider(page: Page, zoo
     open_view(page, zoom_server, "scene", SCENE_REL, SCENE)
     patch = "--- a/scene.md\n+++ b/scene.md\n@@ -1 +1 @@\n-Old sentence.\n+New sentence.\n"
     page.evaluate("patch => openDiscussDiffModal(patch)", patch)
-    overlay = page.locator("#discussDiffModalOverlay")
+    overlay = page.locator("#diffModalOverlay")
     cell = overlay.locator("table.diff td.diff_add").first
     expect(cell).to_have_css("font-size", "18px")
     assert wheel_events(cell, {}) == [True]
     expect(cell).to_have_css("font-size", "19px")
     expect(overlay.get_by_role("slider", name="Text size")).to_have_value("19")
     expect(overlay.locator("#wheelFontZoomFeedback")).to_have_text("19px")
-    page.locator("#discussDiffToggleInline").click()
+    page.locator("#diffToggleInline").click()
     expect(overlay.locator("table.diff-inline td.diff_add")).to_have_css("font-size", "19px")

@@ -194,3 +194,24 @@ def test_split_raw_puts_each_change_on_its_own_row():
         html = render_review_diff("a.yaml", old, new, mode)["diff_html"]
         rows = [row for row in html.split("<tr") if "data-change" in row]
         assert len(rows) == 2 and "k3: 3" in rows[0].replace("<del", "").replace("</del>", "") and "k20" in rows[1]
+
+
+def test_review_blocks_maps_prose_changes_to_hunk_ids():
+    from proseview.hunks import changed_blocks
+
+    hunks = changed_blocks(SCENE, NEW)
+    expected = {b.index for b in hunks}
+    html = render_prose_diff(SCENE, NEW, mode="inline", review_blocks=True)
+    mapped = {
+        int(val)
+        for group in re.findall(r'data-review-blocks="([^"]+)"', html)
+        for val in group.split(",")
+    }
+    assert mapped == expected
+    assert 'pd-meta pd-change" data-review-blocks="1"' in html
+
+    # Whole-file creation maps all hunks onto the outer .pd-whole container.
+    created_text = "First paragraph.\n\nSecond paragraph.\n"
+    created_html = render_prose_diff("", created_text, mode="inline", review_blocks=True)
+    assert 'pd-whole" data-changes=' in created_html
+    assert 'data-review-blocks="1"' in created_html

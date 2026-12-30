@@ -218,9 +218,14 @@ function groupUpdateAppliedEdits(session) {
             button.hidden = !applied;
             button.onclick = function() {
                 var match = matches[0];
-                if (match.file.diff) {
-                    openDiscussDiffModal(match.file.diff);
-                    document.getElementById('discussDiffModalTitle').textContent = match.file.path;
+                if (typeof match.file.before === 'string' && typeof match.file.after === 'string') {
+                    openDiscussDiffModal(match.file.diff || '', {
+                        title: match.file.path,
+                        subtitle: 'Changes made in this turn.',
+                        pair: {path: match.file.path, before: match.file.before, after: match.file.after},
+                    });
+                } else if (match.file.diff) {
+                    openDiscussDiffModal(match.file.diff, {title: match.file.path});
                 } else openDiscussReviewModal(match.file.path, match.review);
             };
         }

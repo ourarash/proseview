@@ -9606,14 +9606,14 @@ def _review_card(page: Page):
 def _expand(page: Page, card):
     """Open the card's changes in the expanded view and return its tick boxes."""
     card.get_by_role("button", name="Expand view").click()
-    page.wait_for_selector("#discussDiffModalOverlay", state="visible")
-    page.wait_for_selector("#discussDiffModalContent .discuss-review-choice")
-    return page.locator("#discussDiffModalContent .discuss-review-choice input")
+    page.wait_for_selector("#diffModalOverlay", state="visible")
+    page.wait_for_selector("#diffModalContent .discuss-review-choice")
+    return page.locator("#diffModalContent .discuss-review-choice input")
 
 
 def _close_expanded(page: Page) -> None:
     page.get_by_role("button", name="Close diff viewer").click()
-    page.wait_for_selector("#discussDiffModalOverlay", state="hidden")
+    page.wait_for_selector("#diffModalOverlay", state="hidden")
 
 
 def _untick(page: Page, card, *indexes: int) -> None:
@@ -9643,7 +9643,7 @@ def test_the_turn_offers_what_it_changed_with_everything_kept(page: Page, server
     assert boxes.count() == 2
     for index in range(2):
         assert boxes.nth(index).is_checked()
-    assert CHANGED_SENTENCE in page.locator("#discussDiffModalContent").inner_text()
+    assert CHANGED_SENTENCE in page.locator("#diffModalContent").inner_text()
 
 
 @pytest.mark.parametrize("action", ["Looks good", "Undo all", "Undo 2 changes"])
@@ -9912,7 +9912,7 @@ def test_an_unticked_change_stays_readable_and_is_marked_as_going_back(
     card = _review_card(page)
 
     _expand(page, card).nth(1).uncheck()
-    block = page.locator("#discussDiffModalContent .discuss-review-block").nth(1)
+    block = page.locator("#diffModalContent [data-review-blocks]").nth(1)
     assert "discuss-review-block-off" in (block.get_attribute("class") or "")
     assert block.locator(".discuss-review-state").inner_text() == "Will be undone"
     assert CHANGED_SECOND in block.inner_text()
@@ -9985,13 +9985,13 @@ def test_the_expanded_view_opens_split_and_remembers_the_choice(page: Page, serv
     card = _review_card(page)
 
     _expand(page, card)
-    page.wait_for_selector("#discussDiffModalContent table.diff-side-by-side")
-    page.locator("#discussDiffToggleInline").click()
-    page.wait_for_selector("#discussDiffModalContent table.diff-inline")
+    page.wait_for_selector("#diffModalContent .pd-split")
+    page.locator("#diffToggleInline").click()
+    page.wait_for_selector("#diffModalContent .pd-inline")
     _close_expanded(page)
 
     _expand(page, card)
-    page.wait_for_selector("#discussDiffModalContent table.diff-inline")
+    page.wait_for_selector("#diffModalContent .pd-inline")
 
 
 def test_escape_closes_discuss_expanded_diff_modal(page: Page, server: ProseviewServer) -> None:
@@ -10000,9 +10000,9 @@ def test_escape_closes_discuss_expanded_diff_modal(page: Page, server: Proseview
     card = _review_card(page)
 
     _expand(page, card)
-    page.wait_for_selector("#discussDiffModalOverlay:not([hidden])")
+    page.wait_for_selector("#diffModalOverlay:not([hidden])")
     page.keyboard.press("Escape")
-    page.wait_for_selector("#discussDiffModalOverlay", state="hidden")
+    page.wait_for_selector("#diffModalOverlay", state="hidden")
 
 
 def test_escape_on_discuss_diff_modal_does_not_exit_scene_edit_mode(page: Page, server: ProseviewServer) -> None:
@@ -10013,10 +10013,10 @@ def test_escape_on_discuss_diff_modal_does_not_exit_scene_edit_mode(page: Page, 
 
     # Open diff modal
     page.evaluate("openDiscussDiffModal('--- a/scene.md\\n+++ b/scene.md\\n@@ -1 +1 @@\\n-Old sentence.\\n+New sentence.\\n')")
-    page.wait_for_selector("#discussDiffModalOverlay:not([hidden])")
+    page.wait_for_selector("#diffModalOverlay:not([hidden])")
 
     page.keyboard.press("Escape")
-    page.wait_for_selector("#discussDiffModalOverlay", state="hidden")
+    page.wait_for_selector("#diffModalOverlay", state="hidden")
 
     # Verify still in edit mode, no unsaved dialog popped
     assert page.evaluate("() => window._pmEditMode === true")
@@ -10030,7 +10030,7 @@ def test_ticks_in_the_expanded_view_are_what_the_card_applies(
     card = _review_card(page)
 
     boxes = _expand(page, card)
-    assert page.locator("#discussDiffModalTitle").inner_text() == "manuscript/ch01/01-opening.md"
+    assert page.locator("#diffModalTitle").inner_text() == "manuscript/ch01/01-opening.md"
     assert boxes.count() == 2
     boxes.nth(1).uncheck()
     _close_expanded(page)
@@ -10042,7 +10042,7 @@ def test_ticks_in_the_expanded_view_are_what_the_card_applies(
 def test_wrapping_only_changes_are_badged_shaded_and_toggleable(
     page: Page, server: ProseviewServer
 ) -> None:
-    """Formatting-only hunks stay expanded in uniform lighter shading, without strikethrough, and remain hideable."""
+    """Prose view skips wrap-only noise; Raw view keeps formatting badges and hide/show toggle."""
     open_scene(page, server)
     page.evaluate("openDiscuss(document.querySelector('#utilityTabCodex'))")
     page.wait_for_selector("#discussPanel", state="visible")
@@ -10055,9 +10055,16 @@ def test_wrapping_only_changes_are_badged_shaded_and_toggleable(
     assert "1 wrapping only" in card.locator(".discuss-review-wrap-pill").inner_text()
 
     boxes = _expand(page, card)
-    assert boxes.count() == 2
+    # Prose view hides wrap-only noise and focuses on the real word edit.
+    page.wait_for_selector("#diffModalContent .pd")
+    assert boxes.count() == 1
+    assert page.locator("#diffHideWrapBtn").is_hidden()
 
-    blocks = page.locator("#discussDiffModalContent .discuss-review-block")
+    # Switching to Raw view shows both blocks, formatting badges, and the hide toggle.
+    page.locator("#diffRaw").check()
+    page.wait_for_selector("#diffModalContent .discuss-review-block")
+    assert page.locator("#diffModalContent .discuss-review-choice input").count() == 2
+    blocks = page.locator("#diffModalContent .discuss-review-block")
     edited_block = blocks.nth(0)
     wrap_block = blocks.nth(1)
 
@@ -10079,7 +10086,7 @@ def test_wrapping_only_changes_are_badged_shaded_and_toggleable(
     assert wrap_block.locator(".diff_sub").count() >= 1
     assert wrap_block.locator(".diff_add").count() >= 1
 
-    hide_btn = page.locator("#discussDiffHideWrapBtn")
+    hide_btn = page.locator("#diffHideWrapBtn")
     assert hide_btn.is_visible()
     assert "Hide formatting (1)" in hide_btn.inner_text()
     hide_btn.click()

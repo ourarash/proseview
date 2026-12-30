@@ -54,7 +54,7 @@ def test_selections_review_compare_and_prepare_do_not_send_or_apply_and_survive_
     expect(tray.locator('.edit-selection-review-item').first.locator('p em')).to_have_text(OPENED_SENTENCE)
     expect(tray.locator('.edit-selection-review-item').first.locator('a')).to_contain_text('Line 18')
     tray.get_by_role('button', name='Compare passage', exact=True).first.click()
-    expect(page.locator('#discussDiffModalContent td.diff_sub')).to_contain_text(OPENED_SENTENCE)
+    expect(page.locator('#diffModalContent .pd-change .pd-cell').first).to_contain_text(OPENED_SENTENCE)
     page.keyboard.press('Escape')
     tray.get_by_role('button', name='Close selected items', exact=True).click()
     expect(pane.locator('#groupInput')).to_have_value('Apply items 1, 2.')
@@ -218,9 +218,9 @@ def test_explicit_edits_without_a_before_quote_are_selectable_and_keep_their_ope
     pane.locator('.edit-selection-count').click()
     expect(pane.locator('.edit-selection-review-item p em')).to_contain_text(OPENED_SENTENCE)
     pane.locator('.edit-selection-review-item').get_by_role('button',name='Compare passage',exact=True).click()
-    expect(page.locator('#discussDiffModalContent')).to_contain_text(replacement)
+    expect(page.locator('#diffModalContent')).to_contain_text(replacement)
     if operation.startswith('Insert'):
-        assert page.locator('#discussDiffModalContent del.diff-delete').count()==0
+        assert page.locator('#diffModalContent .pd del').count() == 0
     page.keyboard.press('Escape')
     pane.get_by_role('button',name='Close selected items',exact=True).click()
     if operation=='Insert after':
@@ -411,9 +411,9 @@ def test_blank_line_citation_resolves_as_insertion_and_remains_selectable(page, 
     expect(review).to_contain_text('Anchor')
     expect(review.locator('p em')).to_contain_text(OPENED_SENTENCE)
     review.get_by_role('button', name='Compare passage', exact=True).click()
-    overlay = page.locator('#discussDiffModalOverlay')
-    expect(overlay.locator('#discussDiffModalContent')).to_contain_text(inserted)
-    assert overlay.locator('del.diff-delete').count() == 0
+    overlay = page.locator('#diffModalOverlay')
+    expect(overlay.locator('#diffModalContent')).to_contain_text(inserted)
+    assert overlay.locator('.pd del').count() == 0
     page.keyboard.press('Escape')
     page.reload()
     page.wait_for_function('() => !!window._PM')

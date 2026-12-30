@@ -42,8 +42,8 @@ def test_notes_update_the_request_preserve_other_writing_and_stay_out_of_quote_c
     expect(pane.locator('.edit-selection-ids .has-note')).to_have_count(1)
 
     quote.get_by_role('button', name='Compare', exact=True).last.click()
-    expect(page.locator('#discussDiffModalContent')).to_contain_text(CHANGED_SENTENCE)
-    expect(page.locator('#discussDiffModalContent')).not_to_contain_text(note)
+    expect(page.locator('#diffModalContent')).to_contain_text(CHANGED_SENTENCE)
+    expect(page.locator('#diffModalContent')).not_to_contain_text(note)
     page.keyboard.press('Escape')
     initial = 'Apply items 1, 2.\n\nFor item 1: ' + note
     expect(pane.locator('#groupInput')).to_have_value(initial)

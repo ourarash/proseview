@@ -142,35 +142,50 @@ function openDiscussQuoteComparison(quote, button) {
         line: Number(quote.dataset.targetLine) || null, end_line: Number(quote.dataset.targetEndLine) || null,
         live_document: discussLiveDocumentFor(target)},
         label: quote._discussCompareOriginal || !isDiscussItalicQuote(quote) ? 'Suggested text' : 'Quoted text'};
-    openDiscussDiffModal('', {comparison: comparison});
-    _discussReturnFocus = button;
-    document.getElementById('discussDiffModalOverlay').querySelector('[aria-label="Close diff viewer"]').focus({preventScroll: true});
+    openDiscussDiffModal('', {comparison: comparison, opener: button});
+    document.getElementById('diffModalOverlay').querySelector('[aria-label="Close diff viewer"]').focus({preventScroll: true});
 }
 
 function loadDiscussQuoteComparison(mode, token) {
     var comparison = _currentDiscussQuoteComparison;
-    var content = document.getElementById('discussDiffModalContent');
+    var content = document.getElementById('diffModalContent');
     content.replaceChildren(elementWith('discuss-diff-status', 'Loading passage…'));
     if (!comparison.pending) comparison.pending = discussApi('/api/discuss/compare-quote', comparison.request);
     comparison.pending.then(function(result) {
         if (token !== _discussDiffLoadToken || comparison !== _currentDiscussQuoteComparison) return;
         content.replaceChildren();
-        document.getElementById('discussDiffModalNote').textContent = comparison.request.document.path + ' · Preview';
-        if (result.unavailable) { content.appendChild(elementWith('discuss-diff-status', result.unavailable)); return; }
+        document.getElementById('diffModalSubtitleText').textContent = comparison.request.document.path + ' · Preview';
+        if (result.unavailable) {
+            if (typeof _syncDiffTools === 'function') _syncDiffTools(null);
+            content.appendChild(elementWith('discuss-diff-status', result.unavailable));
+            return;
+        }
         var range = 'Line ' + result.line + (result.end_line !== result.line ? '–' + result.end_line : '');
-        document.getElementById('discussDiffModalNote').textContent = result.path + ' · ' + range + ' · Preview' + (result.unsaved ? ' · unsaved edits' : '');
-        if (result.matches) { content.appendChild(elementWith('discuss-diff-status', 'Matches the current ' + (result.kind === 'scene' ? 'scene' : 'file') + '.')); return; }
-        var labels = elementWith('discuss-quote-comparison-labels');
-        labels.append(elementWith('', 'Current ' + (result.kind === 'scene' ? 'scene' : 'file') + (result.unsaved ? ' · unsaved' : '')),
-                      elementWith('', comparison.label));
-        labels.classList.toggle('is-inline', mode === 'inline'); content.appendChild(labels);
-        var diff = elementWith('discuss-quote-comparison-diff'); content.appendChild(diff);
-        return discussApi('/api/discuss/format_patch', {patch: result.patch, mode: mode, hunks: true, hunk_headers: false}).then(function(data) {
+        document.getElementById('diffModalSubtitleText').textContent = result.path + ' · ' + range + ' · Preview' + (result.unsaved ? ' · unsaved edits' : '');
+        if (result.matches) {
+            if (typeof _syncDiffTools === 'function') _syncDiffTools(null);
+            content.appendChild(elementWith('discuss-diff-status', 'Matches the current ' + (result.kind === 'scene' ? 'scene' : 'file') + '.'));
+            return;
+        }
+        var leftLabel = 'Current ' + (result.kind === 'scene' ? 'scene' : 'file') + (result.unsaved ? ' · unsaved' : '');
+        var rightLabel = comparison.label;
+        return discussApi('/api/discuss/format_patch', {
+            path: result.path || 'scene.md',
+            before: result.before,
+            after: result.after,
+            mode: mode,
+            context: 'full',
+            raw: false,
+        }).then(function(data) {
             if (token !== _discussDiffLoadToken || comparison !== _currentDiscussQuoteComparison) return;
-            diff.innerHTML = (data.hunks || []).map(function(hunk) { return hunk.html; }).join('');
+            content.innerHTML = data.diff_html || '';
+            if (typeof _syncDiffTools === 'function') {
+                _syncDiffTools(data, [leftLabel, rightLabel], {showMode: true, showRaw: false, showFull: false});
+            }
         });
     }).catch(function(error) {
         if (token !== _discussDiffLoadToken || comparison !== _currentDiscussQuoteComparison) return;
+        if (typeof _syncDiffTools === 'function') _syncDiffTools(null);
         content.replaceChildren(elementWith('discuss-diff-status', 'Could not compare this passage: ' + error.message));
     });
 }

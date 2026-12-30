@@ -1306,7 +1306,7 @@ def test_group_file_edits_can_be_undone_before_the_discussion_continues(page: Pa
     assert pane.get_by_role("button", name="Continue discussion").count() == 0
     assert (server.root / "manuscript" / SCENE_REL).read_text() != original
     review.get_by_role("button", name="Expand view", exact=True).click()
-    page.locator("#discussDiffModalContent .discuss-review-table").first.wait_for()
+    page.locator("#diffModalContent .pd").first.wait_for()
     page.get_by_role("button", name="Close diff viewer", exact=True).click()
     review.get_by_role("button", name="Undo all", exact=True).click()
     _wait_until(lambda: (server.root / "manuscript" / SCENE_REL).read_text() == original)
@@ -1405,30 +1405,30 @@ def test_group_uses_the_large_chat_review_and_applies_its_per_change_choices(pag
     assert pane.locator("#groupSendBtn").inner_text() == "Send"
     assert review.locator(".discuss-review-block").count() == 0, "the card stays compact"
     expand.click()
-    modal = page.locator("#discussDiffModalOverlay")
+    modal = page.locator("#diffModalOverlay")
     modal.wait_for(state="visible")
-    page.locator("#discussDiffModalContent table.diff-side-by-side").first.wait_for()
+    page.locator("#diffModalContent .pd-split").first.wait_for()
     assert modal.locator(".diff-modal").bounding_box()["width"] > pane.bounding_box()["width"]
     assert modal.locator(".diff-modal").evaluate("el => getComputedStyle(el).resize") == "both"
-    assert page.locator("#discussDiffModalTitle").inner_text() == "manuscript/" + SCENE_REL
+    assert page.locator("#diffModalTitle").inner_text() == "manuscript/" + SCENE_REL
     group_id = page.evaluate("_groupSessionFor(_groupCurrentScenePath()).turns.find(t => t.review_pending).tool_conversation_id")
     assert page.evaluate("_currentDiscussReviewContext.conversationId") == group_id
     assert page.evaluate("_discussConversationId") == original_chat
-    choices = page.locator("#discussDiffModalContent .discuss-review-choice input")
+    choices = page.locator("#diffModalContent .discuss-review-choice input")
     assert choices.count() == 2
     choices.nth(1).uncheck()
-    page.locator("#discussDiffToggleInline").click()
-    page.locator("#discussDiffModalContent table.diff-inline").first.wait_for()
+    page.locator("#diffToggleInline").click()
+    page.locator("#diffModalContent .pd-inline").first.wait_for()
     assert not choices.nth(1).is_checked()
-    page.locator("#discussDiffFontSize").fill("30")
-    assert page.locator("#discussDiffModalContent table.diff").first.evaluate("el => getComputedStyle(el).fontSize") == "30px"
+    page.locator("#diffFontSize").fill("30")
+    assert page.locator("#diffModalContent").evaluate("el => getComputedStyle(el).fontSize") == "30px"
     modal.screenshot(path=str(tmp_path / "group-expanded-review.png"))
     page.get_by_role("button", name="Close diff viewer", exact=True).click()
     assert "Undoing 1 of 2" in review.inner_text()
     assert page.evaluate("JSON.stringify(_discussReviewKeep)") == original_keep
     # The same mode and choices return when expanding the Group card again.
     review.get_by_role("button", name="Expand view", exact=True).click()
-    page.locator("#discussDiffModalContent table.diff-inline").first.wait_for()
+    page.locator("#diffModalContent .pd-inline").first.wait_for()
     assert not choices.nth(1).is_checked()
     page.get_by_role("button", name="Close diff viewer", exact=True).click()
     if finish == "Send follow-up":
@@ -1456,7 +1456,7 @@ def test_group_combines_files_with_one_review_action(page: Page, server: Prosevi
     assert review.locator(".discuss-review").count() == 1
     assert "2 files · 3 changes · saved" in review.inner_text()
     review.locator(".discuss-review-file").nth(1).get_by_role("button", name="Expand view", exact=True).click()
-    page.locator("#discussDiffModalContent .discuss-review-choice input").uncheck()
+    page.locator("#diffModalContent .discuss-review-choice input").uncheck()
     page.get_by_role("button", name="Close diff viewer", exact=True).click()
     review.get_by_role("button", name="Undo 1 change", exact=True).click()
     _wait_until(lambda: review.count() == 0)
@@ -1631,10 +1631,10 @@ def test_group_discussion_and_queued_messages_survive_reload_without_resending(p
 def test_diff_viewer_can_expand_a_patch_before_any_review_is_opened(page: Page, server: ProseviewServer):
     open_scene(page, server, SCENE_REL)
     page.evaluate("openDiscussDiffModal('--- a/scene.md\\n+++ b/scene.md\\n@@ -1 +1 @@\\n-Old sentence.\\n+New sentence.\\n')")
-    page.locator("#discussDiffModalContent table.diff-side-by-side").wait_for()
-    assert page.locator("#discussDiffModalTitle").inner_text() == "Review Changes"
+    page.locator("#diffModalContent table.diff-side-by-side").wait_for()
+    assert page.locator("#diffModalTitle").inner_text() == "Review Changes"
     page.keyboard.press("Escape")
-    assert page.locator("#discussDiffModalOverlay").is_hidden()
+    assert page.locator("#diffModalOverlay").is_hidden()
 
 
 def test_group_preset_runs_remaining_invitations_after_reload(page: Page, server: ProseviewServer):
@@ -1672,7 +1672,7 @@ def test_group_review_and_queued_invitation_survive_server_restart(page: Page, s
     _group_idle(page)
     group_id = page.evaluate("_groupSessionFor(_groupCurrentScenePath()).id")
     review.get_by_role("button", name="Expand view", exact=True).click()
-    page.locator("#discussDiffModalContent .discuss-review-choice input").nth(1).uncheck()
+    page.locator("#diffModalContent .discuss-review-choice input").nth(1).uncheck()
     page.get_by_role("button", name="Close diff viewer", exact=True).click()
     pane.locator("#groupInput").fill("Unsent draft preserved through restart")
     server.restart()
@@ -1684,9 +1684,9 @@ def test_group_review_and_queued_invitation_survive_server_restart(page: Page, s
     assert pane.locator("#groupInput").input_value() == "Unsent draft preserved through restart"
     assert pane.locator(".is-critic-2").count() == 1
     review.get_by_role("button", name="Expand view", exact=True).click()
-    page.locator("#discussDiffModalContent .discuss-review-table").first.wait_for()
-    assert page.locator("#discussDiffModalContent .discuss-review-choice input").count() == 2
-    assert not page.locator("#discussDiffModalContent .discuss-review-choice input").nth(1).is_checked()
+    page.locator("#diffModalContent .pd").first.wait_for()
+    assert page.locator("#diffModalContent .discuss-review-choice input").count() == 2
+    assert not page.locator("#diffModalContent .discuss-review-choice input").nth(1).is_checked()
     page.get_by_role("button", name="Close diff viewer", exact=True).click()
     review.get_by_role("button", name="Undo all", exact=True).click()
     _wait_until(lambda: scene.read_text() == original)

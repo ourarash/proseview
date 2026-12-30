@@ -927,7 +927,7 @@ function editSelectionReconcile(scope, requestIds) {
     (requestIds || []).forEach(function(id) { editSelectionAccepted(scope, id); });
 }
 document.addEventListener('keydown', function(event) {
-    if (event.key !== 'Escape' || document.getElementById('discussDiffModalOverlay') && !document.getElementById('discussDiffModalOverlay').hidden) return;
+    if (event.key !== 'Escape' || document.getElementById('diffModalOverlay') && !document.getElementById('diffModalOverlay').hidden) return;
     _editSelectionComposers.forEach(function(component, scope) {
         var store = editSelectionStore(scope);
         if (store.open && component.root.isConnected) { store.open = false; editSelectionPaint(scope); component.root.querySelector('.edit-selection-count').focus(); event.preventDefault(); }

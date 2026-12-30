@@ -482,15 +482,18 @@ function _syncDiffChangeNav(total) {
 }
 
 // The word counts describe the prose view; raw has none.
-function _syncDiffTools(data, sides) {
+function _syncDiffTools(data, sides, opts) {
+    opts = opts || {};
     const content = document.getElementById("diffModalContent");
     const prose = content.querySelector('.pd');
     content.classList.toggle('is-prose', !!content.querySelector('.pd, .pd-note'));
     const narrow = _diffIsNarrow();
     const has = !!data && !data.binary;
-    document.getElementById("diffModeGroup").hidden = narrow || !has;
-    document.getElementById("diffFullControl").hidden = !has;
-    document.getElementById("diffRawControl").hidden = !has || !data.markdown;
+    document.getElementById("diffModeGroup").hidden = (opts.showMode === false) || narrow || (!has && opts.showMode !== true);
+    document.getElementById("diffFullControl").hidden = (opts.showFull === false) || !has;
+    document.getElementById("diffRawControl").hidden = (opts.showRaw === false) || !has || !data.markdown;
+    const hideWrapBtn = document.getElementById("diffHideWrapBtn");
+    if (hideWrapBtn && !opts.keepWrapToggle) hideWrapBtn.hidden = true;
     const words = document.getElementById("diffWordCount");
     words.hidden = !prose || !prose.dataset.added;
     if (!words.hidden) {
@@ -500,7 +503,8 @@ function _syncDiffTools(data, sides) {
     }
     if (sides) content.querySelectorAll('[data-diff-side]').forEach(el => { el.textContent = sides[el.dataset.diffSide]; });
     content.querySelector('[data-diff-raw]')?.addEventListener('click', () => {
-        document.getElementById("diffRaw").checked = true;
+        const rawBox = document.getElementById("diffRaw");
+        if (rawBox) rawBox.checked = true;
         toggleDiffRaw();
     });
     _diffChangeAt = -1;
@@ -554,8 +558,53 @@ function _renderDiffModalActions(actions, owner) {
     }
 }
 
-function _showDiffModal(options) {
+function openCustomDiffModal(config) {
+    config = config || {};
     const overlay = document.getElementById("diffModalOverlay");
+    const review = document.querySelector('.diff-review');
+    if (overlay && review && !overlay.contains(review)) {
+        overlay.appendChild(review);
+        review.setAttribute('role', 'dialog');
+        review.setAttribute('aria-modal', 'true');
+    }
+    const wasHidden = overlay && overlay.hidden;
+    if (review && wasHidden) review.removeAttribute('style');
+    if (wasHidden) {
+        _diffModalOpener = config.opener || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
+    }
+    _diffModalController = config;
+    if (overlay) {
+        overlay.classList.toggle('is-quote-comparison', !!config.quoteComparison);
+    }
+    document.getElementById("diffModalTitle").textContent = config.title || 'Review Changes';
+    document.getElementById("diffModalSubtitleText").textContent = config.subtitle || '';
+    const words = document.getElementById("diffWordCount");
+    if (words) words.hidden = true;
+    const hideWrapBtn = document.getElementById("diffHideWrapBtn");
+    if (hideWrapBtn) hideWrapBtn.hidden = true;
+    const actions = Array.isArray(config.actions)
+        ? config.actions
+        : [{label: 'Close', className: 'editor-btn', onClick: () => closeDiffModal()}];
+    _renderDiffModalActions(actions);
+    _syncDiffFileNav(config.files || null);
+    const content = document.getElementById("diffModalContent");
+    if (config.resetContent !== false && content) {
+        content.classList.remove('is-prose');
+        content.innerHTML = '<div style="padding: 24px; text-align: center; color: var(--text-muted);">Loading diff...</div>';
+    }
+    if (overlay) overlay.hidden = false;
+    syncDiffModalModeUI(config.mode || currentDiffMode, !!config.raw, !!config.showFull);
+    syncModalFontSize();
+    return {overlay, content};
+}
+window.openCustomDiffModal = openCustomDiffModal;
+
+function _showDiffModal(options) {
+    _diffModalController = null;
+    const overlay = document.getElementById("diffModalOverlay");
+    if (overlay) overlay.classList.remove('is-quote-comparison');
+    const hideWrapBtn = document.getElementById("diffHideWrapBtn");
+    if (hideWrapBtn) hideWrapBtn.hidden = true;
     const review = document.querySelector('.diff-review');
     // A save conflict needs an answer, so it stays a pop-up over the editor.
     if (!options.page && !overlay.contains(review)) {
@@ -564,6 +613,7 @@ function _showDiffModal(options) {
         review.setAttribute('aria-modal', 'true');
     }
     const wasHidden = !options.page && overlay && overlay.hidden;
+    if (!options.page && wasHidden && review) review.removeAttribute('style');
     const shownAs = options.page ? _diffPageKey(_diffPage) : '';
     const again = !!options.page && !!_diffShown && _diffShown.page === shownAs;
     if (wasHidden) {
@@ -670,26 +720,50 @@ function openConflictDiffModal(absPath, draft) {
 }
 
 function closeDiffModal() {
-    if (_diffPageIsOpen()) {
-        _leaveDiffPage();
+    const overlay = document.getElementById("diffModalOverlay");
+    if (overlay && !overlay.hidden) {
+        const overwriteBtn = document.getElementById("diffModalOverwriteBtn");
+        const wasConflict = overwriteBtn && !overwriteBtn.hidden;
+        const controller = _diffModalController;
+        _diffModalController = null;
+        overlay.hidden = true;
+        overlay.classList.remove('is-quote-comparison');
+        const hideWrapBtn = document.getElementById("diffHideWrapBtn");
+        if (hideWrapBtn) hideWrapBtn.hidden = true;
+        _renderDiffModalActions(null);
+        _syncDiffFileNav(null);
+        currentDiffScene = null;
+        currentDiffTs = null;
+        currentDiffReopen = null;
+        if (controller && typeof controller.onClose === 'function') {
+            controller.onClose();
+        }
+        const opener = _diffModalOpener;
+        _diffModalOpener = null;
+        if (_diffPageIsOpen()) {
+            const panel = document.getElementById('diff-panel');
+            const review = document.querySelector('.diff-review');
+            if (panel && review && !panel.contains(review)) {
+                review.removeAttribute('style');
+                review.setAttribute('role', 'region');
+                review.removeAttribute('aria-modal');
+                panel.appendChild(review);
+            }
+            if (_diffPage.kind === 'history') _showHistoryDiff(_diffPage.path, _diffPage.ts);
+            else scShowDiffPage(_diffPage);
+        }
+        // Reading the diff is not a decision. Hand an unresolved conflict back to
+        // the dialog rather than dropping the writer into an editor they still
+        // cannot save from.
+        if (wasConflict && typeof openSceneConflictDialog === 'function') {
+            openSceneConflictDialog();
+        } else if (opener && document.contains(opener)) {
+            try { opener.focus({preventScroll: true}); } catch (e) {}
+        }
         return;
     }
-    const overwriteBtn = document.getElementById("diffModalOverwriteBtn");
-    const wasConflict = overwriteBtn && !overwriteBtn.hidden;
-    document.getElementById("diffModalOverlay").hidden = true;
-    _renderDiffModalActions(null);
-    currentDiffScene = null;
-    currentDiffTs = null;
-    currentDiffReopen = null;
-    const opener = _diffModalOpener;
-    _diffModalOpener = null;
-    // Reading the diff is not a decision. Hand an unresolved conflict back to
-    // the dialog rather than dropping the writer into an editor they still
-    // cannot save from.
-    if (wasConflict && typeof openSceneConflictDialog === 'function') {
-        openSceneConflictDialog();
-    } else if (opener && document.contains(opener)) {
-        try { opener.focus({preventScroll: true}); } catch (e) {}
+    if (_diffPageIsOpen()) {
+        _leaveDiffPage();
     }
 }
 

@@ -110,10 +110,11 @@ def test_applied_edit_status_requires_matching_saved_diff_and_opens_existing_vie
     assert pane.locator('.group-edit-card').nth(1).locator('.group-edit-status').inner_text() == 'Your choice'
     page.screenshot(path=str(tmp_path / 'group-recap.png'))
     first.get_by_role('button', name='View changes', exact=True).click()
-    page.locator('#discussDiffModalOverlay').wait_for(state='visible')
-    assert page.locator('#discussDiffModalTitle').inner_text() == 'manuscript/' + SCENE_REL
-    expect(page.locator('#discussDiffModalContent')).to_contain_text(CHANGED_SENTENCE)
-    assert page.locator('#discussDiffModalContent input[type=checkbox]').count() == 0
+    page.locator('#diffModalOverlay').wait_for(state='visible')
+    assert page.locator('#diffModalTitle').inner_text() == 'manuscript/' + SCENE_REL
+    expect(page.locator('#diffModalContent .pd')).to_be_visible()
+    expect(page.locator('#diffModalContent')).to_contain_text(CHANGED_SENTENCE)
+    assert page.locator('#diffModalContent input[type=checkbox]').count() == 0
     page.get_by_role('button', name='Close diff viewer', exact=True).click()
     pane.locator('.group-tool-review').get_by_role('button', name='Looks good' if accept else 'Undo all', exact=True).click()
     page.wait_for_function('() => !_groupActiveSession.turns.some(t => t.review_pending)')
@@ -124,8 +125,9 @@ def test_applied_edit_status_requires_matching_saved_diff_and_opens_existing_vie
     first.locator('.group-edit-status').filter(has_text='Applied' if accept else 'Agreed').wait_for()
     if accept:
         first.get_by_role('button', name='View changes', exact=True).click()
-        page.locator('#discussDiffModalOverlay').wait_for(state='visible')
-        expect(page.locator('#discussDiffModalContent')).to_contain_text(CHANGED_SENTENCE)
+        page.locator('#diffModalOverlay').wait_for(state='visible')
+        expect(page.locator('#diffModalContent .pd')).to_be_visible()
+        expect(page.locator('#diffModalContent')).to_contain_text(CHANGED_SENTENCE)
         page.get_by_role('button', name='Close diff viewer', exact=True).click()
 
 

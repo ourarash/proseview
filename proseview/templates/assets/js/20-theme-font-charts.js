@@ -459,7 +459,7 @@
             document.documentElement.style.setProperty('--reading-text-scale', modalFontSize / MODAL_FONT_SIZE_DEFAULT);
             const modalBody = document.getElementById('modalBody');
             if (modalBody) modalBody.style.setProperty('--scene-text-size', cssSize);
-            for (const id of ['modalBody', 'filePreviewBody', 'bookBody', 'diffModalContent', 'discussDiffModalContent']) {
+            for (const id of ['modalBody', 'filePreviewBody', 'bookBody', 'diffModalContent']) {
                 const body = document.getElementById(id);
                 if (body) body.style.fontSize = cssSize;
             }
@@ -470,7 +470,7 @@
                 row.querySelector('.text-size-value').textContent = cssSize;
                 row.querySelector('button').disabled = modalFontSize === MODAL_FONT_SIZE_DEFAULT;
             });
-            const diffSlider = document.getElementById('discussDiffFontSize');
+            const diffSlider = document.getElementById('diffFontSize');
             if (diffSlider) {
                 diffSlider.value = String(modalFontSize);
                 diffSlider.setAttribute('aria-valuetext', modalFontSize + ' pixels');

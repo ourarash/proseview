@@ -1413,7 +1413,13 @@ def _tag_raw_changes(table: str, old: str, new: str) -> str:
 
 
 def render_review_diff(
-    path: str, old_raw: str, new_raw: str, mode: str = "inline", show_full: bool = False, raw: bool = False
+    path: str,
+    old_raw: str,
+    new_raw: str,
+    mode: str = "inline",
+    show_full: bool = False,
+    raw: bool = False,
+    review_blocks: bool = False,
 ) -> dict[str, Any]:
     """The review window's answer for one file: its HTML and which view it is.
 
@@ -1430,7 +1436,7 @@ def render_review_diff(
     if old == new and old_raw != new_raw:
         diff_html = '<p class="pd-note">Only the line endings changed. Every line reads the same.</p>'
     elif prose:
-        diff_html = render_prose_diff(old, new, mode, show_full)
+        diff_html = render_prose_diff(old, new, mode, show_full, review_blocks=review_blocks)
     else:
         diff_html = render_scene_diff_html(old, new, mode, show_full, _wrap_expanded=markdown)
         if old.strip() and new.strip():
@@ -5415,9 +5421,23 @@ class _Handler(BaseHTTPRequestHandler):
                 turn_changes_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/changes", path)
                 apply_changes_match = re.fullmatch(r"/api/discuss/conversations/([^/]+)/changes/apply", path)
                 if path == "/api/discuss/format_patch":
-                    patch_str = body.get("patch", "")
                     mode_str = "side-by-side" if body.get("mode") == "side-by-side" else "inline"
                     try:
+                        if "before" in body and "after" in body:
+                            payload = {
+                                "ok": True,
+                                **render_review_diff(
+                                    str(body.get("path") or "scene.md"),
+                                    str(body.get("before") or ""),
+                                    str(body.get("after") or ""),
+                                    mode=mode_str,
+                                    show_full=body.get("context") == "full",
+                                    raw=bool(body.get("raw")),
+                                ),
+                            }
+                            self._send_json(payload)
+                            return
+                        patch_str = body.get("patch", "")
                         payload = {"ok": True, "diff_html": _format_patch_html(patch_str, mode=mode_str)}
                         # Only the per-hunk card needs the split rendering; the
                         # expanded modal reads the whole patch as one table.
@@ -5607,10 +5627,25 @@ class _Handler(BaseHTTPRequestHandler):
                                 "diff": "\n".join(difflib.unified_diff(row["before"].splitlines(), row["after"].splitlines(),
                                                                       fromfile=row["path"], tofile=row["path"], lineterm="")) + "\n"})
                     mode_str = "side-by-side" if body.get("mode") == "side-by-side" else "inline"
+                    show_full = body.get("context") == "full"
+                    raw_view = bool(body.get("raw"))
+                    want_review_diff = body.get("review_diff") is True
                     # The manager deals in text; the HTML is put on here so it
                     # never has to know how a diff looks.
                     for row in review["files"]:
                         row["blocks"] = format_review_blocks(row["before"], row["after"], mode=mode_str)
+                        if want_review_diff:
+                            row.update(
+                                render_review_diff(
+                                    row["path"],
+                                    row["before"],
+                                    row["after"],
+                                    mode=mode_str,
+                                    show_full=show_full,
+                                    raw=raw_view,
+                                    review_blocks=True,
+                                )
+                            )
                         if body.get("include_text") is not True:
                             row.pop("before", None)
                             row.pop("after", None)

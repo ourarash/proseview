@@ -8988,18 +8988,28 @@ function createDiscussDiffViewer(diffString) {
     return wrapper;
 }
 
-// The expanded view of one reviewed file: the same blocks and the same ticks,
-// with room to read them and the split view a long paragraph needs.
+// The expanded view of one reviewed file: rendered inside the shared
+// .diff-review modal with prose diffing by default and Raw/Split/context controls.
 var _currentDiscussReviewPath = null;
 var _currentDiscussDiffString = null;
+var _currentDiscussDiffPair = null;
 var _currentDiscussDiffMode = 'side-by-side';
+var _currentDiscussDiffRaw = false;
+var _currentDiscussDiffContext = 'changes';
 var _currentDiscussReviewContext = null;
 var _discussDiffLoadToken = 0;
 var _discussHideWrapOnly = false;
 
+function _discussActiveReviewMode() {
+    if (_currentDiscussReviewPath) {
+        return _currentDiscussReviewContext ? _currentDiscussReviewContext.mode : _discussReviewMode;
+    }
+    return _currentDiscussDiffMode;
+}
+
 function applyDiscussDiffWrapVisibility() {
-    var contentDiv = document.getElementById('discussDiffModalContent');
-    var btn = document.getElementById('discussDiffHideWrapBtn');
+    var contentDiv = document.getElementById('diffModalContent');
+    var btn = document.getElementById('diffHideWrapBtn');
     if (btn) {
         btn.setAttribute('aria-pressed', _discussHideWrapOnly ? 'true' : 'false');
         var countLabel = btn.dataset.wrapCount ? ' (' + btn.dataset.wrapCount + ')' : '';
@@ -9026,7 +9036,7 @@ function applyDiscussDiffWrapVisibility() {
             emptyNote.id = 'discussDiffAllWrapHiddenNote';
             emptyNote.className = 'discuss-diff-wrap-empty';
             var msg = document.createElement('span');
-            msg.textContent = 'All ' + wrapRows + (wrapRows === 1 ? ' change is' : ' changes are') + ' line wrapping or spacing only — words are unchanged.';
+            msg.textContent = 'All ' + wrapRows + (wrapRows === 1 ? ' change is' : ' changes are') + ' line wrapping or spacing only \u2014 words are unchanged.';
             var showBtn = document.createElement('button');
             showBtn.type = 'button';
             showBtn.className = 'discuss-wrap-show-btn';
@@ -9045,7 +9055,7 @@ function applyDiscussDiffWrapVisibility() {
 }
 
 function syncDiscussDiffWrapToggle(blocks) {
-    var btn = document.getElementById('discussDiffHideWrapBtn');
+    var btn = document.getElementById('diffHideWrapBtn');
     if (!btn) return;
     var wrapCount = (blocks || []).filter(function(b) { return !!b.whitespace_only; }).length;
     if (wrapCount > 0) {
@@ -9064,91 +9074,166 @@ function toggleDiscussDiffHideWrapping() {
     applyDiscussDiffWrapVisibility();
 }
 
-function openDiscussReviewModal(path, review) {
-    _currentDiscussQuoteComparison = null;
-    document.getElementById('discussDiffModalOverlay').classList.remove('is-quote-comparison');
-    _currentDiscussReviewContext = review || null;
-    _currentDiscussReviewPath = path;
-    _currentDiscussDiffString = null;
-    document.getElementById('discussDiffModalTitle').textContent = path;
-    document.getElementById('discussDiffModalNote').textContent =
-        'Already saved in the file. Untick anything you want undone, then finish from the card.';
-    var overlay = document.getElementById('discussDiffModalOverlay');
-    overlay.hidden = false;
-    _discussReturnFocus = document.activeElement;
-    setDiscussDiffMode(review ? review.mode : _discussReviewMode);
-    syncModalFontSize();
+function attachDiscussProseReviewChoices(contentDiv, file, review) {
+    var targets = Array.from(contentDiv.querySelectorAll('[data-review-blocks]'));
+    if (!targets.length) return;
+    var keep = discussReviewKeep(file.path, review);
+    var blocksById = {};
+    (file.blocks || []).forEach(function(block) { blocksById[block.id] = block; });
+
+    targets.forEach(function(target) {
+        var ids = String(target.dataset.reviewBlocks || '')
+            .split(',')
+            .map(function(raw) { return Number(raw); })
+            .filter(function(id) { return Number.isFinite(id) && id > 0; });
+        if (!ids.length) return;
+
+        var isWhole = target.classList.contains('pd');
+        var bar = document.createElement('div');
+        bar.className = 'pd-prose-review-bar' + (isWhole ? ' pd-whole-review-bar' : '');
+        var label = document.createElement('label');
+        label.className = 'discuss-review-choice pd-prose-review-choice';
+        var box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = ids.every(function(id) { return keep[id] !== false; });
+        var firstBlock = blocksById[ids[0]];
+        var ariaName = isWhole
+            ? 'Keep all changes in ' + file.path
+            : 'Keep the change' + (firstBlock && firstBlock.header ? ' at ' + firstBlock.header : '');
+        box.setAttribute('aria-label', ariaName);
+        var state = elementWith('discuss-review-state', '');
+        label.append(box, state);
+        bar.appendChild(label);
+        target.prepend(bar);
+
+        function paint() {
+            target.classList.toggle('discuss-review-block-off', !box.checked);
+            state.textContent = box.checked ? 'Kept' : 'Will be undone';
+        }
+        box.onchange = function() {
+            ids.forEach(function(id) { keep[id] = box.checked; });
+            if (review && review.save) {
+                if (!review.fingerprints) review.fingerprints = {};
+                review.fingerprints[file.path] = file.fingerprint;
+                review.save();
+            }
+            paint();
+        };
+        paint();
+    });
 }
 
-function openDiscussDiffModal(diffString, options) {
-    _currentDiscussQuoteComparison = options && options.comparison || null;
-    document.getElementById('discussDiffModalOverlay').classList.toggle('is-quote-comparison', !!_currentDiscussQuoteComparison);
-    _currentDiscussReviewContext = null;
-    _discussReturnFocus = document.activeElement;
-    document.getElementById('discussDiffModalTitle').textContent = _currentDiscussQuoteComparison ? 'Compare passage' : 'Review Changes';
-    _currentDiscussReviewPath = null;
-    _currentDiscussDiffString = diffString;
-    syncDiscussDiffWrapToggle([]);
-    document.getElementById('discussDiffModalNote').textContent = _currentDiscussQuoteComparison ? 'Preview · loading current passage…' : 'Review the changes the agent made.';
-        document.getElementById("discussDiffModalOverlay").hidden = false;
-    
-    // Set initial mode UI
-    setDiscussDiffMode(_currentDiscussDiffMode);
-    
-    syncModalFontSize();
+function _discussReviewFileNav(path, review) {
+    var list = (review ? review.files : _discussReview) || [];
+    if (list.length < 2) return null;
+    var index = list.findIndex(function(row) { return row.path === path; });
+    if (index < 0) return null;
+    return {
+        index: index,
+        total: list.length,
+        go: function(nextIndex) {
+            var next = list[nextIndex];
+            if (!next) return;
+            openDiscussReviewModal(next.path, review);
+        },
+    };
 }
 
-function closeDiscussDiffModal() {
-    var review = _currentDiscussReviewContext, path = _currentDiscussReviewPath;
+function _cleanupDiscussDiffModal() {
+    var review = _currentDiscussReviewContext;
+    var path = _currentDiscussReviewPath;
     var comparison = _currentDiscussQuoteComparison;
-    var overlay = document.getElementById('discussDiffModalOverlay');
-    if (!overlay || overlay.hidden) return;
-    overlay.hidden = true;
     _discussDiffLoadToken++;
     _currentDiscussDiffString = null;
+    _currentDiscussDiffPair = null;
     _currentDiscussReviewPath = null;
     _currentDiscussReviewContext = null;
     _currentDiscussQuoteComparison = null;
     // Each surface reads back the same choices made in the expanded view.
     if (review) review.render(path);
     else if (!comparison && _discussSnapshot) renderDiscussSnapshot();
-    if (_discussReturnFocus && _discussReturnFocus.focus && _discussReturnFocus.isConnected) {
-        _discussReturnFocus.focus();
-    }
 }
 
-document.addEventListener('keydown', function(event) {
-    if (event.key === 'Escape') {
-        var overlay = document.getElementById('discussDiffModalOverlay');
-        if (overlay && !overlay.hidden) {
-            closeDiscussDiffModal();
-            event.stopImmediatePropagation();
-            event.preventDefault();
-        }
-    }
-}, true);
+function openDiscussReviewModal(path, review) {
+    _currentDiscussQuoteComparison = null;
+    _currentDiscussReviewContext = review || null;
+    _currentDiscussReviewPath = path;
+    _currentDiscussDiffString = null;
+    _currentDiscussDiffPair = null;
+    var mode = review ? (review.mode || 'side-by-side') : _discussReviewMode;
+    openCustomDiffModal({
+        title: path,
+        subtitle: 'Already saved in the file. Untick anything you want undone, then finish from the card.',
+        mode: mode,
+        raw: _currentDiscussDiffRaw,
+        showFull: _currentDiscussDiffContext === 'full',
+        files: _discussReviewFileNav(path, review),
+        setMode: function(nextMode) { setDiscussDiffMode(nextMode); },
+        setRaw: function(nextRaw) { _currentDiscussDiffRaw = !!nextRaw; loadDiscussDiffMode(_discussActiveReviewMode()); },
+        setContext: function(nextCtx) { _currentDiscussDiffContext = nextCtx; loadDiscussDiffMode(_discussActiveReviewMode()); },
+        onClose: _cleanupDiscussDiffModal,
+    });
+    setDiscussDiffMode(mode);
+}
+
+function openDiscussDiffModal(diffString, options) {
+    options = options || {};
+    _currentDiscussQuoteComparison = options.comparison || null;
+    _currentDiscussReviewContext = null;
+    _currentDiscussReviewPath = null;
+    _currentDiscussDiffPair = options.pair || null;
+    _currentDiscussDiffString = diffString || '';
+    var title = options.title || (_currentDiscussQuoteComparison ? 'Compare passage' : 'Review Changes');
+    var subtitle = options.subtitle || (_currentDiscussQuoteComparison ? 'Preview \u00b7 loading current passage\u2026' : 'Review the changes the agent made.');
+    openCustomDiffModal({
+        title: title,
+        subtitle: subtitle,
+        mode: _currentDiscussDiffMode,
+        raw: _currentDiscussDiffRaw,
+        showFull: _currentDiscussDiffContext === 'full',
+        quoteComparison: !!_currentDiscussQuoteComparison,
+        opener: options.opener,
+        setMode: function(nextMode) { setDiscussDiffMode(nextMode); },
+        setRaw: function(nextRaw) {
+            if (!_currentDiscussDiffPair) return;
+            _currentDiscussDiffRaw = !!nextRaw;
+            loadDiscussDiffMode(_currentDiscussDiffMode);
+        },
+        setContext: function(nextCtx) {
+            if (!_currentDiscussDiffPair) return;
+            _currentDiscussDiffContext = nextCtx;
+            loadDiscussDiffMode(_currentDiscussDiffMode);
+        },
+        onClose: _cleanupDiscussDiffModal,
+    });
+    setDiscussDiffMode(_currentDiscussDiffMode);
+}
+
+function closeDiscussDiffModal() {
+    var overlay = document.getElementById('diffModalOverlay');
+    if (!overlay || overlay.hidden) return;
+    if (typeof closeDiffModal === 'function') closeDiffModal();
+}
 
 function setDiscussDiffMode(mode) {
     _currentDiscussDiffMode = mode;
-    
-    var btnInline = document.getElementById('discussDiffToggleInline');
-    var btnSplit = document.getElementById('discussDiffToggleSideBySide');
-    if (btnInline && btnSplit) {
-        if (mode === 'inline') {
-            btnInline.classList.add('active');
-            btnSplit.classList.remove('active');
-        } else {
-            btnSplit.classList.add('active');
-            btnInline.classList.remove('active');
-        }
+    if (typeof syncDiffModalModeUI === 'function') {
+        syncDiffModalModeUI(mode, _currentDiscussDiffRaw, _currentDiscussDiffContext === 'full');
     }
     loadDiscussDiffMode(mode);
 }
 
 function loadDiscussDiffMode(mode) {
-    var contentDiv = document.getElementById('discussDiffModalContent');
+    var contentDiv = document.getElementById('diffModalContent');
+    if (!contentDiv) return;
     var token = ++_discussDiffLoadToken;
-    if (_currentDiscussQuoteComparison) { loadDiscussQuoteComparison(mode, token); return; }
+    if (_currentDiscussQuoteComparison) {
+        if (typeof _syncDiffTools === 'function') {
+            _syncDiffTools(null, null, {showMode: true, showRaw: false, showFull: false});
+        }
+        loadDiscussQuoteComparison(mode, token);
+        return;
+    }
     if (_currentDiscussReviewPath) {
         var review = _currentDiscussReviewContext;
         if (review) { review.mode = mode; if (review.save) review.save(); } else _discussReviewMode = mode;
@@ -9158,10 +9243,16 @@ function loadDiscussDiffMode(mode) {
         contentDiv.replaceChildren();
         if (!file) {
             contentDiv.appendChild(elementWith('discuss-diff-status', 'This file has no changes left to review.'));
+            if (typeof _syncDiffTools === 'function') _syncDiffTools(null);
             return;
         }
-        contentDiv.appendChild(elementWith('discuss-diff-status', 'Loading changes…'));
-        discussApi('/api/discuss/conversations/' + encodeURIComponent(conversationId) + '/changes', {mode: mode})
+        contentDiv.appendChild(elementWith('discuss-diff-status', 'Loading changes\u2026'));
+        discussApi('/api/discuss/conversations/' + encodeURIComponent(conversationId) + '/changes', {
+            mode: mode,
+            context: _currentDiscussDiffContext,
+            raw: _currentDiscussDiffRaw,
+            review_diff: true,
+        })
             .then(function(res) {
                 if (token !== _discussDiffLoadToken || _currentDiscussReviewPath !== path || _currentDiscussReviewContext !== review) return;
                 if (!review && conversationId !== _discussConversationId) return;
@@ -9172,23 +9263,68 @@ function loadDiscussDiffMode(mode) {
                 if (!fresh) {
                     syncDiscussDiffWrapToggle([]);
                     contentDiv.appendChild(elementWith('discuss-diff-status', 'This file has no changes left to review.'));
+                    if (typeof _syncDiffTools === 'function') _syncDiffTools(null);
                     return;
                 }
-                syncDiscussDiffWrapToggle(fresh.blocks || []);
-                (fresh.blocks || []).forEach(function(block) {
-                    contentDiv.appendChild(renderDiscussReviewBlock(fresh, block, null, review).row);
-                });
-                applyDiscussDiffWrapVisibility();
+                if (fresh.view === 'prose' && fresh.diff_html) {
+                    contentDiv.innerHTML = fresh.diff_html;
+                    if (typeof _syncDiffTools === 'function') {
+                        _syncDiffTools(fresh, ['Before', 'After']);
+                    }
+                    syncDiscussDiffWrapToggle([]);
+                    attachDiscussProseReviewChoices(contentDiv, fresh, review);
+                } else {
+                    if (typeof _syncDiffTools === 'function') {
+                        _syncDiffTools({markdown: !!fresh.markdown}, null, {showFull: false, keepWrapToggle: true});
+                    }
+                    syncDiscussDiffWrapToggle(fresh.blocks || []);
+                    (fresh.blocks || []).forEach(function(block) {
+                        contentDiv.appendChild(renderDiscussReviewBlock(fresh, block, null, review).row);
+                    });
+                    applyDiscussDiffWrapVisibility();
+                }
             }).catch(function(error) {
                 if (token !== _discussDiffLoadToken) return;
                 contentDiv.replaceChildren(elementWith('discuss-diff-status', 'Could not render this diff: ' + error.message));
             });
         return;
     }
+    if (_currentDiscussDiffPair) {
+        var pair = _currentDiscussDiffPair;
+        discussApi('/api/discuss/format_patch', {
+            path: pair.path,
+            before: pair.before,
+            after: pair.after,
+            mode: mode,
+            context: _currentDiscussDiffContext,
+            raw: _currentDiscussDiffRaw,
+        })
+            .then(function(res) {
+                if (token !== _discussDiffLoadToken) return;
+                contentDiv.innerHTML = res.diff_html;
+                if (typeof _syncDiffTools === 'function') {
+                    _syncDiffTools(res, ['Before', 'After']);
+                }
+            })
+            .catch(function(error) {
+                if (token !== _discussDiffLoadToken) return;
+                contentDiv.textContent = 'Could not render this diff: ' + error.message;
+            });
+        return;
+    }
     if (!_currentDiscussDiffString) return;
     discussApi('/api/discuss/format_patch', {patch: _currentDiscussDiffString, mode: mode})
-        .then(function(res) { if (token === _discussDiffLoadToken) contentDiv.innerHTML = res.diff_html; })
-        .catch(function(error) { if (token === _discussDiffLoadToken) contentDiv.textContent = 'Could not render this diff: ' + error.message; });
+        .then(function(res) {
+            if (token !== _discussDiffLoadToken) return;
+            contentDiv.innerHTML = res.diff_html;
+            if (typeof _syncDiffTools === 'function') {
+                _syncDiffTools(null, null, {showMode: true, showRaw: false, showFull: false});
+            }
+        })
+        .catch(function(error) {
+            if (token !== _discussDiffLoadToken) return;
+            contentDiv.textContent = 'Could not render this diff: ' + error.message;
+        });
 }
 
 

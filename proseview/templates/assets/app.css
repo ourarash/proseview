@@ -3495,8 +3495,6 @@
         /* Rendered outside scrolling cards, with its position kept inside
            the viewport by 02-info-tooltips.js. */
         .info-tooltip.is-bar-tip {
-            display: grid;
-            gap: 2px;
             padding: 7px 10px 8px;
         }
 
@@ -3510,6 +3508,8 @@
         }
 
         .info-tooltip-text {
+            display: block;
+            margin-top: 2px;
             color: var(--text-muted);
         }
 

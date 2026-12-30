@@ -387,3 +387,32 @@ def test_a_scene_s_marks_are_served_on_their_own_and_match_the_full_build():
     for rel, payload in data["highlightsByPath"].items():
         assert scene_highlights(FIXTURE, cfg, rel) == payload
     assert scene_highlights(FIXTURE, cfg, "../README.md") is None
+
+
+def test_enqueue_reload_event_coalesces_overflow_and_keeps_other_events():
+    import json
+    import queue
+
+    from proseview.server import _enqueue_reload_event
+
+    q: queue.Queue[str] = queue.Queue(maxsize=4)
+    q.put_nowait(json.dumps({"type": "reload", "paths": ["a.md"]}))
+    q.put_nowait(json.dumps({"type": "privacy", "locked": False}))
+    q.put_nowait(json.dumps({"type": "reload", "paths": ["b.md"]}))
+    q.put_nowait(json.dumps({"type": "reload", "paths": ["c.md"]}))
+
+    _enqueue_reload_event(q, json.dumps({"type": "reload", "paths": ["plans/PL-1001.md"]}), "content")
+
+    items = []
+    while not q.empty():
+        items.append(q.get_nowait())
+    assert json.dumps({"type": "privacy", "locked": False}) in items
+    assert "reload" in items
+    assert not any("plans/PL-1001.md" in item for item in items)
+
+    # An asset reload:html overflow keeps the stronger signal.
+    q2: queue.Queue[str] = queue.Queue(maxsize=2)
+    q2.put_nowait(json.dumps({"type": "reload", "paths": ["a.md"]}))
+    q2.put_nowait("reload:css")
+    _enqueue_reload_event(q2, "reload:html", "html")
+    assert [q2.get_nowait()] == ["reload:html"]

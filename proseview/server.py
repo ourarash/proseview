@@ -6132,6 +6132,74 @@ def _restart_process(argv: list[str]) -> None:
     os.execv(argv[0], argv)
 
 
+def _is_reload_message(msg: str) -> str | None:
+    """Return the reload kind (``"content"``, ``"css"``, ``"html"``) or ``None``."""
+    if msg == "reload" or msg == "reload:content":
+        return "content"
+    if msg == "reload:css":
+        return "css"
+    if msg in ("reload:html", "reload:js"):
+        return "html"
+    if msg.startswith("{"):
+        try:
+            payload = json.loads(msg)
+        except json.JSONDecodeError:
+            return None
+        kind = payload.get("type") if isinstance(payload, dict) else None
+        if kind in ("reload", "reload:content"):
+            return "content"
+    return None
+
+
+def _enqueue_reload_event(q: queue.Queue[str], msg: str, kind: str) -> None:
+    """Enqueue a reload SSE event, coalescing pending reloads on overflow.
+
+    Never silently drops a reload signal: when *q* is full, pending reload
+    events collapse into a single bare ``reload`` (or the stronger asset
+    reload), preserving non-reload events when space allows.
+    """
+    try:
+        q.put_nowait(msg)
+        return
+    except queue.Full:
+        pass
+    pending: list[str] = []
+    while True:
+        try:
+            pending.append(q.get_nowait())
+        except queue.Empty:
+            break
+    other: list[str] = []
+    kinds: set[str] = {kind}
+    for item in pending:
+        item_kind = _is_reload_message(item)
+        if item_kind is None:
+            other.append(item)
+        else:
+            kinds.add("html" if item_kind == "js" else item_kind)
+    coalesced: list[str] = []
+    if "html" in kinds or "js" in kinds:
+        coalesced.append("reload:html")
+    else:
+        if "content" in kinds:
+            coalesced.append("reload")
+        if "css" in kinds:
+            coalesced.append("reload:css")
+    if not coalesced:
+        coalesced.append(msg)
+    keep = max(0, q.maxsize - len(coalesced)) if q.maxsize > 0 else len(other)
+    for item in (other[-keep:] if keep else []):
+        try:
+            q.put_nowait(item)
+        except queue.Full:
+            break
+    for item in coalesced:
+        try:
+            q.put_nowait(item)
+        except queue.Full:
+            break
+
+
 def serve(
     root: Path,
     port: int = DEFAULT_PORT,
@@ -6258,10 +6326,7 @@ def serve(
             msg = "reload" if kind == "content" else f"reload:{kind}"
         with _sse_lock:
             for q in list(_sse_clients):
-                try:
-                    q.put_nowait(msg)
-                except queue.Full:
-                    pass
+                _enqueue_reload_event(q, msg, kind)
 
     def publish_event(payload: dict[str, Any]) -> None:
         msg = json.dumps(payload)

@@ -376,12 +376,20 @@ def _refresh_new_scene(draft: Draft, raw: str, name: str) -> None:
                 atomic_write_text(draft.index, renewed)
 
 
-def create_scene(root: Path, cfg: Config, name: str, *, after: str = "", expected: str = "") -> dict:
+def create_scene(root: Path, cfg: Config, name: str, *, after: str = "", expected: str = "",
+                 template: str | None = None) -> dict:
+    from .repo import atomic_write_text
+    from .scene_plan import new_scene_text, read_template, title_from_typed
+
+    filled = read_template(root, template)
     with INDEX_LOCK:
         draft = read_draft(root, cfg.longform_index)
         raw = _before(draft, expected)
         parent = draft.folder.relative_to(root.resolve()).as_posix()
         relative = create_repository_entry(root, cfg, "" if parent == "." else parent, name, "file")
+        if filled is not None:
+            title = title_from_typed(str(name).removesuffix(".md"))
+            atomic_write_text(root / relative, new_scene_text(cfg, None, None, title, None, filled))
     # Obsidian can deliver the index event before its vault watcher recognizes
     # the new file. Leave the file visible on disk before publishing its entry.
     running = obsidian_running()

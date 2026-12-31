@@ -192,3 +192,14 @@ def test_delete_promotes_nested_row_and_protects_chapter_structure(draft_repo):
         _edit(raw, "delete", "Opening")
     with pytest.raises(ValueError, match="collapse"):
         _edit(_edit(raw, "delete", "Child"), "delete", "Second child")
+
+
+def test_create_starts_from_the_template(tmp_path, draft_repo, monkeypatch):
+    folder, _index, cfg = draft_repo
+    monkeypatch.setattr("proseview.longform_edit.obsidian_running", lambda: False)
+    template = tmp_path / "templates" / "scene.md"
+    template.parent.mkdir()
+    template.write_text("---\nstatus: idea\n---\n\nBegin {{title}}.\n", encoding="utf-8")
+    result = create_scene(tmp_path, cfg, "The Feast", template="templates/scene.md")
+    text = (folder / result["scene_path"]).read_text(encoding="utf-8")
+    assert text == "---\nstatus: idea\ntitle: The Feast\n---\n\n# The Feast\n\nBegin The Feast.\n"

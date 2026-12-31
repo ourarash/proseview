@@ -492,7 +492,8 @@
                 var base = _obsidianBaseName(targetName);
                 var nameInput = document.createElement('input');
                 nameInput.type = 'text';
-                nameInput.value = /\.[a-z0-9]+$/i.test(base) ? base : base + '.md';
+                // As the sidebar's New file: a new file is always Markdown.
+                nameInput.value = /\.md$/i.test(base) ? base : base + '.md';
                 nameRow.append(nLbl, nameInput);
                 pop.appendChild(nameRow);
 

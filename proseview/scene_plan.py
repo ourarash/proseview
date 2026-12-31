@@ -1,21 +1,17 @@
 """Add an empty, planned scene to a chapter from the Overview cards.
 
-The new scene goes right after a chosen scene in the same chapter folder.
-Scenes are ordered by file name, so the new file gets a name that sorts
-between that scene and the next one (``03a-the-call.md`` between ``03-…`` and
-``04-…``), and no existing file is renamed. Its frontmatter starts as a
+The new scene goes right after a chosen scene in the same chapter folder. In
+a folder book the order lives in the file names, so the scenes after it are
+renumbered (see :mod:`proseview.scene_order`). Its frontmatter starts as a
 sketch, with the chapter copied from the scene before it, and the storyline
 (``story.thread_field``) too when both neighbours share it.
-
-A scene inserted in the middle gets no ``scene:`` number: it would repeat the
-next scene's, and chapter.scene references (``3.4``) depend on those numbers.
-A scene added at the end of a chapter takes the next number.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,13 +19,12 @@ import yaml
 
 from .config import Config
 from .repo import read_repo_text
-from .scenes import load_spine, natural_path_key, resolve_manuscript_dir, split_frontmatter
+from .scenes import split_frontmatter
 
 MAX_TITLE = 120
-_LETTERS = "abcdefghijklmnopqrstuvwxyz"
 
 
-def _slug(title: str) -> str:
+def scene_slug(title: str) -> str:
     text = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode("ascii")
     text = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return text[:50].rstrip("-") or "untitled"
@@ -42,93 +37,119 @@ def _number(value: Any) -> Any:
     return value
 
 
-def _candidates(stem: str, at_end: bool) -> list[str]:
-    """File-name prefixes that could follow *stem*, best first."""
-    match = re.match(r"(\d+)([a-z]*)", stem)
-    if not match:
-        # prologue.md has no number to count on from: the title alone when it
-        # sorts after it, else prologue2-….
-        return ["", stem + "2"]
-    number, suffix = match.groups()
-    out = []
-    if at_end and not suffix:
-        out.append(f"{int(number) + 1:0{len(number)}d}")
-    if suffix:  # after 03a comes 03b, before 03aa
-        out += [number + suffix[:-1] + letter for letter in _LETTERS if letter > suffix[-1]]
-    out += [number + suffix + letter for letter in _LETTERS]
-    return out
+_MOMENT = re.compile(r"YYYY|YY|MMMM|MMM|MM|M|dddd|ddd|DD|D|HH|H|hh|h|mm|m|ss|s|A|a")
 
 
-def plan_scene(root: Path, cfg: Config, after: str, title: str) -> dict[str, Any]:
-    """Create an empty scene titled *title* right after scene *after*.
+def _moment(when: datetime, fmt: str) -> str:
+    """Format *when* with the moment.js tokens Obsidian's Templates use."""
+    hour12 = when.hour % 12 or 12
+    tokens = {
+        "YYYY": f"{when.year:04d}", "YY": f"{when.year % 100:02d}", "MMMM": when.strftime("%B"),
+        "MMM": when.strftime("%b"), "MM": f"{when.month:02d}", "M": str(when.month),
+        "dddd": when.strftime("%A"), "ddd": when.strftime("%a"), "DD": f"{when.day:02d}", "D": str(when.day),
+        "HH": f"{when.hour:02d}", "H": str(when.hour), "hh": f"{hour12:02d}", "h": str(hour12),
+        "mm": f"{when.minute:02d}", "m": str(when.minute), "ss": f"{when.second:02d}", "s": str(when.second),
+        "A": "AM" if when.hour < 12 else "PM", "a": "am" if when.hour < 12 else "pm",
+    }
+    return _MOMENT.sub(lambda m: tokens[m.group(0)], fmt)
 
-    *after* is a scene path as the page knows it (``ch03/04-the-pitch.md``).
-    Returns the new scene's path. Raises ValueError when there is no name
-    that sorts between the two scenes (nothing fits between ``03-alpha.md``
-    and ``03-beta.md``, and renaming the writer's files is not an option), and FileNotFoundError when *after* is
-    not a scene.
-    """
-    title = " ".join(str(title or "").split())
-    if not title:
-        raise ValueError("Give the new scene a title")
-    if len(title) > MAX_TITLE:
-        raise ValueError(f"Keep the title under {MAX_TITLE} characters")
 
-    manuscript = resolve_manuscript_dir(root, cfg.manuscript_subdir).resolve()
-    scenes = [entry.path for entry in load_spine(root.resolve(), cfg)]
-    by_key = {p.relative_to(manuscript).as_posix(): p for p in scenes}
-    before = by_key.get(str(after or "").strip())
-    if before is None:
-        raise FileNotFoundError("That scene is no longer in the manuscript")
+def fill_template(text: str, title: str, when: datetime | None = None) -> str:
+    """Obsidian's core Templates placeholders: {{title}}, {{date}}, {{time}},
+    and {{date:FORMAT}} / {{time:FORMAT}}."""
+    when = when or datetime.now()
 
-    siblings = [p for p in scenes if p.parent == before.parent]
-    index = siblings.index(before)
-    following = siblings[index + 1] if index + 1 < len(siblings) else None
-    at_end = following is None
+    def sub(match: re.Match[str]) -> str:
+        name, fmt = match.group(1).lower(), match.group(2)
+        if name == "title":
+            return title
+        return _moment(when, fmt.strip() if fmt else ("YYYY-MM-DD" if name == "date" else "HH:mm"))
 
-    slug = _slug(title)
-    name = None
-    order_key = natural_path_key if cfg.natural_scene_order else Path
-    prefixes = _candidates(before.stem, at_end)
-    if cfg.natural_scene_order and not before.stem[:1].isdigit():
-        prefixes = [before.stem + letter for letter in _LETTERS] + prefixes
-    for prefix in prefixes:
-        candidate = f"{prefix}-{slug}.md" if prefix else f"{slug}.md"
-        key = order_key(Path(candidate))
-        if key <= order_key(Path(before.name)) or (following is not None and key >= order_key(Path(following.name))):
-            continue
-        if (before.parent / candidate).exists():
-            continue
-        name = candidate
-        break
-    if name is None:
-        where = f"{before.name} and {following.name}" if following else f"{before.name} and the end"
-        raise ValueError(f"No file name fits between {where} without renaming files. "
-                         + (f"Add the scene after {following.name} instead." if following else ""))
+    return re.sub(r"\{\{\s*(title|date|time)\s*(?::([^}]*))?\}\}", sub, text, flags=re.IGNORECASE)
 
-    before_fm, _ = split_frontmatter(read_repo_text(before))
+
+def title_from_typed(text: str) -> str:
+    """What the writer typed as the new scene's title. A file slug such as
+    ``the-laptop`` or ``the_laptop.md`` becomes ``The Laptop``."""
+    title = " ".join(str(text or "").split())
+    slug = re.sub(r"\.md$", "", title, flags=re.IGNORECASE)
+    if re.fullmatch(r"[a-z0-9]+(?:[-_][a-z0-9]+)+", slug):
+        return " ".join(word.capitalize() for word in re.split(r"[-_]", slug))
+    return title
+
+
+def read_template(root: Path, template: str | None) -> tuple[dict[str, Any], str, str] | None:
+    """The template's frontmatter, body and frontmatter text as written, or
+    None when there is none."""
+    rel = str(template or "").strip().strip("/")
+    if not rel:
+        return None
+    path = (root / rel).resolve()
+    if not path.is_relative_to(root.resolve()) or path.suffix.lower() != ".md" or not path.is_file():
+        raise FileNotFoundError(f"{rel} is not a Markdown file in this book")
+    from .scenes import frontmatter_text
+
+    raw = read_repo_text(path)
+    fm, body = split_frontmatter(raw)
+    return dict(fm or {}), body, frontmatter_text(raw) or ""
+
+
+def new_scene_text(cfg: Config, before: Path | None, following: Path | None, title: str, scene_number: int | None,
+                   template: tuple[dict[str, Any], str, str] | None = None) -> str:
+    """The new scene's file: frontmatter from its neighbours (and the template,
+    when there is one), then its title."""
+    near = before or following
+    before_fm, _ = split_frontmatter(read_repo_text(near)) if near else ({}, "")
     fm: dict[str, Any] = {}
+    if template is not None:
+        fm = {k: (fill_template(v, title) if isinstance(v, str) else v) for k, v in template[0].items()}
     chapter = before_fm.get("chapter")
     if not cfg.chapter_per_file and chapter not in (None, ""):
         number = _number(chapter)
         fm["chapter"] = number if str(number) == chapter else chapter
-    number = _number(before_fm.get("scene"))
-    if at_end and isinstance(number, int) and not isinstance(number, bool):
-        fm["scene"] = number + 1
+    if scene_number is not None:
+        fm["scene"] = scene_number
     fm["title"] = title
-    fm["status"] = "sketch"
+    if template is None:
+        fm["status"] = "sketch"
     thread_key = cfg.story.thread_field
-    thread = before_fm.get(thread_key)
+    thread = before_fm.get(thread_key) if before else None
     if isinstance(thread, str) and thread.strip():
         after_fm = split_frontmatter(read_repo_text(following))[0] if following else {}
         if following is None or after_fm.get(thread_key) == thread:
             fm[thread_key] = thread
+    if template is None:
+        block = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True, width=1000).strip()
+        return f"---\n{block}\n---\n\n# {title}\n"
+    # The template's frontmatter as written (empty keys, comments, block
+    # lists), with its placeholders filled and Proseview's fields set.
+    from .scenes import update_frontmatter_scalar
 
-    block = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True, width=1000).strip()
-    target = before.parent / name
-    with target.open("x", encoding="utf-8", newline="") as handle:
-        handle.write(f"---\n{block}\n---\n\n# {title}\n")
-    return {
-        "scene_path": target.relative_to(manuscript).as_posix(),
-        "path": target.relative_to(root.resolve()).as_posix(),
-    }
+    head = f"---\n{fill_template(template[2], title).strip(chr(10))}\n---\n" if template[2].strip() else ""
+    for key in ("chapter", "scene", "title", thread_key):
+        value = fm.get(key)
+        if value not in (None, "") and (key == "title" or value != template[0].get(key)):
+            head = update_frontmatter_scalar(head, key, str(value))
+    body = template[1].lstrip("\n")
+    # The first heading is the scene's title, unless the template names it.
+    first = re.search(r"^# (.*)$", body, flags=re.MULTILINE)
+    if first and not re.search(r"\{\{\s*title", first.group(1), flags=re.IGNORECASE):
+        body = body[:first.start(1)] + title + body[first.end(1):]
+    body = fill_template(body, title)
+    if not first:
+        body = f"# {title}\n\n{body}" if body.strip() else f"# {title}\n"
+    return f"{head.rstrip(chr(10))}\n\n{body}"
+
+
+def plan_scene(root: Path, cfg: Config, after: str, title: str, *, discuss_state: Any = None,
+               group_runtime: Any = None, template: str | None = None) -> dict[str, Any]:
+    """Create an empty scene titled *title* right after scene *after*.
+
+    Renumbers the scenes after it in the same folder, carrying their data,
+    without plain-text mention updates. Raises ValueError (NeedsNumbering)
+    when *after* has no number, and FileNotFoundError when it is not a scene.
+    """
+    from .scene_order import apply_insert
+
+    return apply_insert(root, cfg, after, title, discuss_state=discuss_state, group_runtime=group_runtime,
+                        template=template)

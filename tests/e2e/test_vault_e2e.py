@@ -450,3 +450,34 @@ def test_picking_an_alias_from_the_link_list_saves_the_file_name_too(
     finally:
         _close_open_pages()
         _stop_server(server)
+
+
+def test_longform_new_scene_starts_from_the_default_template(tmp_path, page, agent_bin, fake_home):
+    root = tmp_path / "longform"
+    (root / ".obsidian").mkdir(parents=True)
+    (root / "templates").mkdir()
+    (root / "templates" / "scene.md").write_text("---\ntitle: {{title}}\nstatus: idea\n---\n\nBegin {{title}}.\n",
+                                                encoding="utf-8")
+    folder = root / "Draft"
+    folder.mkdir()
+    (folder / "First.md").write_text("First has prose.\n", encoding="utf-8")
+    (folder / "Project.md").write_text("---\nlongform:\n  format: scenes\n  scenes:\n    - First\n---\n", encoding="utf-8")
+    server = _start_server(root, agent_bin, fake_home)
+    try:
+        page.goto(server.url("/#/tab/outline"))
+        manager = page.locator("#longformSceneManager")
+        manager.get_by_text("Manage Longform scenes").click()
+        page.wait_for_function("typeof (document.getElementById('longformNewScene') || {}).onsubmit === 'function'")
+        manager.locator("#longformNewSceneName").fill("Harbour")
+        manager.locator("#longformNewScene").get_by_role("button").click()
+        harbour = folder / "Harbour.md"
+        text = ""
+        for _ in range(150):
+            text = harbour.read_text(encoding="utf-8") if harbour.exists() else ""
+            if text.endswith("Begin Harbour.\n"):
+                break
+            page.wait_for_timeout(100)
+        assert "status: idea" in text and text.endswith("Begin Harbour.\n")
+    finally:
+        _close_open_pages()
+        _stop_server(server)

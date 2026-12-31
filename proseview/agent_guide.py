@@ -73,6 +73,18 @@ SUBPLANS = (
     "restoring the parent reconnects it."
 )
 
+SCENE_REFERENCES = (
+    "Referring to scenes: wherever you name a scene, in a reply, a plan's description, checklist or comment, "
+    "frontmatter such as `note:`, the story bible or any other file, write its path from the book folder as it "
+    "is, such as `manuscript/ch08/04-the-laptop.md`, or a Markdown link to that path, such as "
+    "`[The Laptop](manuscript/ch08/04-the-laptop.md)`. Never write short forms like `ch08/04` or `scene 4 of "
+    "chapter 8`—not even as Markdown link text like `[ch08/03](...)`—or ranges like `ch08/04-08`: list each "
+    "scene's path, or for a whole chapter name its folder, such as `manuscript/ch08/`. Don't link to "
+    "`http://localhost:.../#/scene/...` URLs; use the relative path from the book folder. Scene numbers change "
+    "when the writer adds, deletes or moves a scene; Proseview updates full paths then, but a short form or "
+    "short link label would quietly point to the wrong scene."
+)
+
 NO_BOOK = (
     "No book is set up in this folder yet, so there are no scenes or chapters: every Markdown file is a plain file."
 )
@@ -124,4 +136,4 @@ def guide(root: Path, cfg: "Config | None") -> str:
         book = BOOK.format(layout=layout(root, cfg)) if cfg is not None else ""
     except Exception:  # noqa: BLE001 -- intentional: the guide must never block a chat
         book = ""
-    return "\n\n".join(part for part in (ABOUT, book, PLANS, CHECKLISTS, SUBPLANS) if part)
+    return "\n\n".join(part for part in (ABOUT, book, SCENE_REFERENCES, PLANS, CHECKLISTS, SUBPLANS) if part)

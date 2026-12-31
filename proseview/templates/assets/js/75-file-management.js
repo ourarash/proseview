@@ -293,6 +293,13 @@
                         sidebarOpenContextLabelMenu(node, menu, anchor, point);
                     });
                     menu.appendChild(labelBtn);
+                    if (!window.PROSEVIEW_STATIC && (typeof longformIndex === 'undefined' || !longformIndex)) {
+                        var newSceneBtn = sidebarMenuButton('New scene after this\u2026', 'new-scene-after', function() {
+                            sidebarRunAfterDirtyGuard(function() { sidebarNewSceneAfter(node.scene_path, anchor); });
+                        });
+                        newSceneBtn.title = 'Adds a scene here and moves the numbers of the scenes after it up by one.';
+                        menu.appendChild(newSceneBtn);
+                    }
                 }
                 menu.appendChild(document.createElement('hr'));
             } else if (sidebarCanManage(node.path)) {
@@ -373,9 +380,31 @@
                 deleteItem.title = 'Moves it to .proseview/trash. Nothing is permanently erased.';
                 deleteItem.addEventListener('click', function(event) {
                     event.stopPropagation();
-                    pvConfirmInline(deleteItem, node.is_file ? 'Move to trash' : 'Move folder and contents to trash', function() {
+                    function confirmInline() {
+                        pvConfirmInline(deleteItem, node.is_file ? 'Move to trash' : 'Move folder and contents to trash', function() {
+                            sidebarCloseMenus(false);
+                            sidebarRunAfterDirtyGuard(function() { sidebarSubmitDelete(node); });
+                        });
+                    }
+                    if (!node.is_file || deleteItem._pvConfirm || window.PROSEVIEW_STATIC
+                        || (typeof longformIndex !== 'undefined' && longformIndex)) {
+                        confirmInline();
+                        return;
+                    }
+                    // A file other files name, or a scene with numbered scenes
+                    // after it, opens the delete dialog; others confirm here.
+                    deleteItem.disabled = true;
+                    sidebarApi('/api/files/delete/preview', {path: node.path}).then(function(preview) {
+                        deleteItem.disabled = false;
+                        if (!(preview.refs || []).length && !preview.can_close_gap) {
+                            confirmInline();
+                            return;
+                        }
                         sidebarCloseMenus(false);
-                        sidebarRunAfterDirtyGuard(function() { sidebarSubmitDelete(node); });
+                        sidebarRunAfterDirtyGuard(function() { sidebarDeleteDialog(node, preview, anchor); });
+                    }).catch(function() {
+                        deleteItem.disabled = false;
+                        confirmInline();
                     });
                 });
                 menu.appendChild(deleteItem);
@@ -524,12 +553,12 @@
                         hash = '#/file/' + encodeURIComponent(mapped);
                     }
                 }
-                sidebarStoreFlash('Renamed to ' + data.path + '.');
+                sidebarStoreFlash(data.flash || ('Renamed to ' + data.path + '.'));
             } else if (data.operation === 'delete') {
                 if (activeBefore && (activeBefore === data.path || activeBefore.indexOf(data.path + '/') === 0)) {
                     hash = '#/tab/overview';
                 }
-                sidebarStoreFlash('Moved ' + data.path + ' to Proseview Trash.');
+                sidebarStoreFlash(data.flash || ('Moved ' + data.path + ' to Proseview Trash.'));
             }
             sidebarRememberExpanded(data);
             // The watcher's news of this change can still arrive before the
@@ -594,6 +623,25 @@
                 }
                 finished = true;
                 input.disabled = true;
+                if (typeof longformIndex === 'undefined' || !longformIndex) {
+                    // Folder books: a file or folder, through the rename
+                    // dialog when other files name it, with Undo afterwards.
+                    sidebarApi('/api/files/rename/preview', {path: node.path, name: nextName}).then(function(preview) {
+                        if (!(preview.mentions || []).length) {
+                            return sidebarSubmitRename(node, nextName, preview, []);
+                        }
+                        input.remove();
+                        label.hidden = false;
+                        moreButton.hidden = false;
+                        sidebarRenameDialog(node, preview, primary);
+                    }).catch(function(errorValue) {
+                        finished = false;
+                        input.disabled = false;
+                        sidebarShowToast(errorValue.message, true);
+                        input.focus();
+                    });
+                    return;
+                }
                 var activeBefore = sidebarCurrentPath();
                 var routeBefore = typeof parseHashRoute === 'function' ? parseHashRoute() : null;
                 function finishRename(updateLinks, expectedHashes) {
@@ -730,6 +778,108 @@
             });
         }
 
+        // ── Change dialogs (lazy/change-dialogs.js) ─────────────────────────
+        // New scene after this, and Rename and Delete when other files name
+        // the file. Script and styles load the first time one opens.
+        var _changeDialogs = null;
+        function withChangeDialogs(fn) {
+            if (!_changeDialogs) {
+                if (!document.getElementById('changeDialogsCss')) {
+                    var css = document.createElement('link');
+                    css.id = 'changeDialogsCss';
+                    css.rel = 'stylesheet';
+                    css.href = '/assets/lazy/change-dialogs.css';
+                    document.head.appendChild(css);
+                }
+                _changeDialogs = new Promise(function(resolve, reject) {
+                    var script = document.createElement('script');
+                    script.src = '/assets/lazy/change-dialogs.js';
+                    script.onload = function() { window.proseviewChangeDialogs ? resolve(window.proseviewChangeDialogs) : reject(); };
+                    script.onerror = reject;
+                    document.head.appendChild(script);
+                });
+                _changeDialogs.catch(function() { _changeDialogs = null; });
+            }
+            return _changeDialogs.then(fn, function(error) {
+                sidebarShowToast('This dialog could not load. Reload the page to try again.', true);
+                throw error;
+            });
+        }
+        function sidebarNewSceneAfter(scenePath, anchor, options) {
+            return withChangeDialogs(function(d) { d.newSceneAfter(scenePath, anchor, options); });
+        }
+        window.sidebarNewSceneAfter = sidebarNewSceneAfter;
+        function sidebarRenameDialog(node, preview, anchor) {
+            return withChangeDialogs(function(d) { d.rename(node, preview, anchor); });
+        }
+        function sidebarSubmitRename(node, name, preview, mentions) {
+            return withChangeDialogs(function(d) { return d.submitRename(node, name, preview, mentions); });
+        }
+        function sidebarDeleteDialog(node, preview, anchor) {
+            return withChangeDialogs(function(d) { d.remove(node, preview, anchor); });
+        }
+
+
+        function pvRememberUndo(id, hash, done) {
+            try { sessionStorage.setItem('proseview-file-undo', JSON.stringify({id: id, hash: hash, done: done})); } catch (error) {}
+        }
+
+        // The template a new scene starts from: any Markdown file of the book,
+        // templates/scene.md by default when the book has one, or none. The
+        // last choice is kept per book.
+        var PV_SCENE_TEMPLATE = 'templates/scene.md';
+        function pvTemplateKey() { return 'proseview-scene-template:' + (typeof repoRoot === 'string' ? repoRoot : ''); }
+        function pvMarkdownFiles() {
+            var files = [];
+            (function visit(nodes) {
+                (nodes || []).forEach(function(node) {
+                    if (!node.path) return;
+                    if (node.is_file && /\.md$/i.test(node.path)) files.push(node.path);
+                    if (!node.is_file) visit(node.children);
+                });
+            })(typeof repositoryTree !== 'undefined' ? repositoryTree : []);
+            return files;
+        }
+        function pvDefaultTemplate() {
+            var files = pvMarkdownFiles();
+            var saved = null;
+            try { saved = localStorage.getItem(pvTemplateKey()); } catch (error) {}
+            if (saved === '' || (saved && files.indexOf(saved) !== -1)) return saved;
+            return files.indexOf(PV_SCENE_TEMPLATE) !== -1 ? PV_SCENE_TEMPLATE : '';
+        }
+
+        // A compact anchored picker: the chosen path, and a search over the
+        // book's Markdown files with None first. onPick(path or '').
+        function sidebarOfferSceneUndo() {
+            var saved = null;
+            try {
+                saved = JSON.parse(sessionStorage.getItem('proseview-file-undo') || 'null');
+                sessionStorage.removeItem('proseview-file-undo');
+            } catch (error) {}
+            var toast = document.getElementById('sidebarFileToast');
+            if (!saved || !saved.id || !toast) return;
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'sidebar-toast-action';
+            button.textContent = 'Undo';
+            button.title = 'Puts every file back as it was.';
+            button.addEventListener('click', function() {
+                button.disabled = true;
+                sidebarApi('/api/scenes/insert/undo', {undo_id: saved.id}).then(function() {
+                    sidebarStoreFlash(saved.done || 'Undone.');
+                    window._sidebarReloading = true;
+                    history.replaceState(history.state, '', saved.hash || '#/tab/overview');
+                    location.reload();
+                }).catch(function(error) {
+                    sidebarShowToast(error.message, true);
+                });
+            });
+            toast.appendChild(document.createTextNode(' '));
+            toast.appendChild(button);
+            clearTimeout(sidebarShowToast._timer);
+            sidebarShowToast._timer = setTimeout(function() { toast.hidden = true; }, 20000);
+        }
+
         (function initSidebarFileManagement() {
             var createButton = document.getElementById('sidebarCreateBtn');
             var createMenu = document.getElementById('sidebarCreateMenu');
@@ -791,6 +941,7 @@
                 if (flash) {
                     sessionStorage.removeItem('proseview-file-flash');
                     sidebarShowToast(flash);
+                    sidebarOfferSceneUndo();
                 }
             } catch (error) {}
         })();

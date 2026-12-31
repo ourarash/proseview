@@ -363,7 +363,10 @@
                 event.preventDefault();
                 const submit = event.submitter;
                 if (submit) submit.disabled = true;
-                vaultBookRequest('/api/scenes/plan', {title: document.getElementById('longformNewSceneName').value})
+                vaultBookRequest('/api/scenes/plan', {
+                    title: document.getElementById('longformNewSceneName').value,
+                    template: typeof pvDefaultTemplate === 'function' ? pvDefaultTemplate() : null
+                })
                     .then(data => {
                         if (data.warning) {
                             reloadOrder();

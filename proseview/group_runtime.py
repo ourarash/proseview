@@ -76,6 +76,41 @@ class GroupRuntime:
         self.context = threading.local()
         self.closing = False
 
+    def rename_paths(self, mapping: dict[str, str], *, dry_run: bool = False) -> int:
+        """Point this book's Group debates (disk, memory, history) at renamed files."""
+        from .scene_order import _remap
+
+        total = 0
+        with self.lock:
+            with self.store.lock:
+                for kind in ("groups", "reviews"):
+                    directory = self.store.directory / kind
+                    if not directory.is_dir():
+                        continue
+                    for path in sorted(directory.glob("*.json")):
+                        try:
+                            data = json.loads(path.read_text(encoding="utf-8"))
+                        except (OSError, ValueError):
+                            continue
+                        if not isinstance(data, dict) or data.get("version") != 1:
+                            continue
+                        remapped, count = _remap(data, mapping)
+                        if count:
+                            total += count
+                            if not dry_run:
+                                if kind == "groups" and isinstance(remapped.get("revision"), int):
+                                    remapped["revision"] += 1
+                                self.store.write(kind, path.stem, remapped)
+                                if kind == "groups" and path.stem in self.groups:
+                                    self.groups[path.stem] = remapped
+            for key, group in list(self.groups.items()):
+                remapped, count = _remap(group, mapping)
+                if count:
+                    if not dry_run:
+                        self.groups[key] = remapped
+            total += self.history.rename_paths(mapping, dry_run=dry_run)
+        return total
+
     def _save(self, group: dict[str, Any]) -> None:
         group["title"] = group_title(group)
         group["revision"] = group.get("revision", 0) + 1

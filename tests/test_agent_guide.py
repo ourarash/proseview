@@ -78,3 +78,15 @@ def test_a_bad_config_leaves_out_the_layout_not_the_chat(tmp_path):
     (root / ".proseview.yaml").write_text("target_words: lots\n", encoding="utf-8")
     text = manager._guide_note()
     assert agent_guide.ABOUT in text and "The book:" not in text
+
+
+def test_the_guide_asks_for_scene_paths_not_short_numbers(tmp_path):
+    root = _book(tmp_path)
+    text = agent_guide.guide(root, Config.load(root))
+    assert "wherever you name a scene, in a reply, a plan's description, checklist or comment" in text
+    assert "`manuscript/ch08/04-the-laptop.md`" in text
+    assert "Never write short forms like `ch08/04`" in text and "ranges like `ch08/04-08`" in text
+    assert "[ch08/03](...)" in text and "http://localhost:.../#/scene/..." in text
+    # Every chat gets it, /btw side chats included.
+    manager = _manager(root)
+    assert "Never write short forms like `ch08/04`" in manager._effective_developer_instructions()

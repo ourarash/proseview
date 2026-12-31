@@ -139,6 +139,11 @@ _ABS_PATH_ENDPOINTS: frozenset[str] = frozenset({
 })
 
 
+def _string_map(value: object) -> dict[str, str] | None:
+    """A JSON object of strings (such as expected file hashes), or None."""
+    return {str(k): str(v) for k, v in value.items()} if isinstance(value, dict) else None
+
+
 def _runtime_file(root: Path) -> Path:
     return root / ".proseview" / "server.json"
 
@@ -2368,6 +2373,30 @@ class _Handler(BaseHTTPRequestHandler):
                 }
                 status = 201
                 changed_paths = (result_path,)
+            elif path == "/api/files/rename" and isinstance(body.get("mentions"), list) and not cfg.longform_index:
+                # The rename dialog: a file or folder, the ticked files' mentions, Undo.
+                from .scene_order import Conflict, apply_folder_rename, apply_rename
+
+                old_path = str(body.get("path") or "")
+                is_folder = resolve_visible_repository_path(root, old_path.strip("/")).is_dir()
+                rename = apply_folder_rename if is_folder else apply_rename
+                try:
+                    with before_file_change(root, cfg, old_path, "rename",
+                                            target=Path(str(body.get("name") or "")).stem,
+                                            confirmed=body.get("obsidian_quit_confirmed") is True,
+                                            expected=str(body.get("index_revision") or "")):
+                        result = rename(root, cfg, old_path, str(body.get("name") or ""),
+                                              expected_hashes=_string_map(body.get("expected_hashes")),
+                                              mentions=[str(m) for m in body["mentions"]],
+                                              discuss_state=self._discuss_state(),
+                                              group_runtime=self._group_runtime(),
+                                              git=body.get("git") is True)
+                except Conflict as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, 409)
+                    return
+                changed_paths = tuple(dict.fromkeys(result.pop("changed")))
+                payload = {"ok": True, "operation": "rename", "kind": "folder" if is_folder else "file", **result}
+                status = 200
             elif path == "/api/files/rename":
                 from .obsidian import apply_link_renames, plan_link_renames
 
@@ -2407,6 +2436,10 @@ class _Handler(BaseHTTPRequestHandler):
                                             confirmed=body.get("obsidian_quit_confirmed") is True,
                                             expected=str(body.get("index_revision") or "")):
                         result_path = rename_repository_entry(root, cfg, old_path, new_name)
+                    from .scene_order import carry_renames, rename_pairs_for
+
+                    carry_renames(root, cfg, rename_pairs_for(root, old_path.strip("/"), result_path),
+                                  discuss_state=self._discuss_state(), group_runtime=self._group_runtime())
                 updated_link_paths: list[str] = []
                 if planned_changes:
                     # Remap any link edit that lived inside the renamed file or folder.
@@ -2434,6 +2467,30 @@ class _Handler(BaseHTTPRequestHandler):
                     payload["updated_links"] = updated_link_paths
                 status = 200
                 changed_paths = tuple(dict.fromkeys([old_path, result_path, *updated_link_paths]))
+            elif path == "/api/files/delete" and body.get("dialog") is True and not cfg.longform_index:
+                from .scene_order import Conflict, apply_delete
+
+                source = str(body.get("path") or "")
+                key = spine_scene_keys(root, cfg).get(source)
+                try:
+                    with before_file_change(root, cfg, source, "delete",
+                                            confirmed=body.get("obsidian_quit_confirmed") is True,
+                                            expected=str(body.get("index_revision") or "")):
+                        result = apply_delete(root, cfg, source, close_gap=body.get("close_gap") is True,
+                                              expected_hashes=_string_map(body.get("expected_hashes")),
+                                              remove_refs=[str(m) for m in body.get("remove_refs") or []],
+                                              mentions=[str(m) for m in body.get("mentions") or []],
+                                              discuss_state=self._discuss_state(),
+                                              group_runtime=self._group_runtime(),
+                                              git=body.get("git") is True)
+                except Conflict as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, 409)
+                    return
+                changed_paths = tuple(dict.fromkeys(result.pop("changed")))
+                payload = {"ok": True, "operation": "delete", **result}
+                if key is not None:
+                    payload["scene_path"] = key
+                status = 200
             elif path == "/api/files/delete":
                 source = str(body.get("path") or "")
                 key = spine_scene_keys(root, cfg).get(source)
@@ -2474,6 +2531,94 @@ class _Handler(BaseHTTPRequestHandler):
         except OSError as exc:
             self._send_json({"ok": False, "error": f"File operation failed: {exc}"}, 500)
 
+    def _handle_file_dialog_preview(self, path: str) -> None:
+        """What a sidebar rename or delete would change, for its dialog."""
+        from .scene_order import preview_delete, preview_folder_rename, preview_rename
+        try:
+            body = self._read_json_limited(16 * 1024)
+            root = Path(self.repo_root).resolve()
+            cfg = Config.load(root)
+            if cfg.longform_index:
+                self._send_json({"ok": False, "error": "Longform books rename and delete as before."}, 400)
+                return
+            if path == "/api/files/rename/preview":
+                target = str(body.get("path") or "")
+                folder = resolve_visible_repository_path(root, target.strip("/")).is_dir()
+                result = (preview_folder_rename if folder else preview_rename)(root, cfg, target, str(body.get("name") or ""))
+            else:
+                result = preview_delete(root, cfg, str(body.get("path") or ""), close_gap=body.get("close_gap") is True)
+            self._send_json({"ok": True, **result})
+        except PermissionError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 403)
+        except FileNotFoundError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 404)
+        except FileExistsError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 409)
+        except (ContextError, ValueError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+        except OSError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 500)
+
+    def _discuss_state(self) -> Any:
+        """The chat history store, when this server has one, for renames to carry."""
+        return getattr(getattr(self, "discuss_manager", None), "state", None)
+
+    def _group_runtime(self) -> Any:
+        """The Group chat runtime, when this server has one, for renames to carry."""
+        return getattr(getattr(self, "discuss_manager", None), "group_runtime", None)
+
+    def _handle_scene_insert(self, path: str) -> None:
+        """Preview, add or undo a scene after another one, renumbering what follows."""
+        from .scene_order import NeedsNumbering, apply_insert, preview_insert, undo_insert
+        try:
+            body = self._read_json_limited(64 * 1024)
+            root = Path(self.repo_root).resolve()
+            cfg = Config.load(root)
+            if cfg.longform_index:
+                raise ValueError("A Longform book keeps its order in its index; use New scene there.")
+            state = self._discuss_state()
+            groups = self._group_runtime()
+            if path == "/api/scenes/insert/undo":
+                result = undo_insert(root, cfg, str(body.get("undo_id") or ""),
+                                     discuss_state=state, group_runtime=groups)
+                self.invalidate("content", tuple(result.pop("changed")))
+                self._send_json({"ok": True, **result})
+                return
+            after, title = str(body.get("after") or ""), str(body.get("title") or "")
+            number_chapter = body.get("number_chapter") is True
+            number = body.get("number") if isinstance(body.get("number"), int) and not isinstance(body.get("number"), bool) else None
+            template = str(body.get("template") or "") or None
+            if path == "/api/scenes/insert/preview":
+                try:
+                    preview = preview_insert(root, cfg, after, title or "Untitled", number_chapter=number_chapter,
+                                             number=number, template=template, discuss_state=state,
+                                             group_runtime=groups)
+                except NeedsNumbering as exc:
+                    self._send_json({"ok": True, "needs_numbering": True, "message": str(exc)})
+                    return
+                self._send_json({"ok": True, **preview})
+                return
+            hashes = body.get("expected_hashes")
+            mentions = body.get("mentions")
+            result = apply_insert(
+                root, cfg, after, title, number_chapter=number_chapter, number=number, template=template,
+                expected_hashes={str(k): str(v) for k, v in hashes.items()} if isinstance(hashes, dict) else None,
+                mentions=[str(m) for m in mentions] if isinstance(mentions, list) else (),
+                discuss_state=state, group_runtime=groups, git=body.get("git") is True,
+            )
+            self.invalidate("content", tuple(result.pop("changed")))
+            self._send_json({"ok": True, **result}, 201)
+        except FileNotFoundError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 404)
+        except FileExistsError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 409)
+        except RuntimeError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 409)
+        except (ContextError, ValueError) as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 400)
+        except OSError as exc:
+            self._send_json({"ok": False, "error": f"Could not add the scene: {exc}"}, 500)
+
     def _handle_scene_plan(self) -> None:
         """Add an empty, planned scene after another one (Overview cards)."""
         from .scene_plan import plan_scene
@@ -2485,10 +2630,13 @@ class _Handler(BaseHTTPRequestHandler):
             if cfg.longform_index:
                 from .longform_edit import create_scene
 
-                result = create_scene(root, cfg, title, after=after)
+                result = create_scene(root, cfg, title, after=after, template=str(body.get("template") or "") or None)
             else:
-                result = plan_scene(root, cfg, after, title)
-            changed = (result["path"], cfg.longform_index) if cfg.longform_index else (result["path"],)
+                result = plan_scene(root, cfg, after, title, discuss_state=self._discuss_state(),
+                                    group_runtime=self._group_runtime(),
+                                    template=str(body.get("template") or "") or None)
+            changed = (result.pop("changed", None) or [result["path"]])
+            changed = (*changed, cfg.longform_index) if cfg.longform_index else tuple(changed)
             self.invalidate("content", changed)
             self._send_json({"ok": True, **result}, 201)
         except FileNotFoundError as exc:
@@ -4901,11 +5049,17 @@ class _Handler(BaseHTTPRequestHandler):
         if path in {"/api/files/create", "/api/files/rename", "/api/files/delete"}:
             self._handle_file_mutation(path)
             return
+        if path in {"/api/files/rename/preview", "/api/files/delete/preview"}:
+            self._handle_file_dialog_preview(path)
+            return
         if path == "/api/obsidian/rename-plan":
             self._handle_obsidian_rename_plan()
             return
         if path == "/api/scenes/plan":
             self._handle_scene_plan()
+            return
+        if path in {"/api/scenes/insert/preview", "/api/scenes/insert", "/api/scenes/insert/undo"}:
+            self._handle_scene_insert(path)
             return
         if path == "/api/files/add-folder":
             self._handle_add_repo_folder()

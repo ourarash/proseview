@@ -547,10 +547,18 @@ def natural_path_key(path: Path):
     return components, path.as_posix()
 
 
+#: The template New scene starts from, relative to the book's root.
+SCENE_TEMPLATE = "templates/scene.md"
+
+
 def iter_scene_paths(manuscript_dir: Path, cfg: Config | None = None) -> list[Path]:
     """Find candidate Markdown files within the configured folder layout."""
     cfg = cfg or Config()
     excluded = set(cfg.exclude_dirs)
+    # A book whose manuscript is its root keeps New scene's templates/ there;
+    # templates/scene.md is never a scene.
+    if (cfg.manuscript_subdir or ".").strip("/") in {"", "."}:
+        excluded.add(SCENE_TEMPLATE.split("/")[0])
     paths: list[Path] = []
 
     def walk(folder: Path, depth: int) -> None:

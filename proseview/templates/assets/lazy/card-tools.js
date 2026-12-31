@@ -126,7 +126,9 @@
         return fetch('/api/scenes/plan', {
             method: 'POST',
             headers: pvHeaders(),
-            body: JSON.stringify({after: afterPath, title: title})
+            // The same template as New scene after this, kept per book.
+            body: JSON.stringify({after: afterPath, title: title,
+                                  template: typeof pvDefaultTemplate === 'function' ? pvDefaultTemplate() : ''})
         }).then(function(r) {
             return r.json().catch(function() { return {}; }).then(function(data) {
                 if (!r.ok || !data.ok) throw new Error(data.error || 'The scene could not be added');
@@ -223,6 +225,17 @@
             editOverviewCardNote(p);
         }));
         items.push(action('New scene after this…', function() {
+            // A folder book keeps its order in the file names: show the
+            // renames first (75-file-management.js).
+            if (typeof sidebarNewSceneAfter === 'function' && (typeof longformIndex === 'undefined' || !longformIndex)) {
+                closeMenu(false);
+                sidebarNewSceneAfter(p, opener, {onAdded: function(result) {
+                    // Back to the cards, at the new one, typing its summary.
+                    try { sessionStorage.setItem('proseview-planned-scene', result.scene_path); } catch (e) {}
+                    location.reload();
+                }});
+                return;
+            }
             var prompt = promptRow('New scene after ' + (m.title || p), 'Title', function(title) {
                 return planScene(p, title);
             });

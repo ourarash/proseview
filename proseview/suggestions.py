@@ -943,6 +943,21 @@ class GroupHistoryStore:
             sessions[:] = [s for s in sessions if s.get("id") != session_id]
             self._write(data)
 
+    def rename_paths(self, mapping: dict[str, str], *, dry_run: bool = False) -> int:
+        """Point this book's saved Group debates at renamed files (old → new)."""
+        from .scene_order import _remap
+
+        with self._lock:
+            data = self._load()
+            book = data.get("books", {}).get(self.book)
+            if not isinstance(book, dict) or not isinstance(book.get("sessions"), list):
+                return 0
+            remapped, count = _remap(book["sessions"], mapping)
+            if count and not dry_run:
+                book["sessions"] = remapped
+                self._write(data)
+            return count
+
 
 def render_group_prompt(
     book: GroupConfig,

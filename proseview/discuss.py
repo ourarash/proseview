@@ -1235,6 +1235,7 @@ class ContextBuilder:
         beatmap_text: str | None = None,
         include_full_document: bool = False,
         view: dict[str, Any] | None = None,
+        allow_missing_mentions: bool = False,
     ) -> ContextBundle:
         """An ordinary question, sent the way an editor extension sends one.
 
@@ -1262,7 +1263,17 @@ class ContextBuilder:
                 raise ContextError("each attachment must be an object")
             kind = str(mention.get("kind") or "file")
             if kind == "comment":
-                info = self._resolve_comment_attachment(str(mention.get("path") or ""))
+                raw_comment = str(mention.get("path") or "")
+                try:
+                    info = self._resolve_comment_attachment(raw_comment)
+                except ContextError:
+                    if not allow_missing_mentions:
+                        raise
+                    label = raw_comment.strip()
+                    if label and label not in seen_mentions:
+                        seen_mentions.add(label)
+                        mentioned.append(f"{label} (no longer there: it was moved or deleted)")
+                    continue
                 if info["ref"] in seen_mentions:
                     continue
                 seen_mentions.add(info["ref"])
@@ -1285,9 +1296,14 @@ class ContextBuilder:
             if kind not in {"file", "folder"}:
                 raise ContextError("attachment kind must be 'file', 'folder', or 'comment'")
             target = self._relative_target(str(mention.get("path") or ""))
-            if not target.exists():
-                raise ContextError(f"mentioned path does not exist: {target.name}")
             label = target.relative_to(self.root).as_posix() + ("/" if kind == "folder" else "")
+            if not target.exists():
+                if not allow_missing_mentions:
+                    raise ContextError(f"mentioned path does not exist: {target.name}")
+                if label not in seen_mentions:
+                    seen_mentions.add(label)
+                    mentioned.append(f"{label} (no longer there: it was moved or deleted)")
+                continue
             if label not in seen_mentions:
                 seen_mentions.add(label)
                 mentioned.append(label)
@@ -1849,6 +1865,21 @@ class DiscussStateStore:
             paths = set(repository.get("builtin_skill_migrations") or [])
             repository["builtin_skill_migrations"] = sorted(paths | {skills_path})
             self._write(data)
+
+    def rename_paths(self, mapping: dict[str, str], *, dry_run: bool = False) -> int:
+        """Point this book's chats at renamed files (old path → new path)."""
+        from .scene_order import _remap
+
+        with self._lock:
+            data = self._load()
+            repository = data.get("repositories", {}).get(self.root_key)
+            if not isinstance(repository, dict):
+                return 0
+            remapped, count = _remap(repository, mapping)
+            if count and not dry_run:
+                data["repositories"][self.root_key] = remapped
+                self._write(data)
+            return count
 
     def _write(self, data: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -8557,6 +8588,7 @@ class DiscussManager:
                 {"kind": "scene", "path": scene_name},
                 "Use your tools to inspect the mentioned project files as needed for this discussion.",
                 mentions=attachments,
+                allow_missing_mentions=True,
             ).prompt
         beatmap_text = ""
         if cfg.discuss.include_beatmap:

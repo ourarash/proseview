@@ -1,8 +1,11 @@
 from pathlib import Path
 
+import pytest
+
 from proseview.config import Config
 from proseview.export import collect_scene_documents
 from proseview.repo import build_sidebar_tree, sidebar_files
+from proseview.scene_order import apply_insert
 from proseview.scene_plan import plan_scene
 from proseview.scenes import collect_scene_stats, load_spine, split_frontmatter
 
@@ -51,10 +54,15 @@ def test_natural_scene_insertion_uses_the_reading_order(tmp_path):
     write_scene(tmp_path, "Novel/Part 1/Chapter 1/Scene 2.md")
     write_scene(tmp_path, "Novel/Part 1/Chapter 1/Scene 10.md")
     cfg = Config(manuscript_path="Novel", parts=True)
-    result = plan_scene(tmp_path, cfg, "Part 1/Chapter 1/Scene 2.md", "Arrival")
+    # The number is not at the start of the name, so the chapter is numbered
+    # first, in its reading order.
+    with pytest.raises(ValueError, match="unnumbered scenes"):
+        plan_scene(tmp_path, cfg, "Part 1/Chapter 1/Scene 2.md", "Arrival")
+    result = apply_insert(tmp_path, cfg, "Part 1/Chapter 1/Scene 2.md", "Arrival", number_chapter=True)
     assert [entry.path.relative_to(tmp_path).as_posix() for entry in load_spine(tmp_path, cfg)] == [
-        "Novel/Part 1/Chapter 1/Scene 2.md", result["path"], "Novel/Part 1/Chapter 1/Scene 10.md",
+        "Novel/Part 1/Chapter 1/01-Scene 2.md", result["path"], "Novel/Part 1/Chapter 1/03-Scene 10.md",
     ]
+    assert result["path"] == "Novel/Part 1/Chapter 1/02-arrival.md"
 
 
 def test_yaml_properties_and_legacy_opt_out(tmp_path):

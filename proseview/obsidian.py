@@ -592,13 +592,16 @@ def _rewrite_link_target_for_rename(
     inner: str,
     *,
     is_embed: bool,
-    old_rel: str,
-    new_rel: str,
+    renames: dict[str, str],
     is_dir: bool,
     source_rel: str,
     old_index: dict[str, Any],
 ) -> str | None:
-    """If ``inner`` resolves to *old_rel* (or inside it when *is_dir*), return updated inner."""
+    """If ``inner`` resolves to a key of *renames* (or inside it when *is_dir*), return updated inner.
+
+    *renames* maps old repository paths to new ones. Several files renamed at
+    once are looked up together, so ``04→05`` and ``05→06`` never chain.
+    """
     target_part, has_pipe, alias_part = inner.partition("|")
     page_part, has_hash, heading_part = target_part.partition("#")
     raw_page = page_part.strip()
@@ -609,16 +612,18 @@ def _rewrite_link_target_for_rename(
         # Links that matched via a frontmatter alias stay valid after rename.
         return None
 
-    old_norm = old_rel.replace("\\", "/").strip("/")
-    new_norm = new_rel.replace("\\", "/").strip("/")
-    if is_dir:
-        if resolved != old_norm and not resolved.startswith(old_norm + "/"):
-            return None
-        new_file_rel = new_norm + resolved[len(old_norm):]
-    else:
-        if resolved != old_norm:
-            return None
-        new_file_rel = new_norm
+    new_file_rel = None
+    for old_rel, new_rel in renames.items():
+        old_norm = old_rel.replace("\\", "/").strip("/")
+        new_norm = new_rel.replace("\\", "/").strip("/")
+        if resolved == old_norm:
+            new_file_rel = new_norm
+        elif is_dir and resolved.startswith(old_norm + "/"):
+            new_file_rel = new_norm + resolved[len(old_norm):]
+        if new_file_rel is not None:
+            break
+    if new_file_rel is None:
+        return None
 
     new_file_path = Path(new_file_rel)
     raw_normalized = raw_page.replace("\\", "/").lstrip("./")
@@ -656,6 +661,16 @@ def plan_link_renames(
     Returns a list of ``{"path": rel, "count": n, "matches": [...], "updated": new_text}``
     entries without writing anything.
     """
+    return plan_link_renames_many(root, {old_rel: new_rel}, is_dir=is_dir)
+
+
+def plan_link_renames_many(
+    root: Path,
+    renames: dict[str, str],
+    *,
+    is_dir: bool = False,
+) -> list[dict[str, Any]]:
+    """:func:`plan_link_renames` for several files renamed at once (old → new)."""
     resolved_root = root.resolve()
     old_index = build_vault_index(resolved_root)
     changes: list[dict[str, Any]] = []
@@ -695,8 +710,7 @@ def plan_link_renames(
                     updated = _rewrite_link_target_for_rename(
                         inner,
                         is_embed=True,
-                        old_rel=old_rel,
-                        new_rel=new_rel,
+                        renames=renames,
                         is_dir=is_dir,
                         source_rel=rel,
                         old_index=old_index,
@@ -711,8 +725,7 @@ def plan_link_renames(
                     updated = _rewrite_link_target_for_rename(
                         inner,
                         is_embed=False,
-                        old_rel=old_rel,
-                        new_rel=new_rel,
+                        renames=renames,
                         is_dir=is_dir,
                         source_rel=rel,
                         old_index=old_index,

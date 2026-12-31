@@ -29492,8 +29492,8 @@ li.task-list-item > p:first-of-type { display: inline; }
         .pv-obsidian-suggest {
             position: fixed;
             z-index: 900;
-            background: var(--bg-surface, var(--bg-panel, #222));
-            color: var(--text-primary, inherit);
+            background: var(--surface-card);
+            color: var(--text-main);
             border: 1px solid var(--border);
             border-radius: 8px;
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
@@ -29524,8 +29524,8 @@ li.task-list-item > p:first-of-type { display: inline; }
             padding: 5px 8px;
             border: 1px solid var(--border);
             border-radius: 5px;
-            background: var(--bg-input, var(--bg-app));
-            color: var(--text-primary, inherit);
+            background: var(--bg-app);
+            color: var(--text-main);
             font-size: 13px;
         }
         .pv-obsidian-popover-status {
@@ -29542,7 +29542,7 @@ li.task-list-item > p:first-of-type { display: inline; }
             appearance: none;
             border: 1px solid var(--border);
             background: transparent;
-            color: var(--text-primary, inherit);
+            color: var(--text-main);
             border-radius: 5px;
             padding: 4px 10px;
             font-size: 12px;
@@ -29550,6 +29550,10 @@ li.task-list-item > p:first-of-type { display: inline; }
         }
         .pv-obsidian-btn:hover {
             background: color-mix(in srgb, currentColor 8%, transparent);
+        }
+        .pv-obsidian-btn:disabled {
+            opacity: 0.5;
+            cursor: default;
         }
         .pv-obsidian-btn.is-primary {
             background: var(--primary);

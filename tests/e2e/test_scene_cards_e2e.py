@@ -110,21 +110,26 @@ def test_new_scenes_go_between_cards_and_at_chapter_ends(page: Page, cards_serve
 
     page.locator(f'.scene-overview-card[data-scene-path="{SCENE_A}"] .scene-card-more').click()
     page.get_by_role("button", name="New scene after this…").click()
-    expect(page.locator(".scene-card-prompt-input")).to_be_focused()
+    # The scenes after it are renumbered, so the change is shown first.
+    pop = page.locator(".pv-new-scene")
+    expect(pop.locator(".pv-cd-name")).to_be_focused()
     page.keyboard.type("The Bottle")
+    expect(pop.locator('.pv-chapter-row[data-from="02-down-down-down.md"][data-name="03-down-down-down.md"]')).to_have_count(1)
+    expect(pop.locator('.pv-chapter-row.is-new[data-name="02-the-bottle.md"]')).to_have_count(1)
     page.keyboard.press("Enter")
 
     # The page comes back to the cards, at the new scene, typing its summary.
     page.wait_for_load_state("load")
-    new_card = page.locator('.scene-overview-card[data-scene-path="ch01/01a-the-bottle.md"]')
+    new_card = page.locator('.scene-overview-card[data-scene-path="ch01/02-the-bottle.md"]')
     expect(new_card).to_be_visible()
     expect(page.locator(".scene-card-field-input[data-field='summary']")).to_be_focused()
     page.keyboard.type("Alice finds a bottle.")
     page.keyboard.press("Enter")
     expect(new_card.locator(".scene-overview-card-summary")).to_contain_text("Alice finds a bottle.")
 
-    assert sorted(p.name for p in ch01.iterdir()) == [before[0], "01a-the-bottle.md", *before[1:]]
-    fm = _fm(ch01 / "01a-the-bottle.md")
+    assert sorted(p.name for p in ch01.iterdir()) == [
+        before[0], "02-the-bottle.md", "03-down-down-down.md", "04-drink-me.md"]
+    fm = _fm(ch01 / "02-the-bottle.md")
     assert fm["status"] == "sketch" and fm["chapter"] == "I. Down the Rabbit-Hole"
     assert fm["summary"] == "Alice finds a bottle."
 
@@ -329,3 +334,21 @@ def test_overview_scenes_list_folds_chapters_and_opens_a_scene(page: Page, cards
         expect(row.locator(".ov-scenes-todo")).not_to_have_text("")
     box.get_by_role("button", name="Edit in Outline →").click()
     expect(page.locator("#tab-outline")).to_be_visible()
+
+
+def test_undo_after_a_new_scene_from_the_cards_stays_on_the_cards(page: Page, cards_server: ProseviewServer):
+    _open_cards(page, cards_server)
+    ch01 = cards_server.root / "manuscript" / "ch01"
+    before = sorted(p.name for p in ch01.iterdir())
+    page.locator(f'.scene-overview-card[data-scene-path="{SCENE_A}"] .scene-card-more').click()
+    page.get_by_role("button", name="New scene after this…").click()
+    expect(page.locator(".pv-new-scene .pv-cd-name")).to_be_focused()
+    # Enter at once: the scene is added when its preview comes back.
+    page.keyboard.type("The Bottle")
+    page.keyboard.press("Enter")
+    page.wait_for_load_state("load")
+    expect(page.locator('.scene-overview-card[data-scene-path="ch01/02-the-bottle.md"]')).to_be_visible()
+    page.locator("#sidebarFileToast .sidebar-toast-action", has_text="Undo").click()
+    expect(page.locator("#sidebarFileToast")).to_contain_text("Undone.")
+    assert page.evaluate("location.hash") == "#/tab/outline"
+    assert sorted(p.name for p in ch01.iterdir()) == before

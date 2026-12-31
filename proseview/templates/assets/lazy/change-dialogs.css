@@ -1,0 +1,597 @@
+/* The change dialogs (lazy/change-dialogs.js): New scene after this, Rename
+   and Delete. Loaded with the script on first use. Nonmodal, centred at
+   first; the header drags it and the corner handle resizes it. Three parts:
+   the header with the fields, two columns of rows, the footer. */
+.pv-new-scene {
+    --pv-accent: var(--chart-primary, var(--primary));
+    --pv-green: var(--success, #2f9e5b);
+    --pv-line: color-mix(in srgb, var(--border) 70%, transparent);
+    --pv-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    position: fixed;
+    top: 24px;
+    left: 16px;
+    z-index: 3000; /* above the side dock (2200) */
+    box-sizing: border-box;
+    width: min(920px, calc(100vw - 32px));
+    min-width: min(360px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 48px);
+    display: flex;
+    overflow: hidden;
+    background: var(--surface-card);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.12);
+    font-family: var(--font-ui, system-ui, sans-serif);
+    font-size: 13px;
+}
+/* The one scroll: the whole dialog scrolls as one when short. */
+.pv-new-scene-scroll {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+}
+.pv-new-scene.is-dragging,
+.pv-new-scene.is-dragging * {
+    user-select: none;
+}
+.pv-new-scene-resize {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    background:
+        linear-gradient(135deg, transparent 50%, var(--text-muted) 50%, var(--text-muted) 58%, transparent 58%,
+            transparent 70%, var(--text-muted) 70%, var(--text-muted) 78%, transparent 78%);
+    opacity: 0.55;
+    cursor: nwse-resize;
+    touch-action: none;
+}
+.pv-new-scene-resize:hover,
+.pv-new-scene-resize:focus-visible {
+    opacity: 1;
+}
+
+/* 1. Header */
+.pv-new-scene-head {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px 28px 18px;
+    border-bottom: 1px solid var(--border);
+    cursor: move;
+    touch-action: none;
+}
+.pv-new-scene-head > .pv-new-scene-subtitle { margin-top: -12px; }
+.pv-new-scene-title {
+    margin: 0;
+    font-family: var(--font-reading);
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.25;
+}
+.pv-new-scene-subtitle,
+.pv-new-scene-note {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+.pv-new-scene-note.is-error {
+    color: var(--danger);
+}
+.pv-new-scene-fields {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    cursor: auto;
+}
+.pv-new-scene-fields:empty {
+    display: none;
+}
+.pv-new-scene-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+.pv-new-scene-field.is-name {
+    flex: 1;
+}
+.pv-template {
+    position: relative;
+    flex: 0 0 220px;
+}
+.pv-cd-box {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-field, var(--bg-app));
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+    color: var(--text-main);
+    cursor: text;
+}
+.pv-cd-box:focus-within {
+    border-color: var(--pv-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pv-accent) 22%, transparent);
+}
+.pv-cd-box input {
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 15px;
+}
+.pv-cd-name {
+    flex: 1;
+}
+.pv-cd-box .pv-cd-prefix,
+.pv-cd-dash {
+    flex: none;
+    color: var(--pv-green);
+    font-family: var(--pv-mono);
+    font-size: 14px;
+}
+.pv-cd-prefix::placeholder {
+    color: color-mix(in srgb, var(--pv-green) 50%, transparent);
+}
+.pv-cd-dash {
+    margin-right: 2px;
+}
+.pv-template-btn {
+    width: 100%;
+    gap: 8px;
+    font: inherit;
+    cursor: pointer;
+}
+.pv-template-btn:hover {
+    border-color: color-mix(in srgb, var(--text-main) 30%, var(--border));
+}
+.pv-template-value {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0;
+    background: none;
+    font-family: var(--pv-mono);
+    font-size: 12.5px;
+    text-align: left;
+}
+.pv-template-value.is-none {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 14px;
+}
+.pv-template-caret {
+    display: inline-flex;
+    color: var(--text-muted);
+}
+.pv-template-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 2;
+    width: max(100%, 300px);
+    margin-top: 4px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-card);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+.pv-template-menu input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 6px 9px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-app);
+    color: var(--text-main);
+    font: inherit;
+    font-size: 13px;
+}
+.pv-template-menu ul {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.pv-template-option {
+    display: block;
+    width: 100%;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--text-main);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+.pv-template-option code {
+    padding: 0;
+    background: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+}
+.pv-template-option:hover,
+.pv-template-option:focus-visible,
+.pv-template-option.is-current {
+    background: color-mix(in srgb, var(--text-main) 7%, transparent);
+    outline: none;
+}
+
+/* 2. Body: two equal columns, a 1px line between them */
+.pv-new-scene-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+.pv-new-scene-body.has-side {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.pv-cd-col {
+    min-width: 0;
+    padding: 18px 28px 20px;
+}
+.pv-new-scene-body.has-side > .pv-cd-col:first-child {
+    padding: 18px 22px 20px 28px;
+}
+.pv-new-scene-body.has-side > .pv-cd-col + .pv-cd-col {
+    padding: 18px 28px 20px 22px;
+    border-left: 1px solid var(--border);
+}
+.pv-new-scene-body > .pv-cd-col > .pv-obsidian-btn {
+    align-self: flex-start;
+}
+@container (max-width: 719px) {
+    .pv-new-scene-body.has-side { grid-template-columns: minmax(0, 1fr); }
+    .pv-new-scene-body.has-side > .pv-cd-col + .pv-cd-col {
+        padding: 18px 28px 20px;
+        border-left: 0;
+        border-top: 1px solid var(--border);
+    }
+    .pv-new-scene-body.has-side > .pv-cd-col:first-child { padding: 18px 28px 20px; }
+}
+@container (max-width: 480px) {
+    .pv-new-scene-head { padding: 18px 18px 14px; }
+    .pv-new-scene-fields { flex-wrap: wrap; }
+    .pv-template { flex: 1 1 100%; }
+    .pv-cd-col,
+    .pv-new-scene-body.has-side > .pv-cd-col:first-child,
+    .pv-new-scene-body.has-side > .pv-cd-col + .pv-cd-col { padding: 14px 18px 16px; }
+    .pv-new-scene-footer { padding: 14px 18px !important; }
+}
+.pv-new-scene-main,
+.pv-cd-col > .pv-new-scene-main {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+}
+.pv-cd-section {
+    min-width: 0;
+}
+.pv-cd-colhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 18px;
+    margin-bottom: 8px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+.pv-cd-collabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+label.pv-cd-collabel {
+    cursor: pointer;
+}
+.pv-cd-collabel input,
+.pv-file-row input {
+    margin: 0;
+    accent-color: var(--pv-accent);
+}
+.pv-cd-colcount {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* Rows: the same geometry in both columns */
+.pv-cd-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.pv-cd-rows > li {
+    border-top: 1px solid var(--pv-line);
+}
+.pv-cd-rows > li:first-child,
+.pv-cd-rows > li.is-new,
+.pv-cd-rows > li.is-new + li,
+.pv-cd-rows > li.is-deleted,
+.pv-cd-rows > li.is-deleted + li {
+    border-top-color: transparent;
+}
+.pv-cd-row {
+    box-sizing: border-box;
+    display: grid;
+    align-items: center;
+    column-gap: 12px;
+    width: 100%;
+    height: 48px;
+    padding: 0 10px;
+    border-radius: 8px;
+    color: var(--text-main);
+}
+.pv-chapter-row {
+    grid-template-columns: 62px minmax(0, 1fr) auto;
+}
+.pv-chapter-row.is-folder {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+.pv-file-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    cursor: pointer;
+}
+.pv-cd-row:hover {
+    background: color-mix(in srgb, var(--text-main) 4%, transparent);
+}
+.pv-cd-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.pv-chapter-title,
+.pv-file-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    line-height: 1.3;
+}
+.pv-chapter-title.is-untitled {
+    color: var(--text-muted);
+    font-style: italic;
+    opacity: 0.8;
+}
+.pv-chapter-slug,
+.pv-file-path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0;
+    background: none;
+    color: var(--text-muted);
+    font-family: var(--pv-mono);
+    font-size: 11.5px;
+    line-height: 1.3;
+}
+.pv-cd-end {
+    display: flex;
+    gap: 6px;
+    justify-self: end;
+}
+.pv-chapter-num {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-main);
+    font-family: var(--pv-mono);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+.pv-chapter-was,
+.pv-chapter-arrow {
+    color: var(--text-muted);
+}
+.pv-chapter-arrow {
+    font-size: 11px;
+}
+.pv-chapter-now {
+    font-weight: 600;
+}
+.pv-chapter-row.is-same,
+.pv-chapter-row.is-after,
+.pv-chapter-row.is-more {
+    color: var(--text-muted);
+}
+.pv-chapter-row.is-same .pv-chapter-num,
+.pv-chapter-row.is-after .pv-chapter-num {
+    color: var(--text-muted);
+}
+.pv-chapter-row.is-more {
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+.pv-chapter-row.is-more .pv-chapter-num {
+    color: var(--text-muted);
+}
+.pv-chapter-row.is-more:hover .pv-cd-text {
+    color: var(--text-main);
+}
+.pv-chapter-row.is-new {
+    background: color-mix(in srgb, var(--pv-green) 10%, transparent);
+}
+.pv-chapter-row.is-new .pv-chapter-num {
+    color: var(--pv-green);
+    font-weight: 600;
+}
+.pv-chapter-row.is-deleted {
+    background: color-mix(in srgb, var(--text-main) 6%, transparent);
+}
+.pv-chapter-row.is-deleted .pv-chapter-title {
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, var(--text-main) 45%, transparent);
+}
+.pv-chapter-pill,
+.pv-file-count {
+    padding: 1px 8px;
+    border: 1px solid var(--pv-line);
+    border-radius: 999px;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+.pv-chapter-pill.is-new {
+    border-color: color-mix(in srgb, var(--pv-green) 55%, transparent);
+    color: var(--pv-green);
+    font-weight: 600;
+}
+.pv-file-count {
+    min-width: 12px;
+    text-align: center;
+    background: color-mix(in srgb, var(--text-main) 6%, transparent);
+    border-color: transparent;
+    font-variant-numeric: tabular-nums;
+}
+.pv-file-row.is-off .pv-cd-text,
+.pv-file-row.is-off .pv-file-count {
+    opacity: 0.5;
+}
+.pv-file-row.is-fixed {
+    cursor: default;
+}
+.pv-file-more {
+    border: 0;
+    background: none;
+    color: var(--pv-accent);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+}
+.pv-file-more:hover {
+    text-decoration: underline;
+}
+.pv-cd-empty {
+    padding: 6px 10px;
+}
+.pv-new-scene-gap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    cursor: pointer;
+}
+.pv-new-scene-gap input {
+    margin: 0;
+    accent-color: var(--pv-accent);
+}
+
+/* 3. Footer */
+.pv-new-scene-footer {
+    flex: none;
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: flex-end;
+    padding: 16px 28px;
+    border-top: 1px solid var(--border);
+}
+.pv-new-scene-actions {
+    display: flex;
+    gap: 8px;
+}
+.pv-new-scene-actions .pv-obsidian-btn {
+    height: 34px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+}
+.pv-new-scene-actions .pv-obsidian-btn.is-primary {
+    border-color: var(--pv-accent);
+    background: var(--pv-accent);
+    color: #fff;
+    font-weight: 600;
+}
+.pv-new-scene-actions .pv-obsidian-btn.is-primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--pv-accent) 88%, #000);
+}
+.pv-new-scene-actions .pv-obsidian-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pv-accent) 30%, transparent);
+}
+@media (max-width: 600px) {
+    .pv-new-scene-resize { display: none; }
+    .pv-new-scene-head { cursor: auto; }
+}
+.pv-cd-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: -4px;
+}
+.pv-cd-options:not(:has(> :not([hidden]))) {
+    display: none;
+}
+.pv-cd-git {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: pointer;
+}
+.pv-cd-git[hidden] {
+    display: none;
+}
+.pv-cd-git input {
+    margin: 0;
+    accent-color: var(--pv-accent);
+}
+.pv-cd-ref-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
+.pv-cd-ref-row .pv-file-path {
+    font-family: inherit;
+    font-size: 12px;
+}
+.pv-cd-hint {
+    margin: -4px 0 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.4;
+}

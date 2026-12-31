@@ -1486,3 +1486,62 @@ def test_copied_fork_writes_a_session_through_the_named_turn():
             client.request("thread/fork", {"threadId": "parent", "copyTranscript": True, "lastTurnId": "nope"})
     finally:
         client.close()
+
+
+SERVER_MODELS = [
+    {"value": "default", "resolvedModel": "claude-opus-5-5", "displayName": "Default (recommended)", "description": "Opus 5.5"},
+    {"value": "opus", "resolvedModel": "claude-opus-5-5", "displayName": "Opus 5.5", "description": "For complex work",
+     "supportsEffort": True, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"]},
+    {"value": "haiku", "resolvedModel": "claude-haiku-5-5", "displayName": "Haiku 5.5", "description": "Fastest",
+     "supportsEffort": True, "supportedEffortLevels": ["low", "medium", "high"]},
+    {"value": "claude-opus-4-8", "resolvedModel": "claude-opus-4-8", "displayName": "Opus 4.8", "description": "Older Opus"},
+]
+
+
+def _server_info_client(models, calls):
+    class ServerInfoClient(FakeSDKClient):
+        async def get_server_info(self):
+            calls.append(self.options)
+            if isinstance(models, Exception):
+                raise models
+            return {"models": models}
+
+    return ServerInfoClient
+
+
+def _roster_client(models, calls):
+    cls = _server_info_client(models, calls)
+    client = ClaudeAgentClient(cwd=".", on_message=lambda message: None, options_factory=lambda **opts: opts,
+                               client_factory=cls, session_reader=lambda session_id, cwd: [])
+    client.capabilities = {"approval_decisions": {}}
+    client.start()
+    return client
+
+
+def test_the_roster_comes_from_the_cli_and_leaves_out_its_default_row(tmp_path):
+    _write_settings(tmp_path, {"model": "haiku"})
+    calls: list = []
+    client = _roster_client(SERVER_MODELS, calls)
+    try:
+        catalog = client.request("model/list", {})
+        assert [row["id"] for row in catalog["data"]] == ["opus", "haiku", "claude-opus-4-8"]
+        assert [row["displayName"] for row in catalog["data"]] == ["Opus 5.5", "Haiku 5.5", "Opus 4.8"]
+        assert catalog["data"][1]["description"] == "Fastest"
+        assert [e["reasoningEffort"] for e in catalog["data"][1]["supportedReasoningEfforts"]] == ["low", "medium", "high"]
+        assert [row["defaultReasoningEffort"] for row in catalog["data"]] == ["high", "low", "high"]
+        assert [row["isDefault"] for row in catalog["data"]] == [False, True, False]
+        assert catalog["default"]["model"] == "haiku"
+        client.request("model/list", {})
+        assert len(calls) == 1, "the roster is cached rather than starting a CLI per refresh"
+    finally:
+        client.close()
+
+
+@pytest.mark.parametrize("models", [RuntimeError("cli failed"), [], [{"value": "default"}]])
+def test_the_fixed_roster_is_the_fallback_when_the_cli_lists_nothing(models):
+    client = _roster_client(models, [])
+    try:
+        catalog = client.request("model/list", {})
+        assert [row["id"] for row in catalog["data"]] == ["opus", "sonnet", "fable", "haiku"]
+    finally:
+        client.close()

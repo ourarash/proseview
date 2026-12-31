@@ -85,14 +85,14 @@ APPROVAL_TIMEOUT = 600.0
 DEFAULT_REQUEST_TIMEOUT = 15.0
 TURN_START_TIMEOUT = 60.0
 
-#: Reasoning effort the SDK accepts, weakest first. Unlike Codex, every model
-#: takes the same ladder, so the picker's effort row never changes shape.
+#: Reasoning effort the SDK accepts, weakest first. The CLI's model list says
+#: which rungs each model takes; the fallback roster offers all of them.
 EFFORT_LADDER = ("low", "medium", "high", "xhigh", "max")
 
-#: Claude Code has no ``model/list`` to ask, so the roster is the set of
-#: aliases its CLI resolves. Aliases rather than dated ids on purpose: an alias
-#: keeps meaning the current model, which is what a writer picking "Opus"
-#: means, and a pinned dated id would quietly rot.
+#: The fallback roster, used when the CLI cannot be asked for its own (its
+#: initialize response lists models; see ``ClaudeAgentClient._live_models``).
+#: Aliases rather than dated ids: an alias keeps meaning the current model,
+#: which is what a writer picking "Opus" means.
 MODEL_CATALOG = (
     {
         "id": "opus",
@@ -543,6 +543,7 @@ class ClaudeAgentClient:
         self._start_lock = threading.Lock()
         self._fatal: BaseException | None = None
         self._closed = False
+        self._model_probe: tuple[float, list[dict[str, Any]]] | None = None
 
     # --- lifecycle ---------------------------------------------------------
 
@@ -909,18 +910,103 @@ class ClaudeAgentClient:
         turn will run as.
         """
         defaults = self.user_model_defaults()
+        catalog = self._live_models(timeout) or [dict(row, efforts=EFFORT_LADDER) for row in MODEL_CATALOG]
         rows = [
             {
-                **row,
+                **{key: value for key, value in row.items() if key != "efforts"},
                 "supportedReasoningEfforts": [
                     {"reasoningEffort": effort, "description": EFFORT_DESCRIPTIONS[effort]}
-                    for effort in EFFORT_LADDER
+                    for effort in row["efforts"]
                 ],
                 "isDefault": row["id"] == (defaults.get("model") or ""),
             }
-            for row in MODEL_CATALOG
+            for row in catalog
         ]
         return {"data": rows, "default": defaults}
+
+    #: How long the CLI's own roster is trusted before asking again. Asking
+    #: starts a CLI process, and the roster changes with a CLI update, not by
+    #: the minute.
+    MODEL_PROBE_TTL = 600.0
+
+    def _live_models(self, timeout: float) -> list[dict[str, Any]]:
+        """The models the writer's Claude Code offers, from its initialize response.
+
+        Empty when the CLI cannot be asked or lists nothing usable; the caller
+        then falls back to ``MODEL_CATALOG``. A failure is remembered for the
+        same TTL so a broken CLI is not restarted on every picker refresh.
+        """
+        cached = self._model_probe
+        if cached is not None and time.monotonic() - cached[0] < self.MODEL_PROBE_TTL:
+            return [dict(row) for row in cached[1]]
+        try:
+            info = self._submit(self._server_info(), timeout)
+        except Exception:  # noqa: BLE001 - the fallback roster covers any failure
+            info = None
+        rows = self._model_rows((info or {}).get("models") if isinstance(info, dict) else None)
+        self._model_probe = (time.monotonic(), rows)
+        return [dict(row) for row in rows]
+
+    async def _server_info(self) -> Any:
+        """Connect a throwaway session long enough to read the initialize response."""
+        options: dict[str, Any] = {"cwd": self.cwd, "setting_sources": ["user", "project", "local"]}
+        if self._options_factory is not None:
+            built = self._options_factory(**options)
+        else:
+            from claude_agent_sdk import ClaudeAgentOptions
+
+            cli_path = pick_cli_path()
+            if cli_path:
+                options["cli_path"] = cli_path
+            built = ClaudeAgentOptions(**options)
+        if self._client_factory is not None:
+            client = self._client_factory(built)
+        else:
+            from claude_agent_sdk import ClaudeSDKClient
+
+            client = ClaudeSDKClient(options=built)
+        if not callable(getattr(client, "get_server_info", None)):
+            return None
+        await client.connect()
+        try:
+            return await client.get_server_info()
+        finally:
+            await client.disconnect()
+
+    @staticmethod
+    def _model_rows(models: Any) -> list[dict[str, Any]]:
+        """Turn the CLI's model list into roster rows, leaving out its "default" entry.
+
+        The picker already offers "Follow Claude settings" as the default, so
+        the CLI's own default row would only repeat it.
+        """
+        fallback_effort = {row["id"]: row["defaultReasoningEffort"] for row in MODEL_CATALOG}
+        rows: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for raw in models if isinstance(models, list) else []:
+            if not isinstance(raw, dict):
+                continue
+            model_id = str(raw.get("value") or "").strip()
+            if not model_id or model_id.lower() == "default" or model_id in seen:
+                continue
+            seen.add(model_id)
+            levels = raw.get("supportedEffortLevels")
+            if raw.get("supportsEffort") is False:
+                efforts: tuple[str, ...] = ()
+            elif isinstance(levels, list):
+                efforts = tuple(effort for effort in EFFORT_LADDER if effort in levels)
+            else:
+                efforts = EFFORT_LADDER
+            resolved = str(raw.get("resolvedModel") or model_id).lower()
+            family = next((name for name in fallback_effort if name in resolved), "")
+            rows.append({
+                "id": model_id,
+                "displayName": str(raw.get("displayName") or model_id),
+                "description": str(raw.get("description") or ""),
+                "defaultReasoningEffort": fallback_effort.get(family, "medium"),
+                "efforts": efforts,
+            })
+        return rows
 
     def user_model_defaults(self) -> dict[str, str]:
         """Read the writer's configured model and effort.

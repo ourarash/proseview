@@ -80,6 +80,97 @@ def test_quote_comparison_uses_unsaved_target_text_without_saving_it(page, serve
     assert page.evaluate('_pmDirty')
 
 
+@pytest.mark.parametrize('word_edits', [False, True], ids=['breaks-only', 'breaks-and-words'])
+def test_chat_comparison_shows_paragraph_breaks_and_word_edits(page, server, tmp_path, word_edits):
+    page.set_viewport_size({'width': 1440, 'height': 950})
+    page.add_init_script("localStorage.setItem('proseview-theme', 'graphite-dark')")
+    pane, _ = seed_recap(page, server)
+    page.evaluate('setSidebarOpen(true)')
+    saved = server.scene_path().read_text()
+    line, before = next((i, text) for i, text in enumerate(saved.splitlines(), 1) if OPENED_SENTENCE in text)
+    after = before.replace('the safe. ', 'the safe.\n\n').replace('since spring. ', 'since spring.\n\n')
+    if word_edits:
+        after = after.replace('the safe.', 'the cabinet.').replace('four digits', 'six digits')
+    link = f'[{SCENE_REL} · Line {line}](manuscript/{SCENE_REL}#L{line})'
+    quote = '\n> '.join(after.split('\n'))
+    pane.locator('#groupBody').evaluate('''(body, message) => {
+        const node = document.createElement('div');
+        node.className = 'discuss-message';
+        node.id = 'paragraphBreakSuggestion';
+        renderDiscussMarkdown(node, message);
+        body.appendChild(node);
+    }''', f'**After:** Replace {link}:\n\n> {quote}')
+
+    compare = pane.locator('#paragraphBreakSuggestion').get_by_role('button', name='Compare', exact=True)
+    compare.click()
+    overlay = page.locator('#diffModalOverlay')
+    row = overlay.locator('.pd-split .pd-change')
+    expect(row.locator('.pd-cell').first).to_have_text(before)
+    markers = row.locator('.pd-cell').last.locator('.pd-break')
+    expect(markers).to_have_text(['Paragraph break added', 'Paragraph break added'])
+    assert markers.evaluate_all('''els => els.map(el => {
+        const previous = el.previousSibling;
+        return (previous.textContent.trim() || previous.previousSibling.textContent).split(' ').at(-1);
+    })''') == ['cabinet.' if word_edits else 'safe.', 'spring.']
+    if word_edits:
+        expect(row.locator('del')).to_have_text(['safe.', 'four'])
+        expect(row.locator('ins')).to_have_text(['cabinet.', 'six'])
+    else:
+        expect(row.locator('ins, del')).to_have_count(0)
+    word_summary = '+2 −2 words' if word_edits else '· Paragraph breaks only'
+    expect(overlay.locator('#diffWordCount')).to_have_text(word_summary)
+    overlay.get_by_role('button', name='Next change', exact=True).click()
+    expect(overlay.locator('.pd-change.is-current')).to_have_count(1)
+    overlay.screenshot(path=str(tmp_path / 'paragraph-breaks-split.png'))
+
+    page.set_viewport_size({'width': 800, 'height': 850})
+    overlay.get_by_role('button', name='Inline', exact=True).click()
+    expect(overlay.locator('.pd-inline .pd-break')).to_have_count(2)
+    expect(overlay.locator('#diffWordCount')).to_have_text(word_summary)
+    if word_edits:
+        expect(overlay.locator('.pd-inline del')).to_have_text(['safe.', 'four'])
+        expect(overlay.locator('.pd-inline ins')).to_have_text(['cabinet.', 'six'])
+    assert overlay.locator('.diff-modal').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    overlay.screenshot(path=str(tmp_path / 'paragraph-breaks-inline.png'))
+    page.keyboard.press('Escape')
+    expect(overlay).to_be_hidden()
+    expect(compare).to_be_focused()
+    assert server.scene_path().read_text() == saved
+
+
+def test_chat_comparison_keeps_shared_wording_plain_in_a_larger_rewrite(page, server):
+    pane, _ = seed_recap(page, server)
+    saved = server.scene_path().read_text()
+    shared = 'Rena set the kettle down and stared at the safe.'
+    line = next(i for i, text in enumerate(saved.splitlines(), 1) if shared in text)
+    replacement = (f'{shared} Beyond the shutters, footsteps echoed along empty stairs. '
+                   'A bicycle rattled past followed by a chorus of distant whistles. Morning had arrived early again.')
+    link = f'[{SCENE_REL} · Line {line}](manuscript/{SCENE_REL}#L{line})'
+    pane.locator('#groupBody').evaluate('''(body, message) => {
+        const node = document.createElement('div');
+        node.className = 'discuss-message';
+        node.id = 'rewriteSuggestion';
+        renderDiscussMarkdown(node, message);
+        body.appendChild(node);
+    }''', f'**After:** Replace {link}:\n\n> {replacement}')
+
+    pane.locator('#rewriteSuggestion').get_by_role('button', name='Compare', exact=True).click()
+    overlay = page.locator('#diffModalOverlay')
+    split = overlay.locator('.pd-split .pd-change')
+    expect(split).to_have_count(1)
+    for cell in (split.locator('.pd-cell').first, split.locator('.pd-cell').last):
+        expect(cell).to_contain_text(shared)
+    expect(overlay.locator('#diffWordCount')).to_have_text('+23 −37 words')
+    assert all(shared not in part for part in split.locator('ins, del').all_text_contents())
+
+    overlay.get_by_role('button', name='Inline', exact=True).click()
+    inline = overlay.locator('.pd-inline .pd-change')
+    expect(inline).to_contain_text(shared)
+    expect(overlay.locator('#diffWordCount')).to_have_text('+23 −37 words')
+    assert all(shared not in part for part in inline.locator('ins, del').all_text_contents())
+    assert server.scene_path().read_text() == saved
+
+
 def test_source_linked_quotes_in_normal_chat_compare_other_files_and_report_missing_passages(page, server):
     target = server.root / 'plans' / 'structure-notes.md'
     target.write_text('The lamp was **green**.\n\nA quiet room.\n')

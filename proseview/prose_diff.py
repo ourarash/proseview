@@ -6,15 +6,16 @@ twice. This view compares paragraphs and then words, and prints each edited
 paragraph once with the cut words struck and the new ones beside them (or old
 and new side by side in split mode).
 
-Spacing and line breaks are not marked here. A file where nothing else changed
-says so and offers the raw view, which shows them.
+Paragraph breaks are marked alongside word edits when a passage is split or
+joined. Other spacing and wrapping changes are visible in the raw view.
 """
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 import difflib
 from html import escape
+from itertools import accumulate
 import re
 from typing import Collection, Iterator, NamedTuple
 
@@ -23,6 +24,10 @@ from typing import Collection, Iterator, NamedTuple
 _ISLAND_WORDS = 2
 #: How much two paragraphs share before one counts as an edit of the other.
 _SAME_PARAGRAPH = 0.4
+#: An isolated replacement can be anchored by a shared phrase.
+_SHARED_PHRASE_WORDS = 5
+#: Regrouping edited paragraphs requires stronger evidence than pairing two.
+_REFLOW_SIMILARITY = 0.5
 
 _FRONTMATTER = re.compile(r"\A---[ \t]*\n(.*?)(?:\n|(?<=\n))(?:---|\.\.\.)[ \t]*(?:\n|\Z)", re.S)
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
@@ -155,8 +160,8 @@ def _alike(a: Counter, b: Counter) -> bool:
 class _Block(NamedTuple):
     """One step through both versions.
 
-    ``same`` covers a run of paragraphs, ``edit`` one on each side. A ``cut``
-    has no new paragraph, so ``j1`` is where it would go; ``add`` likewise.
+    ``same`` and both kinds of reflow can cover multiple paragraphs, ``edit``
+    one on each side. A ``cut`` has no new paragraph, so ``j1`` is where it would go.
     """
 
     kind: str
@@ -166,26 +171,236 @@ class _Block(NamedTuple):
     j2: int
 
 
+def _reflow_key(span: _Span) -> str:
+    # A paragraph break can change how Markdown blocks render, even when
+    # their words are the same. Only combine ordinary prose paragraphs.
+    if "\n" in span.text or _OWN_LINE.match(span.text) or _FENCE.match(span.text):
+        return ""
+    if re.fullmatch(r"\s*([-*_])\s*(?:\1\s*){2,}", span.text):
+        return ""
+    return _key(span.text)
+
+
+def _reflow_end(old: list[str], new: list[str], i: int, j: int) -> tuple[int, int] | None:
+    """Find the first shared paragraph end after matching from these starts."""
+    before, after = old[i], new[j]
+    while before and after:
+        if before == after:
+            return i + 1, j + 1
+        if before.startswith(after + " ") and j + 1 < len(new):
+            before = before[len(after) + 1:]
+            j += 1
+            after = new[j]
+        elif after.startswith(before + " ") and i + 1 < len(old):
+            after = after[len(before) + 1:]
+            i += 1
+            before = old[i]
+        else:
+            break
+    return None
+
+
+def _exact_reflows(old: list[_Span], new: list[_Span], i1: int, i2: int, j1: int, j2: int) -> Iterator[_Block]:
+    """Anchor regrouped prose whose wording is unchanged."""
+    before = [_reflow_key(p) for p in old[i1:i2]]
+    after = [_reflow_key(p) for p in new[j1:j2]]
+    starts: dict[str, list[int]] = defaultdict(list)
+    for j, text in enumerate(after):
+        if text:
+            starts[text.split(" ", 1)[0]].append(j)
+    i = next_j = 0
+    while i < len(before):
+        for j in starts.get(before[i].split(" ", 1)[0], ()):
+            if j < next_j:
+                continue
+            end = _reflow_end(before, after, i, j)
+            if end and end != (i + 1, j + 1):
+                yield _Block("reflow", i1 + i, i1 + end[0], j1 + j, j1 + end[1])
+                i, next_j = end
+                break
+        else:
+            i += 1
+
+
+def _paragraph_word_indices(spans: list[_Span]) -> tuple[list[str], list[int], list[int]]:
+    words: list[str] = []
+    paragraphs: list[int] = []
+    lengths: list[int] = []
+    for index, span in enumerate(spans):
+        tokens = [word.rstrip() for word in _WORD.findall(_reflow_key(span))]
+        words.extend(tokens)
+        paragraphs.extend([index] * len(tokens))
+        lengths.append(len(tokens))
+    return words, paragraphs, lengths
+
+
+def _edited_reflows(old: list[_Span], new: list[_Span], i1: int, i2: int, j1: int, j2: int) -> Iterator[_Block]:
+    """Find adjacent paragraphs linked by an ordered match of their words."""
+    if i1 == i2 or j1 == j2 or (i2 - i1 == j2 - j1 == 1):
+        return
+    before, old_paragraphs, old_lengths = _paragraph_word_indices(old[i1:i2])
+    after, new_paragraphs, new_lengths = _paragraph_word_indices(new[j1:j2])
+    # On a large rewritten passage, anchor on distinctive words first.
+    matcher = difflib.SequenceMatcher(None, before, after)
+    links = Counter((old_paragraphs[a + offset], new_paragraphs[b + offset])
+                    for a, b, size in matcher.get_matching_blocks() for offset in range(size))
+    groups: list[tuple[_Block, int]] = []
+    for (i, j), count in links.items():
+        shorter = min(old_lengths[i], new_lengths[j])
+        # A handful of substitutions can leave few anchors in a short fragment.
+        if 2 * count < shorter and shorter - count > 3:
+            continue
+        if groups:
+            previous, shared = groups[-1]
+            # Branches from the same paragraph join only across adjacent prose.
+            if i <= previous.i2 and j <= previous.j2 and (i < previous.i2 or j < previous.j2):
+                groups[-1] = (previous._replace(i2=i + 1, j2=j + 1), shared + count)
+                continue
+        groups.append((_Block("reflow-edit", i, i + 1, j, j + 1), count))
+    end_old = end_new = 0
+    for (kind, a, b, c, d), shared in groups:
+        if a < end_old or c < end_new or (b - a == d - c == 1):
+            continue
+        size = sum(old_lengths[a:b]) + sum(new_lengths[c:d])
+        if 2 * shared >= _REFLOW_SIMILARITY * size:
+            yield _Block(kind, i1 + a, i1 + b, j1 + c, j1 + d)
+            end_old, end_new = b, d
+
+
+def _reflows(old: list[_Span], new: list[_Span], i1: int, i2: int, j1: int, j2: int) -> Iterator[_Block]:
+    i, j = i1, j1
+    for block in _exact_reflows(old, new, i1, i2, j1, j2):
+        yield from _edited_reflows(old, new, i, block.i1, j, block.j1)
+        yield block
+        i, j = block.i2, block.j2
+    yield from _edited_reflows(old, new, i, i2, j, j2)
+
+
+def _paragraph_edits(old: list[_Span], new: list[_Span], i1: int, i2: int, j1: int, j2: int) -> Iterator[_Block]:
+    words_new = [Counter(p.text.split()) for p in new[j1:j2]]
+    j = j1
+    for i in range(i1, i2):
+        words = Counter(old[i].text.split())
+        match = next((k for k in range(j, j2) if _alike(words, words_new[k - j1])), None)
+        if match is None and i2 - i1 == j2 - j1 == 1:
+            # The surrounding paragraphs already constrain the location. A
+            # retained phrase can identify this pair through a large rewrite.
+            before = _reflow_key(old[i]).split()
+            after = _reflow_key(new[j]).split()
+            if min(len(before), len(after)) >= _SHARED_PHRASE_WORDS:
+                anchor = difflib.SequenceMatcher(None, before, after, autojunk=False).find_longest_match()
+                if anchor.size >= _SHARED_PHRASE_WORDS:
+                    match = j
+        if match is None:
+            yield _Block("cut", i, i + 1, j, j)
+            continue
+        for k in range(j, match):
+            yield _Block("add", i, i, k, k + 1)
+        yield _Block("edit", i, i + 1, match, match + 1)
+        j = match + 1
+    for k in range(j, j2):
+        yield _Block("add", i2, i2, k, k + 1)
+
+
+def _word_offsets(paragraphs: list[str]) -> Iterator[int]:
+    return accumulate((len(text.split()) for text in paragraphs), initial=0)
+
+
 def _blocks(old: list[_Span], new: list[_Span]) -> Iterator[_Block]:
-    matcher = difflib.SequenceMatcher(None, [_key(p.text) for p in old], [_key(p.text) for p in new], autojunk=False)
+    before, after = [_key(p.text) for p in old], [_key(p.text) for p in new]
+    if before != after and " ".join(before) == " ".join(after):
+        # Identical prose can contain repeated paragraphs. Anchor those at
+        # their word positions so a split doesn't match a later repetition.
+        matcher = difflib.SequenceMatcher(None, list(zip(_word_offsets(before), before)),
+                                          list(zip(_word_offsets(after), after)), autojunk=False)
+    else:
+        matcher = difflib.SequenceMatcher(None, before, after, autojunk=False)
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
             yield _Block("same", i1, i2, j1, j2)
             continue
-        words_new = [Counter(p.text.split()) for p in new[j1:j2]]
-        j = j1
-        for i in range(i1, i2):
-            words = Counter(old[i].text.split())
-            match = next((k for k in range(j, j2) if _alike(words, words_new[k - j1])), None)
-            if match is None:
-                yield _Block("cut", i, i + 1, j, j)
-                continue
-            for k in range(j, match):
-                yield _Block("add", i, i, k, k + 1)
-            yield _Block("edit", i, i + 1, match, match + 1)
-            j = match + 1
-        for k in range(j, j2):
-            yield _Block("add", i2, i2, k, k + 1)
+        i, j = i1, j1
+        for reflow in _reflows(old, new, i1, i2, j1, j2):
+            yield from _paragraph_edits(old, new, i, reflow.i1, j, reflow.j1)
+            yield reflow
+            i, j = reflow.i2, reflow.j2
+        yield from _paragraph_edits(old, new, i, i2, j, j2)
+
+
+_BREAK_ADDED = '<span class="pd-break is-add">Paragraph break added</span>'
+_BREAK_REMOVED = '<span class="pd-break is-cut">Paragraph break removed</span>'
+
+
+def _reflow_fragment(words: list[str], start: int, end: int, tag: str,
+                     breaks: set[int], markers: dict[int, str]) -> str:
+    """Render a word run, closing highlights before a break or marker."""
+    pieces: list[str] = []
+    for at in range(start + 1, end + 1):
+        if at not in breaks and at not in markers:
+            continue
+        text = "".join(words[start:at])
+        core = text.rstrip()
+        pieces.append(_mark(tag, core) if tag else escape(core))
+        if at in markers:
+            pieces.extend((" ", markers[at]))
+        pieces.append(text[len(core):])
+        start = at
+    tail = "".join(words[start:end])
+    pieces.append(_mark(tag, tail) if tag else escape(tail))
+    return "".join(pieces)
+
+
+def _reflow_diff(old: list[_Span], new: list[_Span]) -> tuple[str, str, str, int, int]:
+    a = _WORD.findall("\n\n".join(p.text for p in old))
+    b = _WORD.findall("\n\n".join(p.text for p in new))
+    before, after = [w.rstrip() for w in a], [w.rstrip() for w in b]
+    ops = ([("equal", 0, len(a), 0, len(b))] if before == after else
+           difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes())
+    old_breaks = {i for i, word in enumerate(a, 1) if "\n\n" in word}
+    new_breaks = {i for i, word in enumerate(b, 1) if "\n\n" in word}
+    removed, added = old_breaks.copy(), new_breaks.copy()
+    for tag, i1, i2, j1, j2 in ops:
+        if tag == "equal":
+            # Either neighboring word can anchor an existing break.
+            pairs = ((i, j1 + i - i1) for i in range(i1, i2 + 1))
+        else:
+            # If an entire phrase was revised around a break, match breaks
+            # within that phrase in their reading order.
+            pairs = zip(sorted(i for i in removed if i1 < i < i2), sorted(j for j in added if j1 < j < j2))
+        for i, j in pairs:
+            if i in removed and j in added:
+                removed.remove(i)
+                added.remove(j)
+
+    old_markers = dict.fromkeys(removed, _BREAK_REMOVED)
+    new_markers = dict.fromkeys(added, _BREAK_ADDED)
+    # Inline reads in the suggested paragraph layout, even for cut prose.
+    inline_old = [word.replace("\n\n", " ") for word in a]
+    merged: list[str] = []
+    left: list[str] = []
+    right: list[str] = []
+    plus = minus = 0
+    for tag, i1, i2, j1, j2 in ops:
+        old_tag, new_tag = ("", "") if tag == "equal" else ("del", "ins")
+        left.append(_reflow_fragment(a, i1, i2, old_tag, old_breaks, old_markers))
+        right.append(_reflow_fragment(b, j1, j2, new_tag, new_breaks, new_markers))
+        if tag == "equal":
+            markers = {j1 + i - i1: _BREAK_REMOVED for i in removed if i1 < i <= i2}
+            merged.append(_reflow_fragment(b, j1, j2, "", new_breaks, new_markers | markers))
+        else:
+            minus += _count(a[i1:i2])
+            plus += _count(b[j1:j2])
+            merged.append(_reflow_fragment(inline_old, i1, i2, "del", set(), old_markers))
+            merged.append(right[-1])
+
+    inline: list[str] = []
+    for piece in filter(None, merged):
+        if inline:
+            previous = inline[-1]
+            if not previous[-1].isspace() and not previous.endswith(("—", "–", "—</ins>", "–</ins>", "—</del>", "–</del>")):
+                inline.append(" ")
+        inline.append(piece)
+    return "".join(inline), "".join(left), "".join(right), plus, minus
 
 
 def _style(cell: str) -> str:
@@ -404,9 +619,10 @@ def _take_paragraphs(src: _Side, dst: _Side, changes: set[str], source_is_old: b
         raise ValueError("That change is no longer there.")
     selected = {int(change) for change in changes}
 
-    # Each entry records which text to use and its position in the target.
-    # Insertions have no target paragraph; deletions contribute no entry.
-    paragraphs: list[tuple[int | None, int | None]] = []
+    # Each entry records a source range and the target range it replaces,
+    # or one unchanged target paragraph. Deletions contribute no entry.
+    empty = range(0)
+    paragraphs: list[tuple[range, range]] = []
     at = 0
     for index, block in enumerate(changed):
         source_range, target_range = (block.i1, block.i2), (block.j1, block.j2)
@@ -414,37 +630,33 @@ def _take_paragraphs(src: _Side, dst: _Side, changes: set[str], source_is_old: b
             source_range, target_range = target_range, source_range
         s1, s2 = source_range
         d1, d2 = target_range
-        paragraphs.extend((None, i) for i in range(at, d1))
+        paragraphs.extend((empty, range(i, i + 1)) for i in range(at, d1))
         if index in selected:
             if s1 < s2:
-                paragraphs.append((s1, d1 if d1 < d2 else None))
+                paragraphs.append((range(s1, s2), range(d1, d2)))
         else:
-            paragraphs.extend((None, i) for i in range(d1, d2))
+            paragraphs.extend((empty, range(i, i + 1)) for i in range(d1, d2))
         at = d2
-    paragraphs.extend((None, i) for i in range(at, len(dst.spans)))
+    paragraphs.extend((empty, range(i, i + 1)) for i in range(at, len(dst.spans)))
 
     start = dst.spans[0].start if dst.spans else max(dst.fm_lines, len(dst.lines) - 1)
     end = dst.spans[-1].end if dst.spans else start
     lines = dst.lines[:start]
-    last_target = max((i for i, (_, target) in enumerate(paragraphs) if target is not None), default=-1)
+    last_target = max((i for i, (_, target) in enumerate(paragraphs) if target), default=-1)
     for i, (source, target) in enumerate(paragraphs):
         if i:
             prev_source, prev_target = paragraphs[i - 1]
-            if prev_target is None and prev_source is not None:
-                if target is None and source == prev_source + 1:
-                    lines.extend(src.lines[src.spans[prev_source].end:src.spans[source].start])
+            if not prev_target and prev_source:
+                if not target and source and source.start == prev_source.stop:
+                    lines.extend(src.lines[src.spans[prev_source.stop - 1].end:src.spans[source.start].start])
                 else:
-                    lines.extend(_gap(src, prev_source))
-            elif source is not None and i > last_target:
-                lines.extend(_gap(src, source))
-            elif prev_target is not None and prev_target + 1 < len(dst.spans):
-                lines.extend(dst.lines[dst.spans[prev_target].end:dst.spans[prev_target + 1].start])
-        if source is not None:
-            span = src.spans[source]
-            lines.extend(src.lines[span.start:span.end])
-        elif target is not None:
-            span = dst.spans[target]
-            lines.extend(dst.lines[span.start:span.end])
+                    lines.extend(_gap(src, prev_source.stop - 1))
+            elif source and i > last_target:
+                lines.extend(_gap(src, source.start))
+            elif prev_target and prev_target.stop < len(dst.spans):
+                lines.extend(dst.lines[dst.spans[prev_target.stop - 1].end:dst.spans[prev_target.stop].start])
+        side, span_range = (src, source) if source else (dst, target)
+        lines.extend(side.lines[side.spans[span_range.start].start:side.spans[span_range.stop - 1].end])
     lines.extend(dst.lines[end:])
     return lines
 
@@ -531,9 +743,12 @@ def render_prose_diff(
             if ids:
                 where += f' data-review-blocks="{",".join(map(str, ids))}"'
         seen += 1
-        if kind == "edit":
+        if kind in ("edit", "reflow", "reflow-edit"):
             before, after = old.spans[block.i1].text, new.spans[block.j1].text
-            merged, left, right, plus, minus = _word_diff(before, after)
+            if kind == "edit":
+                merged, left, right, plus, minus = _word_diff(before, after)
+            else:
+                merged, left, right, plus, minus = _reflow_diff(old.spans[block.i1:block.i2], new.spans[block.j1:block.j2])
             added += plus
             cut += minus
             out.append(_row("pd-change is-edit", (left, right) if split else (merged,), after, where))
@@ -565,4 +780,6 @@ def render_prose_diff(
         whole_attr = f' data-review-blocks="{",".join(str(b.index) for b in hunks)}"'
     head = ('<div class="pd-sides"><span data-diff-side="0">Before</span><span data-diff-side="1">After</span></div>'
             if split else "")
-    return f'<div class="{css}" data-changes="{changes}" data-added="{added}" data-cut="{cut}"{whole_attr}>{head}' + "".join(out) + "</div>"
+    breaks_only = ' data-breaks-only="true"' if not rows and all(b.kind in ("same", "reflow") for b in blocks) else ""
+    return (f'<div class="{css}" data-changes="{changes}" data-added="{added}" data-cut="{cut}"{breaks_only}{whole_attr}>'
+            f'{head}' + "".join(out) + "</div>")

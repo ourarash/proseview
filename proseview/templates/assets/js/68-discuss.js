@@ -9104,6 +9104,7 @@ function attachDiscussProseReviewChoices(contentDiv, file, review) {
     if (!targets.length) return;
     var keep = discussReviewKeep(file.path, review);
     var blocksById = {};
+    var updateChoices = [];
     (file.blocks || []).forEach(function(block) { blocksById[block.id] = block; });
 
     targets.forEach(function(target) {
@@ -9120,7 +9121,6 @@ function attachDiscussProseReviewChoices(contentDiv, file, review) {
         label.className = 'discuss-review-choice pd-prose-review-choice';
         var box = document.createElement('input');
         box.type = 'checkbox';
-        box.checked = ids.every(function(id) { return keep[id] !== false; });
         var firstBlock = blocksById[ids[0]];
         var ariaName = isWhole
             ? 'Keep all changes in ' + file.path
@@ -9132,8 +9132,11 @@ function attachDiscussProseReviewChoices(contentDiv, file, review) {
         target.prepend(bar);
 
         function paint() {
-            target.classList.toggle('discuss-review-block-off', !box.checked);
-            state.textContent = box.checked ? 'Kept' : 'Will be undone';
+            var kept = ids.filter(function(id) { return keep[id] !== false; }).length;
+            box.checked = kept === ids.length;
+            box.indeterminate = kept > 0 && kept < ids.length;
+            target.classList.toggle('discuss-review-block-off', kept === 0);
+            state.textContent = box.indeterminate ? 'Partly kept' : box.checked ? 'Kept' : 'Will be undone';
         }
         box.onchange = function() {
             ids.forEach(function(id) { keep[id] = box.checked; });
@@ -9142,8 +9145,10 @@ function attachDiscussProseReviewChoices(contentDiv, file, review) {
                 review.fingerprints[file.path] = file.fingerprint;
                 review.save();
             }
-            paint();
+            // One line hunk can touch more than one prose row.
+            updateChoices.forEach(function(update) { update(); });
         };
+        updateChoices.push(paint);
         paint();
     });
 }

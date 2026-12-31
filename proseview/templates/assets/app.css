@@ -31169,6 +31169,9 @@ li.task-list-item > p:first-of-type { display: inline; }
         .pd ins { background: color-mix(in srgb, var(--success) 17%, transparent); color: color-mix(in srgb, var(--success) 55%, var(--text-main)); text-decoration: none; }
         .pd del { background: color-mix(in srgb, var(--danger) 9%, transparent); color: color-mix(in srgb, var(--danger) 45%, var(--text-muted)); text-decoration: line-through 1px color-mix(in srgb, var(--danger) 80%, transparent); }
         .pd-split .pd-row del { background: color-mix(in srgb, var(--danger) 17%, transparent); text-decoration: none; }
+        .pd-break { padding: 1px 4px; border-radius: 4px; font: 600 max(11px, .65em)/1.5 var(--font-ui, Inter, system-ui, sans-serif); white-space: nowrap; vertical-align: .12em; }
+        .pd-break.is-add { background: color-mix(in srgb, var(--success) 17%, transparent); color: color-mix(in srgb, var(--success) 55%, var(--text-main)); }
+        .pd-break.is-cut { background: color-mix(in srgb, var(--danger) 17%, transparent); color: color-mix(in srgb, var(--danger) 55%, var(--text-main)); }
         /* A whole new or deleted file is read, not compared word by word. */
         .pd-whole .pd-row :is(ins, del) { padding: 0; background: none; color: inherit; text-decoration: none; }
         .pd-md { opacity: .45; font-style: normal; font-weight: 400; }

@@ -4,6 +4,7 @@ import re
 
 import pytest
 
+from proseview.hunks import changed_blocks
 from proseview.prose_diff import render_prose_diff
 from proseview.server import _FileConflictError, render_review_diff, take_review_change, take_review_changes
 
@@ -22,6 +23,20 @@ def test_an_edited_paragraph_is_printed_once_with_its_words_marked():
     assert _marked(html, "ins") == ["happy"]
     assert html.count("to see it.") == 1
     assert 'data-added="1" data-cut="2"' in html
+
+
+@pytest.mark.parametrize("mode", ["inline", "side-by-side"])
+def test_a_shared_phrase_anchors_a_substantial_paragraph_rewrite(mode):
+    lead = "Outside the frost had silvered every branch. Early sunlight glimmered through crooked shutters."
+    shared = "At noon she heard the bells from across the river."
+    cut = "Fog rolled over the furrows, swallowing footprints beside a sagging fence."
+    added = "Bright pennants snapped overhead while vendors unloaded crates onto cobblestones."
+    before, after = f"{lead} {shared} {cut}", f"{shared} {added}"
+    html = render_prose_diff(before, after, mode)
+    assert 'data-changes="1" data-added="10" data-cut="24"' in html
+    assert _marked(html, "del") == [lead, cut]
+    assert _marked(html, "ins") == [added]
+    assert html.count(shared) == (2 if mode == "side-by-side" else 1)
 
 
 def test_nearby_edits_read_as_one_phrase():
@@ -138,6 +153,70 @@ def _ids(html: str) -> list[str]:
     return re.findall(r'data-change="([^"]+)"', html)
 
 
+@pytest.mark.parametrize("mode", ["inline", "side-by-side"])
+@pytest.mark.parametrize("old, new, added, removed", [
+    ("She ran. He stopped.", "She ran.\n\nHe stopped.", 1, 0),
+    ("She ran.\n\nHe stopped.", "She ran. He stopped.", 0, 1),
+    ("She ran.\n\nHe stopped. They waited.", "She ran. He stopped.\n\nThey waited.", 1, 1),
+    ("She ran. He stopped.\n\nShe ran.\n\nHe stopped.", "She ran.\n\nHe stopped.\n\nShe ran.\n\nHe stopped.", 1, 0),
+])
+def test_paragraph_breaks_mark_the_boundaries_and_keep_word_counts_at_zero(mode, old, new, added, removed):
+    html = render_prose_diff(old, new, mode, review_blocks=True)
+    assert html.count("Paragraph break added") == added
+    assert html.count("Paragraph break removed") == removed
+    assert 'data-added="0" data-cut="0" data-breaks-only="true"' in html
+    assert "<ins>" not in html and "<del>" not in html
+    assert _ids(html) == ["0"]
+    ids = ",".join(str(block.index) for block in changed_blocks(old, new))
+    assert f'data-review-blocks="{ids}"' in html
+
+
+@pytest.mark.parametrize("mode", ["inline", "side-by-side"])
+@pytest.mark.parametrize("join", [False, True], ids=["split", "join"])
+def test_paragraph_reflow_marks_only_the_changed_words_when_wording_also_changes(mode, join):
+    original = "She tapped the glass. He listened for a rattle."
+    revised = "She tapped the railing.\n\nHe waited for a rattle."
+    old, new = (revised, original) if join else (original, revised)
+    html = render_prose_diff(old, new, mode)
+    assert f'Paragraph break {"removed" if join else "added"}' in html
+    assert _marked(html, "del") == (["railing.", "waited"] if join else ["glass.", "listened"])
+    assert _marked(html, "ins") == (["glass.", "listened"] if join else ["railing.", "waited"])
+    assert 'data-added="2" data-cut="2"' in html
+    assert 'data-breaks-only' not in html
+    assert _ids(html) == ["0"]
+    assert take_review_change(old, new, disk_is_old=True, view="prose", change="0",
+                              key=render_review_diff("scene.md", old, new)["key"]) == new
+
+
+def test_rewording_and_adding_a_separate_paragraph_remain_two_changes():
+    old = "She tapped the glass. He listened for a rattle."
+    new = "She tapped the railing. He listened for a rattle.\n\nRain darkened the lane."
+    html = render_prose_diff(old, new)
+    assert 'pd-break' not in html
+    assert _ids(html) == ["0", "1"]
+    assert _marked(html, "ins") == ["railing.", "Rain darkened the lane."]
+
+
+def test_short_split_paragraphs_can_align_on_one_word_each():
+    html = render_prose_diff("She ran. He stopped.", "She sprinted.\n\nHe hesitated.")
+    assert "Paragraph break added" in html
+    assert _marked(html, "del") == ["ran.", "stopped."]
+    assert _marked(html, "ins") == ["sprinted.", "hesitated."]
+
+
+@pytest.mark.parametrize("disk_is_old", [True, False])
+def test_taking_a_paragraph_break_preserves_adjacent_edits_and_exact_blank_lines(disk_is_old):
+    old = "Earlier.\n\nShe ran.\n\nHe stopped. They waited.\n\nThe door was green.\n"
+    new = "Earlier.\n\nShe ran. He stopped.\n\n\nThey waited.\n\nThe door was red.\n"
+    shown = render_review_diff("scene.md", old, new)
+    assert 'data-added="1" data-cut="1"' in shown["diff_html"]
+    assert "data-breaks-only" not in shown["diff_html"]
+    disk, other = (old, new) if disk_is_old else (new, old)
+    assert take_review_change(disk, other, disk_is_old=disk_is_old, view=shown["view"], change="0", key=shown["key"]) == (
+        new.replace("red.", "green.") if disk_is_old else old.replace("green.", "red.")
+    )
+
+
 NEW = (
     SCENE.replace("status: drafted", "status: revised\nwhere: Home")
     .replace("place2 and", "somewhere and")
@@ -217,8 +296,6 @@ def test_split_raw_puts_each_change_on_its_own_row():
 
 
 def test_review_blocks_maps_prose_changes_to_hunk_ids():
-    from proseview.hunks import changed_blocks
-
     hunks = changed_blocks(SCENE, NEW)
     expected = {b.index for b in hunks}
     html = render_prose_diff(SCENE, NEW, mode="inline", review_blocks=True)

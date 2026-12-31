@@ -608,7 +608,9 @@ function _syncDiffTools(data, sides, opts) {
     if (hideWrapBtn && !opts.keepWrapToggle) hideWrapBtn.hidden = true;
     const words = document.getElementById("diffWordCount");
     words.hidden = !prose || !prose.dataset.added;
-    if (!words.hidden) {
+    if (prose?.dataset.breaksOnly) {
+        words.textContent = '\u00b7 Paragraph breaks only';
+    } else if (!words.hidden) {
         words.innerHTML = '<b></b> <i></i> words';
         words.children[0].textContent = '+' + prose.dataset.added;
         words.children[1].textContent = '\u2212' + prose.dataset.cut;

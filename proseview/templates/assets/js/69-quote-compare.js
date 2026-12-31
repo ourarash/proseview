@@ -124,7 +124,12 @@ function decorateDiscussQuoteActions(wrap, quote, ctx) {
     wrap.classList.add('has-quote-actions');
     var actions = document.createElement('div'); actions.className = 'discuss-quote-actions';
     var button = document.createElement('button'); button.type = 'button'; button.className = 'discuss-quote-compare';
-    button.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M9 3v18M15 3v18M3 7h6M15 17h6M3 17h2M19 7h2"/></svg>Compare';
+    var icon = document.querySelector('#diffToggleSideBySide svg')?.cloneNode(true);
+    if (icon) {
+        icon.setAttribute('aria-hidden', 'true');
+        button.appendChild(icon);
+    }
+    button.append('Compare');
     button.title = 'Compare this quote with the current passage';
     button.onclick = function(event) { event.stopPropagation(); openDiscussQuoteComparison(quote, button); };
     actions.appendChild(button);

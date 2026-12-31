@@ -647,12 +647,17 @@ for line in sys.stdin:
             approval_id = 9000 + next_turn
             target = pathlib.Path.cwd() / 'manuscript' / 'ch01' / '01-opening.md'
             original = target.read_text(encoding='utf-8')
-            updated = original
-            for old_text, new_text in [
-                ('She had used the same four digits since spring.', 'She had changed the four digits at the start of spring.'),
-                ('Yesterday was also not today.', 'Yesterday was a different country.'),
-            ]:
-                updated = updated.replace(old_text, new_text, 1)
+            opening = 'She had used the same four digits since spring.'
+            if 'SPLIT_FIRST_PARAGRAPH' in prompt:
+                updated = original.replace(' ' + opening, '\\n\\n' + opening, 1)
+                if 'EDIT_SPLIT_PARAGRAPH' in prompt:
+                    updated = updated.replace('four digits', 'six digits', 1)
+            else:
+                updated = original.replace(opening, 'She had changed the four digits at the start of spring.', 1)
+            if 'EDIT_NEXT_PARAGRAPH' in prompt:
+                updated = updated.replace('He carried two mugs', 'He carried three mugs', 1)
+            else:
+                updated = updated.replace('Yesterday was also not today.', 'Yesterday was a different country.', 1)
             diff = ''.join(difflib.unified_diff(original.splitlines(True), updated.splitlines(True), n=1))
             item_id = 'file-' + turn_id
             pending[approval_id] = (thread_id, turn_id, turn, {

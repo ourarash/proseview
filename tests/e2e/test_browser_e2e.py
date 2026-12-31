@@ -9591,12 +9591,12 @@ OPENED_SECOND = "Yesterday was also not today."
 CHANGED_SECOND = "Yesterday was a different country."
 
 
-def _review_card(page: Page):
+def _review_card(page: Page, prompt: str = "SELECT_FILE_CHANGE"):
     """Let the agent edit the scene, then return the review its turn puts up."""
     page.evaluate("openDiscuss(document.querySelector('#utilityTabCodex'))")
     page.wait_for_selector("#discussPanel", state="visible")
     page.wait_for_function("() => document.querySelector('#discussConnection').innerText.startsWith('Live')")
-    page.fill("#discussInput", "SELECT_FILE_CHANGE")
+    page.fill("#discussInput", prompt)
     page.locator("#discussSend").click()
     card = page.locator(".discuss-review")
     card.wait_for(state="visible")
@@ -9773,6 +9773,51 @@ def test_unticking_one_change_puts_that_line_back_and_leaves_the_other(
     assert CHANGED_SENTENCE in text, "the edit that was kept should still stand"
     assert OPENED_SECOND in text, "the edit that was unticked should be back to the original"
     assert CHANGED_SECOND not in text
+
+
+@pytest.mark.parametrize("shared_hunk, edits_in_split", [
+    (False, False), (True, False), (False, True),
+], ids=["separate-hunks", "shared-hunk", "word-edit-in-split"])
+def test_reviewing_a_paragraph_split_uses_the_existing_undo_hunks(page, server, shared_hunk, edits_in_split):
+    path = server.scene_path()
+    original = path.read_text()
+    open_scene(page, server)
+    prompt = "SELECT_FILE_CHANGE SPLIT_FIRST_PARAGRAPH"
+    if shared_hunk:
+        prompt += " EDIT_NEXT_PARAGRAPH"
+    if edits_in_split:
+        prompt += " EDIT_SPLIT_PARAGRAPH"
+    card = _review_card(page, prompt)
+    split_sentence = OPENED_SENTENCE.replace("four digits", "six digits") if edits_in_split else OPENED_SENTENCE
+    assert f"\n\n{split_sentence}" in path.read_text()
+
+    boxes = _expand(page, card)
+    content = page.locator("#diffModalContent")
+    split = content.locator(".pd-change:has(.pd-break)")
+    expect(split.locator(".pd-break")).to_have_text("Paragraph break added")
+    if edits_in_split:
+        expect(split.locator("del")).to_have_text("four")
+        expect(split.locator("ins")).to_have_text("six")
+    else:
+        expect(split.locator("ins, del")).to_have_count(0)
+    expect(boxes).to_have_count(2)
+    if shared_hunk:
+        boxes.last.uncheck()
+        expect(boxes.first).to_have_js_property("indeterminate", True)
+        boxes.first.check()
+        expect(boxes.last).to_be_checked()
+    boxes.first.uncheck()
+    expect(boxes.last).to_be_checked(checked=not shared_hunk)
+
+    page.locator("#diffRaw").check()
+    raw_boxes = content.locator(".discuss-review-block input")
+    expect(raw_boxes).to_have_count(2)
+    expect(raw_boxes.first).not_to_be_checked()
+    expect(raw_boxes.last).to_be_checked(checked=not shared_hunk)
+    _close_expanded(page)
+    card.get_by_role("button", name="Undo all" if shared_hunk else "Undo 1 change", exact=True).click()
+    expect(card).to_have_count(0)
+    assert path.read_text() == (original if shared_hunk else original.replace(OPENED_SECOND, CHANGED_SECOND))
 
 
 def test_a_reviewed_file_stops_offering_the_changes_already_settled(

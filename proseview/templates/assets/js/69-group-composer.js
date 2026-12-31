@@ -207,11 +207,18 @@ function groupInsertContext(trigger) {
     input.setRangeText((start && !/\s/.test(input.value.charAt(start - 1)) ? ' ' : '') + trigger, start, input.selectionEnd, 'end');
     input.dispatchEvent(new Event('input', {bubbles: true}));
 }
-function createGroupModelControl(session, profile) {
+function createGroupModelControl(session, profile, modelStatus) {
     var wrap = elementWith('group-model-control');
     var chip = document.createElement('button'); chip.type = 'button'; chip.className = 'discuss-model-chip';
     chip.setAttribute('aria-haspopup', 'dialog'); chip.setAttribute('aria-expanded', 'false');
-    chip.disabled = session.busy || !!(session.outbox && session.outbox.length);
+    chip.disabled = !!modelStatus;
+    if (modelStatus) chip.setAttribute('aria-describedby', modelStatus.id);
+    var details = document.createElement('span'); details.className = 'group-model-details';
+    var role = document.createElement('strong'); role.className = 'group-model-role'; role.textContent = profile.name;
+    var summary = document.createElement('span');
+    var caret = document.createElement('span'); caret.className = 'discuss-model-caret'; caret.textContent = '▾';
+    caret.setAttribute('aria-hidden', 'true'); caret.hidden = chip.disabled;
+    details.append(role, summary); chip.append(details, caret);
     var panel = elementWith('discuss-model-picker group-model-picker'); panel.hidden = true;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Choose model for ' + profile.name);
     var head = elementWith('discuss-model-picker-head', profile.name + ' · ' + _groupAgentDisplay(profile.agent));
@@ -233,10 +240,11 @@ function createGroupModelControl(session, profile) {
         var effort = profile.effort || selection.effort || (row && row.default_effort) || (catalog && catalog.default && catalog.default.effort) || '';
         var warning = providerWarning || catalogWarning;
         var label = providerUnavailable ? 'Agent unavailable' : providerWarning ? 'Availability unknown' : catalogWarning ? 'Models unavailable' : name + (effort ? ' · ' + effort : '');
-        chip.textContent = (warning ? '⚠ ' : '') + profile.name + ' · ' + label + ' ▾';
+        summary.textContent = (warning ? '⚠ ' : '') + label;
         chip.dataset.warning = warning ? 'true' : 'false';
         chip.setAttribute('aria-label', 'Model for ' + profile.name + ': ' + (warning || name + (effort ? ', effort ' + effort : '')));
-        chip.title = warning ? warning + ' Open the picker to retry.' : profile.name + ' · ' + _groupAgentDisplay(profile.agent) + ' · ' + name + (effort ? ' · ' + effort : '') + '. Applies to the next message in this Group.';
+        chip.title = warning || profile.name + ' · ' + _groupAgentDisplay(profile.agent) + ' · ' + name + (effort ? ' · ' + effort : '');
+        if (!chip.disabled) chip.title += warning ? ' Open the picker to retry.' : '. Applies to the next message in this Group.';
         chip.dataset.inherited = !profile.model && !profile.effort ? 'true' : 'false';
     }
     function save(model, effort) {
@@ -359,10 +367,18 @@ function createGroupComposer(session) {
     input.title = 'Enter to send · Shift+Enter for a new line';
     input.value = _groupDraftInput; if (session.composerHeight) input.style.height = session.composerHeight;
     inputWrap.append(mirror, input); composer.appendChild(inputWrap);
-    var toolbar = elementWith('discuss-send-row group-send-row'), actions = elementWith('discuss-composer-action-group group-composer-actions');
+    var toolbar = elementWith('discuss-send-row group-send-row'), models = elementWith('group-model-controls');
+    var modelStatus = null, messagePending = session.outbox && session.outbox.length;
+    if (session.participants && session.participants.length && (messagePending || session.busy)) {
+        modelStatus = elementWith('chat-input-status', messagePending
+            ? 'Model settings are paused while your message is pending.'
+            : 'Model settings are paused while the group replies.');
+        modelStatus.id = 'groupModelStatus';
+        composer.appendChild(modelStatus);
+    }
     var plus = document.createElement('button'); plus.type = 'button'; plus.className = 'discuss-context-button'; plus.id = 'groupContextButton'; plus.textContent = '+';
     plus.setAttribute('aria-label', 'Add people, files and folders'); plus.setAttribute('aria-haspopup', 'listbox'); plus.onclick = function() { groupInsertContext('@'); };
-    actions.appendChild(plus); (session.participants || []).forEach(function(profile) { actions.appendChild(createGroupModelControl(session, profile)); });
+    (session.participants || []).forEach(function(profile) { models.appendChild(createGroupModelControl(session, profile, modelStatus)); });
     // Away from the scene the Group still works on it, so say which one.
     var away = typeof _sceneScopedViewIsOpen === 'function' && !_sceneScopedViewIsOpen();
     var scenePrefix = away ? (paths[curIdx] ? 'Last scene: ' : 'Scene: ') : '';
@@ -378,7 +394,7 @@ function createGroupComposer(session) {
     var send = document.createElement('button'); send.type = 'button'; send.id = 'groupSendBtn'; send.className = 'group-send-btn'; send.textContent = session.busy ? 'Queue' : 'Send';
     send.disabled = !_groupDraftInput.trim(); send.title = 'Send (Enter) · Shift+Enter for a new line'; send.onclick = function() { sendGroupComposerMessage(); };
     sendActions.append(sendNow, send);
-    toolbar.append(actions, sendActions); composer.appendChild(toolbar);
+    toolbar.append(plus, models, sendActions); composer.appendChild(toolbar);
     var menu = elementWith('group-mention-menu'); menu.id = 'groupMentionMenu'; menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', 'Mention an editor or project file'); menu.hidden = true;
     var connection = elementWith('group-connection-status'); connection.id = 'groupConnectionStatus'; connection.setAttribute('role', 'status'); composer.appendChild(connection);
     var hint = elementWith('sr-only'); hint.id = 'groupMentionHint'; hint.setAttribute('aria-live', 'polite'); composer.append(menu, hint);

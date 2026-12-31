@@ -2,7 +2,7 @@
 import json
 import pytest
 
-pytest.importorskip("playwright.sync_api")
+expect = pytest.importorskip("playwright.sync_api").expect
 
 from .conftest import SCENE_REL
 from .test_browser_e2e import _wait_until, open_scene
@@ -16,6 +16,10 @@ def test_group_displays_streamed_markdown_before_the_agent_finishes(page, server
         open_scene(page, server, SCENE_REL)
         page.evaluate("showScenePanelTab('group')")
         pane = page.locator("#sceneGroupPane")
+        model_status = pane.locator("#groupModelStatus")
+        model_chip = pane.get_by_role("button", name="Model for ").first
+        expect(model_status).to_have_count(0)
+        expect(model_chip).to_be_enabled()
         pane.locator("#groupInput").fill("@Codex what do you think of this scene?")
         pane.locator("#groupSendBtn").click()
         _wait_until(reached.exists)
@@ -23,14 +27,17 @@ def test_group_displays_streamed_markdown_before_the_agent_finishes(page, server
         draft.wait_for(state="visible")
         assert draft.inner_text().strip()
         assert pane.locator(".group-turn-card.is-critic-1").count() == 0
+        expect(model_status).to_have_text("Model settings are paused while the group replies.")
+        expect(model_chip).to_be_disabled()
+        expect(model_chip).to_have_accessible_description("Model settings are paused while the group replies.")
     _group_idle(page)
     assert pane.locator(".group-turn-card.is-critic-1").count() == 1
     assert pane.locator(".group-live-draft").count() == 0
+    expect(model_status).to_have_count(0)
+    expect(model_chip).to_be_enabled()
 
 
 def test_group_offers_setup_and_hides_workflows_when_no_assistants_are_available(page, server):
-    from playwright.sync_api import expect
-
     connected = False
 
     def availability(route):

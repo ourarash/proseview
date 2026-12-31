@@ -98,6 +98,41 @@ def test_manual_fork_preserves_source_and_routes_untagged_group_messages(page, s
     assert pane.locator('.group-runtime-notice').count() == 0
 
 
+def test_group_model_controls_stay_together_as_the_dock_resizes(page, server):
+    open_scene(page, server, SCENE_REL)
+    answer(page, 'claude')
+    open_send_menu(page)
+    page.locator('#discussGroupFork').click()
+    setup = page.locator('#discussGroupForkDialog')
+    setup.get_by_role('button', name='3 agents', exact=True).click()
+    setup.locator('#groupForkConfirm').click()
+
+    toolbar = page.locator('.group-send-row')
+    chips = toolbar.get_by_role('button', name='Model for ')
+    expect(chips).to_have_count(3)
+    send = toolbar.get_by_role('button', name='Send', exact=True)
+    for width in (700, 320):
+        page.evaluate("width => document.documentElement.style.setProperty('--utility-dock-w', width + 'px')", width)
+        boxes = [chip.bounding_box() for chip in chips.all()]
+        row = toolbar.bounding_box()
+        send_box = send.bounding_box()
+        assert boxes[0]['y'] == boxes[1]['y'] == boxes[2]['y']
+        assert row['x'] <= boxes[0]['x'] < boxes[1]['x'] < boxes[2]['x']
+        assert boxes[2]['x'] + boxes[2]['width'] <= row['x'] + row['width'] + 1
+        if width == 700:
+            assert boxes[2]['x'] + boxes[2]['width'] < send_box['x']
+        else:
+            assert boxes[2]['y'] + boxes[2]['height'] < send_box['y']
+
+    third = chips.last
+    third.press('Enter')
+    picker = page.get_by_role('dialog', name='Choose model for Third perspective')
+    expect(picker).to_be_in_viewport()
+    page.keyboard.press('Escape')
+    expect(picker).to_be_hidden()
+    expect(third).to_be_focused()
+
+
 def test_second_opinion_is_shared_and_starts_only_the_selected_workflow(page, server):
     open_scene(page, server, SCENE_REL)
     page.evaluate("showScenePanelTab('group')")

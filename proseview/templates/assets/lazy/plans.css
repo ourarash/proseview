@@ -386,6 +386,12 @@
 /* Plan text matches agent replies: looser lines, room between bullets,
    softer bold and a faint link underline, in the UI font. */
 .plan-markdown :is(p, li) { font-size: calc(15.5px * var(--plan-text-scale, 1)); line-height: 1.7; }
+/* Mermaid sizes each box for its own label text, so the plan's roomier
+   paragraph rules must not reach inside a diagram or the labels get cut off. */
+.plan-markdown .md-mermaid-diagram :is(p, li) { font-size: inherit; line-height: inherit; margin: 0; }
+/* A plan page scrolls, so a diagram starts at its full height; the
+   bottom handle still lets the writer make it shorter. */
+.plan-markdown .md-mermaid-diagram { max-height: none; }
 .plan-markdown p { margin: 0 0 12px; }
 .plan-markdown :is(ul, ol) { margin: 0 0 12px; padding-left: 1.4em; }
 .plan-markdown li { margin: 0 0 9px; }

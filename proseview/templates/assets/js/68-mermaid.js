@@ -67,6 +67,49 @@ function _mermaidEnsureInit(lib, themeName) {
     });
 }
 
+// Compact draws the same diagram with smaller text, tighter boxes and
+// wider labels, so a long flowchart takes about half the height. It is
+// on by default; the last choice made on any diagram is remembered.
+var _mermaidCompactKey = 'proseview-mermaid-compact';
+var _mermaidCompactInit = '%%{init: {"themeVariables": {"fontSize": "14px"}, '
+    + '"flowchart": {"padding": 10, "nodeSpacing": 28, "rankSpacing": 28, "wrappingWidth": 340}}}%%';
+
+function _mermaidCompactPref() {
+    try { return localStorage.getItem(_mermaidCompactKey) !== '0'; } catch (e) { return true; }
+}
+
+function _mermaidSetCompactPref(on) {
+    try { localStorage.setItem(_mermaidCompactKey, on ? '1' : '0'); } catch (e) {}
+}
+
+// The directive goes after a YAML front matter block, which must stay first.
+function _mermaidCompactSource(source) {
+    var m = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/.exec(source);
+    if (m) return source.slice(0, m[0].length) + _mermaidCompactInit + '\n' + source.slice(m[0].length);
+    return _mermaidCompactInit + '\n' + source;
+}
+
+// Mermaid measures each label while drawing and only wraps it when the
+// measured width equals its wrap width exactly. CSS zoom on the page
+// (body zoom, browser text zoom) breaks that test, so labels come out on one
+// line and cut off. Drawing happens in a hidden box that cancels the zoom,
+// so the measurements are at true size.
+function _mermaidRenderHost() {
+    var host = document.getElementById('pvMermaidRenderHost');
+    if (!host) {
+        host = document.createElement('div');
+        host.id = 'pvMermaidRenderHost';
+        host.setAttribute('aria-hidden', 'true');
+        host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1000px;visibility:hidden;pointer-events:none;';
+    }
+    // Put back if something removed it from the page.
+    if (host.parentNode !== document.body) document.body.appendChild(host);
+    host.style.zoom = '1';
+    var width = host.getBoundingClientRect().width;
+    if (width > 0 && Math.abs(width - 1000) > 0.5) host.style.zoom = String(1000 / width);
+    return host;
+}
+
 function _mermaidCacheSet(key, svg) {
     if (_mermaidSvgCache.size >= _mermaidMaxCache) {
         var oldest = _mermaidSvgCache.keys().next().value;
@@ -135,6 +178,16 @@ function renderDiscussMermaidCard(rawText, parent) {
     zoomInBtn.setAttribute('aria-label', 'Zoom in');
     zoomInBtn.hidden = true;
     actions.appendChild(zoomInBtn);
+
+    var compact = _mermaidCompactPref();
+    var compactBtn = document.createElement('button');
+    compactBtn.type = 'button';
+    compactBtn.className = 'md-mermaid-btn md-mermaid-toggle md-mermaid-compact';
+    compactBtn.textContent = 'Compact';
+    compactBtn.title = 'Smaller text and tighter boxes';
+    compactBtn.setAttribute('aria-pressed', compact ? 'true' : 'false');
+    compactBtn.hidden = true;
+    actions.appendChild(compactBtn);
 
     var toggleBtn = document.createElement('button');
     toggleBtn.type = 'button';
@@ -270,6 +323,7 @@ function renderDiscussMermaidCard(rawText, parent) {
         resizeHandle.hidden = false;
         sourcePre.hidden = true;
         toggleBtn.hidden = false;
+        compactBtn.hidden = false;
         zoomOutBtn.hidden = false;
         zoomResetBtn.hidden = false;
         zoomInBtn.hidden = false;
@@ -404,6 +458,7 @@ function renderDiscussMermaidCard(rawText, parent) {
         zoomOutBtn.hidden = !showingSource;
         zoomResetBtn.hidden = !showingSource;
         zoomInBtn.hidden = !showingSource;
+        compactBtn.hidden = !showingSource;
         toggleBtn.textContent = showingSource ? 'Source' : 'Diagram';
         toggleBtn.setAttribute('aria-pressed', showingSource ? 'false' : 'true');
     });
@@ -413,9 +468,10 @@ function renderDiscussMermaidCard(rawText, parent) {
     var resizeStartY = 0;
     var resizeStartH = 0;
     var minHeight = 100;
-    var maxHeight = 1200;
 
     function setViewportHeight(px) {
+        // Never taller than the diagram itself, so there is no empty space below it.
+        var maxHeight = Math.max(minHeight, viewport.scrollHeight);
         var clamped = Math.max(minHeight, Math.min(maxHeight, Math.round(px)));
         viewport.style.height = clamped + 'px';
         viewport.style.maxHeight = 'none';
@@ -469,29 +525,49 @@ function renderDiscussMermaidCard(rawText, parent) {
 
     if (!source) return;
 
-    var themeName = _mermaidThemeName();
-    var cacheKey = _mermaidCacheVersion + '\n' + themeName + '\n' + source;
-    if (_mermaidSvgCache.has(cacheKey)) {
-        showSvg(_mermaidSvgCache.get(cacheKey));
-        return;
+    var renderSeq = 0;
+    function drawDiagram() {
+        var mine = ++renderSeq;
+        var themeName = _mermaidThemeName();
+        var drawn = compact ? _mermaidCompactSource(source) : source;
+        var cacheKey = _mermaidCacheVersion + '\n' + themeName + '\n' + drawn;
+        if (_mermaidSvgCache.has(cacheKey)) {
+            showSvg(_mermaidSvgCache.get(cacheKey));
+            return;
+        }
+
+        _mermaidLoadLib().then(function(lib) {
+            if (!card.isConnected) return;
+            _mermaidEnsureInit(lib, themeName);
+            return Promise.resolve(lib.parse(drawn, { suppressErrors: true })).then(function(ok) {
+                if (!ok || !card.isConnected) return;
+                var id = 'pv-mermaid-' + (++_mermaidRenderSeq);
+                return lib.render(id, drawn, _mermaidRenderHost()).then(function(result) {
+                    var svg = result && result.svg ? result.svg : '';
+                    if (!svg) return;
+                    _mermaidCacheSet(cacheKey, svg);
+                    // A quicker click on Compact may have started a newer drawing.
+                    if (card.isConnected && mine === renderSeq) {
+                        showSvg(svg);
+                    }
+                });
+            });
+        }).catch(function() {
+            // Keep the raw source block visible quietly when incomplete or unavailable.
+        });
     }
 
-    _mermaidLoadLib().then(function(lib) {
-        if (!card.isConnected) return;
-        _mermaidEnsureInit(lib, themeName);
-        return Promise.resolve(lib.parse(source, { suppressErrors: true })).then(function(ok) {
-            if (!ok || !card.isConnected) return;
-            var id = 'pv-mermaid-' + (++_mermaidRenderSeq);
-            return lib.render(id, source).then(function(result) {
-                var svg = result && result.svg ? result.svg : '';
-                if (!svg) return;
-                _mermaidCacheSet(cacheKey, svg);
-                if (card.isConnected) {
-                    showSvg(svg);
-                }
-            });
-        });
-    }).catch(function() {
-        // Keep the raw source block visible quietly when incomplete or unavailable.
+    compactBtn.addEventListener('click', function(ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        compact = !compact;
+        _mermaidSetCompactPref(compact);
+        compactBtn.setAttribute('aria-pressed', compact ? 'true' : 'false');
+        zoom = 1;
+        // A height the writer dragged was for the old size.
+        viewport.style.height = '';
+        viewport.style.maxHeight = '';
+        drawDiagram();
     });
+
+    drawDiagram();
 }

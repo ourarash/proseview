@@ -9857,6 +9857,11 @@
             outline: none;
         }
 
+        .md-mermaid-compact[aria-pressed="true"] {
+            color: var(--text-main);
+            background: var(--surface-muted);
+        }
+
         .md-mermaid-btn:disabled {
             opacity: 0.4;
             cursor: default;

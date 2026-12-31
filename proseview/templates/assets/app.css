@@ -1626,8 +1626,8 @@
         }
 
         /* Typewriter scrolling: room under the last line, so it can rise to
-           the typing height too. */
-        .modal-content.editing-prose.typewriter-scrolling #sceneProseHost {
+           the typing height and stay put when leaving Edit mode. */
+        .modal-content.typewriter-scrolling #sceneProseHost {
             padding-bottom: 50vh;
         }
 

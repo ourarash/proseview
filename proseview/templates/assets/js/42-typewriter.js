@@ -1,9 +1,8 @@
         // ── Typewriter scrolling ──────────────────────────────────────────
-        // While editing, the line being typed stays at one height on screen
+        // While editing, moving to a new line brings it to one height on screen
         // and the page moves under it, as on a typewriter, so the eyes never
-        // chase the caret down to the bottom edge. Only typing and the
-        // keyboard move the page: a click places the caret where it lands,
-        // without the page jumping out from under the pointer.
+        // chase the caret down to the bottom edge. Clicks and same-line edits
+        // keep the page still so fixing a typo never yanks the text away.
         var TYPEWRITER_KEY = 'proseview-typewriter';
         // How far down the reading column the line sits (a little above the middle).
         var TYPEWRITER_LINE_AT = 0.42;
@@ -58,12 +57,28 @@
             return !selection || selection.isCollapsed;
         }
 
-        function typewriterCaretLine() {
+        function typewriterCaretLine(preferDom) {
             if (!_typewriterCanFollow()) return null;
             var host = document.getElementById('sceneProseHost');
             if (!host) return null;
             try {
-                var coords = _typewriterCaretCoords();
+                // After a click, native selection can lead ProseMirror's state
+                // until the next sync. Read the line the writer actually clicked
+                // so the first keypress there does not look like a line jump.
+                var coords = null;
+                if (preferDom) {
+                    var selection = window.getSelection();
+                    if (selection && selection.isCollapsed && selection.rangeCount
+                            && selection.focusNode && _pmView.dom.contains(selection.focusNode)) {
+                        var domPos = null;
+                        try { domPos = _pmView.posAtDOM(selection.focusNode, selection.focusOffset); } catch (e) {}
+                        if (domPos !== null && domPos !== _pmView.state.selection.head) {
+                            var rect = selection.getRangeAt(0).getBoundingClientRect();
+                            coords = rect.height > 0 ? rect : _pmView.coordsAtPos(domPos);
+                        }
+                    }
+                }
+                if (!coords) coords = _typewriterCaretCoords();
                 var top = host.getBoundingClientRect().top;
                 var highlight = document.getElementById('typewriterLineHighlight');
                 return {host: host, top: coords.top - top, bottom: coords.bottom - top,
@@ -241,7 +256,7 @@
                 return;
             }
             if (!tr.docChanged && !tr.selectionSet) return;
-            if (!tr.docChanged && previousLine && previousLine.highlighted
+            if (previousLine && (tr.docChanged || previousLine.highlighted)
                     && _typewriterSameLine(previousLine, typewriterCaretLine())) return;
             // After ProseMirror's own scroll-into-view for this transaction.
             _cancelTypewriterFrame();

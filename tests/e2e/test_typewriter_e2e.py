@@ -100,6 +100,7 @@ def test_typewriter_cancels_pending_follow_when_pointer_goes_down(page, server):
     assert abs(_scroll(page) - before) <= 1
     expect(page.locator('#typewriterLineHighlight')).to_be_hidden()
     page.evaluate("document.dispatchEvent(new PointerEvent('pointerup', {bubbles: true}))")
+    page.keyboard.press("Enter")
     page.keyboard.type("y")
     _settle(page)
     _assert_centered(page)
@@ -122,12 +123,106 @@ def _assert_centered(page):
 
 def test_typewriter_follows_typing_and_collapsed_keyboard_navigation(page, server):
     _ready(page, server)
+    before = _scroll(page)
     page.keyboard.type("A steady line. ")
+    _settle(page)
+    assert abs(_scroll(page) - before) <= 1
+    expect(page.locator('#typewriterLineHighlight')).to_be_visible()
+    page.keyboard.press("Enter")
     _settle(page)
     _assert_centered(page)
     page.keyboard.press("ArrowDown")
     _settle(page)
     _assert_centered(page)
+
+
+def test_typewriter_end_of_file_edit_and_save_stay_put(page, server):
+    page.add_init_script("""if (localStorage.getItem('proseview-typewriter') === null)
+        localStorage.setItem('proseview-typewriter', '1');""")
+    open_scene(page, server, LARGE_SCENE_REL)
+
+    # Read mode keeps the typewriter bottom room without showing the guide.
+    expect(page.locator('#typewriterLineHighlight')).to_be_hidden()
+    read_padding = page.evaluate(
+        "() => parseFloat(getComputedStyle(document.getElementById('sceneProseHost')).paddingBottom)"
+    )
+    viewport_h = page.evaluate("() => window.innerHeight")
+    assert abs(read_padding - viewport_h * 0.5) <= 2
+
+    # Scroll so the last line sits well below the typewriter height, near the bottom.
+    before_edit_y = page.evaluate("""() => {
+        let lastEnd = null;
+        _pmView.state.doc.forEach((node, offset) => {
+            if (node.isTextblock) lastEnd = offset + 1 + node.content.size;
+        });
+        window.__lastEnd = lastEnd;
+        const scroller = document.querySelector('#sceneModal .modal-content');
+        const box = scroller.getBoundingClientRect();
+        const coords = _pmView.coordsAtPos(lastEnd);
+        const targetY = box.top + box.height * 0.78;
+        scroller.scrollBy({top: (coords.top + coords.bottom) / 2 - targetY, behavior: 'instant'});
+        return _pmView.coordsAtPos(lastEnd).top;
+    }""")
+    _settle(page)
+
+    # Press E instead of locator.click() on the sticky toolbar button, which
+    # Playwright scrolls into view before clicking.
+    page.keyboard.press("e")
+    page.wait_for_function("() => window._pmEditMode === true")
+    page.wait_for_timeout(350)
+    after_edit_y = page.evaluate("() => _pmView.coordsAtPos(window.__lastEnd).top")
+    assert abs(after_edit_y - before_edit_y) <= 2
+    before_edit = _scroll(page)
+
+    # Click the end of the last line and type immediately: no jump even
+    # before ProseMirror syncs selection or draws the line highlight.
+    point = page.evaluate("""() => {
+        const c = _pmView.coordsAtPos(window.__lastEnd);
+        return {x: c.left + 2, y: (c.top + c.bottom) / 2};
+    }""")
+    page.mouse.click(point["x"], point["y"])
+    page.keyboard.type(" OK")
+    _settle(page)
+    assert abs(_scroll(page) - before_edit) <= 2
+    expect(page.locator('#typewriterLineHighlight')).to_be_visible()
+    assert page.evaluate("""() => {
+        let last = '';
+        _pmView.state.doc.forEach((n) => { if (n.isTextblock) last = n.textContent; });
+        return last.endsWith(' OK');
+    }""")
+
+    # Starting a new line moves that new line up to the typewriter height.
+    page.keyboard.press("Enter")
+    page.keyboard.type("Next line.")
+    _settle(page)
+    _assert_centered(page)
+    before_save_y = page.evaluate("() => _pmView.coordsAtPos(_pmView.state.selection.head).top")
+
+    # Saving and exiting Edit mode keeps the last line visually put instead of dropping down.
+    page.keyboard.press("ControlOrMeta+s")
+    page.wait_for_function("() => !_pmEditMode")
+    page.wait_for_timeout(350)
+    after_save_y = page.evaluate("""() => {
+        let lastEnd = null;
+        _pmView.state.doc.forEach((node, offset) => {
+            if (node.isTextblock) lastEnd = offset + 1 + node.content.size;
+        });
+        return _pmView.coordsAtPos(lastEnd).top;
+    }""")
+    assert abs(after_save_y - before_save_y) <= 2
+    expect(page.locator('#typewriterLineHighlight')).to_be_hidden()
+    after_padding = page.evaluate(
+        "() => parseFloat(getComputedStyle(document.getElementById('sceneProseHost')).paddingBottom)"
+    )
+    assert abs(after_padding - viewport_h * 0.5) <= 2
+
+    # Turning typewriter scrolling off removes the extra read-mode room.
+    page.evaluate("toggleTypewriterScrolling()")
+    _settle(page)
+    off_padding = page.evaluate(
+        "() => parseFloat(getComputedStyle(document.getElementById('sceneProseHost')).paddingBottom)"
+    )
+    assert off_padding == 0
 
 
 @pytest.mark.parametrize("width", [1440, 800])

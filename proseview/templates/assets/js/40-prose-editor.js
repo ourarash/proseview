@@ -242,7 +242,7 @@
                 // modified indicator. Compare with the saved document so
                 // undoing all changes clears the warning as well.
                 dispatchTransaction: function(tr) {
-                    var previousLine = !tr.docChanged && tr.selectionSet ? typewriterCaretLine() : null;
+                    var previousLine = tr.docChanged || tr.selectionSet ? typewriterCaretLine(tr.docChanged) : null;
                     var newState = _pmView.state.apply(tr);
                     _pmView.updateState(newState);
                     if (_pmEditMode && tr.docChanged) {

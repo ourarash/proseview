@@ -4760,7 +4760,9 @@
                         var detail = JSON.parse(event.data);
                         setDiscussConnection(detail.state, detail.reason || '');
                     }
-                    if (type === 'turn.started' || type === 'conversation.reset') _discussStreamText = '';
+                    // A fast agent can stream before turn/start returns and the
+                    // server publishes its own turn.started notification.
+                    if (type === 'turn.preparing' || type === 'conversation.reset') _discussStreamText = '';
                     if (type === 'conversation.reset') {
                         _discussReviewRequest++;
                         _discussReview = [];

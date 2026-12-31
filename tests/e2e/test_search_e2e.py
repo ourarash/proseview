@@ -7,7 +7,7 @@ pytest.importorskip('playwright.sync_api')
 from playwright.sync_api import expect
 
 from .conftest import (
-    ANNOTATED_SCENE_REL, SCENE_REL, _close_open_pages, _start_server, _stop_server,
+    ANNOTATED_SCENE_REL, BARE_SCENE_REL, SCENE_REL, _close_open_pages, _start_server, _stop_server,
 )
 from .test_browser_e2e import (
     TYPED, _editor_text, _stage_unsaved_edit, open_dashboard, open_scene,
@@ -80,6 +80,24 @@ def test_scope_filters_the_query_without_losing_it(page, shared_server, scope, q
     assert search_groups(page) == [group]
     expect(page.locator('#searchBox')).to_have_value(query)
     expect(page.locator('#searchBox')).to_be_focused()
+
+
+def test_scenes_scope_matches_filename_suffixes_and_paths(page, shared_server):
+    open_dashboard(page, shared_server)
+    search_for(page, 'BARE.md')
+    expect(search_rows(page)).to_have_count(1)
+    assert search_groups(page) == ['FILES']
+
+    _choose_scope(page, 'Scenes')
+    expect(search_rows(page)).to_have_count(1)
+    assert search_groups(page) == ['SCENES']
+    expect(search_rows(page).first).to_contain_text(BARE_SCENE_REL)
+    expect(search_rows(page).first.locator('.search-hit')).to_have_text('bare.md')
+
+    page.locator('#searchBox').fill(BARE_SCENE_REL)
+    expect(search_rows(page).first.locator('.search-hit')).to_have_text(BARE_SCENE_REL)
+    search_rows(page).first.click()
+    expect(page.locator('#modalTitle')).to_contain_text(BARE_SCENE_REL)
 
 
 def test_scope_can_be_chosen_by_keyboard_and_escape_dismisses_it(page, shared_server):

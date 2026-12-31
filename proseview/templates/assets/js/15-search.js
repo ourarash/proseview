@@ -148,12 +148,14 @@
             if (!q || q.length < SEARCH_MIN_LEN) return out;
 
             const seenScenes = new Set();
+            const fileScenes = new Set();
 
             for (const category of ['FOLDERS', 'FILES']) {
                 if (!categories.includes(category)) continue;
                 sidebarWalk(sidebarTree, function(node) {
                     const isFile = category === 'FILES';
                     if (node.is_file !== isFile || !node.path.toLowerCase().includes(q)) return;
+                    if (node.is_scene) fileScenes.add(node.scene_path);
                     _searchTotalHits++;
                     if (out.length >= SEARCH_RESULT_CAP) return;
                     const label = isFile ? node.path : node.path + '/';
@@ -173,14 +175,12 @@
             // its chapter, then the book in order: the cap keeps what's near.
             const order = _searchSceneOrder();
 
-            // 2. SCENES — frontmatter / metadata / characters / arc.
+            // 2. SCENES — scene paths, frontmatter, and characters.
             for (let i = 0; i < order.length; i++) {
                 if (!categories.includes('SCENES')) break;
                 const p = order[i];
                 if (seenScenes.has(p)) continue;
-                const m = meta[p];
-                if (!m) continue;
-                const fm = m.fm || {};
+                const fm = (meta[p] || {}).fm || {};
                 let matchedField = null;
                 let matchedValue = null;
 
@@ -204,17 +204,17 @@
                         }
                     }
                 }
-                if (!matchedField) continue;
+                if (!matchedField && (!p.toLowerCase().includes(q) || fileScenes.has(p))) continue;
                 seenScenes.add(p);
                 _searchTotalHits++;
                 if (out.length < SEARCH_RESULT_CAP) {
                     out.push({
                         category: 'SCENES', path: p, isScene: true,
                         primary: p,
-                        secondary: matchedField + ': ' + matchedValue,
-                        primaryHi: _searchEscHtml(p),
-                        secondaryHi: _searchEscHtml(matchedField) + ': '
-                            + _searchHighlight(matchedValue, query),
+                        secondary: matchedField ? matchedField + ': ' + matchedValue : 'Scene',
+                        primaryHi: _searchHighlight(p, query),
+                        secondaryHi: matchedField ? _searchEscHtml(matchedField) + ': '
+                            + _searchHighlight(matchedValue, query) : 'Scene',
                     });
                 }
             }

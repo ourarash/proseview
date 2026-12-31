@@ -22,7 +22,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from proseview.config import Config  # noqa: E402
 from proseview.generator import build_dashboard  # noqa: E402
-from proseview.server import _make_handler, render_scene_diff_html  # noqa: E402
+from proseview.server import _make_handler, render_review_diff, render_scene_diff_html, take_review_change  # noqa: E402
 from proseview.source_control import (  # noqa: E402
     SmartCommitPreview,
     _run_git_sc,
@@ -30,11 +30,15 @@ from proseview.source_control import (  # noqa: E402
     git_commit_paths,
     git_diff,
     git_discard,
+    git_discard_paths,
+    git_fetch,
     git_push,
     git_smart_commit_context,
     git_stage,
+    git_stage_change,
     git_status,
     git_unstage,
+    git_unstage_change,
     resolve_git_path,
 )
 
@@ -469,10 +473,46 @@ def test_push_ahead_behind_no_upstream_and_commit_and_push_failure(tmp_path: Pat
     assert st["ahead"] == 1
     assert st["count"] == 0
 
-    # Fetch shows behind count
-    _git(["fetch", "-q"], book)
+    # Fetch refreshes the upstream without integrating it or touching edits.
+    head = _git(["rev-parse", "HEAD"], book).stdout
+    (book / "s.md").write_text("another draft\n", encoding="utf-8")
+    assert git_fetch(book) == {"ok": True}
     st_behind = git_status(book, cfg)
     assert st_behind["behind"] >= 1
+    assert st_behind["has_remote"] and st_behind["ahead"] == 1
+    assert _git(["rev-parse", "HEAD"], book).stdout == head
+    assert (book / "s.md").read_text(encoding="utf-8") == "another draft\n"
+
+
+def test_discard_selection_checks_confirmed_status_and_keeps_other_files(book: Path):
+    cfg = Config.load(book)
+    scene = "manuscript/ch01/01-opening.md"
+    opening = book / scene
+    original = opening.read_text(encoding="utf-8")
+    staged = original + "\nStaged edits.\n"
+    opening.write_text(staged, encoding="utf-8")
+    _git(["add", "--", scene], book)
+    draft = staged + "\nUnstaged edits.\n"
+    opening.write_text(draft, encoding="utf-8")
+    (book / "new.md").write_text("New draft.\n", encoding="utf-8")
+    (book / "unselected.md").write_text("Keep this.\n", encoding="utf-8")
+
+    result = git_discard_paths(book, cfg, [
+        {"path": scene, "status": "M"},
+        {"path": ".gitignore", "status": "M"},
+        {"path": "new.md", "status": "U"},
+        {"path": "unselected.md", "status": "M"},
+    ])
+    restored, clean, trashed, stale = result["results"]
+    assert not result["ok"]
+    assert restored["ok"] and opening.read_text(encoding="utf-8") == staged
+    backup = json.loads((book / restored["backup_path"]).read_text(encoding="utf-8"))
+    assert backup["content"] == draft
+    assert not clean["ok"] and not stale["ok"]
+    assert trashed["ok"] and not (book / "new.md").exists()
+    assert (book / trashed["trash_path"]).read_text(encoding="utf-8") == "New draft.\n"
+    assert (book / "unselected.md").read_text(encoding="utf-8") == "Keep this.\n"
+    assert [row["path"] for row in git_status(book, cfg)["staged"]] == [scene]
 
 
 def test_path_traversal_and_proseview_refused(book: Path):
@@ -541,6 +581,83 @@ def test_smudge_filter_diffs_committed_and_staged_as_text(tmp_path: Path):
     assert work_diff["ok"] is True and work_diff["binary"] is False
     assert "opened" in work_diff["diff_html"] and "empty" in work_diff["diff_html"]
 
+    preview = git_diff(repo, cfg, "secret.md", render_diff=lambda *args: render_review_diff("secret.md", *args))
+    result = git_stage_change(repo, "secret.md", preview["stage_key"], lambda old, new: take_review_change(
+        old, new, disk_is_old=True, view=preview["view"], change="0", key=preview["key"],
+    ))
+    assert result["ok"]
+    assert _git(["cat-file", "--filters", ":secret.md"], repo).stdout == secret.read_text()
+
+
+def test_stage_change_preserves_index_bytes_and_rejects_a_stale_diff(book: Path):
+    path = "stage[1].md"
+    file = book / path
+    indexed = b"\xef\xbb\xbf---\r\ntitle: Before\r\n---\r\n\r\nFirst draft.\r\n\r\nSecond draft.\n"
+    file.write_bytes(indexed)
+    _git(["add", "--", path], book)
+    worktree = indexed.replace(b"Before", b"After").replace(b"Second draft", b"Second revision")
+    file.write_bytes(worktree)
+    cfg = Config.load(book)
+
+    def preview():
+        return git_diff(book, cfg, path, render_diff=lambda *args: render_review_diff(path, *args))
+
+    before = preview()
+
+    def stage_title(diff):
+        return git_stage_change(book, path, diff["stage_key"], lambda old, new: take_review_change(
+            old, new, disk_is_old=True, view=diff["view"], change="f:title", key=diff["key"],
+        ))
+
+    lock = book / ".git" / "index.lock"
+    lock.touch()
+    try:
+        blocked = stage_title(before)
+        assert not blocked["ok"] and "updating the index" in blocked["error"]
+        assert lock.exists()
+    finally:
+        lock.unlink()
+
+    assert stage_title(before)["ok"]
+    assert file.read_bytes() == worktree
+    shown = subprocess.check_output(["git", "show", f":{path}"], cwd=book)
+    assert shown == indexed.replace(b"Before", b"After")
+    assert stage_title(before)["conflict"]
+    current = preview()
+    file.write_bytes(worktree + b"\nTyped elsewhere.\n")
+    assert stage_title(current)["conflict"]
+    assert subprocess.check_output(["git", "show", f":{path}"], cwd=book) == shown
+
+
+def test_unstage_change_preserves_a_staged_rename_and_later_worktree_edits(book: Path):
+    old, new = "before[1].md", "after[1].md"
+    committed = "---\ntitle: Before\n---\n\nThe notebook was red.\n\n" + "An unchanged paragraph about the notebook.\n" * 10
+    (book / old).write_text(committed, encoding="utf-8")
+    _git(["add", "--", old], book)
+    _git(["commit", "-qm", "Add notebook"], book)
+    _git(["mv", "--", old, new], book)
+    staged = committed.replace("title: Before", "title: After").replace("was red", "was blue")
+    file = book / new
+    file.write_text(staged, encoding="utf-8")
+    _git(["add", "--", new], book)
+    cfg = Config.load(book)
+
+    diff = git_diff(book, cfg, new, staged=True, render_diff=lambda *args: render_review_diff(new, *args))
+    assert diff["orig_path"] == old
+    working = staged.replace("was blue", "was green") + "\nA later note.\n"
+    file.write_text(working, encoding="utf-8")
+
+    def unstage_title():
+        return git_unstage_change(book, new, diff["unstage_key"], lambda indexed, head: take_review_change(
+            indexed, head, disk_is_old=False, view=diff["view"], change="f:title", key=diff["key"],
+        ))
+
+    assert unstage_title()["ok"]
+    assert unstage_title()["conflict"]
+    assert file.read_text(encoding="utf-8") == working
+    assert _git(["show", f":{new}"], book).stdout == staged.replace("title: After", "title: Before")
+    renamed = next(row for row in git_status(book, cfg)["staged"] if row["path"] == new)
+    assert renamed["status"] == "R" and renamed["orig_path"] == old
 
 def test_http_git_endpoints_roundtrip(book: Path):
     import queue

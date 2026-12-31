@@ -108,6 +108,7 @@ let _diffLoadSeq = 0;
 let _diffPage = null;
 //: What the last load answered, so a change is taken from the diff on screen.
 let _diffShown = null;
+let _diffPendingIndexFocus = null;
 //: Where each diff was left, so Back from the editor returns to the same change.
 const _diffPlaces = {};
 
@@ -152,13 +153,20 @@ function openDiffPage(target, options) {
         _diffShown = null;
     }
     _diffPage = target;
+    _diffPendingIndexFocus = null;
     if (options.route !== false) {
         routeToHash('/diff/' + encodeURIComponent(_diffPageKey(target)), from !== 'diff' || enterPlan);
         if (target.planReturn) {
             history.replaceState({...history.state, planDiffReturn: target.planReturn}, '');
         }
+        if (target.reviewPaths || history.state?.scReviewPaths) {
+            history.replaceState({...history.state, scReviewPaths: target.reviewPaths || null}, '');
+        }
     } else if (target.kind === 'plan') {
         target.planReturn = history.state?.planDiffReturn;
+    } else if (target.kind === 'changes' || target.kind === 'staged') {
+        const reviewPaths = history.state?.scReviewPaths;
+        if (reviewPaths?.includes(target.path)) target.reviewPaths = reviewPaths;
     }
     if (from === 'scene' && !closeSceneModal({route: false})) return;
     if (from === 'file' && typeof fileEditActive === 'function' && fileEditActive()) unmountFileEditor();
@@ -172,7 +180,7 @@ function openDiffPage(target, options) {
         document.getElementById('diffModalOverlay').hidden = true;
         document.getElementById('diff-panel').appendChild(review);
         if (target.kind === 'history') _showHistoryDiff(target.path, target.ts);
-        else scShowDiffPage(target);
+        else scShowDiffPage(target, options.indexActionAt);
     };
     // A page opened at a diff is routed before the rest of it has loaded.
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, {once: true});
@@ -200,6 +208,7 @@ function showDiffPageNote(title, text, actions, files) {
     note.className = 'pd-note';
     note.textContent = text;
     document.getElementById("diffModalContent").replaceChildren(note);
+    _clearDiffIndexSelection();
     _renderDiffModalActions(actions || []);
     _syncDiffFileNav(files);
     _syncDiffTools(null);
@@ -209,6 +218,8 @@ function showDiffPageNote(title, text, actions, files) {
 let currentDiffReopen = null;
 let _diffModalOpener = null;
 let _diffModalController = null;
+const _diffIndexSelected = new Set();
+let _diffIndexAnchor = '';
 
 function syncDiffModalModeUI(mode, raw, showFull) {
     document.getElementById("diffToggleInline")?.classList.toggle("active", mode === "inline");
@@ -265,6 +276,8 @@ const _DIFF_ICONS = {
     right: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
     left: '<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
     edit: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+    stage: '<path d="M12 5v14M5 12h14"/>',
+    unstage: '<path d="M5 12h14"/>',
 };
 
 function _diffActionButton(icon, label, onClick) {
@@ -279,33 +292,122 @@ function _diffActionButton(icon, label, onClick) {
     return btn;
 }
 
-// Restore and Edit beside each change. Split points the arrow the way the text
-// goes: from Before into After, or from a saved version into the file.
+function _diffIndexRows() {
+    return Array.from(document.querySelectorAll('#diffModalContent [data-change]:has(.pd-index-act)'));
+}
+
+function _selectedDiffIndexRows() {
+    return _diffIndexRows().filter(row => _diffIndexSelected.has(row.dataset.change));
+}
+
+function _syncDiffIndexSelection() {
+    const bar = document.getElementById('diffIndexSelection');
+    document.getElementById('diffDiscardSelected')._pvConfirmPop?.close(false);
+    bar.querySelector('[role="status"]').textContent = _diffIndexSelected.size + ' selected';
+    bar.hidden = !_diffIndexSelected.size;
+    _diffIndexRows().forEach(row => {
+        const selected = _diffIndexSelected.has(row.dataset.change);
+        row.classList.toggle('is-selected', selected);
+        row.querySelector('.pd-index-select').checked = selected;
+    });
+}
+
+function _clearDiffIndexSelection(restoreFocus) {
+    if (restoreFocus && document.activeElement.closest('#diffIndexSelection')) {
+        document.querySelector('#diffModalContent .pd-index-select:checked')?.focus({preventScroll: true});
+    }
+    _diffIndexSelected.clear();
+    _diffIndexAnchor = '';
+    _syncDiffIndexSelection();
+}
+
+function _diffIndexSelectionOwnsEscape(target) {
+    return _diffIndexSelected.size > 0 && !!target?.closest?.('#diffModalContent, #diffIndexSelection');
+}
+
+function _toggleDiffIndexRange(row, range) {
+    const id = row.dataset.change;
+    if (range && _diffIndexAnchor) {
+        const ids = _diffIndexRows().map(change => change.dataset.change);
+        const from = ids.indexOf(_diffIndexAnchor), to = ids.indexOf(id);
+        if (from >= 0 && to >= 0) {
+            ids.slice(Math.min(from, to), Math.max(from, to) + 1).forEach(change => _diffIndexSelected.add(change));
+            _syncDiffIndexSelection();
+            return;
+        }
+    }
+    if (_diffIndexSelected.has(id)) _diffIndexSelected.delete(id);
+    else _diffIndexSelected.add(id);
+    _diffIndexAnchor = id;
+    _syncDiffIndexSelection();
+}
+
+function _handleDiffIndexKeys(event) {
+    if (event.key === 'Escape' && _diffIndexSelectionOwnsEscape(event.target)) {
+        _clearDiffIndexSelection(true);
+    } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a'
+            && event.target.closest('.pd-index-select, .pd-index-act, #diffIndexSelection')) {
+        _diffIndexRows().forEach(row => _diffIndexSelected.add(row.dataset.change));
+        _syncDiffIndexSelection();
+    } else {
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+}
+
+// Actions beside each change. Split points the restore arrow the way the text goes.
 function _addDiffActions(can) {
-    if (!_diffPageIsOpen() || (!can.take && !can.edit)) return;
+    if (!_diffPageIsOpen() || (!can.take && !can.edit && !can.indexAction)) return;
     const history = _diffPage.kind === 'history';
     const split = !!document.querySelector('#diffModalContent :is(.pd-split, .diff-side-by-side)');
     const arrow = split ? (history ? 'left' : 'right') : 'restore';
-    document.querySelectorAll('#diffModalContent [data-change]').forEach(row => {
+    document.querySelectorAll('#diffModalContent [data-change]').forEach((row, index) => {
         const box = document.createElement('span');
         box.className = 'pd-acts';
         if (can.take) box.appendChild(_diffActionButton(arrow, history ? 'Bring back this version of the text' : 'Restore the text from before', btn => takeDiffChange(row, btn)));
         if (can.edit) box.appendChild(_diffActionButton('edit', 'Edit here', () => editDiffChange(row)));
+        if (can.indexAction) {
+            const {icon, label, run} = can.indexAction;
+            const select = document.createElement('input');
+            select.type = 'checkbox';
+            select.className = 'pd-index-select';
+            select.setAttribute('aria-label', 'Select change ' + (index + 1));
+            select.addEventListener('click', event => _toggleDiffIndexRange(row, event.shiftKey));
+            (row.tagName === 'TR' ? box : row).prepend(select);
+            const button = _diffActionButton(icon, label, () => run([row]));
+            button.classList.add('pd-index-act');
+            box.appendChild(button);
+        }
         (row.tagName === 'TR' ? row.lastElementChild : row).appendChild(box);
     });
+    if (can.indexAction) {
+        const submit = document.getElementById('diffIndexSelectedAction');
+        submit.textContent = can.indexAction.selectedLabel;
+        submit.onclick = () => can.indexAction.run(_selectedDiffIndexRows());
+        const discard = document.getElementById('diffDiscardSelected');
+        discard.hidden = !can.indexAction.discard;
+        discard.onclick = () => can.indexAction.discard?.(discard, _selectedDiffIndexRows());
+        document.querySelectorAll('#diffIndexSelection button').forEach(button => { button.disabled = false; });
+        _syncDiffIndexSelection();
+    }
 }
 
 function takeDiffChange(row, button) {
     if (!_diffShown || !_diffPageIsOpen()) return;
     const shown = _diffShown;
     document.querySelectorAll('#diffModalContent .pd-act').forEach(el => { el.disabled = true; });
-    _diffPost('/api/diff/take', {
-        source: _diffPage.kind, path: _diffPage.path, timestamp: _diffPage.ts,
-        view: shown.view, change: row.dataset.change, key: shown.key,
-    }).then(data => {
+    _postDiffTake(_diffPage, shown, {change: row.dataset.change}).then(data => {
         if (data.ok) _diffUndoToast(data.undo, shown.scene);
         else sidebarShowToast(data.error || 'Could not restore this change.', true);
         _diffFileChanged(shown.scene);
+    });
+}
+
+function _postDiffTake(page, shown, selection) {
+    return _diffPost('/api/diff/take', {
+        source: page.kind, path: page.path, timestamp: page.ts,
+        view: shown.view, key: shown.key, ...selection,
     });
 }
 
@@ -321,8 +423,8 @@ function _diffFileChanged(scene) {
     if (typeof refreshSourceControl === 'function') refreshSourceControl({force: true});
 }
 
-function _diffUndoToast(undo, scene) {
-    sidebarShowToast('Restored. ');
+function _diffUndoToast(undo, scene, message = 'Restored.') {
+    sidebarShowToast(message + ' ');
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'sidebar-toast-action';
@@ -455,6 +557,16 @@ function stepDiffChange(step) {
     _rememberDiffPlace();
 }
 
+function _focusDiffIndexActionAt(index) {
+    const buttons = document.querySelectorAll('#diffModalContent .pd-index-act');
+    const next = buttons[index] || buttons[0];
+    if (!next) return;
+    _diffChangeAt = _diffChanges().indexOf(next.closest('.pd-change, tr[data-change]'));
+    if (_diffChangeAt >= 0) stepDiffChange(0);
+    next.focus({preventScroll: true});
+    next.scrollIntoView({block: 'nearest'});
+}
+
 function _rememberDiffPlace() {
     if (!_diffPageIsOpen() || !_diffShown) return;
     _diffPlaces[_diffPageKey(_diffPage)] = {top: document.getElementById('diffModalContent').scrollTop, at: _diffChangeAt};
@@ -545,6 +657,7 @@ function _renderDiffModalActions(actions, owner) {
             btn.className = spec.className || 'editor-btn';
             btn.textContent = spec.label || '';
             btn.disabled = !!spec.disabled;
+            if (spec.indexFile) btn.dataset.diffIndexFile = '';
             if (spec.title) btn.title = spec.title;
             btn.addEventListener('click', function() {
                 if (typeof spec.onClick === 'function') spec.onClick(btn);
@@ -560,6 +673,7 @@ function _renderDiffModalActions(actions, owner) {
 
 function openCustomDiffModal(config) {
     config = config || {};
+    _clearDiffIndexSelection();
     const overlay = document.getElementById("diffModalOverlay");
     const review = document.querySelector('.diff-review');
     if (overlay && review && !overlay.contains(review)) {
@@ -616,6 +730,11 @@ function _showDiffModal(options) {
     if (!options.page && wasHidden && review) review.removeAttribute('style');
     const shownAs = options.page ? _diffPageKey(_diffPage) : '';
     const again = !!options.page && !!_diffShown && _diffShown.page === shownAs;
+    // A background refresh can supersede this load. Keep the requested focus
+    // until the latest response for this page actually renders.
+    if (options.page && options.indexActionAt != null) {
+        _diffPendingIndexFocus = {page: _diffPage, index: options.indexActionAt};
+    }
     if (wasHidden) {
         _diffModalOpener = options.opener || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
     }
@@ -632,6 +751,7 @@ function _showDiffModal(options) {
     if (!again) {
         _diffShown = null;
         content.innerHTML = '<div style="padding: 24px; text-align: center; color: var(--text-muted);">Loading diff...</div>';
+        _clearDiffIndexSelection();
     }
     _syncDiffFileNav(options.files);
     if (overlay && !options.page) overlay.hidden = false;
@@ -655,20 +775,31 @@ function _showDiffModal(options) {
                 const msg = "Could not load diff: " + (data.error || "unknown error");
                 if (typeof sidebarShowToast === 'function') sidebarShowToast(msg, true);
                 document.getElementById("diffModalContent").innerHTML = '<div style="padding: 24px; text-align: center; color: var(--text-muted);">' + msg.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</div>';
+                _clearDiffIndexSelection();
                 _syncDiffTools(null);
                 return;
             }
             const viewed = JSON.stringify(diffViewOptions());
+            const indexKey = data.stage_key || data.unstage_key;
+            const pendingFocus = options.page && _diffPageIsOpen() && _diffPendingIndexFocus?.page === _diffPage
+                ? _diffPendingIndexFocus : null;
             // A refresh that found nothing new leaves the page alone.
-            if (again && _diffShown && _diffShown.key && _diffShown.key === data.key && _diffShown.options === viewed && content.querySelector('.pd-act:not(:disabled)')) return;
+            if (again && _diffShown && _diffShown.key && _diffShown.key === data.key && _diffShown.indexKey === indexKey
+                    && _diffShown.options === viewed && !pendingFocus && content.querySelector('.pd-act:not(:disabled)')) return;
             // Another layout has other heights: keep the change, not the scroll.
             const relaid = again && _diffShown && _diffShown.options !== viewed;
-            _diffShown = {page: shownAs, key: data.key, view: data.view, options: viewed, scene: options.scene || ''};
+            const sameSelection = again && _diffShown && _diffShown.key === data.key && _diffShown.indexKey === indexKey
+                && _diffShown.view === data.view && options.can?.indexAction;
+            _diffShown = {page: shownAs, key: data.key, indexKey, view: data.view, options: viewed, scene: options.scene || ''};
             content.innerHTML = data.diff_html;
+            if (!sameSelection) _clearDiffIndexSelection();
             _syncDiffTools(data, options.sides);
-            _addDiffActions(options.can || {});
+            _addDiffActions({...options.can, indexAction: indexKey && options.can?.indexAction});
             _restoreDiffPlace();
-            if (relaid && _diffChangeAt >= 0) stepDiffChange(0);
+            if (pendingFocus) {
+                _diffPendingIndexFocus = null;
+                _focusDiffIndexActionAt(pendingFocus.index);
+            } else if (relaid && _diffChangeAt >= 0) stepDiffChange(0);
         })
         .catch(err => console.error("Diff fetch error:", err));
 }
@@ -763,6 +894,7 @@ function closeDiffModal() {
         return;
     }
     if (_diffPageIsOpen()) {
+        _clearDiffIndexSelection();
         _leaveDiffPage();
     }
 }
@@ -789,6 +921,8 @@ document.addEventListener("keydown", (e) => {
 
 document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("diffModalContent")?.addEventListener("scroll", _rememberDiffPlace, {passive: true});
+    document.getElementById('diffModalContent')?.addEventListener('keydown', _handleDiffIndexKeys);
+    document.getElementById('diffIndexSelection')?.addEventListener('keydown', _handleDiffIndexKeys);
     document.getElementById("diffModalRestoreBtn")?.addEventListener("click", () => {
     if (!currentDiffScene || !currentDiffTs) return;
     

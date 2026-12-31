@@ -11,6 +11,9 @@
             error: '',
             feedback: '',
             feedbackKind: '', // '' | 'error' | 'ok'
+            selection: {kind: '', paths: new Set()},
+            anchors: {},
+            collapsed: {},
             commitMode: 'commit', // 'commit' | 'commit-push'
             smartMode: 'group-push', // 'group-push' | 'group' | 'staged'
             smartReview: true,
@@ -73,6 +76,10 @@
             return 'proseview-sc-commit-msg:' + (typeof repoRoot !== 'undefined' ? repoRoot : '');
         }
 
+        function _scCollapseKey() {
+            return 'proseview-sc-collapsed:' + repoRoot;
+        }
+
         function _scSaveDraft(value) {
             try {
                 if (value) sessionStorage.setItem(_scDraftKey(), value);
@@ -88,6 +95,14 @@
             return !!document.querySelector('#sidebarSourceControl .is-confirming, #sidebarContextMenu .is-confirming, .pv-confirm-popover');
         }
 
+        function scOwnsEscape(target) {
+            return !!(target?.closest?.('#scLists .git-sc-section:has(.git-sc-selection:not([hidden]))')
+                || _diffIndexSelectionOwnsEscape(target)
+                || document.querySelector('#sidebarSourceControl .pv-confirm-pop-open')
+                || document.getElementById('diffDiscardSelected')?._pvConfirmPop
+                || (target?.closest?.('#sidebarContextMenu') && _sidebarMenuReturnFocus?.closest('#scLists')));
+        }
+
         function _scFlushDeferredRefresh() {
             if (!_scState.deferredRefresh) return;
             if (_scHasActiveConfirm()) return;
@@ -101,6 +116,78 @@
 
         function _scUnstagePaths(row) {
             return row && row.orig_path ? [row.path, row.orig_path] : [row.path];
+        }
+
+        function _scRows(kind) {
+            return _scState.data?.[kind] || [];
+        }
+
+        function _scMutationsLocked() {
+            return _scState.busy || !!_scState.data?.in_progress;
+        }
+
+        function _scSelectedRows(kind) {
+            var selection = _scState.selection;
+            return kind === selection.kind ? _scRows(kind).filter(row => selection.paths.has(row.path)) : [];
+        }
+
+        function _scSetSelection(kind, paths) {
+            var active = document.querySelector('#scLists .pv-confirm-pop-open');
+            active?._pvConfirmPop?.close(false);
+            _scState.selection = {kind: kind, paths: new Set(paths)};
+            _scSyncSelection();
+        }
+
+        function _scSelectRow(kind, path, range) {
+            var paths = new Set(_scSelectedRows(kind).map(row => row.path));
+            if (range) {
+                var ordered = _scRows(kind).map(row => row.path);
+                var from = ordered.indexOf(_scState.anchors[kind]);
+                var to = ordered.indexOf(path);
+                if (from < 0) {
+                    from = to;
+                    _scState.anchors[kind] = path;
+                }
+                paths = ordered.slice(Math.min(from, to), Math.max(from, to) + 1);
+            } else {
+                if (paths.has(path)) paths.delete(path);
+                else paths.add(path);
+                _scState.anchors[kind] = path;
+            }
+            _scSetSelection(kind, paths);
+        }
+
+        function _scSyncSelection() {
+            document.querySelectorAll('#scLists .git-sc-section').forEach(function(section) {
+                var selected = new Set(_scSelectedRows(section.dataset.kind).map(row => row.path));
+                section.querySelectorAll('.git-sc-row').forEach(function(li) {
+                    var checked = selected.has(li.dataset.path);
+                    li.classList.toggle('is-selected', checked);
+                    li.querySelector('.git-sc-row-select').checked = checked;
+                });
+                var tools = section.querySelector('.git-sc-selection');
+                tools.hidden = selected.size === 0;
+                tools.querySelector('[role="status"]').textContent = selected.size + ' selected';
+                tools.querySelector('[data-sc-focus="review"]').textContent = 'Review ' + selected.size + (selected.size === 1 ? ' file' : ' files');
+                var stage = tools.querySelector('[data-sc-focus="stage-selected"]');
+                stage.textContent = (section.dataset.kind === 'staged' ? 'Unstage ' : 'Stage ') + selected.size;
+            });
+        }
+
+        function _scStageSelection(kind) {
+            var rows = _scSelectedRows(kind);
+            if (!rows.length) return;
+            var staged = kind === 'staged';
+            var paths = staged ? [...new Set(rows.flatMap(_scUnstagePaths))] : rows.map(row => row.path);
+            _scStageAction(staged ? '/api/git/unstage' : '/api/git/stage', {paths: paths}, function() {
+                _scRemoveFromSelection(kind, rows.map(row => row.path));
+            });
+        }
+
+        function _scRemoveFromSelection(kind, paths) {
+            var selection = _scState.selection;
+            if (selection.kind !== kind) return;
+            paths.forEach(path => selection.paths.delete(path));
         }
 
         function _scIsMac() {
@@ -266,7 +353,7 @@
 
         function _scUnsavedTarget() {
             var view = document.documentElement.dataset.view || '';
-            if (view === 'scene' && typeof _pmEditMode !== 'undefined' && _pmEditMode && typeof _pmDirty !== 'undefined' && _pmDirty && typeof curIdx !== 'undefined' && curIdx >= 0 && paths[curIdx]) {
+            if (view === 'scene' && guardDirtySceneNavigation() && typeof curIdx !== 'undefined' && curIdx >= 0 && paths[curIdx]) {
                 var sPath = paths[curIdx];
                 var prefix = (typeof manuscriptSubdir === 'string' && manuscriptSubdir && manuscriptSubdir !== '.')
                     ? manuscriptSubdir.replace(/\/+$/, '') + '/'
@@ -274,7 +361,7 @@
                 var repoPath = prefix && !sPath.startsWith(prefix) ? prefix + sPath : sPath;
                 var m = (typeof meta !== 'undefined' && meta[sPath]) || {};
                 return {
-                    kind: 'scene',
+                    kind: sceneParagraphSourceHasDraft() ? 'paragraph' : 'scene',
                     repoPath: repoPath,
                     label: m.title || sPath.split('/').pop(),
                 };
@@ -317,7 +404,9 @@
                 saveBtn.textContent = 'Save';
                 saveBtn.addEventListener('click', function() {
                     saveBtn.disabled = true;
-                    if (unsaved.kind === 'scene' && typeof saveSceneEdit === 'function') {
+                    if (unsaved.kind === 'paragraph') {
+                        saveParagraphSourceEdit(function() { scScheduleRefresh(150); });
+                    } else if (unsaved.kind === 'scene' && typeof saveSceneEdit === 'function') {
                         saveSceneEdit(function() { scScheduleRefresh(150); }, false);
                     } else if (unsaved.kind === 'file' && typeof saveFileEdit === 'function') {
                         saveFileEdit(false, function() { scScheduleRefresh(150); });
@@ -342,6 +431,7 @@
             var commitBtn = document.getElementById('scCommitBtn');
             var menuBtn = document.getElementById('scCommitMenuBtn');
             var pushBtn = document.getElementById('scPushBtn');
+            var fetchBtn = document.getElementById('scFetchBtn');
             var syncNote = document.getElementById('scSyncNote');
             var inProgress = !!(data && data.in_progress);
             var stagedCount = data && Array.isArray(data.staged) ? data.staged.length : 0;
@@ -421,7 +511,8 @@
                         syncNote.textContent = 'No upstream branch.';
                         syncNote.hidden = false;
                     } else if (data.behind > 0) {
-                        syncNote.textContent = 'Behind ' + data.upstream + ' by ' + data.behind + '. Pull in a terminal.';
+                        syncNote.textContent = (data.ahead > 0 ? 'Ahead by ' + data.ahead + ', behind ' : 'Behind ')
+                            + data.upstream + ' by ' + data.behind + '. Pull in a terminal.';
                         syncNote.hidden = false;
                     } else if (data.ahead > 0 && !_scState.smartExecutingPush) {
                         var commitsWord = data.ahead === 1 ? 'local commit' : 'local commits';
@@ -440,6 +531,15 @@
                 }
             }
 
+            if (fetchBtn) {
+                fetchBtn.hidden = !(data && (data.has_remote || data.upstream));
+                if (!fetchBtn.classList.contains('pv-btn-progress')) fetchBtn.disabled = _scState.busy;
+            }
+
+            document.querySelectorAll('#scLists [data-sc-mutation]').forEach(function(button) {
+                button.disabled = _scState.busy || inProgress;
+            });
+
             _scSyncSmartControls();
         }
 
@@ -454,15 +554,16 @@
         }
 
         function _scHandleDiscard(row, triggerBtn, onDone, confirmOpts) {
-            if (!row) return;
-            var unsaved = _scUnsavedTarget();
-            if (unsaved && unsaved.repoPath === row.path) {
-                if (typeof sidebarShowToast === 'function') {
-                    sidebarShowToast('Save or close unsaved edits in ' + unsaved.label + ' before discarding.', true);
-                }
-                return;
-            }
+            if (!row || _scMutationsLocked()) return;
+            var blocked = function() {
+                var unsaved = _scUnsavedTarget();
+                if (!unsaved || unsaved.repoPath !== row.path) return false;
+                sidebarShowToast('Save or close unsaved edits in ' + unsaved.label + ' before discarding.', true);
+                return true;
+            };
+            if (blocked()) return;
             var runDiscard = function() {
+                if (_scMutationsLocked() || blocked()) return;
                 if (triggerBtn) triggerBtn.disabled = true;
                 _scState.busy = true;
                 _scSyncControls();
@@ -481,18 +582,7 @@
                     } else if (res.action === 'restored' && typeof sidebarShowToast === 'function') {
                         sidebarShowToast('Restored ' + row.title + '.');
                     }
-                    if (row.scene_path) _scenesChangedOnDisk[row.scene_path] = true;
-                    var view = document.documentElement.dataset.view || '';
-                    if (res.action === 'trashed' && view === 'file') {
-                        var titleEl = document.getElementById('filePreviewTitle');
-                        if (titleEl && titleEl.textContent.trim() === row.path) {
-                            if (typeof repoFileByPath !== 'undefined') delete repoFileByPath[row.path];
-                            if (typeof openWorkView === 'function') openWorkView('overview');
-                        }
-                    } else if (typeof refreshContent === 'function') {
-                        var changed = row.scene_path ? [row.scene_path, row.path] : [row.path];
-                        refreshContent(changed);
-                    }
+                    _scRefreshDiscarded([row], [{...res, path: row.path}]);
                     refreshSourceControl({force: true});
                     if (typeof onDone === 'function') onDone(res);
                 });
@@ -518,7 +608,78 @@
             }
         }
 
+        function _scRefreshDiscarded(rows, results) {
+            var changed = [];
+            var byPath = new Map(rows.map(row => [row.path, row]));
+            var file = document.documentElement.dataset.view === 'file'
+                ? document.getElementById('filePreviewTitle')?.textContent.trim() : '';
+            results.forEach(function(result) {
+                var row = byPath.get(result.path);
+                changed.push(row.path);
+                if (row.scene_path) {
+                    changed.push(row.scene_path);
+                    _scenesChangedOnDisk[row.scene_path] = true;
+                }
+                if (result.action === 'trashed' && file === row.path) {
+                    if (typeof repoFileByPath !== 'undefined') delete repoFileByPath[row.path];
+                    openWorkView('overview');
+                }
+            });
+            if (changed.length) refreshContent(changed);
+        }
+
+        function _scConfirmDiscardSelection(trigger) {
+            var rows = _scSelectedRows('changes');
+            if (!rows.length || _scMutationsLocked()) return;
+            var trashed = rows.filter(row => row.status === 'U').length;
+            var deleted = rows.filter(row => row.status === 'D').length;
+            var edited = rows.length - trashed - deleted;
+            var hint = [];
+            if (edited) hint.push('Discard edits in ' + edited + (edited === 1 ? ' file.' : ' files.'));
+            if (deleted) hint.push('Restore ' + deleted + (deleted === 1 ? ' deleted file.' : ' deleted files.'));
+            if (trashed) hint.push('Move ' + trashed + (trashed === 1 ? ' new file' : ' new files') + ' to Trash.');
+            if (edited) hint.push('Backups are kept in History or Trash.');
+            pvConfirmInline(trigger, 'Confirm', function() { _scDiscardSelection(rows); }, {
+                popover: true,
+                title: rows.length + (rows.length === 1 ? ' file selected' : ' files selected'),
+                hint: hint.join(' '),
+                confirmLabel: edited ? 'Discard changes' : (deleted && trashed ? 'Apply changes' : (trashed ? 'Move to Trash' : 'Restore files')),
+            });
+        }
+
+        async function _scDiscardSelection(rows) {
+            if (_scMutationsLocked()) return;
+            var unsaved = _scUnsavedTarget();
+            var entries = rows.filter(row => row.path !== unsaved?.repoPath).map(row => ({path: row.path, status: row.status}));
+            var skipped = rows.filter(row => row.path === unsaved?.repoPath).map(row => ({
+                path: row.path, ok: false, error: 'Save or close unsaved edits before discarding.',
+            }));
+            _scState.busy = true;
+            _scSyncControls();
+            var response = entries.length ? await _scPost('/api/git/discard', {entries: entries}) : {results: []};
+            _scState.busy = false;
+            var results = (response.results || entries.map(entry => ({
+                path: entry.path, ok: false, error: response.error || 'Could not discard changes.',
+            }))).concat(skipped);
+            var done = results.filter(result => result.ok);
+            var failed = results.filter(result => !result.ok);
+            _scRemoveFromSelection('changes', done.map(result => result.path));
+            _scRefreshDiscarded(rows, done);
+            var summary = done.map(result => result.path + (result.action === 'trashed' ? ' · Moved to Trash' : ' · Restored'));
+            failed.forEach(result => summary.push(result.path + ' · ' + result.error));
+            var title = done.length + ' of ' + rows.length + ' completed.';
+            _scSetFeedback([title].concat(summary).join('\n'), failed.length ? 'error' : 'ok');
+            await refreshSourceControl({force: true});
+            if (document.activeElement === document.body && _scActiveMode() === 'source-control') {
+                var changes = document.querySelector('#scLists [data-kind="changes"]');
+                (changes?.querySelector('.git-sc-list:not([hidden]) .git-sc-row.is-selected .git-sc-row-select')
+                    || changes?.querySelector('.git-sc-section-title')
+                    || document.getElementById('sidebarScRefreshBtn'))?.focus({preventScroll: true});
+            }
+        }
+
         function _scStageAction(endpoint, payload, onDone) {
+            if (_scMutationsLocked()) return;
             _scState.busy = true;
             _scSyncControls();
             _scPost(endpoint, payload).then(function(res) {
@@ -534,18 +695,20 @@
             });
         }
 
-        // Every changed file in the order the panel lists them, so the diff can
-        // step through them.
-        function _scDiffFiles(row, staged) {
-            var data = _scState.data || {};
-            var all = (data.staged || []).map(function(r) { return {row: r, staged: true}; })
-                .concat((data.changes || []).map(function(r) { return {row: r, staged: false}; }));
-            var index = all.findIndex(function(f) { return f.row.path === row.path && f.staged === !!staged; });
+        function _scDiffFiles(target) {
+            var all = ['staged', 'changes'].flatMap(kind => _scRows(kind).map(row => ({kind: kind, path: row.path})));
+            if (target.reviewPaths) {
+                var paths = new Set(target.reviewPaths);
+                all = all.filter(file => file.kind === target.kind && paths.has(file.path));
+            }
+            var index = all.findIndex(file => file.path === target.path && file.kind === target.kind);
             if (index < 0) return null;
             return {
                 index: index,
                 total: all.length,
-                go: function(i) { if (all[i]) _scOpenDiff(all[i].row, all[i].staged); },
+                go: function(i) {
+                    if (all[i]) openDiffPage({...all[i], reviewPaths: target.reviewPaths});
+                },
             };
         }
 
@@ -580,8 +743,17 @@
             if (row) openDiffPage({kind: staged ? 'staged' : 'changes', path: row.path});
         }
 
+        function _scReviewSelection(kind) {
+            var paths = _scSelectedRows(kind).map(row => row.path);
+            if (paths.length) openDiffPage({kind: kind, path: paths[0], reviewPaths: paths});
+        }
+
         function _scDiffUrl(target) {
             return location.origin + location.pathname + location.search + '#/diff/' + encodeURIComponent(_diffPageKey(target));
+        }
+
+        function _scOpenDiffInNewTab(row, kind) {
+            window.open(_scDiffUrl({kind: kind, path: row.path}), '_blank', 'noopener');
         }
 
         function _scDiffRow(path, staged) {
@@ -595,7 +767,7 @@
         }
 
         // A reload or link can open a diff before the panel has asked Git about its file.
-        function scShowDiffPage(target) {
+        function scShowDiffPage(target, indexActionAt) {
             var path = target.path;
             var plan = target.kind === 'plan';
             var staged = target.kind === 'staged' || (plan && target.staged);
@@ -605,7 +777,7 @@
                 if (_diffPage !== target || !_diffPageIsOpen()) return;
                 var row = _scDiffRow(path, staged);
                 if (plan && !staged) row = _scDiffRow(path, true) || row;
-                if (row) _scShowDiff(row, staged, target);
+                if (row) _scShowDiff(row, staged, target, indexActionAt);
                 else showDiffPageNote(path.split('/').pop(), staged ? 'This file has nothing staged now.' : 'This file has no uncommitted changes now.', actions, files);
                 _scMarkOpenRow();
             };
@@ -639,22 +811,70 @@
             var staged = _diffPage.kind === 'staged';
             var row = _scDiffRow(_diffPage.path, staged);
             if (!row || !_diffShown) scShowDiffPage(_diffPage);
-            else _syncDiffFileNav(_scDiffFiles(row, staged));
+            else _syncDiffFileNav(_scDiffFiles(_diffPage));
         }
 
         // Staged, unstaged or discarded: on to the next file in the same list.
-        function _scDiffAdvance(row, staged) {
-            var rows = (_scState.data && (staged ? _scState.data.staged : _scState.data.changes)) || [];
-            var at = rows.findIndex(function(r) { return r.path === row.path; });
+        function _scDiffAdvance(target, indexActionAt) {
+            var rows = _scRows(target.kind);
+            if (target.reviewPaths) rows = rows.filter(row => target.reviewPaths.includes(row.path));
+            var at = rows.findIndex(row => row.path === target.path);
             var next = rows[at + 1] || rows[at - 1] || null;
             return function() {
-                if (!_diffPageIsOpen() || _diffPage.path !== row.path) return;
-                if (next) _scOpenDiff(next, staged);
+                if (!_diffPageIsOpen() || _diffPage !== target) return;
+                if (next) openDiffPage({...target, path: next.path}, {indexActionAt: indexActionAt});
                 else closeDiffModal();
             };
         }
 
-        function _scShowDiff(row, staged, target) {
+        function _scConfirmDiscardDiffBlocks(target, trigger, rows) {
+            var shown = _diffShown;
+            if (!rows.length || !shown?.indexKey || _scMutationsLocked()) return;
+            pvConfirmInline(trigger, 'Discard changes', function() {
+                if (_diffShown === shown) _scChangeDiffBlocks(target, rows, true);
+            }, {
+                popover: true,
+                title: rows.length === 1 ? 'Discard this change?' : 'Discard ' + rows.length + ' selected changes?',
+                hint: 'Restores the selected text from Git’s index. One Undo brings back the whole selection.',
+                confirmLabel: 'Discard changes',
+            });
+        }
+
+        async function _scChangeDiffBlocks(target, rows, discard) {
+            var shown = _diffShown;
+            if (!rows.length || !shown?.indexKey || _diffPage !== target || !_diffPageIsOpen() || _scMutationsLocked()) return;
+            var staged = target.kind === 'staged';
+            var action = staged ? 'unstage' : 'stage';
+            var index = _diffIndexRows().indexOf(rows[0]);
+            var advanceFile = _scDiffAdvance(target, 0);
+            document.querySelectorAll('#diffModalContent :is(.pd-act, .pd-index-select), #diffIndexSelection button')
+                .forEach(control => { control.disabled = true; });
+            _scState.busy = true;
+            _scSyncControls();
+            var changes = rows.map(row => row.dataset.change);
+            var result = discard
+                ? await _postDiffTake(target, shown, {changes: changes})
+                : await _scPost('/api/git/' + action + '-change', {
+                    path: target.path, changes: changes, view: shown.view,
+                    key: shown.key, [action + '_key']: shown.indexKey,
+                });
+            _scState.busy = false;
+            _scSyncControls();
+            var description = rows.length === 1 ? 'change' : rows.length + ' changes';
+            if (discard && result.ok) {
+                if (shown.scene) _scenesChangedOnDisk[shown.scene] = true;
+                _diffUndoToast(result.undo, shown.scene, 'Discarded ' + description + '.');
+            } else {
+                sidebarShowToast(result.ok ? (staged ? 'Unstaged ' : 'Staged ') + description + '.'
+                    : (result.error || 'Could not ' + (discard ? 'discard' : action) + ' the selection.'), !result.ok);
+            }
+            var status = await refreshSourceControl({force: true});
+            if (_diffPage !== target || !_diffPageIsOpen()) return;
+            if (result.ok && status?.ok && !_scDiffRow(target.path, staged)) advanceFile();
+            else scShowDiffPage(target, result.ok ? index : undefined);
+        }
+
+        function _scShowDiff(row, staged, target, indexActionAt) {
             var plan = target.kind === 'plan';
             var inProgress = !!(_scState.data && _scState.data.in_progress);
             currentDiffReopen = function() { scShowDiffPage(target); };
@@ -663,7 +883,7 @@
 
             var subtitle = staged
                 ? row.path + ' (staged for the next commit)'
-                : row.path + ' (since your last commit)';
+                : row.path + (plan ? ' (since your last commit)' : ' (unstaged changes)');
             if (row.orig_path) subtitle = row.orig_path + ' \u2192 ' + row.path + ' (staged rename)';
 
             var actions = plan ? _scDiffBackToPlan(target) : [];
@@ -677,28 +897,31 @@
             if (!plan && staged) {
                 actions.push({
                     label: 'Unstage',
+                    indexFile: true,
                     className: 'git-sc-diff-btn',
                     disabled: inProgress,
                     onClick: function() {
-                        _scStageAction('/api/git/unstage', {paths: _scUnstagePaths(row)}, _scDiffAdvance(row, staged));
+                        _scStageAction('/api/git/unstage', {paths: _scUnstagePaths(row)}, _scDiffAdvance(target));
                     },
                 });
             } else if (!plan) {
                 actions.push({
                     label: 'Stage',
+                    indexFile: true,
                     className: 'git-sc-diff-btn',
                     disabled: inProgress,
                     onClick: function() {
-                        _scStageAction('/api/git/stage', {paths: [row.path]}, _scDiffAdvance(row, staged));
+                        _scStageAction('/api/git/stage', {paths: [row.path]}, _scDiffAdvance(target));
                     },
                 });
                 actions.push({
                     label: 'Discard',
+                    indexFile: true,
                     className: 'git-sc-diff-btn is-danger',
                     disabled: inProgress,
                     title: row.status === 'U' ? 'Moves this untracked file to .proseview/trash/' : 'Backs up your changes before restoring',
                     onClick: function(btn) {
-                        _scHandleDiscard(row, btn, _scDiffAdvance(row, staged));
+                        _scHandleDiscard(row, btn, _scDiffAdvance(target));
                     },
                 });
             }
@@ -708,9 +931,19 @@
                 subtitle: subtitle,
                 page: true,
                 scene: row.scene_path || '',
-                // What is staged is changed by unstaging it, not piece by piece.
-                can: {take: !plan && !staged && !inProgress && row.status === 'M', edit: !plan && !staged && !!row.openable},
-                files: plan ? _scPlanDiffFiles(target) : _scDiffFiles(row, staged),
+                indexActionAt: indexActionAt,
+                can: {
+                    take: !plan && !staged && !inProgress && row.status === 'M',
+                    edit: !plan && !staged && !!row.openable,
+                    indexAction: !plan && !inProgress && {
+                        icon: staged ? 'unstage' : 'stage',
+                        label: staged ? 'Unstage this change' : 'Stage this change',
+                        selectedLabel: staged ? 'Unstage selected' : 'Stage selected',
+                        run: changes => _scChangeDiffBlocks(target, changes),
+                        discard: !staged && row.status === 'M' && ((button, changes) => _scConfirmDiscardDiffBlocks(target, button, changes)),
+                    },
+                },
+                files: plan ? _scPlanDiffFiles(target) : _scDiffFiles(target),
                 actions: actions,
                 load: function() {
                     var params = new URLSearchParams({path: row.path, staged: staged ? '1' : '0', ...diffViewOptions()});
@@ -735,6 +968,7 @@
             btn.setAttribute('data-tip-fast', '');
             btn.textContent = text;
             btn.disabled = !!opts.disabled;
+            if (opts.mutation) btn.dataset.scMutation = '';
             btn.addEventListener('click', function(ev) {
                 ev.stopPropagation();
                 onClick(btn);
@@ -742,19 +976,28 @@
             return btn;
         }
 
-        function _scOpenContextMenu(row, staged, inProgress, anchor, point) {
+        function _scOpenContextMenu(row, staged, anchor, point) {
             var menu = document.getElementById('sidebarContextMenu');
             if (!menu || typeof sidebarCloseMenus !== 'function' || typeof sidebarMenuButton !== 'function') return;
             sidebarCloseMenus(false);
             _scCloseCommitMenu(false);
             if (typeof _sidebarMenuReturnFocus !== 'undefined') _sidebarMenuReturnFocus = anchor;
             menu.innerHTML = '';
+            var kind = staged ? 'staged' : 'changes';
+            var selected = _scState.selection.paths.has(row.path) ? _scSelectedRows(kind) : [];
+            var locked = _scMutationsLocked();
 
-            menu.appendChild(sidebarMenuButton('Open changes', 'sc-open-diff', function() {
-                _scOpenDiff(row, staged);
-            }));
+            if (selected.length > 1) {
+                menu.appendChild(sidebarMenuButton('Review ' + selected.length + ' files', 'sc-review-selected', function() {
+                    _scReviewSelection(kind);
+                }));
+            } else {
+                menu.appendChild(sidebarMenuButton('Open changes', 'sc-open-diff', function() {
+                    _scOpenDiff(row, staged);
+                }));
+            }
             menu.appendChild(sidebarMenuButton('Open changes in new tab', 'sc-open-diff-new-tab', function() {
-                window.open(_scDiffUrl({kind: staged ? 'staged' : 'changes', path: row.path}), '_blank', 'noopener');
+                _scOpenDiffInNewTab(row, kind);
             }));
             if (row.openable) {
                 menu.appendChild(sidebarMenuButton('Open file', 'sc-open-file', function() {
@@ -763,17 +1006,30 @@
             }
             menu.appendChild(document.createElement('hr'));
 
-            if (staged) {
+            if (selected.length > 1) {
+                var stageSelected = sidebarMenuButton((staged ? 'Unstage ' : 'Stage ') + selected.length + ' files', 'sc-stage-selected', function() {
+                    _scStageSelection(kind);
+                });
+                stageSelected.disabled = locked;
+                menu.appendChild(stageSelected);
+                if (!staged) {
+                    var discardSelected = sidebarMenuButton('Discard ' + selected.length + ' files\u2026', 'sc-discard-selected', function() {
+                        _scConfirmDiscardSelection(anchor);
+                    });
+                    discardSelected.disabled = locked;
+                    menu.appendChild(discardSelected);
+                }
+            } else if (staged) {
                 var unstageItem = sidebarMenuButton('Unstage changes', 'sc-unstage', function() {
                     _scStageAction('/api/git/unstage', {paths: _scUnstagePaths(row)});
                 });
-                unstageItem.disabled = !!inProgress;
+                unstageItem.disabled = locked;
                 menu.appendChild(unstageItem);
             } else {
                 var stageItem = sidebarMenuButton('Stage changes', 'sc-stage', function() {
                     _scStageAction('/api/git/stage', {paths: [row.path]});
                 });
-                stageItem.disabled = !!inProgress;
+                stageItem.disabled = locked;
                 menu.appendChild(stageItem);
 
                 var isUntracked = row.status === 'U';
@@ -782,7 +1038,7 @@
                 discardItem.role = 'menuitem';
                 discardItem.dataset.action = 'sc-discard';
                 discardItem.textContent = isUntracked ? 'Move to trash\u2026' : 'Discard changes\u2026';
-                discardItem.disabled = !!inProgress;
+                discardItem.disabled = locked;
                 discardItem.addEventListener('click', function(ev) {
                     ev.stopPropagation();
                     var confirmLabel = isUntracked ? 'Confirm move to trash' : 'Confirm discard';
@@ -839,22 +1095,58 @@
             sidebarFocusMenu(menu);
         }
 
-        function _scBuildRow(row, staged, inProgress) {
+        function _scBuildRow(row, staged) {
             var li = document.createElement('li');
+            var kind = staged ? 'staged' : 'changes';
+            var locked = _scMutationsLocked();
             li.className = 'git-sc-row';
             li.dataset.path = row.path;
-            li.dataset.kind = staged ? 'staged' : 'changes';
+            li.dataset.kind = kind;
+
+            var select = document.createElement('input');
+            select.type = 'checkbox';
+            select.className = 'git-sc-row-select';
+            select.dataset.scFocus = 'select';
+            select.setAttribute('aria-label', 'Select ' + row.path);
+            select.addEventListener('click', function(ev) { _scSelectRow(kind, row.path, ev.shiftKey); });
 
             var main = document.createElement('button');
             main.type = 'button';
             main.className = 'git-sc-row-main has-tip';
-            main.dataset.tip = row.path + '\nClick to view diff \u00b7 Right-click for actions';
+            main.dataset.scFocus = 'diff';
+            main.dataset.tip = row.path + '\nClick to view diff \u00b7 Middle-click to open in a new tab\n'
+                + (_scIsMac() ? '\u2318' : 'Ctrl') + '-click to select \u00b7 Shift-click for a range \u00b7 Right-click for actions';
             main.setAttribute('data-tip-always', '');
-            main.addEventListener('click', function() { _scOpenDiff(row, staged); });
+            main.addEventListener('pointerdown', function(ev) {
+                if (ev.button !== 0 || !(ev.shiftKey || (_scIsMac() ? ev.metaKey : ev.ctrlKey))) return;
+                // On macOS a modified press can arrive without a click event.
+                ev.preventDefault();
+                main.focus({preventScroll: true});
+                _scSelectRow(kind, row.path, ev.shiftKey);
+            });
+            main.addEventListener('click', function(ev) {
+                if (ev.shiftKey || ev.metaKey || ev.ctrlKey) {
+                    if (!ev.detail) _scSelectRow(kind, row.path, ev.shiftKey);
+                    return;
+                }
+                _scState.anchors[kind] = row.path;
+                _scOpenDiff(row, staged);
+            });
+            main.addEventListener('auxclick', function(ev) {
+                if (ev.button !== 1) return;
+                ev.preventDefault();
+                _scOpenDiffInNewTab(row, kind);
+            });
+            li.addEventListener('keydown', function(ev) {
+                if (ev.key !== 'ContextMenu' && !(ev.shiftKey && ev.key === 'F10')) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                _scOpenContextMenu(row, staged, ev.target);
+            });
             li.addEventListener('contextmenu', function(ev) {
                 ev.preventDefault();
                 ev.stopPropagation();
-                _scOpenContextMenu(row, staged, inProgress, main, {x: ev.clientX, y: ev.clientY});
+                _scOpenContextMenu(row, staged, main, {x: ev.clientX, y: ev.clientY});
             });
 
             var nameWrap = document.createElement('span');
@@ -895,7 +1187,7 @@
             if (staged) {
                 actions.appendChild(_scIconBtn('Unstage ' + row.title, '\u2212', function() {
                     _scStageAction('/api/git/unstage', {paths: _scUnstagePaths(row)});
-                }, {title: 'Unstage file (keeps your edits)', disabled: inProgress}));
+                }, {title: 'Unstage file (keeps your edits)', disabled: locked, mutation: true}));
             } else {
                 actions.appendChild(_scIconBtn(
                     row.status === 'U' ? 'Move ' + row.title + ' to trash' : 'Discard ' + row.title,
@@ -908,28 +1200,67 @@
                                 ? 'Restore deleted file from Git'
                                 : 'Discard changes (saves a backup in History first)',
                         danger: true,
-                        disabled: inProgress,
+                        disabled: locked,
+                        mutation: true,
                     }
                 ));
                 actions.appendChild(_scIconBtn('Stage ' + row.title, '+', function() {
                     _scStageAction('/api/git/stage', {paths: [row.path]});
-                }, {title: 'Stage file for next commit', disabled: inProgress}));
+                }, {title: 'Stage file for next commit', disabled: locked, mutation: true}));
             }
 
-            li.append(main, actions);
+            li.append(select, main, actions);
             return li;
         }
 
-        function _scBuildSection(label, rows, staged, inProgress) {
+        function _scBuildSelectionTools(kind) {
+            var tools = _scEl('div', 'git-sc-selection');
+            var header = _scEl('div', 'git-sc-selection-line');
+            var actions = _scEl('div', 'git-sc-selection-actions');
+            var count = _scEl('span', 'git-sc-selection-count');
+            count.setAttribute('role', 'status');
+            header.append(count);
+            tools.append(header, actions);
+            tools.hidden = true;
+
+            function addButton(parent, id, label, action, mutation) {
+                var btn = _scEl('button', 'git-sc-section-action', label);
+                btn.type = 'button';
+                btn.dataset.scFocus = id;
+                if (mutation) {
+                    btn.dataset.scMutation = '';
+                    btn.disabled = _scMutationsLocked();
+                }
+                btn.addEventListener('click', function() { action(btn); });
+                parent.append(btn);
+            }
+
+            addButton(header, 'clear', 'Clear', function(btn) {
+                btn.closest('.git-sc-section').querySelector('.git-sc-section-title').focus();
+                _scSetSelection(kind, []);
+            });
+            addButton(actions, 'review', '', function() { _scReviewSelection(kind); });
+            addButton(actions, 'stage-selected', '', function() { _scStageSelection(kind); }, true);
+            if (kind === 'changes') addButton(actions, 'discard-selected', 'Discard\u2026', _scConfirmDiscardSelection, true);
+            return tools;
+        }
+
+        function _scBuildSection(label, rows, staged) {
+            var kind = staged ? 'staged' : 'changes';
             var section = document.createElement('section');
             section.className = 'git-sc-section';
+            section.dataset.kind = kind;
             var head = document.createElement('div');
             head.className = 'git-sc-section-head';
-            var heading = document.createElement('span');
+            var heading = document.createElement('button');
+            heading.type = 'button';
             heading.className = 'git-sc-section-title has-tip';
+            heading.dataset.scFocus = 'section';
             heading.dataset.tip = staged ? 'Files included in your next commit' : 'Modified or untracked files not yet staged';
             heading.setAttribute('data-tip-always', '');
-            heading.textContent = label + ' ';
+            heading.setAttribute('aria-controls', 'sc-list-' + kind);
+            heading.append(_scEl('span', 'git-sc-section-chevron'), document.createTextNode(label));
+            heading.firstChild.setAttribute('aria-hidden', 'true');
             var count = document.createElement('span');
             count.className = 'git-sc-section-count';
             count.textContent = String(rows.length);
@@ -940,11 +1271,13 @@
                 var allBtn = document.createElement('button');
                 allBtn.type = 'button';
                 allBtn.className = 'git-sc-section-action has-tip';
+                allBtn.dataset.scFocus = 'all';
+                allBtn.dataset.scMutation = '';
                 allBtn.textContent = staged ? 'Unstage all' : 'Stage all';
                 allBtn.dataset.tip = staged ? 'Remove all files from Staged Changes (keeps your edits)' : 'Stage all changed files for the next commit';
                 allBtn.setAttribute('data-tip-always', '');
                 allBtn.setAttribute('data-tip-fast', '');
-                allBtn.disabled = inProgress || _scState.busy;
+                allBtn.disabled = _scMutationsLocked();
                 allBtn.addEventListener('click', function() {
                     _scStageAction(staged ? '/api/git/unstage' : '/api/git/stage', {all: true});
                 });
@@ -952,15 +1285,39 @@
             }
 
             var list = document.createElement('ul');
+            list.id = 'sc-list-' + kind;
             list.className = 'git-sc-list';
-            rows.forEach(function(row) { list.appendChild(_scBuildRow(row, staged, inProgress)); });
-            section.append(head, list);
+            rows.forEach(function(row) { list.appendChild(_scBuildRow(row, staged)); });
+            list.hidden = !!_scState.collapsed[kind];
+            heading.setAttribute('aria-expanded', String(!list.hidden));
+            heading.addEventListener('click', function() {
+                list.hidden = _scState.collapsed[kind] = !list.hidden;
+                heading.setAttribute('aria-expanded', String(!list.hidden));
+                try { sessionStorage.setItem(_scCollapseKey(), JSON.stringify(_scState.collapsed)); } catch (e) {}
+            });
+            section.addEventListener('keydown', function(ev) {
+                if (!list.hidden && (ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'a') {
+                    _scSetSelection(kind, _scRows(kind).map(row => row.path));
+                } else if (ev.key === 'Escape' && _scSelectedRows(kind).length) {
+                    if (ev.target.closest('.git-sc-selection')) heading.focus();
+                    _scSetSelection(kind, []);
+                } else {
+                    return;
+                }
+                ev.preventDefault();
+                ev.stopPropagation();
+            });
+            section.append(head, _scBuildSelectionTools(kind), list);
             return section;
         }
 
         function _scRenderLists() {
             var host = document.getElementById('scLists');
             if (!host) return;
+            var active = document.activeElement;
+            var focusedSection = host.contains(active) ? active.closest('.git-sc-section')?.dataset.kind : '';
+            var focusedPath = focusedSection && active.closest('.git-sc-row')?.dataset.path;
+            var focusedControl = focusedSection && active.dataset.scFocus;
             host.innerHTML = '';
 
             if (_scState.error) {
@@ -987,6 +1344,8 @@
             }
             var staged = Array.isArray(data.staged) ? data.staged : [];
             var changes = Array.isArray(data.changes) ? data.changes : [];
+            var selected = _scSelectedRows(_scState.selection.kind);
+            _scState.selection.paths = new Set(selected.map(row => row.path));
             if (staged.length === 0 && changes.length === 0) {
                 var empty = document.createElement('p');
                 empty.className = 'git-sc-empty';
@@ -994,12 +1353,19 @@
                 host.appendChild(empty);
                 return;
             }
-            var inProgress = !!data.in_progress;
             if (staged.length > 0) {
-                host.appendChild(_scBuildSection('Staged Changes', staged, true, inProgress));
+                host.appendChild(_scBuildSection('Staged Changes', staged, true));
             }
             if (changes.length > 0) {
-                host.appendChild(_scBuildSection('Changes', changes, false, inProgress));
+                host.appendChild(_scBuildSection('Changes', changes, false));
+            }
+            _scSyncSelection();
+            if (focusedSection) {
+                var section = host.querySelector('.git-sc-section[data-kind="' + focusedSection + '"]');
+                var scope = focusedPath ? section?.querySelector('.git-sc-row[data-path="' + CSS.escape(focusedPath) + '"]') : section;
+                var target = focusedControl && scope?.querySelector('[data-sc-focus="' + focusedControl + '"]');
+                if (target && !target.closest('[hidden]') && !target.disabled) target.focus({preventScroll: true});
+                else (section || host).querySelector('.git-sc-section-title')?.focus({preventScroll: true});
             }
         }
 
@@ -1162,25 +1528,24 @@
             });
         }
 
-        function _scRunPush() {
+        function _scRunRemote(action, button, running, done) {
             if (_scState.busy) return;
-            var pushBtn = document.getElementById('scPushBtn');
             _scState.busy = true;
             _scSetFeedback('', '');
-            var prog = typeof pvProgressButton === 'function' ? pvProgressButton(pushBtn) : null;
-            if (prog) prog.running('Pushing\u2026');
+            var prog = typeof pvProgressButton === 'function' ? pvProgressButton(button) : null;
+            if (prog) prog.running(running);
             _scSyncControls();
-            _scPost('/api/git/push', {}).then(function(res) {
+            _scPost('/api/git/' + action, {}).then(function(res) {
                 _scState.busy = false;
                 if (!res.ok) {
                     if (prog) prog.reset();
-                    _scSetFeedback(res.error || 'Push failed.', 'error');
+                    _scSetFeedback(res.error || 'Git ' + action + ' failed.', 'error');
                     _scSyncControls();
                     return;
                 }
                 _scSetFeedback('', '');
-                if (typeof sidebarShowToast === 'function') sidebarShowToast('Pushed.');
-                if (prog) prog.ready('Pushed', {holdMs: 900, onDone: _scSyncControls});
+                if (typeof sidebarShowToast === 'function') sidebarShowToast(done + '.');
+                if (prog) prog.ready(done, {holdMs: 900, onDone: _scSyncControls});
                 else _scSyncControls();
                 refreshSourceControl({force: true});
             });
@@ -2287,11 +2652,13 @@
             if (window.PROSEVIEW_STATIC || typeof IS_GIT_REPO === 'undefined' || !IS_GIT_REPO) return;
 
             _scLoadSmartPrefs();
+            try { _scState.collapsed = JSON.parse(sessionStorage.getItem(_scCollapseKey())) || {}; } catch (e) {}
             var ta = document.getElementById('scCommitMsg');
             var commitBtn = document.getElementById('scCommitBtn');
             var menuBtn = document.getElementById('scCommitMenuBtn');
             var menu = document.getElementById('scCommitMenu');
             var pushBtn = document.getElementById('scPushBtn');
+            var fetchBtn = document.getElementById('scFetchBtn');
             var draftBtn = document.getElementById('scDraftBtn');
             var smartBtn = document.getElementById('scSmartBtn');
             var smartMenuBtn = document.getElementById('scSmartMenuBtn');
@@ -2328,7 +2695,10 @@
                 });
             }
             if (pushBtn) {
-                pushBtn.addEventListener('click', _scRunPush);
+                pushBtn.addEventListener('click', function() { _scRunRemote('push', pushBtn, 'Pushing\u2026', 'Pushed'); });
+            }
+            if (fetchBtn) {
+                fetchBtn.addEventListener('click', function() { _scRunRemote('fetch', fetchBtn, 'Fetching\u2026', 'Fetched'); });
             }
             if (draftBtn) {
                 draftBtn.addEventListener('click', _scDraftCommitMessage);

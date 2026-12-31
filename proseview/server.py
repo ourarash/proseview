@@ -48,13 +48,17 @@ from .source_control import (
     git_commit as _git_commit,
     git_commit_paths as _git_commit_paths,
     git_diff as _git_diff,
+    git_discard as _git_discard,
+    git_discard_paths as _git_discard_paths,
+    git_fetch as _git_fetch,
     git_in_progress as _git_in_progress,
     git_index_text as _git_index_text,
-    git_discard as _git_discard,
     git_push as _git_push,
     git_stage as _git_stage,
+    git_stage_change as _git_stage_change,
     git_status as _git_status,
     git_unstage as _git_unstage,
+    git_unstage_change as _git_unstage_change,
 )
 from .hunks import Block, all_block_ids, changed_blocks, classify_whitespace_change, compose, split_lines
 from .patches import Hunk, parse_hunks
@@ -72,12 +76,15 @@ from .lexical import paragraph_blocks, calculate_lexical_stats, prose_only
 from .repo import (
     CONTEXT_SKIP_DIRS,
     _entry_name_for_kind,
+    atomic_write_bytes,
     backup_dir_for,
     build_sidebar_tree,
     record_file_backup,
     _file_node as _repo_file_node,
     atomic_write_text as _atomic_write_text,
     create_repository_entry,
+    decode_repo_bytes,
+    encode_repo_edit,
     read_repo_text,
     require_utf8_file,
     rename_repository_entry,
@@ -976,9 +983,9 @@ def _history_version(root: Path, cfg: Config, rel: str, timestamp: str) -> tuple
     return target, json.loads(saved.read_text(encoding="utf-8"))["content"] if saved.is_file() else None
 
 
-#: Files as they read before and after each change taken from a diff, so its
-#: Undo works even when the book keeps no History.
-_REVIEW_UNDO: dict[str, tuple[Path, str, str]] = {}
+#: Exact file contents before and after a diff restore, even without History.
+_REVIEW_UNDO: dict[str, tuple[Path, bytes, bytes]] = {}
+_REVIEW_WRITE_LOCK = threading.Lock()
 
 
 def _format_patch_html(patch: str, mode: str = "inline") -> str:
@@ -1449,21 +1456,36 @@ def take_review_change(
     disk_raw: str, other_raw: str, *, disk_is_old: bool, view: str, change: str, key: str
 ) -> str:
     """The file on disk with one shown change replaced by the other version's text."""
-    from .prose_diff import plain_text, take_change
+    return take_review_changes(disk_raw, other_raw, disk_is_old=disk_is_old, view=view, changes=[change], key=key)
+
+
+def take_review_changes(
+    disk_raw: str, other_raw: str, *, disk_is_old: bool, view: str, changes: list[str], key: str
+) -> str:
+    """Take the selected blocks from one checked diff snapshot."""
+    from .prose_diff import plain_text, take_changes
 
     disk, other = plain_text(disk_raw), plain_text(other_raw)
     old, new = (disk, other) if disk_is_old else (other, disk)
     if key != _review_key(old, new):
         raise _FileConflictError()
     if view == "prose":
-        text = take_change(other, disk, change, source_is_old=not disk_is_old)
+        text = take_changes(other, disk, changes, source_is_old=not disk_is_old)
     else:
-        blocks = all_block_ids(old, new)
-        if not change.isdigit() or int(change) not in blocks:
+        blocks = set(all_block_ids(old, new))
+        if any(not change.isdigit() or int(change) not in blocks for change in changes):
             raise ValueError("That change is no longer there.")
-        keep = {int(change)} if disk_is_old else set(blocks) - {int(change)}
+        selected = {int(change) for change in changes}
+        keep = selected if disk_is_old else blocks - selected
         text = compose(old, new, keep)
     return ("\ufeff" if disk_raw.startswith("\ufeff") else "") + text
+
+
+def _requested_diff_changes(body: dict[str, Any]) -> list[str]:
+    changes = body.get("changes", [str(body.get("change") or "")])
+    if not isinstance(changes, list) or not changes or any(not isinstance(change, str) or not change for change in changes):
+        raise ValueError("Select at least one change.")
+    return changes
 
 
 class _AnnotationAnchorError(ValueError):
@@ -3120,44 +3142,70 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _handle_diff_take(self, path: str) -> None:
-        """Put one change of a shown diff back into the file, or undo that."""
+        """Restore selected diff blocks in one write, or undo the restore."""
         try:
             body = self._read_json_limited(64 * 1024)
             root = Path(self.repo_root).resolve()
-            if path == "/api/diff/undo":
-                target, before, after = _REVIEW_UNDO.get(str(body.get("undo") or "")) or (None, "", "")
-                if target is None or not target.is_file() or read_repo_text(target) != after:
-                    raise _FileConflictError()
-                _atomic_write_text(target, before)
-                _REVIEW_UNDO.pop(str(body.get("undo")), None)
-                self.invalidate("content", (target.relative_to(root).as_posix(),))
-                self._send_json({"ok": True})
-                return
-            rel = str(body.get("path") or "")
-            history = body.get("source") == "history"
-            if history:
-                target, other = _history_version(root, Config.load(root), rel, str(body.get("timestamp") or ""))
-            else:
-                if _git_in_progress(root):
-                    raise ValueError("Finish the merge or rebase in Git first.")
-                target, other = _git_index_text(root, rel)
-            if other is None or not target.is_file():
-                raise ValueError("This file has no earlier text to take from.")
-            require_utf8_file(target)
-            before = read_repo_text(target)
-            after = take_review_change(
-                before, other, disk_is_old=history, view=str(body.get("view") or ""),
-                change=str(body.get("change") or ""), key=str(body.get("key") or ""),
-            )
-            record_file_backup(root, target, before, "Before restoring one change")
-            _atomic_write_text(target, after)
-            undo = secrets.token_hex(8)
-            _REVIEW_UNDO[undo] = (target, before, read_repo_text(target))
-            while len(_REVIEW_UNDO) > 30:
-                _REVIEW_UNDO.pop(next(iter(_REVIEW_UNDO)))
-            shown = target.relative_to(root).as_posix()
+            with _REVIEW_WRITE_LOCK:
+                if path == "/api/diff/undo":
+                    undo = str(body.get("undo") or "")
+                    record = _REVIEW_UNDO.get(undo)
+                    if record is None:
+                        raise _FileConflictError()
+                    target, before, after = record
+                    if (not target.is_relative_to(root) or target.resolve() != target
+                            or not target.is_file() or target.read_bytes() != after):
+                        raise _FileConflictError()
+                    atomic_write_bytes(target, before)
+                    _REVIEW_UNDO.pop(undo)
+                    result = {"ok": True}
+                else:
+                    rel = str(body.get("path") or "")
+                    history = body.get("source") == "history"
+                    batch = "changes" in body
+                    requested = _requested_diff_changes(body)
+                    view = str(body.get("view") or "")
+                    if batch and (body.get("source") != "changes" or view not in ("prose", "raw")):
+                        raise ValueError("Select changes from the unstaged diff.")
+                    if history:
+                        target, other = _history_version(root, Config.load(root), rel, str(body.get("timestamp") or ""))
+                    else:
+                        if _git_in_progress(root):
+                            raise ValueError("Finish the merge or rebase in Git first.")
+                        target, other = _git_index_text(root, rel)
+                    if other is None or not target.is_file() or target.resolve() != target:
+                        raise ValueError("This file has no earlier text to take from.")
+                    if batch and target.relative_to(root).as_posix() != rel:
+                        raise _FileConflictError()
+
+                    before = target.read_bytes()
+                    disk, is_utf8 = decode_repo_bytes(before)
+                    if not is_utf8:
+                        raise ValueError("Save this file as UTF-8 in your editor before restoring text here.")
+                    after_text = take_review_changes(
+                        disk, other, disk_is_old=history, view=view,
+                        changes=requested, key=str(body.get("key") or ""),
+                    )
+                    after = encode_repo_edit(before, after_text)
+                    if after == before:
+                        raise ValueError("The selected text already matches the earlier version.")
+                    label = "Before discarding selected changes" if batch else "Before restoring one change"
+                    record_file_backup(root, target, before.decode("utf-8"), label)
+                    if batch and _git_index_text(root, rel)[1] != other:
+                        raise _FileConflictError()
+                    if target.resolve() != target or not target.is_file() or target.read_bytes() != before:
+                        raise _FileConflictError()
+                    atomic_write_bytes(target, after)
+                    undo = secrets.token_hex(8)
+                    _REVIEW_UNDO[undo] = (target, before, after)
+                    while len(_REVIEW_UNDO) > 30:
+                        _REVIEW_UNDO.pop(next(iter(_REVIEW_UNDO)))
+                    result = {"ok": True, "undo": undo}
+                shown = target.relative_to(root).as_posix()
+                if "undo" in result:
+                    result["path"] = shown
             self.invalidate("content", (shown,))
-            self._send_json({"ok": True, "path": shown, "undo": undo})
+            self._send_json(result)
         except _FileConflictError:
             self._send_json({"ok": False, "conflict": True,
                              "error": "The file has changed since then, so nothing was replaced."}, 409)
@@ -3169,7 +3217,7 @@ class _Handler(BaseHTTPRequestHandler):
     def _handle_git_post(self, path: str) -> None:
         """Handle lightweight Source Control mutations for the left sidebar."""
         try:
-            body_limit = 256 * 1024 if path == "/api/git/commit-group" else 64 * 1024
+            body_limit = 256 * 1024 if path in {"/api/git/commit-group", "/api/git/discard"} else 64 * 1024
             body = self._read_json_limited(body_limit)
             root = Path(self.repo_root).resolve()
             cfg = Config.load(root)
@@ -3179,6 +3227,24 @@ class _Handler(BaseHTTPRequestHandler):
                     paths=body.get("paths") if isinstance(body.get("paths"), list) else None,
                     all_files=bool(body.get("all")),
                 )
+            elif path in {"/api/git/stage-change", "/api/git/unstage-change"}:
+                view = body.get("view")
+                if view not in ("prose", "raw"):
+                    raise ValueError("Unknown diff view.")
+                changes = _requested_diff_changes(body)
+                staging = path == "/api/git/stage-change"
+                change_index = _git_stage_change if staging else _git_unstage_change
+                key_field = "stage_key" if staging else "unstage_key"
+                try:
+                    res = change_index(
+                        root, str(body.get("path") or ""), str(body.get(key_field) or ""),
+                        lambda indexed, other: take_review_changes(
+                            indexed, other, disk_is_old=staging, view=view, changes=changes, key=str(body.get("key") or ""),
+                        ),
+                    )
+                except _FileConflictError:
+                    res = {"ok": False, "conflict": True,
+                           "error": "The diff changed. Review the refreshed diff and try again."}
             elif path == "/api/git/unstage":
                 res = _git_unstage(
                     root,
@@ -3186,10 +3252,14 @@ class _Handler(BaseHTTPRequestHandler):
                     all_files=bool(body.get("all")),
                 )
             elif path == "/api/git/discard":
-                rel = str(body.get("path") or "")
-                res = _git_discard(root, cfg, rel)
-                if res.get("ok"):
-                    self.invalidate("content", (res["path"],))
+                if "entries" in body:
+                    res = _git_discard_paths(root, cfg, body["entries"])
+                    changed = tuple(result["path"] for result in res["results"] if result["ok"])
+                else:
+                    res = _git_discard(root, cfg, str(body.get("path") or ""))
+                    changed = (res["path"],) if res.get("ok") else ()
+                if changed:
+                    self.invalidate("content", changed)
             elif path == "/api/git/commit":
                 res = _git_commit(root, cfg, str(body.get("message") or ""), push=bool(body.get("push")))
                 if res.get("ok") and res.get("committed"):
@@ -3237,6 +3307,8 @@ class _Handler(BaseHTTPRequestHandler):
                 res = dm.plan_smart_commits(agent, mode=mode, model=model, effort=effort, on_progress=report_progress)
             elif path == "/api/git/push":
                 res = _git_push(root)
+            elif path == "/api/git/fetch":
+                res = _git_fetch(root)
             else:
                 res = {"ok": False, "error": "Unknown Git action"}
             self._send_json(res, 200, cache_control="no-store")
@@ -4853,7 +4925,11 @@ class _Handler(BaseHTTPRequestHandler):
         if path in {"/api/diff/take", "/api/diff/undo"}:
             self._handle_diff_take(path)
             return
-        if path in {"/api/git/stage", "/api/git/unstage", "/api/git/discard", "/api/git/commit", "/api/git/commit-group", "/api/git/smart-plan", "/api/git/push"}:
+        if path in {
+            "/api/git/stage", "/api/git/stage-change", "/api/git/unstage", "/api/git/unstage-change",
+            "/api/git/discard", "/api/git/commit",
+            "/api/git/commit-group", "/api/git/smart-plan", "/api/git/push", "/api/git/fetch",
+        }:
             self._handle_git_post(path)
             return
         if path in {"/api/replace/preview", "/api/replace/apply", "/api/replace/undo"}:

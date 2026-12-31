@@ -6,6 +6,7 @@ import os
 import re
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,126 @@ def _open_sc(page, server):
     expect(btn).to_be_visible()
     btn.click()
     expect(page.locator("#sidebarSourceControl")).to_be_visible()
+
+
+def test_source_control_reviews_and_stages_the_selection(page, server):
+    root = _init_git_server(server)
+    for number in range(1, 5):
+        (root / f"selection-{number}.md").write_text(f"Draft {number}.\n", encoding="utf-8")
+
+    _open_sc(page, server)
+    changes = page.locator('.git-sc-section[data-kind="changes"]')
+    first = changes.get_by_role("checkbox", name="Select selection-1.md")
+    third = changes.locator('[data-path="selection-3.md"] .git-sc-row-main')
+    first.check()
+    third.click(modifiers=["Meta" if sys.platform == "darwin" else "Control"])
+    expect(changes.locator(".git-sc-selection")).to_contain_text("2 selected")
+
+    third.focus()
+    page.evaluate("async () => { await refreshSourceControl(); }")
+    expect(first).to_be_checked()
+    expect(third).to_be_focused()
+    changes.get_by_role("button", name="Review 2 files").click()
+    expect(page.locator("#diffModalTitle")).to_have_text("selection-1.md")
+    expect(page.locator("#diffFileLabel")).to_have_text("File 1 of 2")
+    page.locator("#diffNextFile").click()
+    expect(page.locator("#diffModalTitle")).to_have_text("selection-3.md")
+    expect(page.locator("#diffNextFile")).to_be_disabled()
+
+    third.press("Shift+F10")
+    page.get_by_role("menuitem", name="Stage 2 files").click()
+    staged = page.locator('.git-sc-section[data-kind="staged"]')
+    expect(staged.locator(".git-sc-row")).to_have_count(2)
+    expect(changes.locator(".git-sc-row")).to_have_count(2)
+    heading = staged.locator(".git-sc-section-title")
+    heading.click()
+    expect(heading).to_have_attribute("aria-expanded", "false")
+    page.evaluate("async () => { await refreshSourceControl(); }")
+    expect(staged.locator(".git-sc-list")).to_be_hidden()
+    expect(heading).to_contain_text("2")
+    heading.click()
+
+    staged.get_by_role("checkbox").first.press("ControlOrMeta+a")
+    expect(staged.locator(".git-sc-selection")).to_contain_text("2 selected")
+    expect(changes.locator(".git-sc-selection")).to_be_hidden()
+    staged.get_by_role("button", name="Unstage 2").click()
+    expect(changes.locator(".git-sc-row")).to_have_count(4)
+    expect(staged).to_have_count(0)
+
+    first.check()
+    third.click(modifiers=["Shift"])
+    expect(changes.locator(".git-sc-selection")).to_contain_text("3 selected")
+    third.press("Escape")
+    expect(changes.locator(".git-sc-selection")).to_be_hidden()
+    expect(page.locator("#diff-panel")).to_be_visible()
+
+
+def test_source_control_confirms_batch_discard_and_reselects_failure(page, server):
+    root = _init_git_server(server)
+    edited, deleted, stale = [root / f"batch-{kind}.md" for kind in ("edited", "deleted", "stale")]
+    for file in (edited, deleted, stale):
+        file.write_text("Original.\n", encoding="utf-8")
+    _git(["add", edited.name, deleted.name, stale.name], root)
+    _git(["commit", "-qm", "Add batch examples"], root)
+    edited.write_text("Edited draft.\n", encoding="utf-8")
+    deleted.unlink()
+    stale.write_text("Changed on disk.\n", encoding="utf-8")
+    new = root / "batch-new.md"
+    new.write_text("New draft.\n", encoding="utf-8")
+
+    _open_sc(page, server)
+    page.set_viewport_size({"width": 420, "height": 860})
+    page.evaluate("() => { selectTheme('graphite-dark'); setSidebarMode('source-control', {open: true}); }")
+    page.locator(".git-sc-row-select").first.press("ControlOrMeta+a")
+    page.locator(".git-sc-selection").get_by_role("button", name="Discard…").click()
+    popover = page.locator(".pv-confirm-popover")
+    expect(popover).to_contain_text("Discard edits in 2 files.")
+    expect(popover).to_contain_text("Restore 1 deleted file.")
+    expect(popover).to_contain_text("Move 1 new file to Trash.")
+    assert edited.read_text(encoding="utf-8") == "Edited draft.\n"
+    popover.get_by_role("button", name="Cancel").click()
+    expect(popover).to_have_count(0)
+    expect(page.locator(".git-sc-selection")).to_contain_text("4 selected")
+    page.locator(".git-sc-selection").get_by_role("button", name="Discard…").click()
+
+    def change_status_before_discard(route):
+        stale.unlink()
+        route.continue_()
+
+    page.route("**/api/git/discard", change_status_before_discard, times=1)
+    popover.get_by_role("button", name="Discard changes").click()
+    expect(page.locator("#scFeedback")).to_contain_text("3 of 4 completed.")
+    expect(page.locator("#scFeedback")).to_contain_text("Git status changed.")
+    expect(page.locator(".git-sc-row")).to_have_count(1)
+    expect(page.get_by_role("checkbox", name="Select batch-stale.md")).to_be_checked()
+    assert edited.read_text(encoding="utf-8") == deleted.read_text(encoding="utf-8") == "Original.\n"
+    assert not stale.exists() and not new.exists()
+    assert next((root / ".proseview" / "trash").rglob(new.name)).read_text(encoding="utf-8") == "New draft.\n"
+    page.locator(".git-sc-row-main").press("Escape")
+    expect(page.locator(".git-sc-selection")).to_be_hidden()
+    expect(page.locator("#sidebarSourceControl")).to_be_visible()
+
+
+def test_source_control_fetch_updates_upstream_without_pulling(page, server, tmp_path):
+    root = _init_git_server(server)
+    remote = tmp_path / "upstream.git"
+    other = tmp_path / "other"
+    _git(["init", "--bare", "-qb", "main", str(remote)], tmp_path)
+    _git(["remote", "add", "origin", str(remote)], root)
+    _git(["push", "-qu", "origin", "main"], root)
+    _git(["clone", "-q", str(remote), str(other)], tmp_path)
+    (other / "fetched.md").write_text("Remote book note.\n", encoding="utf-8")
+    _git(["add", "fetched.md"], other)
+    _git(["commit", "-qm", "Add remote note"], other)
+    _git(["push", "-q"], other)
+
+    _open_sc(page, server)
+    fetch = page.get_by_role("button", name="Fetch", exact=True)
+    expect(fetch).to_be_visible()
+    expect(page.locator("#scSyncNote")).to_be_hidden()
+    fetch.click()
+    expect(page.locator("#scSyncNote")).to_contain_text("Behind origin/main by 1")
+    assert not (root / "fetched.md").exists()
 
 
 def test_source_control_commit_draft_persists_and_commits(page, server):
@@ -146,7 +267,7 @@ def test_source_control_diff_modal_uses_armed_pill_without_double_ring(page, ser
     overlay = page.locator("#diff-panel")
     expect(overlay).to_be_visible()
 
-    discard_btn = overlay.locator(".git-sc-diff-btn.is-danger")
+    discard_btn = overlay.locator("#diffModalCustomActions .git-sc-diff-btn.is-danger")
     discard_btn.click()
     expect(discard_btn).to_have_text("Confirm discard")
     # A refresh behind it leaves the question standing.
@@ -266,6 +387,211 @@ def test_source_control_diff_restores_one_change_and_undoes_it(page, server):
     assert opening.read_text(encoding="utf-8") == moved_on
 
 
+def test_source_control_discards_selected_blocks_with_one_confirmation_and_undo(page, server):
+    root = _init_git_server(server)
+    opening = server.scene_path()
+    path = opening.relative_to(root).as_posix()
+    staged = opening.read_bytes().replace(b"cold coffee", b"hot tea", 1)
+    opening.write_bytes(staged)
+    _git(["add", "--", path], root)
+    saved_index = subprocess.check_output(["git", "show", f":{path}"], cwd=root)
+    edited = staged.replace(b"The loft", b"The cramped loft", 1)
+    draft = edited + b"\nFirst discarded block.\n\nKeep this paragraph.\n\nLast discarded block.\n"
+    expected = edited + b"\nKeep this paragraph.\n"
+    draft = b"\xef\xbb\xbf" + draft.replace(b"\n", b"\r\n")
+    expected = b"\xef\xbb\xbf" + expected.replace(b"\n", b"\r\n")
+    opening.write_bytes(draft)
+    backups = root / ".proseview" / "backups"
+    existing_backups = set(backups.rglob("*.json"))
+
+    _open_sc(page, server)
+    page.locator(f'.git-sc-row[data-kind="changes"][data-path="{path}"] .git-sc-row-main').click()
+    content = page.locator("#diffModalContent")
+    additions = content.locator(".is-add .pd-index-select")
+    expect(additions).to_have_count(3)
+    additions.first.check()
+    additions.last.check()
+    discard = page.get_by_role("button", name="Discard selected…", exact=True)
+    discard.press("Enter")
+    popover = page.locator(".pv-confirm-popover")
+    expect(popover).to_contain_text("Discard 2 selected changes?")
+    page.keyboard.press("Escape")
+    expect(popover).to_have_count(0)
+    expect(discard).to_be_focused()
+    expect(page.locator("#diffIndexSelection")).to_contain_text("2 selected")
+    assert opening.read_bytes() == draft
+
+    discard.click()
+    with page.expect_response("**/api/diff/take") as response:
+        popover.get_by_role("button", name="Discard changes", exact=True).click()
+    assert len(response.value.request.post_data_json["changes"]) == 2
+    undo_token = response.value.json()["undo"]
+    expect(content.locator(".is-add")).to_have_count(1)
+    assert opening.read_bytes() == expected
+    assert subprocess.check_output(["git", "show", f":{path}"], cwd=root) == saved_index
+    assert len(set(backups.rglob("*.json")) - existing_backups) == 1
+    toast = page.locator("#sidebarFileToast")
+    expect(toast).to_contain_text("Discarded 2 changes.")
+    undo = toast.get_by_role("button", name="Undo", exact=True)
+    expect(undo).to_have_count(1)
+
+    # An intervening line-ending edit is still a file change, even though the
+    # normalized prose is identical. Keep the undo available if the file matches again.
+    reformatted = expected.replace(b"\r\n", b"\n")
+    opening.write_bytes(reformatted)
+    rejected = page.evaluate("undo => _diffPost('/api/diff/undo', {undo})", undo_token)
+    assert rejected["conflict"] and opening.read_bytes() == reformatted
+    opening.write_bytes(expected)
+
+    undo.click()
+    expect(content.locator(".is-add")).to_have_count(3)
+    expect(toast).to_contain_text("Undone.")
+    assert opening.read_bytes() == draft
+    assert subprocess.check_output(["git", "show", f":{path}"], cwd=root) == saved_index
+
+
+def test_source_control_stages_one_prose_block_and_focuses_the_next(page, server):
+    root = _init_git_server(server)
+    opening = server.scene_path()
+    path = opening.relative_to(root).as_posix()
+    original = opening.read_bytes()
+    draft = original.replace(b"The loft", b"A *new* loft", 1) + b"\nLast added line.\n"
+    opening.write_bytes(draft)
+    next_file = root / "zz-next.md"
+    next_file.write_text("The notebook was called Red.\n", encoding="utf-8")
+    _git(["add", "zz-next.md"], root)
+    _git(["commit", "-qm", "Add a notebook"], root)
+    next_file.write_text("The notebook was called Blue.\n", encoding="utf-8")
+
+    _open_sc(page, server)
+    page.locator(f'.git-sc-row[data-kind="changes"][data-path="{path}"] .git-sc-row-main').click()
+    content = page.locator("#diffModalContent")
+    add = content.locator(".is-add").get_by_role("button", name="Stage this change")
+
+    # A workspace refresh can overtake the reload that requested the next block's focus.
+    page.evaluate("""() => {
+        const show = _showDiffModal;
+        window._showDiffModal = options => {
+            show(options);
+            if (options.indexActionAt != null) currentDiffReopen();
+        };
+    }""")
+    content.locator(".is-edit").get_by_role("button", name="Stage this change").first.click()
+    expect(content.locator(".is-edit")).to_have_count(0)
+    expect(add).to_be_focused()
+    expect(content.locator(".is-add.is-current")).to_contain_text("Last added line.")
+    expect(page.locator(f'.git-sc-row[data-kind="staged"][data-path="{path}"]')).to_be_visible()
+    expect(page.locator(f'.git-sc-row[data-kind="changes"][data-path="{path}"]')).to_be_visible()
+    index_bytes = subprocess.check_output(["git", "show", f":{path}"], cwd=root)
+    assert b"A *new*" in index_bytes and b"Last added line." not in index_bytes
+    assert opening.read_bytes() == draft
+
+    add.press("Enter")
+    expect(page.locator(f'.git-sc-row[data-kind="changes"][data-path="{path}"]')).to_have_count(0)
+    expect(page.locator("#diffModalTitle")).to_have_text("zz-next.md")
+    expect(content.get_by_role("button", name="Stage this change")).to_be_focused()
+    assert subprocess.check_output(["git", "show", f":{path}"], cwd=root) == draft
+    assert opening.read_bytes() == draft
+
+
+def test_source_control_unstages_one_prose_block_and_focuses_the_next(page, server):
+    root = _init_git_server(server)
+    opening = server.scene_path()
+    path = opening.relative_to(root).as_posix()
+    original = opening.read_bytes()
+    staged = original.replace(b"The loft", b"A *new* loft", 1) + b"\nLast added line.\n"
+    next_file = root / "zz-next.md"
+    next_file.write_text("The notebook was called Red.\n", encoding="utf-8")
+    _git(["add", "zz-next.md"], root)
+    _git(["commit", "-qm", "Add a notebook"], root)
+    opening.write_bytes(staged)
+    next_file.write_text("The notebook was called Blue.\n", encoding="utf-8")
+    _git(["add", "--", path, "zz-next.md"], root)
+    working = staged.replace(b"cold coffee", b"cold tea", 1)
+    opening.write_bytes(working)
+
+    _open_sc(page, server)
+    staged_row = page.locator(f'.git-sc-row[data-kind="staged"][data-path="{path}"]')
+    staged_row.locator(".git-sc-row-main").click()
+    page.locator("#diffToggleSideBySide").click()
+    content = page.locator("#diffModalContent")
+    expect(content.locator(".pd-split")).to_be_visible()
+    added = content.locator(".is-add").get_by_role("button", name="Unstage this change")
+
+    content.locator(".is-edit").get_by_role("button", name="Unstage this change").click()
+    expect(content.locator(".is-edit")).to_have_count(0)
+    expect(added).to_be_focused()
+    expect(content.locator(".is-add.is-current")).to_contain_text("Last added line.")
+    expect(staged_row).to_be_visible()
+    expect(page.locator(f'.git-sc-row[data-kind="changes"][data-path="{path}"]')).to_be_visible()
+    assert subprocess.check_output(["git", "show", f":{path}"], cwd=root) == original + b"\nLast added line.\n"
+    assert opening.read_bytes() == working
+
+    added.press("Enter")
+    expect(staged_row).to_have_count(0)
+    expect(page.locator("#diffModalTitle")).to_have_text("zz-next.md")
+    expect(content.get_by_role("button", name="Unstage this change")).to_be_focused()
+    assert subprocess.check_output(["git", "show", f":{path}"], cwd=root) == original
+    assert opening.read_bytes() == working
+
+
+def test_source_control_stages_and_unstages_selected_blocks(page, server):
+    root = _init_git_server(server)
+    opening = server.scene_path()
+    path = opening.relative_to(root).as_posix()
+    original = opening.read_bytes()
+    first = b"\nThe first added paragraph.\n"
+    second = b"\nThe second added paragraph.\n"
+    draft = original.replace(b"The loft", b"The cramped loft", 1) + first + second
+    opening.write_bytes(draft)
+
+    _open_sc(page, server)
+    changes_row = page.locator(f'.git-sc-row[data-kind="changes"][data-path="{path}"]')
+    staged_row = page.locator(f'.git-sc-row[data-kind="staged"][data-path="{path}"]')
+    changes_row.locator(".git-sc-row-main").click()
+    content = page.locator("#diffModalContent")
+    additions = content.locator('.is-add').get_by_role("checkbox", name=re.compile("Select change"))
+    expect(additions).to_have_count(2)
+    additions.first.check()
+    additions.last.click(modifiers=["Shift"])
+    expect(page.locator("#diffIndexSelection")).to_contain_text("2 selected")
+    page.locator("#diffToggleSideBySide").click()
+    expect(content.locator(".pd-split")).to_be_visible()
+    expect(additions.first).to_be_checked()
+    expect(additions.last).to_be_checked()
+
+    with page.expect_request("**/api/git/stage-change") as request:
+        page.get_by_role("button", name="Stage selected", exact=True).click()
+    assert len(request.value.post_data_json["changes"]) == 2
+    expect(content.locator(".is-add")).to_have_count(0)
+    expect(page.locator("#diffIndexSelection")).to_be_hidden()
+    assert subprocess.check_output(["git", "show", f":{path}"], cwd=root) == original + first + second
+    assert opening.read_bytes() == draft
+
+    content.get_by_role("button", name="Stage this change", exact=True).click()
+    expect(changes_row).to_have_count(0)
+    staged_row.locator(".git-sc-row-main").click()
+    checkboxes = content.get_by_role("checkbox", name=re.compile("Select change"))
+    expect(checkboxes).to_have_count(3)
+    checkboxes.first.press("ControlOrMeta+a")
+    expect(page.locator("#diffIndexSelection")).to_contain_text("3 selected")
+    checkboxes.first.press("Escape")
+    expect(page.locator("#diffIndexSelection")).to_be_hidden()
+    expect(content.get_by_role("button", name="Unstage this change")).to_have_count(3)
+    checkboxes.first.check()
+    checkboxes.last.check()
+
+    with page.expect_request("**/api/git/unstage-change") as request:
+        page.get_by_role("button", name="Unstage selected", exact=True).click()
+    assert len(request.value.post_data_json["changes"]) == 2
+    expect(checkboxes).to_have_count(1)
+    expect(content.locator(".is-add.is-current")).to_contain_text("The first added paragraph.")
+    expect(content.get_by_role("button", name="Unstage this change")).to_be_focused()
+    expect(changes_row).to_be_visible()
+    assert subprocess.check_output(["git", "show", f":{path}"], cwd=root) == original + first
+    assert opening.read_bytes() == draft
+
+
 def test_source_control_edit_here_opens_the_paragraph_and_back_returns(page, server):
     _root, _opening, _body = _open_two_changes(page, server)
     page.locator("#diffModalContent .is-add").get_by_role("button", name="Edit here").click()
@@ -285,11 +611,9 @@ def test_source_control_diff_moves_on_after_staging(page, server):
     page.locator("#diff-panel").get_by_role("button", name="Stage", exact=True).click()
     expect(page.locator("#diffModalTitle")).to_contain_text("zz-notes.yaml")
 
-    # What is staged is unstaged as a file, not piece by piece.
     page.locator('.git-sc-row[data-kind="staged"] .git-sc-row-main').click()
-    expect(page.locator("#diff-panel").get_by_role("button", name="Unstage")).to_be_visible()
-    expect(page.locator("#diffModalContent .pd")).to_be_visible()
-    expect(page.locator("#diffModalContent .pd-act")).to_have_count(0)
+    expect(page.locator("#diff-panel").get_by_role("button", name="Unstage", exact=True)).to_be_visible()
+    expect(page.locator("#diffModalContent").get_by_role("button", name="Unstage this change").first).to_be_visible()
 
 
 def test_source_control_opens_a_diff_in_a_new_tab_on_request(page, server):
@@ -303,7 +627,6 @@ def test_source_control_opens_a_diff_in_a_new_tab_on_request(page, server):
         page.get_by_role("menuitem", name="Open changes in new tab").click()
 
     for open_it in (
-        lambda: row.click(modifiers=["ControlOrMeta"]),
         lambda: row.click(button="middle"),
         in_menu,
     ):

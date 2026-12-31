@@ -294,7 +294,7 @@
                 // tooltip did: Esc still stops a sample or closes a menu.
                 var adopted = anchor.hasAttribute('data-tip-adopted');
                 hide();
-                if (adopted) return;
+                if (adopted || (typeof scOwnsEscape === 'function' && scOwnsEscape(event.target))) return;
                 event.preventDefault();
                 event.stopImmediatePropagation();
             }, true);

@@ -1363,7 +1363,7 @@
         // Capture phase so we run before any popover/selection handlers and
         // before ProseMirror's keymap.
         document.addEventListener('keydown', function(e) {
-            if (e.key !== 'Escape') return;
+            if (e.key !== 'Escape' || (typeof scOwnsEscape === 'function' && scOwnsEscape(e.target))) return;
             // Native top-layer dialogs own Escape while open. Intercepting it
             // here would put the edit confirmation behind that dialog and make
             // both surfaces unreachable.

@@ -5,7 +5,7 @@ import re
 import pytest
 
 from proseview.prose_diff import render_prose_diff
-from proseview.server import _FileConflictError, render_review_diff, take_review_change
+from proseview.server import _FileConflictError, render_review_diff, take_review_change, take_review_changes
 
 SCENE = "---\ntitle: One\nstatus: drafted\n---\n\n" + "\n\n".join(
     f"Paragraph number {n} has its own words about place{n} and person{n}." for n in range(1, 9)
@@ -172,6 +172,26 @@ def test_taking_one_change_leaves_every_other_line_alone():
 
     field = take_review_change(NEW, SCENE, disk_is_old=False, view="prose", change="f:status", key=shown["key"])
     assert field == NEW.replace("status: revised", "status: drafted")
+
+
+@pytest.mark.parametrize("raw", [False, True])
+@pytest.mark.parametrize("disk_is_old", [False, True])
+def test_taking_all_selected_blocks_in_one_pass(raw, disk_is_old):
+    shown = render_review_diff("a.md", SCENE, NEW, raw=raw)
+    disk, other = (SCENE, NEW) if disk_is_old else (NEW, SCENE)
+    ids = _ids(shown["diff_html"])
+    assert take_review_changes(disk, other, disk_is_old=disk_is_old, view=shown["view"],
+                               changes=ids, key=shown["key"]) == other
+
+
+def test_taking_adjacent_cuts_and_fields_keeps_unselected_prose():
+    old = "---\ntitle: One\n---\n\nLet this paragraph stay here.\n\nFirst deletion.\n\nSecond deletion.\n"
+    new = "---\ntitle: One\nwhere: Home\nwhen: Today\n---\n\nLet this paragraph stay outside.\n"
+    shown = render_review_diff("a.md", old, new)
+    cuts = re.findall(r'is-cut" data-change="(\d+)"', shown["diff_html"])
+    assert len(cuts) == 2
+    assert take_review_changes(old, new, disk_is_old=True, view="prose",
+                               changes=[*cuts, "f:when", "f:where"], key=shown["key"]) == new.replace("outside", "here")
 
 
 def test_a_diff_drawn_before_the_file_changed_is_refused():

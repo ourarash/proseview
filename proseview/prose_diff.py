@@ -16,7 +16,7 @@ from collections import Counter
 import difflib
 from html import escape
 import re
-from typing import Iterator, NamedTuple
+from typing import Collection, Iterator, NamedTuple
 
 #: Unchanged words between two edits that are too few to read as unchanged:
 #: "she |knew the| name |of|" is one edit, not two around "name".
@@ -378,68 +378,105 @@ def _gap(side: _Side, index: int) -> list[str]:
 
 
 def take_change(source: str, target: str, change: str, *, source_is_old: bool) -> str:
-    """*target* with one change taken from *source*, every other line as it was.
+    """Take one change identified by :func:`render_prose_diff`."""
+    return take_changes(source, target, (change,), source_is_old=source_is_old)
 
-    *change* is an id :func:`render_prose_diff` gave this same pair of texts.
-    Raises ``ValueError`` when there is no such change.
-    """
+
+def take_changes(source: str, target: str, changes: Collection[str], *, source_is_old: bool) -> str:
+    """Take the selected changes from one pair of texts, using their original IDs."""
     src, dst = _side(source), _side(target)
     lines = list(dst.lines)
-    if change.startswith("f:"):
-        return _take_field(src, dst, change[2:])
-    old, new = (src, dst) if source_is_old else (dst, src)
-    changed = [block for block in _blocks(old.spans, new.spans) if block.kind != "same"]
-    if not change.isdigit() or int(change) >= len(changed):
-        raise ValueError("That change is no longer there.")
-    block = changed[int(change)]
-    (s1, s2), (d1, d2) = (block.i1, block.i2), (block.j1, block.j2)
-    if not source_is_old:
-        (s1, s2), (d1, d2) = (d1, d2), (s1, s2)
-    taken = src.lines[src.spans[s1].start:src.spans[s1].end] if s2 > s1 else []
-    if d2 > d1 and taken:
-        lines[dst.spans[d1].start:dst.spans[d1].end] = taken
-    elif taken:
-        gap = _gap(src, s1)
-        if d1 < len(dst.spans):
-            at = dst.spans[d1].start
-            lines[at:at] = taken + gap
-        elif dst.spans:
-            at = dst.spans[-1].end
-            lines[at:at] = gap + taken
-        else:
-            at = len(lines) - 1
-            lines[at:at] = taken
-    elif d1 + 1 < len(dst.spans):
-        del lines[dst.spans[d1].start:dst.spans[d1 + 1].start]
-    elif d1:
-        del lines[dst.spans[d1 - 1].end:dst.spans[d1].end]
-    else:
-        del lines[dst.spans[d1].start:dst.spans[d1].end]
+    fields = {change[2:] for change in changes if change.startswith("f:")}
+    paragraphs = {change for change in changes if not change.startswith("f:")}
+    if paragraphs:
+        lines = _take_paragraphs(src, dst, paragraphs, source_is_old)
+    if fields:
+        replacement = _take_fields(src, dst, fields)
+        size = len(dst.frontmatter.split("\n")) if dst.frontmatter else 0
+        lines[1:1 + size] = replacement
     return "\n".join(lines)
 
 
-def _take_field(src: _Side, dst: _Side, key: str) -> str:
+def _take_paragraphs(src: _Side, dst: _Side, changes: set[str], source_is_old: bool) -> list[str]:
+    old, new = (src, dst) if source_is_old else (dst, src)
+    changed = [block for block in _blocks(old.spans, new.spans) if block.kind != "same"]
+    if any(not change.isdigit() or int(change) >= len(changed) for change in changes):
+        raise ValueError("That change is no longer there.")
+    selected = {int(change) for change in changes}
+
+    # Each entry records which text to use and its position in the target.
+    # Insertions have no target paragraph; deletions contribute no entry.
+    paragraphs: list[tuple[int | None, int | None]] = []
+    at = 0
+    for index, block in enumerate(changed):
+        source_range, target_range = (block.i1, block.i2), (block.j1, block.j2)
+        if not source_is_old:
+            source_range, target_range = target_range, source_range
+        s1, s2 = source_range
+        d1, d2 = target_range
+        paragraphs.extend((None, i) for i in range(at, d1))
+        if index in selected:
+            if s1 < s2:
+                paragraphs.append((s1, d1 if d1 < d2 else None))
+        else:
+            paragraphs.extend((None, i) for i in range(d1, d2))
+        at = d2
+    paragraphs.extend((None, i) for i in range(at, len(dst.spans)))
+
+    start = dst.spans[0].start if dst.spans else max(dst.fm_lines, len(dst.lines) - 1)
+    end = dst.spans[-1].end if dst.spans else start
+    lines = dst.lines[:start]
+    last_target = max((i for i, (_, target) in enumerate(paragraphs) if target is not None), default=-1)
+    for i, (source, target) in enumerate(paragraphs):
+        if i:
+            prev_source, prev_target = paragraphs[i - 1]
+            if prev_target is None and prev_source is not None:
+                if target is None and source == prev_source + 1:
+                    lines.extend(src.lines[src.spans[prev_source].end:src.spans[source].start])
+                else:
+                    lines.extend(_gap(src, prev_source))
+            elif source is not None and i > last_target:
+                lines.extend(_gap(src, source))
+            elif prev_target is not None and prev_target + 1 < len(dst.spans):
+                lines.extend(dst.lines[dst.spans[prev_target].end:dst.spans[prev_target + 1].start])
+        if source is not None:
+            span = src.spans[source]
+            lines.extend(src.lines[span.start:span.end])
+        elif target is not None:
+            span = dst.spans[target]
+            lines.extend(dst.lines[span.start:span.end])
+    lines.extend(dst.lines[end:])
+    return lines
+
+
+def _take_fields(src: _Side, dst: _Side, keys: set[str]) -> list[str]:
     import yaml
 
     ranges_src = _key_lines(src.frontmatter)
     ranges_dst = _key_lines(dst.frontmatter)
-    if ranges_src is None or ranges_dst is None or (key not in ranges_src and key not in ranges_dst):
+    if ranges_src is None or ranges_dst is None or not keys <= (ranges_src.keys() | ranges_dst.keys()):
         raise ValueError("That change is no longer there.")
     block_src, block = (side.frontmatter.split("\n") if side.frontmatter else [] for side in (src, dst))
-    taken = block_src[slice(*ranges_src[key])] if key in ranges_src else []
-    if key in ranges_dst:
-        block[slice(*ranges_dst[key])] = taken
-    else:
-        order = list(ranges_src)
-        after = [k for k in order[:order.index(key)] if k in ranges_dst]
-        at = ranges_dst[after[-1]][1] if after else 0
-        block[at:at] = taken
-    parsed = yaml.load("\n".join(block), Loader=yaml.BaseLoader) or {}
+    edits = [(*ranges_dst[key], block_src[slice(*ranges_src[key])] if key in ranges_src else [])
+             for key in keys if key in ranges_dst]
+    insertions: dict[int, list[str]] = {}
+    at = 0
+    for key, (start, end) in ranges_src.items():
+        if key in ranges_dst:
+            at = ranges_dst[key][1]
+        elif key in keys:
+            insertions.setdefault(at, []).extend(block_src[start:end])
+    edits.extend((at, at, lines) for at, lines in insertions.items())
+    for start, end, replacement in sorted(edits, key=lambda edit: edit[:2], reverse=True):
+        block[start:end] = replacement
+    try:
+        parsed = yaml.load("\n".join(block), Loader=yaml.BaseLoader) or {}
+    except (yaml.YAMLError, RecursionError) as exc:
+        raise ValueError("The selected frontmatter changes could not be combined safely.") from exc
     wanted = yaml.load("\n".join(block_src), Loader=yaml.BaseLoader) or {}
-    if not isinstance(parsed, dict) or parsed.get(key) != wanted.get(key):
+    if not isinstance(parsed, dict) or any(parsed.get(key) != wanted.get(key) for key in keys):
         raise ValueError("The frontmatter could not be put back safely. Edit it instead.")
-    size = len(dst.frontmatter.split("\n")) if dst.frontmatter else 0
-    return "\n".join([dst.lines[0], *block, *dst.lines[1 + size:]])
+    return block
 
 
 def render_prose_diff(

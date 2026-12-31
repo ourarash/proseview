@@ -29825,7 +29825,8 @@ li.task-list-item > p:first-of-type { display: inline; }
             flex: 0 0 auto;
             display: flex;
             align-items: center;
-            gap: 8px;
+            flex-wrap: wrap;
+            gap: 4px 8px;
             padding: 8px 12px 0;
             min-width: 0;
         }
@@ -29973,8 +29974,15 @@ li.task-list-item > p:first-of-type { display: inline; }
             color: var(--primary);
         }
 
-        .git-sc-push-btn {
+        .git-sc-branch-actions {
             margin-left: auto;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 4px;
+        }
+
+        .git-sc-remote-btn {
             flex: 0 0 auto;
             padding: 2px 9px;
             line-height: 1.4;
@@ -29988,11 +29996,11 @@ li.task-list-item > p:first-of-type { display: inline; }
             cursor: pointer;
         }
 
-        .git-sc-push-btn:hover:not(:disabled) {
+        .git-sc-remote-btn:hover:not(:disabled) {
             background: var(--button-hover);
         }
 
-        .git-sc-push-btn:disabled {
+        .git-sc-remote-btn:disabled {
             opacity: 0.5;
             cursor: default;
         }
@@ -30704,11 +30712,20 @@ li.task-list-item > p:first-of-type { display: inline; }
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
             padding: 5px 12px 4px;
-            gap: 8px;
+            gap: 2px 8px;
+        }
+
+        .git-sc-section-head > .git-sc-section-action {
+            margin-left: auto;
         }
 
         .git-sc-section-title {
+            padding: 0;
+            border: 0;
+            background: transparent;
+            font-family: inherit;
             font-size: 11px;
             font-weight: 600;
             letter-spacing: 0.04em;
@@ -30717,6 +30734,21 @@ li.task-list-item > p:first-of-type { display: inline; }
             display: inline-flex;
             align-items: center;
             gap: 6px;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .git-sc-section-chevron {
+            flex: 0 0 auto;
+            width: 5px;
+            height: 5px;
+            border-right: 1px solid currentColor;
+            border-bottom: 1px solid currentColor;
+            transform: rotate(-45deg);
+        }
+
+        .git-sc-section-title[aria-expanded="true"] .git-sc-section-chevron {
+            transform: rotate(45deg) translateY(-2px);
         }
 
         .git-sc-section-count {
@@ -30751,6 +30783,40 @@ li.task-list-item > p:first-of-type { display: inline; }
             color: var(--text-main);
         }
 
+        .git-sc-selection {
+            margin: 2px 8px 4px;
+            padding: 3px 5px;
+            background: var(--surface-muted);
+            border-radius: 6px;
+        }
+
+        .git-sc-selection-line,
+        .git-sc-selection-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 2px 4px;
+        }
+
+        .git-sc-selection-line {
+            justify-content: space-between;
+        }
+
+        .git-sc-selection-count {
+            padding-inline: 5px;
+            font-size: 11px;
+            color: var(--text-soft);
+        }
+
+        .git-sc-selection-actions .git-sc-section-action {
+            color: var(--text-main);
+        }
+
+        .git-sc-section-action:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+
         .git-sc-list {
             list-style: none;
             margin: 0;
@@ -30770,13 +30836,22 @@ li.task-list-item > p:first-of-type { display: inline; }
             background: var(--button-hover);
         }
 
+        .git-sc-row-select {
+            flex: 0 0 auto;
+            width: 13px;
+            height: 13px;
+            margin: 0 0 0 12px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
         .git-sc-row-main {
             flex: 1 1 auto;
             min-width: 0;
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 6px 6px 6px 12px;
+            padding: 6px;
             border: 0;
             background: transparent;
             color: var(--text-main);
@@ -30978,7 +31053,7 @@ li.task-list-item > p:first-of-type { display: inline; }
         #diffModalOverlay .diff-review.is-dragging .card-header { cursor: grabbing; user-select: none; }
         .diff-review-title { min-width: 0; }
         .diff-review-title .section-note { margin: 4px 0 0; overflow-wrap: anywhere; }
-        .diff-review-tools { display: flex; flex: none; align-items: center; gap: 16px; }
+        .diff-review-tools { display: flex; flex: none; max-width: 100%; align-items: center; gap: 16px; }
         .diff-font-size-field { display: inline-flex; align-items: center; gap: 6px; margin: 0; border: 0; padding: 0; background: none; }
         .diff-font-size-label { font-size: 13px; color: var(--text-muted); }
         .diff-font-size-field input { width: 76px; margin: 0; }
@@ -31001,6 +31076,10 @@ li.task-list-item > p:first-of-type { display: inline; }
         .is-quote-comparison .diff-modal-content.is-prose { padding-bottom: 28px; }
         .diff-review [hidden] { display: none; }
         .diff-review .diff-modal-footer { align-items: center; padding: 12px 20px; }
+        .diff-review .diff-modal-footer:has(.diff-index-selection:not([hidden])) { flex-wrap: wrap; }
+        .diff-modal-footer:has(.diff-index-selection:not([hidden])) [data-diff-index-file] { display: none; }
+        .diff-index-selection { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .diff-index-count { color: var(--text-muted); font: 13px var(--font-ui, Inter, system-ui, sans-serif); white-space: nowrap; }
         .diff-review .diff-modal-footer > button { padding: 7px 14px; border-radius: 8px; font: 500 13px/1.25 var(--font-ui, Inter, system-ui, sans-serif); }
         .diff-review #diffModalCancelBtn { border: 1px solid var(--border); color: var(--text-main); }
         .diff-review .close-btn { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 20px; line-height: 1; cursor: pointer; }
@@ -31083,10 +31162,11 @@ li.task-list-item > p:first-of-type { display: inline; }
         #diff-panel :is(.pd-split .pd-row, .pd-sides, .pd-split .pd-field-row) { column-gap: 64px; }
         [data-view="diff"] .sidebar-file-toast { bottom: 68px; }
         .git-sc-row.is-open { background: var(--button-hover); }
+        .git-sc-row.is-selected { background: var(--surface-selection); }
         .sidebar-toast-action { padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; }
         .sidebar-toast-action:hover { text-decoration: underline; }
 
-        /* Restore and Edit on each change: in the gap between the columns, or
+        /* Actions on each change: in the gap between the columns, or
            beside the text when there is one column. */
         .pd-field-row { position: relative; }
         .pd-split .pd-field-row { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 44px; }
@@ -31102,13 +31182,29 @@ li.task-list-item > p:first-of-type { display: inline; }
         .pd-act svg { width: 15px; height: 15px; }
         .pd-act:hover:not(:disabled) { background: var(--button-hover); color: var(--text-main); }
         .pd-act:disabled { cursor: default; }
+        .pd-act.pd-index-act { color: var(--primary); }
+        .pd-index-select { flex: 0 0 auto; width: 13px; height: 13px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+        #diff-panel .pd:has(.pd-index-select) > :is(.pd-row, .pd-meta) { padding-left: 30px; }
+        .pd-row > .pd-index-select { position: absolute; top: 15px; left: 11px; }
+        .pd-field-row > .pd-index-select { position: absolute; top: 4px; left: -20px; }
+        :is(.pd-row, .pd-field-row).is-selected, tr.raw-change.is-selected > td {
+            background: color-mix(in srgb, var(--surface-selection) 55%, transparent);
+        }
+        #diff-panel .pd-inline > :is(.pd-row, .pd-meta):has(.pd-index-act) { padding-right: 96px; }
+        .pd-inline .pd-field-row > .pd-acts:has(.pd-index-act) { right: -88px; }
+        .pd-split .pd-row > .pd-acts:has(.pd-index-act) { flex-direction: row; gap: 0; }
+        .pd-split .pd-row > .pd-acts:has(.pd-index-act) .pd-act { width: 21px; }
         tr.raw-change > td:last-child { position: relative; padding-right: 68px; }
+        tr.raw-change > td:last-child:has(.pd-index-act) { padding-right: 92px; }
+        tr.raw-change > td:last-child:has(.pd-index-select) { padding-right: 112px; }
+        tr.raw-change .pd-acts { align-items: center; }
         tr.raw-change .pd-acts { top: 1px; right: 6px; }
         tr.raw-change.is-current > td:last-child { outline: 1px solid var(--border); outline-offset: -1px; }
         @media (hover: none) { .pd-acts { opacity: .8; } }
         @media (max-width: 760px) {
             #diff-panel .diff-review { height: 100dvh; }
-            #diff-panel .pd-inline > :is(.pd-row, .pd-meta) { padding-right: 8px; }
+            #diff-panel .pd-inline > :is(.pd-row, .pd-meta),
+            #diff-panel .pd-inline > :is(.pd-row, .pd-meta):has(.pd-index-act) { padding-right: 8px; }
             .pd-acts, .pd-field-row > .pd-acts { position: static; justify-content: flex-end; }
             .pd-act { width: 40px; height: 36px; }
         }

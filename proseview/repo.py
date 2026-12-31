@@ -16,6 +16,8 @@ with ``json.dumps``.
 
 from __future__ import annotations
 
+import codecs
+import difflib
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
@@ -118,6 +120,27 @@ def read_repo_text(path: Path) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+def encode_repo_edit(original: bytes, edited: str) -> bytes:
+    """Encode an LF-normalized edit in the original file's UTF-8 format."""
+    bom = codecs.BOM_UTF8 if original.startswith(codecs.BOM_UTF8) else b""
+    original_lines = original[len(bom):].splitlines(keepends=True)
+    endings = [line[len(line.rstrip(b"\r\n")):] for line in original_lines]
+    default_ending = next((ending for ending in endings if ending), b"\n")
+    normalized = [line.replace(b"\r\n", b"\n").replace(b"\r", b"\n") for line in original_lines]
+    edited_lines = edited.encode("utf-8").splitlines(keepends=True)
+    pieces = [bom]
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, normalized, edited_lines, autojunk=False).get_opcodes():
+        if tag == "equal":
+            pieces.extend(original_lines[i1:i2])
+            continue
+        for offset, line in enumerate(edited_lines[j1:j2]):
+            ending = default_ending
+            if i1 + offset < i2:
+                ending = endings[i1 + offset] or default_ending
+            pieces.append(line[:-1] + ending if line.endswith(b"\n") else line)
+    return b"".join(pieces)
+
+
 def require_utf8_file(path: Path) -> None:
     """Refuse to save over a file that is not UTF-8 on disk.
 
@@ -161,13 +184,16 @@ def atomic_write_text(path: Path, text: str) -> None:
     """
     if "\r" not in text and _uses_crlf(path):
         text = text.replace("\n", "\r\n")
+    atomic_write_bytes(path, text.encode("utf-8"))
+
+
+def atomic_write_bytes(path: Path, payload: bytes) -> None:
+    """Replace the file atomically while preserving its permissions."""
     tmp_path = None
     try:
-        with tempfile.NamedTemporaryFile(
-            "w", dir=path.parent, delete=False, suffix=".tmp", encoding="utf-8", newline=""
-        ) as tmp:
-            tmp.write(text)
+        with tempfile.NamedTemporaryFile("wb", dir=path.parent, delete=False, suffix=".tmp") as tmp:
             tmp_path = tmp.name
+            tmp.write(payload)
         try:
             # Temporary files are private to the user; keep the file's own mode.
             os.chmod(tmp_path, path.stat().st_mode & 0o7777)

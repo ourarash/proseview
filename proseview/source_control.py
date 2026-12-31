@@ -8,18 +8,22 @@ enforces a timeout so a request can never hang waiting for credentials.
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import tempfile
 from typing import Any, Callable
 
 from . import plans
 from .config import Config
 from .repo import (
     decode_repo_bytes,
+    encode_repo_edit,
     record_file_backup,
     resolve_visible_repository_path,
     trash_checked_path,
@@ -30,8 +34,8 @@ from .scenes import collect_scene_stats
 LOCAL_TIMEOUT_S = 15.0
 #: Longer timeout (seconds) for commits (hooks may be slow).
 COMMIT_TIMEOUT_S = 60.0
-#: Longer timeout (seconds) for network-bound ``git push``.
-PUSH_TIMEOUT_S = 60.0
+#: Longer timeout (seconds) for network-bound Git commands.
+REMOTE_TIMEOUT_S = 60.0
 #: Magic header emitted by git-crypt when a blob is still encrypted.
 _GIT_CRYPT_MAGIC = b"\x00GITCRYPT"
 
@@ -66,13 +70,17 @@ def _run_git_sc(
     timeout: float = LOCAL_TIMEOUT_S,
     literal_paths: bool = True,
     stdin_bytes: bytes | None = None,
+    index_file: Path | None = None,
 ) -> tuple[int, bytes, bytes]:
     """Run ``git`` in *root* with no interactive prompts and a strict timeout."""
+    env = _git_env(literal_paths=literal_paths)
+    if index_file is not None:
+        env["GIT_INDEX_FILE"] = str(index_file)
     try:
         result = subprocess.run(
             ["git", *args],
             cwd=root,
-            env=_git_env(literal_paths=literal_paths),
+            env=env,
             input=stdin_bytes,
             capture_output=True,
             check=False,
@@ -376,6 +384,7 @@ def git_status(root: Path, cfg: Config) -> dict[str, Any]:
         return {"ok": False, "is_git_repo": True, "error": _clean_git_error(err, out)}
 
     parsed = _parse_porcelain_v2_z(out)
+    remote_code, remotes, _ = _run_git_sc(root, ["remote"])
     in_progress = git_in_progress(root)
     if not in_progress and parsed["has_unmerged"]:
         in_progress = "merge"
@@ -409,6 +418,7 @@ def git_status(root: Path, cfg: Config) -> dict[str, Any]:
         "branch": parsed["branch"],
         "unborn": parsed["unborn"],
         "upstream": parsed["upstream"],
+        "has_remote": remote_code == 0 and bool(remotes.strip()),
         "ahead": parsed["ahead"],
         "behind": parsed["behind"],
         "in_progress": in_progress,
@@ -418,9 +428,12 @@ def git_status(root: Path, cfg: Config) -> dict[str, Any]:
     }
 
 
-def _read_blob_bytes(root: Path, spec: str) -> bytes | None:
+def _read_blob_bytes(root: Path, spec: str, *, path: str = "") -> bytes | None:
     """Read a blob through repository filters (``--filters`` decrypts git-crypt)."""
-    code, out, _ = _run_git_sc(root, ["cat-file", "--filters", spec])
+    args = ["cat-file", "--filters"]
+    if path:
+        args.append(f"--path={path}")
+    code, out, _ = _run_git_sc(root, [*args, spec])
     if code != 0:
         return None
     return out
@@ -470,6 +483,44 @@ def git_index_text(root: Path, path: str) -> tuple[Path, str | None]:
     return target, None if staged is None or _is_binary(staged) else _decode_text(staged)
 
 
+def _regular_index_entry(root: Path, path: str) -> tuple[str, str] | None:
+    code, raw, _ = _run_git_sc(root, ["ls-files", "--stage", "-z", "--", path])
+    header, _, matched = raw.removesuffix(b"\0").partition(b"\t")
+    fields = header.split()
+    if code or matched != os.fsencode(path) or len(fields) != 3:
+        return None
+    mode, oid, stage = fields
+    if stage != b"0" or mode not in {b"100644", b"100755"}:
+        return None
+    return mode.decode("ascii"), oid.decode("ascii")
+
+
+def _stage_change_key(entry: tuple[str, str], working: bytes) -> str:
+    mode, oid = entry
+    return f"{mode}:{oid}:{hashlib.sha256(working).hexdigest()}"
+
+
+def _staged_base_path(root: Path, path: str) -> str:
+    original = _find_staged_orig_path(root, path)
+    return original if original and not _is_internal_path(original) else path
+
+
+def _regular_head_entry(root: Path, path: str) -> tuple[str, str] | None:
+    code, raw, _ = _run_git_sc(root, ["ls-tree", "-z", "HEAD", "--", path])
+    header, _, matched = raw.removesuffix(b"\0").partition(b"\t")
+    fields = header.split()
+    if code or matched != os.fsencode(path) or len(fields) != 3:
+        return None
+    mode, kind, oid = fields
+    if kind != b"blob" or mode not in {b"100644", b"100755"}:
+        return None
+    return mode.decode("ascii"), oid.decode("ascii")
+
+
+def _unstage_change_key(entry: tuple[str, str], base: tuple[str, str], base_path: str) -> str:
+    return ":".join((*entry, *base, base_path))
+
+
 def git_diff(
     root: Path,
     cfg: Config,
@@ -489,17 +540,23 @@ def git_diff(
     if orig_path:
         clean_orig, _ = resolve_git_path(root, orig_path)
 
-    has_head = _has_head(root)
+    entry = None
+    base = None
+    if rel == path and (staged or (not against_head and target.is_file() and not target.is_symlink())):
+        entry = _regular_index_entry(root, rel)
     if staged or against_head:
-        if not clean_orig:
-            clean_orig = _find_staged_orig_path(root, rel)
-            if clean_orig and _is_internal_path(clean_orig):
-                clean_orig = ""
-        old_bytes = _read_blob_bytes(root, f"HEAD:{clean_orig or rel}") if has_head else None
+        base_path = clean_orig or _staged_base_path(root, rel)
+        clean_orig = base_path if base_path != rel else ""
+        if staged and entry:
+            base = _regular_head_entry(root, base_path)
+        if base:
+            old_bytes = _read_blob_bytes(root, base[1], path=base_path)
+        else:
+            old_bytes = _read_blob_bytes(root, f"HEAD:{base_path}") if _has_head(root) else None
     else:
-        old_bytes = _read_blob_bytes(root, f":{rel}")
+        old_bytes = _read_blob_bytes(root, entry[1], path=rel) if entry else _read_blob_bytes(root, f":{rel}")
     if staged:
-        new_bytes = _read_blob_bytes(root, f":{rel}")
+        new_bytes = _read_blob_bytes(root, entry[1], path=rel) if entry else _read_blob_bytes(root, f":{rel}")
     else:
         new_bytes = target.read_bytes() if target.is_file() else None
 
@@ -539,6 +596,12 @@ def git_diff(
     shown = render_diff(old_text, new_text, diff_mode, show_full) if render_diff else ""
     if not isinstance(shown, dict):
         shown = {"diff_html": shown}
+    if entry and old_bytes is not None and new_bytes is not None:
+        if decode_repo_bytes(old_bytes)[1] and decode_repo_bytes(new_bytes)[1]:
+            if staged and base:
+                shown["unstage_key"] = _unstage_change_key(entry, base, base_path)
+            elif not staged:
+                shown["stage_key"] = _stage_change_key(entry, new_bytes)
     return {
         "ok": True,
         "path": rel,
@@ -547,6 +610,131 @@ def git_diff(
         "binary": False,
         **shown,
     }
+
+
+def _index_change_conflict() -> dict[str, Any]:
+    return {"ok": False, "conflict": True, "error": "The diff changed. Review the refreshed diff and try again."}
+
+
+def _stage_worktree_bytes(target: Path) -> bytes | None:
+    try:
+        return target.read_bytes() if target.is_file() and not target.is_symlink() else None
+    except FileNotFoundError:
+        return None
+
+
+def git_stage_change(
+    root: Path, path: str, stage_key: str, select: Callable[[str, str], str],
+) -> dict[str, Any]:
+    """Stage a selected change from the filtered diff, leaving the worktree alone."""
+    rel, target = resolve_git_path(root, path)
+    if rel != path:
+        return _index_change_conflict()
+    entry = _regular_index_entry(root, rel)
+    in_progress = git_in_progress(root)
+    if in_progress:
+        return _in_progress_error(in_progress)
+
+    working = _stage_worktree_bytes(target)
+    if entry is None or working is None or stage_key != _stage_change_key(entry, working):
+        return _index_change_conflict()
+    original = _read_blob_bytes(root, entry[1], path=rel)
+    if original is None or any(_is_binary(raw) or not decode_repo_bytes(raw)[1] for raw in (original, working)):
+        return {"ok": False, "error": "Staging a change requires a UTF-8 text file."}
+
+    selected = select(_decode_text(original), _decode_text(working))
+    return _update_index_text(root, rel, entry, original, selected, lambda: _stage_worktree_bytes(target) == working)
+
+
+def git_unstage_change(
+    root: Path, path: str, unstage_key: str, select: Callable[[str, str], str],
+) -> dict[str, Any]:
+    """Put one staged text block back to its HEAD version in the index."""
+    rel, _ = resolve_git_path(root, path)
+    if rel != path:
+        return _index_change_conflict()
+    in_progress = git_in_progress(root)
+    if in_progress:
+        return _in_progress_error(in_progress)
+
+    entry = _regular_index_entry(root, rel)
+    base_path = _staged_base_path(root, rel)
+    base = _regular_head_entry(root, base_path)
+    if entry is None or base is None or unstage_key != _unstage_change_key(entry, base, base_path):
+        return _index_change_conflict()
+    original = _read_blob_bytes(root, entry[1], path=rel)
+    committed = _read_blob_bytes(root, base[1], path=base_path)
+    if original is None or committed is None or any(
+        _is_binary(raw) or not decode_repo_bytes(raw)[1] for raw in (original, committed)
+    ):
+        return {"ok": False, "error": "Unstaging a change requires a UTF-8 text file."}
+
+    selected = select(_decode_text(original), _decode_text(committed))
+
+    def base_is_current() -> bool:
+        return _staged_base_path(root, rel) == base_path and _regular_head_entry(root, base_path) == base
+
+    return _update_index_text(root, rel, entry, original, selected, base_is_current)
+
+
+def _update_index_text(
+    root: Path, path: str, entry: tuple[str, str], original: bytes, selected: str,
+    comparison_is_current: Callable[[], bool],
+) -> dict[str, Any]:
+    mode, oid = entry
+    # A reversible filter should round-trip the old blob. If the attributes or
+    # filter changed since staging, avoid mixing that conversion into this edit.
+    hash_args = ["hash-object", "--stdin", f"--path={path}"]
+    code, out, err = _run_git_sc(root, hash_args, stdin_bytes=original)
+    if code:
+        return {"ok": False, "error": _clean_git_error(err, out)}
+    if out.strip() != oid.encode("ascii"):
+        return {"ok": False, "error": "Git filters changed the staged text. Use the whole-file action for this file."}
+    code, out, err = _run_git_sc(root, [*hash_args, "-w"], stdin_bytes=encode_repo_edit(original, selected))
+    if code:
+        return {"ok": False, "error": _clean_git_error(err, out)}
+    if out.strip() == oid.encode("ascii"):
+        return {"ok": False, "error": "This block already matches the Git index."}
+
+    index_info = mode.encode("ascii") + b" " + out.strip() + b"\t" + os.fsencode(path) + b"\0"
+    return _replace_index_entry(root, path, entry, index_info, comparison_is_current)
+
+
+def _replace_index_entry(
+    root: Path, path: str, entry: tuple[str, str], index_info: bytes, comparison_is_current: Callable[[], bool],
+) -> dict[str, Any]:
+    # Hold Git's real index lock through the final check and installation. Git
+    # updates a copy so errors can never leave a partially written index behind.
+    code, out, err = _run_git_sc(root, ["rev-parse", "--git-path", "index"])
+    if code:
+        return {"ok": False, "error": _clean_git_error(err, out)}
+    index = root / os.fsdecode(out.removesuffix(b"\n"))
+    lock = index.with_name(index.name + ".lock")
+    try:
+        lock.open("xb").close()
+    except FileExistsError:
+        return {"ok": False, "error": "Git is updating the index. Try again after it finishes."}
+    try:
+        if _regular_index_entry(root, path) != entry:
+            return _index_change_conflict()
+        fd, copy_name = tempfile.mkstemp(prefix="proseview-index-", dir=index.parent)
+        os.close(fd)
+        copy = Path(copy_name)
+        try:
+            shutil.copy2(index, copy)
+            code, out, err = _run_git_sc(
+                root, ["update-index", "-z", "--index-info"], stdin_bytes=index_info, index_file=copy,
+            )
+            if code:
+                return {"ok": False, "error": _clean_git_error(err, out)}
+            if not comparison_is_current():
+                return _index_change_conflict()
+            os.replace(copy, index)
+        finally:
+            copy.unlink(missing_ok=True)
+    finally:
+        lock.unlink()
+    return {"ok": True, "path": path}
 
 
 def git_stage(
@@ -625,7 +813,9 @@ def git_unstage(
     return {"ok": True}
 
 
-def git_discard(root: Path, cfg: Config, path: str) -> dict[str, Any]:
+def git_discard(
+    root: Path, cfg: Config, path: str, *, expected_status: str | None = None,
+) -> dict[str, Any]:
     """Safely discard working-tree changes for *path*.
 
     - Untracked files move into ``.proseview/trash/`` via ``trash_checked_path``.
@@ -639,6 +829,10 @@ def git_discard(root: Path, cfg: Config, path: str) -> dict[str, Any]:
         return _in_progress_error(in_progress)
 
     rel, target = resolve_git_path(root, path)
+    if expected_status is not None and rel != path:
+        return {"ok": False, "error": "The selected path could not be matched exactly."}
+    if target.is_symlink():
+        return {"ok": False, "error": "Discard is unavailable for symbolic links. Use Git in a terminal."}
     code, out, err = _run_git_sc(
         root,
         ["status", "--porcelain=v2", "-z", "--untracked-files=all", "--", rel],
@@ -649,6 +843,9 @@ def git_discard(root: Path, cfg: Config, path: str) -> dict[str, Any]:
     entry = next((e for e in parsed["entries"] if e["path"] == rel), None)
     if entry is None:
         return {"ok": False, "error": "No uncommitted changes for this file."}
+    status = entry["xy"][1]
+    if expected_status is not None and (status == "." or _STATUS_MAP.get(status, status) != expected_status):
+        return {"ok": False, "error": "Git status changed. Review this file before discarding."}
 
     if entry["xy"] == "??":
         trashed = trash_checked_path(root, target, copy_only=False)
@@ -687,6 +884,29 @@ def git_discard(root: Path, cfg: Config, path: str) -> dict[str, Any]:
     if trash_path:
         result["trash_path"] = trash_path
     return result
+
+
+def git_discard_paths(root: Path, cfg: Config, entries: Any) -> dict[str, Any]:
+    """Discard the confirmed working-tree paths and report each outcome."""
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("No files selected for discard.")
+    paths: dict[str, str] = {}
+    for entry in entries:
+        if (not isinstance(entry, dict) or not isinstance(entry.get("path"), str)
+                or not entry["path"] or not isinstance(entry.get("status"), str) or not entry["status"]):
+            raise ValueError("Each selected file must have a path and Git status.")
+        if entry["path"] in paths:
+            raise ValueError("A file was selected more than once.")
+        paths[entry["path"]] = entry["status"]
+
+    results = []
+    for path, status in paths.items():
+        try:
+            result = git_discard(root, cfg, path, expected_status=status)
+        except (OSError, ValueError) as exc:
+            result = {"ok": False, "error": str(exc)}
+        results.append({**result, "path": path})
+    return {"ok": all(result["ok"] for result in results), "results": results}
 
 
 def _unstage_internal_paths(root: Path) -> None:
@@ -1131,7 +1351,19 @@ def git_push(root: Path) -> dict[str, Any]:
     if u_code != 0:
         return {"ok": False, "error": "No upstream branch."}
 
-    code, out, err = _run_git_sc(root, ["push"], timeout=PUSH_TIMEOUT_S, literal_paths=False)
+    code, out, err = _run_git_sc(root, ["push"], timeout=REMOTE_TIMEOUT_S, literal_paths=False)
     if code != 0:
         return {"ok": False, "error": _clean_git_error(err, out, kind="push")}
+    return {"ok": True}
+
+
+def git_fetch(root: Path) -> dict[str, Any]:
+    """Update remote-tracking refs without integrating them into the branch."""
+    if not _is_repo_root(root):
+        return {"ok": False, "error": "This folder is not a Git repository."}
+    code, out, err = _run_git_sc(
+        root, ["fetch", "--no-recurse-submodules"], timeout=REMOTE_TIMEOUT_S, literal_paths=False,
+    )
+    if code != 0:
+        return {"ok": False, "error": _clean_git_error(err, out)}
     return {"ok": True}

@@ -66,7 +66,7 @@
             var enabled = discussFollowUpsEnabled();
             toggle.hidden = ['codex', 'claude'].indexOf(_discussAgent) < 0;
             toggle.setAttribute('aria-checked', String(enabled));
-            toggle.title = 'Suggested follow-ups ' + (enabled ? 'on · Click to turn off' : 'off · Click to turn on');
+            toggle.dataset.tip = 'Suggested follow-ups ' + (enabled ? 'on · Click to turn off' : 'off · Click to turn on');
             var source = discussFollowUpSource();
             var key = source ? source.key : '';
             if (key !== state.source) {

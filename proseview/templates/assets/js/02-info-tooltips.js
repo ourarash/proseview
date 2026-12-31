@@ -51,6 +51,7 @@
             // the right of the bar after a short hover, at once on keyboard
             // focus.
             const BAR = '.activity-btn[data-tip]';
+            const EDIT = '.scene-edit-bar [data-tip]';
             const isFast = function(el) {
                 return !!(el && (el.matches(BAR) || el.hasAttribute('data-tip-fast')));
             };
@@ -61,8 +62,7 @@
             // drew their own CSS bubble, which lost line breaks and clipped.
             const HOVER = '.has-tip[data-tip], .fm-age[data-tip], .fm-sync-btn[data-tip], .pm-annotation-unstick[data-tip], '
                 + '.scene-prev-tail-jump[data-tip], .scene-view-btn[data-tip], .scene-overview-card-words[data-tip], '
-                + '.scene-overview-card-beat dt[data-tip], .scene-edit-word-counts[data-tip], #sceneEditTodoBtn[data-tip], '
-                + '#sceneEditWordDelta[data-tip], #sceneSprintBtn[data-tip], .scene-bookmark-tick[data-tip]';
+                + '.scene-overview-card-beat dt[data-tip], .scene-bookmark-tick[data-tip], ' + EDIT;
             const DELAYED = BAR + ', ' + HOVER;
 
             function hide() {
@@ -165,6 +165,7 @@
                     // trying below, above, left and right; with no clear side
                     // it does not show.
                     const controls = _tipNearbyControls(target, box);
+                    const always = anchor.closest('[data-tip-always]');
                     place = sides.filter(function(c) {
                         return c.x >= left && c.y >= top && c.x + box.width <= left + width && c.y + box.height <= top + height;
                     }).filter(function(c) {
@@ -172,10 +173,10 @@
                             return r.left < c.x + box.width && r.right > c.x && r.top < c.y + box.height && r.bottom > c.y;
                         });
                     })[0];
-                    if (!place && !byKeyboard && !anchor.hasAttribute('data-tip-always')) { hide(); return; }
+                    if (!place && !byKeyboard && !always) { hide(); return; }
                     if (!place) {
                         let y;
-                        if (anchor.hasAttribute('data-tip-always') && !byKeyboard) {
+                        if (always && !byKeyboard) {
                             y = target.top - box.height - 7;
                             if (y < top) y = target.bottom + 7;
                         } else {
@@ -255,7 +256,11 @@
                     // Moving along fast-tip controls with a tip open swaps it at once.
                     if (anchor && isFast(anchor) && isFast(mark)) show(mark);
                     // A control's own tip waits longer: it is for a pause, not a pass.
-                    else showTimer = setTimeout(function() { if (mark !== pressed) show(mark); }, isFast(mark) ? 300 : 700);
+                    else {
+                        // Close the previous tip before scheduling its neighbor.
+                        hide();
+                        showTimer = setTimeout(function() { if (mark !== pressed) show(mark); }, isFast(mark) ? 300 : 700);
+                    }
                 } else if (mark) show(mark);
                 else if (bubble && bubble.contains(event.target)) clearTimeout(hideTimer);
             });
@@ -283,9 +288,9 @@
                 const mark = markAt(event.target);
                 pressed = mark && mark.matches(DELAYED) ? mark : null;
             }, true);
-            // Keyboard activation also dismisses the navigation button's tip.
+            // Keyboard activation dismisses a control's tooltip just like a pointer press.
             document.addEventListener('click', function(event) {
-                if (anchor && anchor.matches(BAR) && anchor.contains(event.target)) hide();
+                if (anchor && anchor.matches(DELAYED) && anchor.contains(event.target)) hide();
             });
             document.addEventListener('keydown', function(event) {
                 if (event.key !== 'Escape' || !anchor) return;

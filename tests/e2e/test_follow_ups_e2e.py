@@ -231,6 +231,38 @@ def test_toggle_is_compact_persistent_and_separate_for_each_agent(page, server):
     expect(page.locator("#discussFollowUpToggle")).to_be_hidden()
 
 
+def test_claude_follow_up_toggle_shows_the_current_state_in_its_tooltip(page, server):
+    page.set_viewport_size({'width': 1040, 'height': 700})
+    open_scene(page, server)
+    page.evaluate("setSidebarOpen(true); document.documentElement.style.setProperty('--utility-dock-w', '320px')")
+    _open_discuss_agent(page, 'claude')
+    toggle = page.get_by_role('switch', name='Suggested follow-ups')
+    tooltip = page.locator('.info-tooltip')
+
+    toggle.hover()
+    expect(tooltip).to_be_visible()
+    expect(tooltip).to_contain_text('Suggested follow-ups on')
+    toggle.click()
+    expect(toggle).not_to_be_checked()
+    expect(tooltip).to_be_hidden()
+
+    page.mouse.move(0, 0)
+    toggle.hover()
+    expect(tooltip).to_be_visible()
+    expect(tooltip).to_contain_text('Suggested follow-ups off')
+    page.keyboard.press('Escape')
+    expect(tooltip).to_be_hidden()
+
+    page.locator('#discussContextButton').focus()
+    page.keyboard.press('Tab')
+    expect(toggle).to_be_focused()
+    expect(tooltip).to_be_visible()
+    expect(tooltip).to_contain_text('Suggested follow-ups off')
+    page.keyboard.press('Space')
+    expect(toggle).to_be_checked()
+    expect(tooltip).to_be_hidden()
+
+
 @pytest.mark.parametrize("reason", ["typing", "switch", "off"])
 def test_late_prediction_waits_for_an_empty_draft_and_never_crosses_conversations(page, server, reason):
     held = []

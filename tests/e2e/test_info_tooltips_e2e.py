@@ -5,7 +5,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import expect
 
-from .test_browser_e2e import open_dashboard, open_scene
+from .test_browser_e2e import enter_edit_mode, open_dashboard, open_scene
 
 pytestmark = pytest.mark.e2e_browser
 
@@ -35,6 +35,41 @@ def assert_readable(page, mark):
             scroll: [el.scrollWidth, el.clientWidth, el.scrollHeight, el.clientHeight]};
     }""")
     assert bounds['readable'], bounds
+
+
+def test_edit_toolbar_tooltips_show_on_hover_and_keyboard_focus(page, server):
+    page.set_viewport_size({'width': 800, 'height': 900})
+    page.add_init_script("localStorage.setItem('proseview-typewriter', '0')")
+    open_scene(page, server)
+    enter_edit_mode(page)
+    page.keyboard.type('A')
+    toolbar = page.locator('#sceneEditBar')
+    tip = page.locator('.info-tooltip')
+    expect(toolbar.locator('.scene-edit-save')).to_be_enabled()
+    for selector, text in (
+        ('#sceneEditWordCounts', 'click to toggle format'),
+        ('#sceneEditTypewriterBtn', 'Typewriter scrolling: Off'),
+        ('#sceneSprintBtn', '15-minute writing sprint'),
+        ('#sceneEditTodoBtn', 'Insert an inline'),
+        ('#sceneEditFootnoteBtn', 'Add a footnote'),
+        ('.scene-edit-save', 'Save changes'),
+        ('.scene-edit-cancel', 'Cancel editing'),
+    ):
+        toolbar.locator(selector).hover()
+        expect(tip).to_be_visible()
+        expect(tip).to_contain_text(text)
+
+    toolbar.locator('#sceneEditWordCounts').focus()
+    page.keyboard.press('Tab')
+    typewriter = toolbar.locator('#sceneEditTypewriterBtn')
+    expect(typewriter).to_be_focused()
+    expect(tip).to_contain_text('Typewriter scrolling: Off')
+    page.keyboard.press('Space')
+    expect(typewriter).to_have_attribute('aria-checked', 'true')
+    expect(tip).to_be_hidden()
+    page.mouse.move(0, 0)
+    typewriter.hover()
+    expect(tip).to_contain_text('Typewriter scrolling: On')
 
 
 @pytest.mark.parametrize('width,height,zoom', [

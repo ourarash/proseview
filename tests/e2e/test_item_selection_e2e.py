@@ -356,3 +356,22 @@ def test_numbered_item_with_table_body_gets_item_checkbox(page, server):
     review = pane.locator('.edit-selection-review')
     expect(review).to_contain_text('Salvage: Keep the quiet entrance.')
     expect(review).to_contain_text('18: Trim the opening sentence.')
+
+
+def test_bold_title_with_inline_explanation_gets_item_checkbox(page, server):
+    markdown = (
+        '## Small fixes\n\n'
+        f'**1. Broken line wrap.** *"Anyway, she\'s"* sits alone at [Line 3](manuscript/{SCENE_REL}#L3). '
+        'It is only formatting.\n\n'
+        '**2. Keep the pause.**\n\n'
+        f'Leave [the silence](manuscript/{SCENE_REL}#L20) as it is.'
+    )
+    pane = show_reviews(page, server, [markdown])
+    expect(pane.get_by_role('checkbox')).to_have_count(2)
+    first = pane.get_by_role('checkbox', name='Select item 1: Broken line wrap.', exact=True)
+    first.check()
+    expect(pane.locator('#groupInput')).to_have_value('Apply item 1.')
+    pane.locator('.edit-selection-count').click()
+    review = pane.locator('.edit-selection-review')
+    expect(review).to_contain_text('sits alone at Line 3. It is only formatting.')
+    expect(review).not_to_contain_text('Broken line wrap. "Anyway')

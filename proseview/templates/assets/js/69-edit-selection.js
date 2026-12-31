@@ -184,7 +184,9 @@ function editSelectionPrepareItems(parent, store) {
         return !node.closest('.edit-selection-item, blockquote, li, .is-withdrawn') && numbered.test(node.textContent.trim());
     });
     headings.reverse().forEach(function(heading) {
-        var match = heading.textContent.trim().match(numbered);
+        // A bold "**1. Title.**" that opens a longer paragraph names the item by its bold part.
+        var lead = heading.tagName === 'P' && heading.firstElementChild;
+        var match = (lead && numbered.test(lead.textContent.trim()) ? lead : heading).textContent.trim().match(numbered);
         editSelectionWrapItem(heading, {number: Number(match[1]), title: match[2].trim() || 'Item ' + match[1], heading: heading});
     });
     parent.querySelectorAll('ol > li').forEach(function(item) {
@@ -234,7 +236,15 @@ function editSelectionPrepareItems(parent, store) {
 }
 function editSelectionInstruction(section, item, reviewText) {
     var clone = section.cloneNode(true);
-    if (/^(P|STRONG)$/.test(section._editSelectionHeading.tagName) && clone.firstElementChild) clone.firstElementChild.remove();
+    var inlineBody = '';
+    if (/^(P|STRONG)$/.test(section._editSelectionHeading.tagName) && clone.firstElementChild) {
+        // "**1. Title.** Explanation…" in one paragraph: keep the explanation in case it is the item's only body.
+        var title = clone.firstElementChild, lead = title.tagName === 'P' && title.firstElementChild;
+        if (lead && lead.tagName === 'STRONG') {
+            var rest = title.cloneNode(true); rest.firstElementChild.remove(); inlineBody = rest.textContent.trim();
+        }
+        title.remove();
+    }
     clone.querySelectorAll('h1,h2,h3,h4,h5,h6,blockquote,.group-edit-heading,.discuss-quote-actions,.md-copy-btn,.group-edit-actions').forEach(function(node) { node.remove(); });
     var paragraphs = Array.from(clone.querySelectorAll('p,li,pre,tbody tr')).filter(function(node) { return !node.querySelector('p,li,pre,tbody tr'); });
     var instruction = paragraphs.map(function(node) {
@@ -244,7 +254,7 @@ function editSelectionInstruction(section, item, reviewText) {
         var text = node.textContent.trim(), links = Array.from(node.querySelectorAll('a'));
         if (links.length && links.map(function(link) { return link.textContent; }).join(' ').trim() === text) return '';
         return /^Before\s*:\s*$/i.test(text) ? '' : text;
-    }).filter(Boolean).join('\n\n');
+    }).filter(Boolean).join('\n\n') || inlineBody;
     var lines = String(reviewText || '').split('\n'), start = -1, level = 6, indent = 0, headingStyle = false;
     for (var i = 0; i < lines.length; i++) {
         var clean = lines[i].replace(/[*_`]/g, '').replace(/^\s*#{1,6}\s*/, '').trim();

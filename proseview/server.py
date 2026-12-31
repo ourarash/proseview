@@ -5530,6 +5530,12 @@ class _Handler(BaseHTTPRequestHandler):
                         settings = self.discuss_manager.group_settings()
                     self._send_json({"ok": True, "settings": settings})
                     return
+                if path == "/api/discuss/group-chat-models":
+                    result = self.discuss_manager.group_chat_models(
+                        scene=str(body.get("scene") or ""), group_id=str(body.get("group_id") or ""),
+                    )
+                    self._send_json({"ok": True, **result})
+                    return
                 if path == "/api/discuss/beatmap-settings":
                     if body.get("save"):
                         settings = self.discuss_manager.save_beatmap_settings(body)

@@ -1537,6 +1537,22 @@ def test_the_roster_comes_from_the_cli_and_leaves_out_its_default_row(tmp_path):
         client.close()
 
 
+def test_the_cli_default_describes_an_unpinned_model_without_pinning_it(tmp_path):
+    _write_settings(tmp_path, {"effortLevel": "low"})
+    client = _roster_client(SERVER_MODELS, [])
+    try:
+        catalog = client.request("model/list", {})
+        assert catalog["default"] == {
+            "model": "claude-opus-5-5", "label": "Opus 5.5", "effort": "low", "source": "Claude Code default",
+        }
+        assert client.turn_model({}) == {"model": "", "effort": "low"}
+
+        _write_settings(tmp_path, {})
+        assert client.request("model/list", {})["default"]["effort"] == ""
+    finally:
+        client.close()
+
+
 @pytest.mark.parametrize("models", [RuntimeError("cli failed"), [], [{"value": "default"}]])
 def test_the_fixed_roster_is_the_fallback_when_the_cli_lists_nothing(models):
     client = _roster_client(models, [])

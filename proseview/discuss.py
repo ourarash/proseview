@@ -4321,7 +4321,7 @@ class DiscussManager:
         }
         catalog["default"]["label"] = next(
             (row["label"] for row in models if row["id"] == catalog["default"]["model"]),
-            catalog["default"]["model"],
+            _bounded_text(default.get("label"), 120) or catalog["default"]["model"],
         )
         self._model_catalogs[agent] = (time.monotonic(), catalog)
         return json.loads(json.dumps(catalog))
@@ -8232,6 +8232,20 @@ class DiscussManager:
                 return dict(chat.model_selection)
         return self.state.model("scene", scene, self.state.get("scene", scene, agent) or "", agent)
 
+    def group_chat_models(self, scene: str = "", group_id: str = "") -> dict[str, Any]:
+        """Read the current selections a Group can inherit for its next turn."""
+        follows_chat = True
+        if group_id:
+            runtime = self.group_runtime
+            with runtime.lock:
+                group = runtime.groups.get(group_id) or runtime.store.read("groups", group_id)
+                # Chat forks use the transferred roster and provider defaults.
+                follows_chat = not (group and group.get("fork_context"))
+        return {
+            "follows_chat": follows_chat,
+            "chat_models": {agent: self._group_chat_model(agent, scene) for agent in DISCUSS_AGENTS} if follows_chat else {},
+        }
+
     def fork_group(self, conversation_id: str, body: dict[str, Any], *, create: bool = False) -> dict[str, Any]:
         from .group_fork import fork_chat
         return fork_chat(self, conversation_id, body, create=create)
@@ -8277,7 +8291,7 @@ class DiscussManager:
                 },
             },
             "library": library,
-            "chat_models": {agent: self._group_chat_model(agent) for agent in DISCUSS_AGENTS},
+            "chat_models": self.group_chat_models()["chat_models"],
             "presets": [{**preset, "label": preset["name"], "copy": preset["description"], "group": "Conversation workflows" if preset.get("kind") == "workflow" else "Task presets", "badge": str(len(preset["invitations"])) + (" turn" if len(preset["invitations"]) == 1 else " turns")} for preset in library["presets"]],
             "lengths": dict(suggestions_module.GROUP_LENGTHS),
             "participants": group_module.clean_participants([by_id[key] for key in library["default_profiles"]]),

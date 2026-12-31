@@ -105,11 +105,16 @@ def test_group_model_controls_stay_together_as_the_dock_resizes(page, server):
     page.locator('#discussGroupFork').click()
     setup = page.locator('#discussGroupForkDialog')
     setup.get_by_role('button', name='3 agents', exact=True).click()
+    setup.get_by_label('Second opinion provider').select_option('claude')
     setup.locator('#groupForkConfirm').click()
 
     toolbar = page.locator('.group-send-row')
     chips = toolbar.get_by_role('button', name='Model for ')
     expect(chips).to_have_count(3)
+    claude_marks = toolbar.locator('.group-model-control > button .chat-agent-mark[data-agent="claude"]')
+    expect(claude_marks).to_have_count(2)
+    colors = claude_marks.evaluate_all('marks => marks.map(mark => getComputedStyle(mark).color)')
+    assert len(set(colors)) == 2
     send = toolbar.get_by_role('button', name='Send', exact=True)
     for width in (700, 320):
         page.evaluate("width => document.documentElement.style.setProperty('--utility-dock-w', width + 'px')", width)
@@ -128,9 +133,61 @@ def test_group_model_controls_stay_together_as_the_dock_resizes(page, server):
     third.press('Enter')
     picker = page.get_by_role('dialog', name='Choose model for Third perspective')
     expect(picker).to_be_in_viewport()
+    expect(picker.locator('.chat-agent-mark')).to_be_visible()
+    expect(picker.get_by_role('radio', name='Follow Agy settings')).to_be_visible()
     page.keyboard.press('Escape')
     expect(picker).to_be_hidden()
     expect(third).to_be_focused()
+
+
+def test_group_inherited_model_tracks_the_open_individual_conversation(page, server):
+    open_scene(page, server, SCENE_REL)
+    answer(page, 'codex')
+    first_thread = page.evaluate('_discussSnapshot.thread_id')
+    individual_chip = page.locator('#discussModelChip')
+    individual_picker = page.locator('#discussModelPicker')
+    individual_chip.click()
+    with page.expect_response(lambda response: response.url.endswith('/model') and response.ok):
+        individual_picker.locator('[data-discuss-model="gpt-5.6-luna"]').click()
+    page.keyboard.press('Escape')
+    expect(individual_picker).to_be_hidden()
+
+    page.evaluate("showScenePanelTab('group')")
+    pane = page.locator('#sceneGroupPane')
+    chip = pane.get_by_role('button', name='Model for Story Editor')
+    expect(chip).to_contain_text('GPT-5.6-Luna · high')
+
+    page.evaluate("() => startDiscussConversation('codex')")
+    answer(page, 'codex')
+    individual_chip.click()
+    with page.expect_response(lambda response: response.url.endswith('/model') and response.ok):
+        individual_picker.locator('[data-discuss-model="gpt-5.6-sol"]').click()
+    page.keyboard.press('Escape')
+    expect(individual_picker).to_be_hidden()
+
+    page.evaluate("showScenePanelTab('group')")
+    expect(chip).to_contain_text('GPT-5.6-Sol · xhigh')
+
+    page.evaluate("thread => openPlanThread('codex', thread)", first_thread)
+    page.evaluate("showScenePanelTab('group')")
+    expect(chip).to_contain_text('GPT-5.6-Luna · high')
+    chip.click()
+    picker = pane.get_by_role('dialog', name='Choose model for Story Editor')
+    follow = picker.get_by_role('radio', name='Same as individual chat')
+    expect(follow).to_contain_text('GPT-5.6-Luna · high')
+    expect(follow).to_have_attribute('aria-checked', 'true')
+    page.keyboard.press('Escape')
+    expect(chip).to_be_focused()
+
+    pane.locator('#groupInput').fill('@StoryEditor check the ending.')
+    pane.locator('#groupSendBtn').click()
+    _group_idle(page)
+    reply = pane.locator('.group-turn-card.is-critic-1')
+    expect(reply.locator('.group-turn-model')).to_have_text('gpt-5.6-luna')
+    expect(reply.locator('.chat-message-name > .chat-agent-mark[data-agent="codex"]')).to_have_count(1)
+    collapse = reply.get_by_role('button', name='Collapse message from Story Editor · Codex')
+    collapse.click()
+    expect(reply.get_by_role('button', name='Expand message from Story Editor · Codex')).to_be_visible()
 
 
 def test_second_opinion_is_shared_and_starts_only_the_selected_workflow(page, server):

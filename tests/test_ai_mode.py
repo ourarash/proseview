@@ -73,6 +73,7 @@ AI_ROUTES = {
     '/api/discuss/craft-context',
     '/api/discuss/discuss-settings',
     '/api/discuss/format_patch',
+    '/api/discuss/group-chat-models',
     '/api/discuss/group-fork',
     '/api/discuss/group-history',
     '/api/discuss/group-moderator',

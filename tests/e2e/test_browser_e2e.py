@@ -10643,6 +10643,34 @@ def test_a_streaming_answer_is_formatted_as_it_arrives(page: Page, server: Prose
     assert "**" not in shown["text"]
 
 
+def test_single_chat_reply_keeps_the_neutral_agent_mark_after_streaming(page: Page, server: ProseviewServer):
+    open_scene(page, server)
+    open_discuss(page)
+    page.wait_for_function("() => document.querySelector('#discussConnection').innerText.startsWith('Live')")
+    log = page.locator('#discussLog')
+    draft = log.locator('.discuss-stream-draft')
+    reply = log.locator('.chat-message-card.assistant:not(.discuss-stream-draft)')
+    with server.hold_codex_request('group-stream') as reached:
+        page.locator('#discussInput').fill('Explain the opening scene.')
+        page.locator('#discussSend').click()
+        _wait_until(reached.exists)
+        speaker = draft.locator('.chat-message-name')
+        mark = speaker.locator('.chat-agent-mark[data-agent="codex"]')
+        expect(speaker).to_have_text('Codex')
+        expect(mark).to_be_visible()
+        expect(mark).to_have_attribute('aria-hidden', 'true')
+        assert mark.evaluate("el => getComputedStyle(el, '::before').content") == '"CO"'
+        assert mark.evaluate("el => getComputedStyle(el).color === getComputedStyle(el.closest('.chat-message-header')).color")
+        assert speaker.evaluate("el => getComputedStyle(el, '::before').content") == 'none'
+        expect(reply).to_have_count(0)
+
+    expect(draft).to_have_count(0)
+    expect(reply.locator('.chat-message-name')).to_have_text('Codex')
+    expect(reply.locator('.chat-message-name > .chat-agent-mark[data-agent="codex"]')).to_be_visible()
+    expect(log.locator('.chat-message-card.user .chat-agent-mark')).to_have_count(0)
+    expect(page.locator('#utilityTabCodex, #utilityTabClaude, #utilityTabAgy').locator('svg, .chat-agent-mark')).to_have_count(0)
+
+
 def test_send_waits_for_something_to_send(page: Page, server: ProseviewServer):
     open_scene(page, server)
     open_discuss(page)

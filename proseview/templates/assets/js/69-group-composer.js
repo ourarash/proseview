@@ -55,7 +55,10 @@ function renderChatModelOptions(config) {
     var row = discussModelRow(catalog, selection.model);
     var index = ids.indexOf(selection.effort);
     if (index < 0) index = ids.indexOf((row && row.default_effort) || '');
-    var name = function(i) { return ladder[i] ? ladder[i].id : (selection.model ? 'Default' : (selection.effort || catalog.default.effort || 'Default')); };
+    var name = function(i) {
+        if (ladder[i]) return ladder[i].id;
+        return selection.model ? 'Default' : (config.inheritEffort || selection.effort || catalog.default.effort || 'Default');
+    };
     slider.max = String(Math.max(ids.length - 1, 0));
     slider.disabled = !ids.length;
     if (!slider.matches(':active')) slider.value = String(Math.max(index, 0));
@@ -88,6 +91,7 @@ var _groupDraftScene = '';
 var _groupSkillCatalogs = Object.create(null);
 var _groupSkillRequests = Object.create(null);
 var _groupModelCatalogs = Object.create(null);
+var _groupModelCatalogTimes = Object.create(null);
 var _groupModelRequests = Object.create(null);
 var _groupProviderStatus = null;
 var _groupProviderStatusAt = 0;
@@ -191,14 +195,19 @@ function groupSkillForInvitation(participant, text) {
         return named.length > 1 ? {name: named[0].name, path: named[0].path, also: named.slice(1)} : named[0];
     });
 }
-function groupLoadModelCatalog(agent) {
-    var existing = _groupModelCatalogs[agent] || ((_groupSettings || {}).catalogs || {})[agent];
-    if (existing && !existing.unavailable) return Promise.resolve(existing);
+function groupLoadModelCatalog(agent, refresh) {
+    var existing = _groupModelCatalogs[agent];
+    if (!refresh && existing && !existing.unavailable && Date.now() - _groupModelCatalogTimes[agent] < 60000) return Promise.resolve(existing);
     if (!_groupModelRequests[agent]) _groupModelRequests[agent] = discussApi('/api/discuss/models', {agent: agent})
-        .then(function(data) { _groupModelCatalogs[agent] = data.catalog; return data.catalog; })
+        .then(function(data) {
+            _groupModelCatalogTimes[agent] = Date.now();
+            _groupModelCatalogs[agent] = data.catalog;
+            return data.catalog;
+        })
         .finally(function() { delete _groupModelRequests[agent]; });
     return _groupModelRequests[agent];
 }
+
 function groupInsertContext(trigger) {
     var input = document.getElementById('groupInput');
     if (!input) return;
@@ -207,43 +216,58 @@ function groupInsertContext(trigger) {
     input.setRangeText((start && !/\s/.test(input.value.charAt(start - 1)) ? ' ' : '') + trigger, start, input.selectionEnd, 'end');
     input.dispatchEvent(new Event('input', {bubbles: true}));
 }
-function createGroupModelControl(session, profile, modelStatus) {
+function createGroupModelControl(session, profile, modelStatus, refreshModelContext) {
     var wrap = elementWith('group-model-control');
+    wrap.dataset.seat = profile.seat;
+    var agentLabel = _groupAgentDisplay(profile.agent);
     var chip = document.createElement('button'); chip.type = 'button'; chip.className = 'discuss-model-chip';
     chip.setAttribute('aria-haspopup', 'dialog'); chip.setAttribute('aria-expanded', 'false');
     chip.disabled = !!modelStatus;
     if (modelStatus) chip.setAttribute('aria-describedby', modelStatus.id);
     var details = document.createElement('span'); details.className = 'group-model-details';
+    var title = document.createElement('span'); title.className = 'group-model-title';
     var role = document.createElement('strong'); role.className = 'group-model-role'; role.textContent = profile.name;
     var summary = document.createElement('span');
     var caret = document.createElement('span'); caret.className = 'discuss-model-caret'; caret.textContent = '▾';
     caret.setAttribute('aria-hidden', 'true'); caret.hidden = chip.disabled;
-    details.append(role, summary); chip.append(details, caret);
+    title.append(chatAgentMark(profile.agent), role);
+    details.append(title, summary); chip.append(details, caret);
     var panel = elementWith('discuss-model-picker group-model-picker'); panel.hidden = true;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Choose model for ' + profile.name);
-    var head = elementWith('discuss-model-picker-head', profile.name + ' · ' + _groupAgentDisplay(profile.agent));
+    var head = elementWith('discuss-model-picker-head');
+    var pickerTitle = elementWith('group-model-title');
+    pickerTitle.append(chatAgentMark(profile.agent), profile.name + ' · ' + agentLabel);
     var close = document.createElement('button'); close.type = 'button'; close.className = 'group-header-btn'; close.textContent = 'Close';
     close.setAttribute('aria-label', 'Close model picker');
     close.onclick = function() { panel.hidden = true; chip.setAttribute('aria-expanded', 'false'); chip.focus(); };
-    head.appendChild(close);
+    head.append(pickerTitle, close);
     var list = elementWith('discuss-model-list'); list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-label', 'Model');
+    list.tabIndex = -1;
     var desc = elementWith('discuss-model-effort-head');
     var effortLabel = document.createElement('strong'); effortLabel.textContent = 'Reasoning effort';
     var explanation = document.createElement('span'); desc.append(effortLabel, explanation);
     var efforts = elementWith('discuss-model-efforts'); efforts.setAttribute('role', 'group'); efforts.setAttribute('aria-label', 'Reasoning effort');
     var foot = elementWith('discuss-model-foot'); panel.append(head, list, desc, efforts, foot); wrap.append(chip, panel);
-    var catalog = null, note = '', providerWarning = '', providerUnavailable = false, catalogWarning = '';
-    function inherited() { return ((_groupSettings || {}).chat_models || {})[profile.agent] || {}; }
+    var catalog = null, modelContext, note = '', providerWarning = '', providerUnavailable = false, catalogWarning = '';
+    function inherited() { return (modelContext && modelContext.chat_models[profile.agent]) || {}; }
+    function describeModel(model, effort) {
+        var selection = inherited();
+        var id = model || selection.model;
+        var row = discussModelRow(catalog, id);
+        var fallback = (modelContext && catalog && catalog.default) || {};
+        return {
+            name: (row && row.label) || id || fallback.label || fallback.model || (modelContext ? agentLabel + ' default' : 'Automatic model'),
+            effort: effort || selection.effort || (!id && fallback.effort) || ''
+        };
+    }
     function paintChip() {
-        var selection = inherited(), id = profile.model || selection.model || '', row = discussModelRow(catalog, id);
-        var name = row && row.label || id || (catalog && catalog.default && (catalog.default.label || catalog.default.model)) || 'Same as chat';
-        var effort = profile.effort || selection.effort || (row && row.default_effort) || (catalog && catalog.default && catalog.default.effort) || '';
+        var model = describeModel(profile.model, profile.effort);
         var warning = providerWarning || catalogWarning;
-        var label = providerUnavailable ? 'Agent unavailable' : providerWarning ? 'Availability unknown' : catalogWarning ? 'Models unavailable' : name + (effort ? ' · ' + effort : '');
+        var label = providerUnavailable ? 'Agent unavailable' : providerWarning ? 'Availability unknown' : catalogWarning ? 'Models unavailable' : model.name + (model.effort ? ' · ' + model.effort : '');
         summary.textContent = (warning ? '⚠ ' : '') + label;
         chip.dataset.warning = warning ? 'true' : 'false';
-        chip.setAttribute('aria-label', 'Model for ' + profile.name + ': ' + (warning || name + (effort ? ', effort ' + effort : '')));
-        chip.title = warning || profile.name + ' · ' + _groupAgentDisplay(profile.agent) + ' · ' + name + (effort ? ' · ' + effort : '');
+        chip.setAttribute('aria-label', 'Model for ' + profile.name + ': ' + agentLabel + ', ' + (warning || model.name + (model.effort ? ', effort ' + model.effort : '')));
+        chip.title = warning || profile.name + ' · ' + agentLabel + ' · ' + label;
         if (!chip.disabled) chip.title += warning ? ' Open the picker to retry.' : '. Applies to the next message in this Group.';
         chip.dataset.inherited = !profile.model && !profile.effort ? 'true' : 'false';
     }
@@ -261,13 +285,25 @@ function createGroupModelControl(session, profile, modelStatus) {
     }
     function paintOptions() {
         if (!catalog) return;
+        var automatic = describeModel('', '');
+        var followsChat = modelContext && modelContext.follows_chat;
+        var inheritLabel = 'Automatic model';
+        var description = modelContext === null ? 'Could not check the current model. Reopen to retry.' : 'Checking the current model…';
+        if (modelContext) {
+            inheritLabel = followsChat ? 'Same as individual chat' : 'Follow ' + agentLabel + ' settings';
+            description = automatic.name + (automatic.effort ? ' · ' + automatic.effort : '');
+            if (followsChat) description += ', from your ' + agentLabel + ' chat.';
+        }
         renderChatModelOptions({catalog: catalog, selection: {model: profile.model || '', effort: profile.effort || ''},
-            agentLabel: _groupAgentDisplay(profile.agent), inheritLabel: 'Same as individual chat',
-            inheritDescription: 'Follow the current ' + _groupAgentDisplay(profile.agent) + ' chat model and effort.',
-            inheritEffortDescription: 'Inherited from the individual ' + _groupAgentDisplay(profile.agent) + ' chat',
+            agentLabel: agentLabel, inheritLabel: inheritLabel,
+            inheritDescription: description, inheritEffort: describeModel(profile.model, profile.effort).effort || 'Default',
+            inheritEffortDescription: followsChat ? 'Inherited from the individual ' + agentLabel + ' chat' : 'Set by your ' + agentLabel + ' configuration',
             footNote: 'Applies to ' + profile.name + ' in this Group, from the next message. The reusable profile stays unchanged.',
             list: list, efforts: efforts, description: explanation, foot: foot, note: note,
             chooseModel: chooseModel, chooseEffort: function(value) { note = ''; save(profile.model, value); }});
+    }
+    function focusModelOption() {
+        (list.querySelector('[aria-checked="true"]') || list.firstElementChild || close).focus();
     }
     chip.onclick = function() {
         var opening = panel.hidden;
@@ -275,9 +311,25 @@ function createGroupModelControl(session, profile, modelStatus) {
         document.querySelectorAll('.group-model-control > button').forEach(function(button) { button.setAttribute('aria-expanded', 'false'); });
         panel.hidden = !opening; chip.setAttribute('aria-expanded', String(opening));
         if (!opening) return;
-        if (catalog) { paintOptions(); list.querySelector('[aria-checked="true"]').focus(); }
-        else list.textContent = 'Loading models…';
-        loadCatalog(true);
+        if (catalog) { paintOptions(); focusModelOption(); }
+        else {
+            var loading = elementWith('reentry-skeleton');
+            loading.setAttribute('aria-hidden', 'true');
+            loading.append(document.createElement('span'), document.createElement('span'));
+            var status = elementWith('sr-only', 'Loading models');
+            status.setAttribute('role', 'status');
+            list.replaceChildren(loading, status);
+            list.focus();
+        }
+        refreshModelContext();
+        loadCatalog(true).then(function() {
+            if (!panel.hidden && catalog && document.activeElement === list) focusModelOption();
+        });
+    };
+    wrap.updateModelContext = function(context) {
+        modelContext = context;
+        paintChip();
+        if (!panel.hidden) paintOptions();
     };
     paintChip();
     function loadCatalog(force) {
@@ -287,7 +339,7 @@ function createGroupModelControl(session, profile, modelStatus) {
             providerWarning = provider && !provider.available ? _groupAgentDisplay(profile.agent) + ': ' + (provider.reason || 'Agent unavailable') : '';
         }).catch(function(error) { providerUnavailable = false; providerWarning = 'Availability unknown: ' + error.message; })
             .finally(function() { if (chip.isConnected) paintChip(); });
-        return groupLoadModelCatalog(profile.agent).then(function(value) {
+        return groupLoadModelCatalog(profile.agent, force).then(function(value) {
             if (!value) throw new Error('No model catalogue was returned.');
             catalog = value; catalogWarning = ''; if (chip.isConnected) { paintChip(); paintOptions(); }
         }).catch(function(error) {
@@ -378,7 +430,21 @@ function createGroupComposer(session) {
     }
     var plus = document.createElement('button'); plus.type = 'button'; plus.className = 'discuss-context-button'; plus.id = 'groupContextButton'; plus.textContent = '+';
     plus.setAttribute('aria-label', 'Add people, files and folders'); plus.setAttribute('aria-haspopup', 'listbox'); plus.onclick = function() { groupInsertContext('@'); };
-    (session.participants || []).forEach(function(profile) { models.appendChild(createGroupModelControl(session, profile, modelStatus)); });
+    var modelContextRequest;
+    function refreshModelContext() {
+        if (modelContextRequest || !models.firstElementChild) return;
+        modelContextRequest = discussApi('/api/discuss/group-chat-models', {scene: session.scene, group_id: session.id || ''})
+            .then(function(context) { return context.ok && context.chat_models ? context : null; })
+            .catch(function() { return null; })
+            .then(function(context) {
+                if (!models.isConnected) return;
+                Array.from(models.children).forEach(function(control) { control.updateModelContext(context); });
+            }).finally(function() { modelContextRequest = null; });
+    }
+    (session.participants || []).forEach(function(profile) {
+        models.appendChild(createGroupModelControl(session, profile, modelStatus, refreshModelContext));
+    });
+    refreshModelContext();
     // Away from the scene the Group still works on it, so say which one.
     var away = typeof _sceneScopedViewIsOpen === 'function' && !_sceneScopedViewIsOpen();
     var scenePrefix = away ? (paths[curIdx] ? 'Last scene: ' : 'Scene: ') : '';

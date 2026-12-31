@@ -310,6 +310,22 @@
             return DISCUSS_AGENT_LABELS[id] || 'Codex';
         }
 
+        function chatAgentMark(agent) {
+            if (!Object.hasOwn(DISCUSS_AGENT_LABELS, agent)) return document.createDocumentFragment();
+            var mark = document.createElement('span');
+            mark.className = 'chat-agent-mark';
+            mark.dataset.agent = agent;
+            mark.dataset.initials = discussAgentLabel(agent).slice(0, 2).toUpperCase();
+            mark.setAttribute('aria-hidden', 'true');
+            return mark;
+        }
+
+        function chatMessageSpeaker(name, agent) {
+            var speaker = elementWith('chat-message-name', name);
+            speaker.prepend(chatAgentMark(agent));
+            return speaker;
+        }
+
         function _saveDiscussAgentLocal() {
             var previous = _discussAgentLocal[_discussAgent] || {};
             _discussAgentLocal[_discussAgent] = {
@@ -3572,7 +3588,7 @@
                     var card = elementWith('group-turn-card chat-message-card assistant ' + seatCls);
                     var head = elementWith('group-turn-head chat-message-header');
                     var left = elementWith('group-turn-head-left');
-                    left.appendChild(elementWith('chat-message-name', _groupSpeakerName(turn.seat, turn.agent)));
+                    left.appendChild(chatMessageSpeaker(_groupSpeakerName(turn.seat, turn.agent), turn.agent));
                     if (turn.tag) left.appendChild(elementWith('group-turn-tag', turn.tag));
                     head.appendChild(left);
                     var cTime = turn.created_at || (session.createdAt ? (session.createdAt + turnIdx * 60) : 0);
@@ -4886,7 +4902,8 @@
         function discussStreamDraft() {
             var draft = elementWith('discuss-message assistant chat-message-card discuss-stream-draft');
             var head = elementWith('discuss-message-label chat-message-header');
-            head.appendChild(elementWith('chat-message-name', discussAgentLabel()));
+            var agent = (_discussSnapshot && _discussSnapshot.agent) || _discussAgent;
+            head.appendChild(chatMessageSpeaker(discussAgentLabel(agent), agent));
             var meta = elementWith('chat-message-meta');
             meta.appendChild(elementWith('chat-message-duration', 'Thinking\u2026'));
             head.appendChild(meta);
@@ -8263,6 +8280,8 @@
             });
             var resultCraftLens = null;
             var workingNotes = null;
+            var agent = snapshot.agent || _discussAgent;
+            var agentName = discussAgentLabel(agent);
             messages.forEach(function(message, mIdx) {
                 var isUser = message.role === 'user';
                 var queuedEntry = (isUser && message.client_request_id) ? queuedByRequestId[message.client_request_id] : null;
@@ -8312,9 +8331,7 @@
                 workingNotes = null;
                 var wrap = elementWith('discuss-message chat-message-card ' + (isUser ? ('user' + (queuedEntry ? ' is-queued' : '')) : 'assistant'));
                 var head = elementWith('discuss-message-label chat-message-header');
-                var agentName = discussAgentLabel();
-                var label = elementWith('chat-message-name', isUser ? 'Me' : agentName);
-                head.appendChild(label);
+                head.appendChild(chatMessageSpeaker(isUser ? 'Me' : agentName, isUser ? null : agent));
                 var mTime = message.created_at || (snapshot.conversation && snapshot.conversation.created_at ? (snapshot.conversation.created_at + mIdx * 60) : 0);
                 var meta = _buildMessageMeta(mTime, message.duration_ms);
                 if (meta) head.appendChild(meta);
@@ -11171,7 +11188,6 @@ function loadDiscussDiffMode(mode) {
                 {model: selection.model, effort: selection.effort}
             ).then(function(data) {
                 if (_discussSnapshot) _discussSnapshot.model = data.model || {model: '', effort: ''};
-                if (_groupSettings && _groupSettings.chat_models) _groupSettings.chat_models[_discussAgent] = data.model || {model: '', effort: ''};
                 renderDiscussModelChip();
                 document.getElementById('discussAnnouncement').textContent =
                     'Model set to ' + document.getElementById('discussModelName').textContent

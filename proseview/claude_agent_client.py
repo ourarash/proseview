@@ -543,7 +543,7 @@ class ClaudeAgentClient:
         self._start_lock = threading.Lock()
         self._fatal: BaseException | None = None
         self._closed = False
-        self._model_probe: tuple[float, list[dict[str, Any]]] | None = None
+        self._model_probe: tuple[float, list[dict[str, Any]], dict[str, str]] | None = None
 
     # --- lifecycle ---------------------------------------------------------
 
@@ -910,7 +910,10 @@ class ClaudeAgentClient:
         turn will run as.
         """
         defaults = self.user_model_defaults()
-        catalog = self._live_models(timeout) or [dict(row, efforts=EFFORT_LADDER) for row in MODEL_CATALOG]
+        catalog, cli_default = self._live_models(timeout)
+        if not defaults["model"] and cli_default["model"]:
+            defaults.update(cli_default, source="Claude Code default")
+        catalog = catalog or [dict(row, efforts=EFFORT_LADDER) for row in MODEL_CATALOG]
         rows = [
             {
                 **{key: value for key, value in row.items() if key != "efforts"},
@@ -929,8 +932,8 @@ class ClaudeAgentClient:
     #: the minute.
     MODEL_PROBE_TTL = 600.0
 
-    def _live_models(self, timeout: float) -> list[dict[str, Any]]:
-        """The models the writer's Claude Code offers, from its initialize response.
+    def _live_models(self, timeout: float) -> tuple[list[dict[str, Any]], dict[str, str]]:
+        """The roster and reported default from Claude Code's initialize response.
 
         Empty when the CLI cannot be asked or lists nothing usable; the caller
         then falls back to ``MODEL_CATALOG``. A failure is remembered for the
@@ -938,14 +941,14 @@ class ClaudeAgentClient:
         """
         cached = self._model_probe
         if cached is not None and time.monotonic() - cached[0] < self.MODEL_PROBE_TTL:
-            return [dict(row) for row in cached[1]]
+            return cached[1], cached[2]
         try:
             info = self._submit(self._server_info(), timeout)
         except Exception:  # noqa: BLE001 - the fallback roster covers any failure
             info = None
-        rows = self._model_rows((info or {}).get("models") if isinstance(info, dict) else None)
-        self._model_probe = (time.monotonic(), rows)
-        return [dict(row) for row in rows]
+        rows, default = self._model_rows(info.get("models") if isinstance(info, dict) else None)
+        self._model_probe = (time.monotonic(), rows, default)
+        return rows, default
 
     async def _server_info(self) -> Any:
         """Connect a throwaway session long enough to read the initialize response."""
@@ -974,22 +977,24 @@ class ClaudeAgentClient:
             await client.disconnect()
 
     @staticmethod
-    def _model_rows(models: Any) -> list[dict[str, Any]]:
-        """Turn the CLI's model list into roster rows, leaving out its "default" entry.
-
-        The picker already offers "Follow Claude settings" as the default, so
-        the CLI's own default row would only repeat it.
-        """
+    def _model_rows(models: Any) -> tuple[list[dict[str, Any]], dict[str, str]]:
+        """Use the CLI's default row to describe the picker's existing follow option."""
         fallback_effort = {row["id"]: row["defaultReasoningEffort"] for row in MODEL_CATALOG}
         rows: list[dict[str, Any]] = []
+        resolved_default = ""
+        resolved_labels: dict[str, str] = {}
         seen: set[str] = set()
         for raw in models if isinstance(models, list) else []:
             if not isinstance(raw, dict):
                 continue
             model_id = str(raw.get("value") or "").strip()
-            if not model_id or model_id.lower() == "default" or model_id in seen:
+            if not model_id or model_id in seen:
                 continue
             seen.add(model_id)
+            resolved = str(raw.get("resolvedModel") or "").strip()
+            if model_id.lower() == "default":
+                resolved_default = resolved
+                continue
             levels = raw.get("supportedEffortLevels")
             if raw.get("supportsEffort") is False:
                 efforts: tuple[str, ...] = ()
@@ -997,16 +1002,17 @@ class ClaudeAgentClient:
                 efforts = tuple(effort for effort in EFFORT_LADDER if effort in levels)
             else:
                 efforts = EFFORT_LADDER
-            resolved = str(raw.get("resolvedModel") or model_id).lower()
-            family = next((name for name in fallback_effort if name in resolved), "")
+            label = str(raw.get("displayName") or model_id)
+            resolved_labels.setdefault(resolved or model_id, label)
+            family = next((name for name in fallback_effort if name in (resolved or model_id).lower()), "")
             rows.append({
                 "id": model_id,
-                "displayName": str(raw.get("displayName") or model_id),
+                "displayName": label,
                 "description": str(raw.get("description") or ""),
                 "defaultReasoningEffort": fallback_effort.get(family, "medium"),
                 "efforts": efforts,
             })
-        return rows
+        return rows, {"model": resolved_default, "label": resolved_labels.get(resolved_default, resolved_default)}
 
     def user_model_defaults(self) -> dict[str, str]:
         """Read the writer's configured model and effort.

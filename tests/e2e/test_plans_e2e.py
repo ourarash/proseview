@@ -1475,7 +1475,9 @@ def test_checklist_ticks_counts_and_closes(page, server):
     root = page.locator('#planPageRoot')
     count = root.locator('.plan-steps-count')
     steps = root.locator('li.plan-step')
+    numbers = steps.locator('.plan-step-number')
     expect(count).to_have_text('1 of 4 done · 3 left · about 1.5 h')
+    expect(numbers).to_have_count(0)
     expect(steps.nth(1)).to_have_attribute('aria-current', 'step')
     expect(steps.nth(1).locator('.plan-step-body')).not_to_contain_text('~30m')
     expect(steps.nth(1).locator('.plan-step-time')).to_have_text('~30m')
@@ -1492,6 +1494,7 @@ def test_checklist_ticks_counts_and_closes(page, server):
     root.get_by_role('checkbox', name='Check the Timeline').click()
     root.get_by_role('checkbox', name='Reread it').click()
     expect(count).to_have_text('All 4 done')
+    expect(numbers).to_have_count(0)
     expect(root.locator('.plan-steps-done')).to_be_visible()
     for _ in range(50):
         if '- [ ]' not in path.read_text():
@@ -1505,6 +1508,28 @@ def test_checklist_ticks_counts_and_closes(page, server):
     expect(root.locator('.plan-steps-done')).to_have_count(0)
     expect(draft).to_have_value('Leave this draft alone.')
     assert plans.get_plan(server.root, plan['number'])['status'] == 'closed'
+
+
+def test_plan_checklist_numbers_follow_the_markdown_list_type(page, server):
+    plan = plans.create_plan(server.root, {'title': 'Revise the opening', 'description':
+        '## Ordered\n\n1. [x] Read the opening scene.\n2. [ ] Tighten the dialogue.\n3. [ ] Check the transition.\n\n'
+        '## Bullets\n\n- [x] Confirm the first beat.\n- [ ] Review the second beat.\n\n'
+        '## Continued\n\n7. [ ] Reread the ending.\n8. A reference note.\n9. [ ] Check the next scene.'})
+    page.goto(f"{server.base_url}#/plan/{plan['number']}")
+    root = page.locator('#planPageRoot')
+    numbers = root.locator('.plan-step-number')
+    expect(numbers).to_have_text(['1.', '2.', '3.', '7.', '9.'])
+    expect(root.locator('ul.plan-steps .plan-step-number')).to_have_count(0)
+    expect(root.get_by_role('checkbox', name='Confirm the first beat.')).to_be_checked()
+    expect(root.get_by_role('checkbox', name='Check the next scene.')).to_have_accessible_description('Step 9')
+
+    step = root.get_by_role('checkbox', name='Tighten the dialogue.')
+    expect(step).to_have_accessible_description('Step 2')
+    step.press('Space')
+    expect(step).to_be_checked()
+    expect(page.locator('#sidebarFileToast')).to_contain_text('Step done. Saved.')
+    expect(numbers).to_have_text(['1.', '2.', '3.', '7.', '9.'])
+    assert '2. [x] Tighten the dialogue.' in plans.get_plan(server.root, plan['number'])['description']
 
 
 def test_ticking_a_step_says_it_saved_and_can_be_undone(page, server):

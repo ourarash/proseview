@@ -407,6 +407,9 @@
     display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 12px; align-items: start;
     margin: 0 -10px 2px; padding: 5px 10px; border-radius: 8px; line-height: 1.55;
 }
+.plan-markdown ol.plan-steps > li.plan-step {
+    grid-template-columns: 18px var(--plan-step-number-width) minmax(0, 1fr) auto; column-gap: 8px;
+}
 .plan-markdown li.plan-step:hover { background: color-mix(in srgb, var(--text-main) 4%, transparent); }
 /* The next step: the tint typewriter scrolling puts on the line being written (.typewriter-line-highlight). */
 .plan-markdown li.plan-step.is-next, .plan-markdown li.plan-step.is-next:hover {
@@ -426,6 +429,7 @@
     content: ""; width: 8px; height: 4px; border: solid var(--surface-card); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg);
 }
 :is(#planPageRoot, #planPinHost) li.plan-step > input[type="checkbox"]:focus-visible { outline-offset: 2px; }
+.plan-step-number { color: var(--text-muted); text-align: end; font-variant-numeric: tabular-nums; }
 .plan-step-body { min-width: 0; }
 .plan-markdown .plan-step-body > p { margin: 0; line-height: inherit; }
 .plan-markdown li.plan-step.is-done > .plan-step-body { color: var(--text-muted); }
@@ -444,8 +448,9 @@
 /* A phone or the pinned plan: the tags go under the step, the count under its heading. */
 .plan-description { container-type: inline-size; }
 @container (max-width: 460px) {
-    .plan-markdown li.plan-step { grid-template-columns: 18px minmax(0, 1fr); }
-    .plan-step-time { grid-column: 2; margin-top: 4px; }
+    .plan-markdown li.plan-step { grid-template-columns: 18px [step-body] minmax(0, 1fr); }
+    .plan-markdown ol.plan-steps > li.plan-step { grid-template-columns: 18px var(--plan-step-number-width) [step-body] minmax(0, 1fr); }
+    .plan-step-time { grid-column: step-body; margin-top: 4px; }
     .plan-steps-count { display: block; margin: 2px 0 0; }
     .plan-steps-count .plan-steps-bar { display: block; margin: 6px 0 0; }
 }

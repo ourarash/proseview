@@ -1596,11 +1596,20 @@
             if (!steps.length || boxes.length !== steps.length) return;
             boxes.forEach(function(box, index) {
                 var item = box.parentNode;
+                var list = item.parentNode;
                 var body = el('div', {className: 'plan-step-body'});
                 while (box.nextSibling) body.appendChild(box.nextSibling);
                 if (steps[index].minutes) hideStepTime(body);
                 item.classList.add('plan-step');
-                item.parentNode.classList.add('plan-steps');
+                list.classList.add('plan-steps');
+                if (list.tagName === 'OL') {
+                    // Follow Markdown's ordered list, including its start and any non-task items.
+                    var number = list.start + Array.prototype.indexOf.call(list.children, item);
+                    var lastNumber = list.start + list.childElementCount - 1;
+                    list.style.setProperty('--plan-step-number-width', (String(lastNumber).length + 1) + 'ch');
+                    item.append(el('span', {className: 'plan-step-number', 'aria-hidden': 'true', text: number + '.'}));
+                    box.setAttribute('aria-description', 'Step ' + number);
+                }
                 item.append(body);
                 if (steps[index].minutes) item.append(el('span', {className: 'plan-step-time', title: 'A rough guess. Change it in the description.', text: stepTime(steps[index].minutes)}));
                 box.disabled = false;

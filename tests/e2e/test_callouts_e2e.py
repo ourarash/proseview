@@ -213,6 +213,49 @@ def test_insert_a_blank_email_from_the_edit_bar(page: Page, callout_server: Pros
     page.wait_for_function("() => window._pmEditMode === false")
     expect(email).to_contain_text("The spare key is under the blue pot.")
 
+
+def test_typewriter_lamp_follows_the_email_subject_and_body(page: Page, callout_server: ProseviewServer):
+    page.emulate_media(reduced_motion='reduce')
+    _open(page, callout_server, 'graphite-dark')
+    page.evaluate("setSceneToolbarMode('pinned')")
+    page.locator('#sceneEditBtn').click()
+    page.locator('#sceneAppearanceBtn').click()
+    page.locator('#modalTypewriterLampBtn').click()
+    page.keyboard.press('Escape')
+
+    host = page.locator('#sceneProseHost')
+    host.locator('p', has_text='Her phone buzzed').click()
+    page.locator('#sceneEditEmailBtn').click()
+    email = host.locator('.pv-callout[data-callout="email"]')
+    beam = email.locator(':scope > .typewriter-lamp-layer .typewriter-lamp-beam')
+    carriage = email.locator('.typewriter-lamp-carriage')
+    expect(beam).to_be_visible()
+    start = carriage.bounding_box()['x']
+    page.keyboard.type('The spare key')
+    expect(email.locator('.pv-email-subject')).to_have_text('The spare key')
+    page.wait_for_function("""start => {
+        const lamp = document.querySelector('[data-callout="email"] .typewriter-lamp-carriage');
+        return lamp && lamp.getBoundingClientRect().left > start;
+    }""", arg=start)
+
+    email.locator('.pv-callout-body > p').last.click()
+    page.keyboard.type('Under the blue pot.')
+    expect(email).to_contain_text('Under the blue pot.')
+    page.wait_for_function("""() => {
+        const caret = _pmView.coordsAtPos(_pmView.state.selection.head);
+        const lamp = document.querySelector('[data-callout="email"] .typewriter-lamp-carriage').getBoundingClientRect();
+        return Math.abs(lamp.left + lamp.width / 2 - caret.left) < 2 && lamp.top >= caret.top;
+    }""")
+
+    host.locator('p', has_text='She found the letter').click()
+    expect(host.locator(':scope > .typewriter-lamp-layer .typewriter-lamp-beam')).to_be_visible()
+    expect(beam).to_have_count(0)
+    page.keyboard.press('ControlOrMeta+s')
+    page.wait_for_function('() => !_pmEditMode')
+    expect(email.locator('.pv-email-subject')).to_have_text('The spare key')
+    expect(email).to_contain_text('Under the blue pot.')
+
+
 @pytest.mark.parametrize(("header", "width"), [
     ("> [!letter] A letter\n", 1250),
     ("> [!email]\n> From: Lena Ortiz\n> Subject: The spare key\n>\n", 390),

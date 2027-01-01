@@ -3403,19 +3403,37 @@ def test_focus_layout_uses_the_toolbar_visibility_state(page: Page, server: Pros
     assert page.locator("#modalFocusBtn").get_attribute("aria-pressed") == "false"
 
 
-def test_focus_mode_leaves_an_open_dock_open(page: Page, server: ProseviewServer):
-    """F is the focus layout; the panel is the writer's to open and close."""
+def test_focus_mode_hides_and_restores_dock_and_sidebar(page: Page, server: ProseviewServer):
+    """Focus mode hides the dock and sidebar non-destructively, keeping the 48px icon bar."""
+    page.set_viewport_size({"width": 1440, "height": 900})
     open_scene(page, server)
     open_scene_analysis(page)
+    assert page.locator("#sceneAnalysisPane").is_visible()
+    assert page.evaluate("() => document.documentElement.dataset.sidebar !== 'closed'")
 
     page.keyboard.press("f")
     page.wait_for_function(
         "() => document.querySelector('#sceneModal .modal-content').classList.contains('modal-focus')"
     )
-    assert page.locator("#sceneAnalysisPane").is_visible()
+    assert page.locator("#sceneModal .modal-header").get_attribute("data-toolbar-hidden") == "true"
+    assert page.locator("#discussPanel").is_hidden()
+    assert page.evaluate("() => document.getElementById('discussPanel').inert === true")
+    assert page.evaluate("() => document.getElementById('repoSidebar').inert === true")
+    assert page.evaluate("() => document.getElementById('activityBar').getBoundingClientRect().width") <= 50
 
+    # Clicking Files in Focus opens ONLY the file sidebar (dock and toolbar stay hidden).
+    page.locator("#activityFilesBtn").click()
+    page.wait_for_function("() => document.documentElement.classList.contains('pv-scene-focus-sidebar')")
+    assert page.evaluate("() => document.getElementById('repoSidebar').inert === false")
+    assert page.locator("#discussPanel").is_hidden()
+    assert page.locator("#sceneModal .modal-header").get_attribute("data-toolbar-hidden") == "true"
+
+    # Exiting Focus restores the open Analysis dock and leaves no stale focus state.
     page.keyboard.press("f")
+    page.wait_for_function("() => !document.documentElement.classList.contains('pv-scene-focus')")
     assert page.locator("#sceneAnalysisPane").is_visible()
+    assert page.evaluate("() => document.getElementById('discussPanel').inert === false")
+    assert page.locator("#sceneModal .modal-header").get_attribute("data-toolbar-hidden") == "false"
 
 
 def test_focus_mode_leaves_a_closed_dock_closed(page: Page, server: ProseviewServer):

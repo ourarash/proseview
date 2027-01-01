@@ -366,7 +366,7 @@ def test_typewriter_toggle_is_visible_remembers_state_and_preserves_selection(pa
     assert 0 <= box["y"] < box["y"] + box["height"] <= 900
     page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     expect(button).to_have_attribute("aria-checked", "true")
-    expect(button).to_have_accessible_name("Typewriter scrolling")
+    expect(button).to_have_accessible_name("Centered typing")
     _settle(page)
     assert abs(_scroll(page) - before) <= 1
     assert page.evaluate("({from: _pmView.state.selection.from, to: _pmView.state.selection.to})") == selection
@@ -399,6 +399,36 @@ def test_typewriter_toggle_is_visible_remembers_state_and_preserves_selection(pa
     expect(button).to_have_attribute("aria-checked", "false")
 
 
+def test_typewriter_position_switches_between_center_and_bottom(page, server):
+    _ready(page, server, enabled=True)
+    page.locator("#sceneEditCenterOptionsBtn").click()
+    pop = page.locator("#sceneCenterPopover")
+    expect(pop).to_be_visible()
+    bottom_radio = pop.get_by_role("radio", name="Bottom")
+    center_radio = pop.get_by_role("radio", name="Center")
+    expect(center_radio).to_be_checked()
+
+    bottom_radio.click(force=True)
+    page.wait_for_function("() => localStorage.getItem('proseview-typewriter-position') === 'bottom'")
+    _settle(page)
+    delta_bottom = page.evaluate("""() => {
+        const caret = _pmView.coordsAtPos(_pmView.state.selection.head);
+        const box = document.querySelector('#sceneModal .modal-content').getBoundingClientRect();
+        const target = Math.max(box.height * 0.42, Math.min(box.height * 0.80, box.height - 92));
+        return Math.abs((caret.top + caret.bottom) / 2 - (box.top + target));
+    }""")
+    assert delta_bottom <= 3
+
+    page.reload()
+    page.wait_for_function("() => !!window._PM && !!window._pmView")
+    enter_edit_mode(page)
+    page.locator("#sceneEditCenterOptionsBtn").click()
+    expect(pop.get_by_role("radio", name="Bottom")).to_be_checked()
+    pop.get_by_role("radio", name="Center").click(force=True)
+    _settle(page)
+    assert page.evaluate("() => localStorage.getItem('proseview-typewriter-position')") == "center"
+
+
 def test_typewriter_line_tracks_wrapping_and_hides_when_focus_leaves(page, server):
     _ready(page, server)
     page.keyboard.press('ArrowDown')
@@ -419,3 +449,253 @@ def test_typewriter_line_tracks_wrapping_and_hides_when_focus_leaves(page, serve
     page.keyboard.press('Escape')
     page.wait_for_function('() => !_pmEditMode')
     expect(page.locator('#typewriterLineHighlight')).to_be_hidden()
+
+
+def test_typewriter_lamp_tracks_caret_and_keeps_scrolling_preference(page, server):
+    page.emulate_media(reduced_motion='reduce')
+    _ready(page, server, enabled=False)
+    opts_btn = page.locator('#sceneEditTypewriterOptionsBtn')
+    opts_btn.click()
+    pop = page.locator('#sceneTypewriterPopover')
+    expect(pop).to_be_visible()
+    lamp_toggle = pop.locator('#twPopoverPaperBtn')
+    scroll_toggle = page.locator('#sceneEditTypewriterBtn')
+    sound_toggle = pop.get_by_role('switch', name='Key sounds')
+    carriage = page.locator('.typewriter-lamp-carriage')
+    beam = page.locator('.typewriter-lamp-beam')
+    expect(lamp_toggle).to_have_attribute('aria-checked', 'false')
+    expect(sound_toggle).to_be_hidden()
+
+    lamp_toggle.click()
+    expect(carriage).to_be_visible()
+    expect(scroll_toggle).to_have_attribute('aria-checked', 'false')
+    expect(sound_toggle).to_have_attribute('aria-checked', 'false')
+    page.keyboard.press('Escape')
+    expect(opts_btn).to_be_focused()
+    page.evaluate('_pmView.focus()')
+    _settle(page)
+
+    before = carriage.bounding_box()['x']
+    page.keyboard.type('Test')
+    _settle(page)
+    assert carriage.bounding_box()['x'] > before
+    assert page.evaluate("""() => {
+        const caret = _pmView.coordsAtPos(_pmView.state.selection.head);
+        const lamp = document.querySelector('.typewriter-lamp-carriage').getBoundingClientRect();
+        return Math.abs(lamp.left + lamp.width / 2 - caret.left) < 2 && lamp.top >= caret.top;
+    }""")
+
+    scroll_toggle.click()
+    expect(scroll_toggle).to_have_attribute('aria-checked', 'true')
+    expect(carriage).to_be_visible()
+    page.evaluate('_pmView.focus()')
+    page.keyboard.press('Enter')
+    _settle(page)
+    assert page.evaluate("""() => {
+        const box = document.querySelector('#sceneModal .modal-content').getBoundingClientRect();
+        const caret = _pmView.coordsAtPos(_pmView.state.selection.head);
+        return Math.abs((caret.top + caret.bottom) / 2 - (box.top + box.height * 0.42)) <= 2;
+    }""")
+
+    opts_btn.click()
+    lamp_toggle.click()
+    expect(carriage).to_be_hidden()
+    expect(scroll_toggle).to_have_attribute('aria-checked', 'true')
+    lamp_toggle.click()
+    page.keyboard.press('Escape')
+    page.evaluate('_pmView.focus()')
+    page.keyboard.press('ControlOrMeta+s')
+    page.wait_for_function('() => !_pmEditMode')
+    expect(beam).to_be_hidden()
+    expect(carriage).to_be_hidden()
+    page.reload()
+    page.wait_for_function('() => !!window._PM && !!window._pmView')
+    expect(beam).to_be_hidden()
+    expect(carriage).to_be_hidden()
+    open_scene_appearance(page)
+    expect(page.locator('#modalTypewriterLampBtn')).to_have_attribute('aria-checked', 'true')
+    expect(page.locator('#modalTypewriterBtn')).to_have_attribute('aria-checked', 'true')
+
+
+def test_typewriter_lamp_can_be_toggled_while_reading(page, server):
+    open_scene(page, server, LARGE_SCENE_REL)
+    page.evaluate("setSceneToolbarMode('pinned')")
+    editor = page.locator('#sceneProseHost .ProseMirror')
+    beam = page.locator('.typewriter-lamp-beam')
+    carriage = page.locator('.typewriter-lamp-carriage')
+    rail = page.locator('.typewriter-lamp-rail')
+    lamp_toggle = page.get_by_role('switch', name='Typewriter mode')
+    reading_font = editor.evaluate('el => getComputedStyle(el).fontFamily')
+    expect(editor).to_have_attribute('contenteditable', 'false')
+    expect(beam).to_be_hidden()
+
+    open_scene_appearance(page)
+    lamp_toggle.click()
+    expect(lamp_toggle).to_have_attribute('aria-checked', 'true')
+    expect(page.locator('#modalFontOverrideBadge')).to_be_visible()
+    expect(page.locator('#modalFontSelect')).to_be_disabled()
+    expect(editor).to_have_attribute('contenteditable', 'false')
+    expect(beam).to_be_hidden()
+    expect(carriage).to_be_hidden()
+    expect(rail).to_be_hidden()
+    paper_font = editor.evaluate('el => getComputedStyle(el).fontFamily')
+    assert paper_font != reading_font
+    page.keyboard.press('Escape')
+
+    enter_edit_mode(page)
+    expect(beam).to_be_visible()
+    expect(carriage).to_be_visible()
+    expect(rail).to_be_visible()
+    assert editor.evaluate('el => getComputedStyle(el).fontFamily') == paper_font
+    page.keyboard.press('Escape')
+    expect(editor).to_have_attribute('contenteditable', 'false')
+    expect(beam).to_be_hidden()
+    expect(carriage).to_be_hidden()
+    expect(rail).to_be_hidden()
+    assert editor.evaluate('el => getComputedStyle(el).fontFamily') == paper_font
+
+    open_scene_appearance(page)
+    lamp_toggle.click()
+    expect(beam).to_be_hidden()
+    expect(page.locator('#modalFontOverrideBadge')).to_be_hidden()
+    expect(page.locator('#modalFontSelect')).to_be_enabled()
+    assert editor.evaluate('el => getComputedStyle(el).fontFamily') == reading_font
+
+
+def test_typewriter_glow_sliders_remember_intensity_angle_and_reach(page, server):
+    _ready(page, server, enabled=False)
+    page.evaluate("selectTheme('graphite-dark')")
+    page.locator('#sceneEditTypewriterOptionsBtn').click()
+    pop = page.locator('#sceneTypewriterPopover')
+    slider = pop.get_by_role('slider', name='Brightness')
+    angle = pop.get_by_role('slider', name='Spread')
+    reach = pop.get_by_role('slider', name='Reach')
+    expect(slider).to_be_hidden()
+    expect(angle).to_be_hidden()
+    expect(reach).to_be_hidden()
+    pop.locator('#twPopoverPaperBtn').click()
+    expect(slider).to_have_value('60')
+    expect(angle).to_have_value('150')
+    expect(reach).to_have_value('100')
+    beam = page.locator('.typewriter-lamp-beam')
+    initial_opacity = float(beam.evaluate('el => getComputedStyle(el).opacity'))
+    assert initial_opacity > 0
+
+    angle.press('Home')
+    expect(angle).to_have_attribute('aria-valuetext', '60 degrees')
+    narrow_glow = beam.evaluate('el => getComputedStyle(el).backgroundImage')
+    assert 'conic-gradient' in narrow_glow
+    angle.press('End')
+    expect(angle).to_have_attribute('aria-valuetext', '240 degrees')
+    expect(page.locator('#modalTypewriterGlowAngleValue')).to_have_text('240°')
+    wide_glow = beam.evaluate('el => getComputedStyle(el).backgroundImage')
+    assert 'conic-gradient' in wide_glow and wide_glow != narrow_glow
+    assert float(beam.evaluate('el => getComputedStyle(el).opacity')) == initial_opacity
+
+    reach.press('Home')
+    expect(reach).to_have_attribute('aria-valuetext', '40%')
+    near_beam = beam.bounding_box()
+    lamp = page.locator('.typewriter-lamp-carriage')
+    lamp_position = lamp.bounding_box()
+    reach.press('End')
+    expect(reach).to_have_attribute('aria-valuetext', '200%')
+    expect(page.locator('#modalTypewriterGlowReachValue')).to_have_text('200%')
+    far_beam = beam.bounding_box()
+    assert far_beam['width'] > near_beam['width'] and far_beam['height'] > near_beam['height']
+    assert lamp.bounding_box() == lamp_position
+    expect(angle).to_have_value('240')
+    assert float(beam.evaluate('el => getComputedStyle(el).opacity')) == initial_opacity
+
+    slider.press('End')
+    expect(slider).to_have_attribute('aria-valuetext', '100%')
+    assert float(beam.evaluate('el => getComputedStyle(el).opacity')) > initial_opacity
+    slider.press('Home')
+    expect(slider).to_have_attribute('aria-valuetext', 'Off')
+    expect(page.locator('#modalTypewriterGlowValue')).to_have_text('Off')
+    expect(beam).to_have_css('opacity', '0')
+    expect(page.locator('.typewriter-lamp-carriage')).to_be_visible()
+    assert 'Courier New' in page.locator('#sceneProseHost .ProseMirror').evaluate('el => getComputedStyle(el).fontFamily')
+
+    page.reload()
+    page.wait_for_function('() => !!window._PM && !!window._pmView')
+    enter_edit_mode(page)
+    page.locator('#sceneEditTypewriterOptionsBtn').click()
+    expect(slider).to_have_value('0')
+    expect(angle).to_have_value('240')
+    expect(reach).to_have_value('200')
+    expect(beam).to_have_css('opacity', '0')
+
+
+def test_typewriter_glow_warmth_changes_color_at_constant_brightness(page, server):
+    _ready(page, server, enabled=False)
+    page.evaluate("selectTheme('graphite-dark')")
+    page.locator('#sceneEditTypewriterOptionsBtn').click()
+    pop = page.locator('#sceneTypewriterPopover')
+    warmth = pop.get_by_role('slider', name='Warmth')
+    expect(warmth).to_be_hidden()
+    pop.locator('#twPopoverPaperBtn').click()
+    expect(warmth).to_have_value('65')
+    beam = page.locator('.typewriter-lamp-beam')
+    expect(beam).to_be_visible()
+    read_light = """el => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        const style = getComputedStyle(el);
+        const color = property => {
+            ctx.fillStyle = style.getPropertyValue(property).trim();
+            ctx.fillRect(0, 0, 1, 1);
+            const rgb = Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+            const linear = rgb.map(channel => {
+                const srgb = channel / 255;
+                return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+            });
+            return { rgb, luminance: linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722 };
+        };
+        return { opacity: style.opacity, gradient: style.backgroundImage,
+            beam: color('--glow-light'), core: color('--glow-core') };
+    }"""
+    warmth.press('Home')
+    expect(warmth).to_have_attribute('aria-valuetext', 'Neutral')
+    neutral = beam.evaluate(read_light)
+    warmth.press('End')
+    expect(warmth).to_have_attribute('aria-valuetext', 'Amber')
+    expect(page.locator('#modalTypewriterGlowWarmthValue')).to_have_text('Amber')
+    amber = beam.evaluate(read_light)
+    assert 'conic-gradient' in neutral['gradient'] and amber['gradient'] != neutral['gradient']
+    assert amber['opacity'] == neutral['opacity']
+    for region in ('beam', 'core'):
+        assert len(set(neutral[region]['rgb'])) == 1
+        assert amber[region]['rgb'][0] > amber[region]['rgb'][2]
+        assert abs(amber[region]['luminance'] - neutral[region]['luminance']) < 0.005
+
+    page.reload()
+    page.wait_for_function('() => !!window._PM && !!window._pmView')
+    enter_edit_mode(page)
+    page.locator('#sceneEditTypewriterOptionsBtn').click()
+    expect(warmth).to_have_value('100')
+    expect(pop.get_by_role('slider', name='Brightness')).to_have_value('60')
+
+
+def test_typewriter_font_chips_and_lamp_presets_persist(page, server):
+    _ready(page, server, enabled=False)
+    page.locator('#sceneEditTypewriterOptionsBtn').click()
+    pop = page.locator('#sceneTypewriterPopover')
+    pop.locator('#twPopoverPaperBtn').click()
+
+    pop.get_by_role('button', name='Slab').click()
+    assert page.evaluate("() => localStorage.getItem('proseview-typewriter-font')") == 'slab'
+    assert 'American Typewriter' in page.locator('#sceneProseHost .ProseMirror').evaluate('el => getComputedStyle(el).fontFamily')
+
+    pop.get_by_role('button', name='Late').click()
+    assert page.locator('#modalTypewriterGlow').input_value() == '42'
+    assert page.locator('#modalTypewriterGlowWarmth').input_value() == '92'
+    assert page.locator('#modalTypewriterGlowAngle').input_value() == '115'
+
+    pop.get_by_role('button', name='Reset lamp').click()
+    assert page.locator('#modalTypewriterGlow').input_value() == '60'
+    assert page.locator('#modalTypewriterGlowWarmth').input_value() == '65'
+    assert page.locator('#modalTypewriterGlowAngle').input_value() == '150'
+
+    pop.get_by_role('button', name='Keep reading').click()
+    open_scene_appearance(page)
+    expect(page.locator('#modalFontOverrideBadge')).to_be_hidden()
+    expect(page.locator('#modalFontSelect')).to_be_enabled()

@@ -444,18 +444,18 @@
 
         function closeSceneToolbarMenus(options) {
             var restoreFocus = !!(options && options.restoreFocus);
-            var focusedOpener = null;
+            var focusedOpener = window._scenePopoverOpener || null;
             document.querySelectorAll('.scene-toolbar-popover').forEach(function(menu) {
                 if (menu.hidden) return;
-                var opener = document.querySelector('[aria-controls="' + menu.id + '"]');
                 menu.hidden = true;
                 if (menu.id === 'sceneAppearanceMenu' && typeof stopReadAloudSample === 'function') stopReadAloudSample();
-                if (opener) {
+                document.querySelectorAll('[aria-controls="' + menu.id + '"]').forEach(function(opener) {
                     opener.setAttribute('aria-expanded', 'false');
-                    focusedOpener = focusedOpener || opener;
-                }
+                    if (!focusedOpener) focusedOpener = opener;
+                });
             });
-            if (restoreFocus && focusedOpener) focusedOpener.focus();
+            window._scenePopoverOpener = null;
+            if (restoreFocus && focusedOpener && focusedOpener.isConnected) focusedOpener.focus();
         }
 
         function toggleSceneToolbarMenu(menuId, opener) {
@@ -467,6 +467,7 @@
             revealSceneToolbar(false);
             menu.hidden = false;
             opener.setAttribute('aria-expanded', 'true');
+            window._scenePopoverOpener = opener;
         }
 
         function isHorizontalBeatMapOpen() {
@@ -536,7 +537,9 @@
                 }, 500);
             });
             document.addEventListener('pointerdown', function(event) {
-                if (!event.target.closest('.scene-toolbar-menu-wrap')) closeSceneToolbarMenus();
+                if (!event.target.closest('.scene-toolbar-menu-wrap, .scene-toolbar-popover, [data-tw-popover-opener]')) {
+                    closeSceneToolbarMenus();
+                }
             });
         }
 
@@ -909,19 +912,53 @@
             return closeSceneModal({ home: true });
         }
 
-        // Focus mode hides the toolbar and leaves the panel alone: the writer
-        // opens and closes that themselves.
+        // Focus mode auto-hides the top toolbar, hides the right dock
+        // non-destructively (keeping live streams and drafts intact), hides
+        // the left file sidebar unless the writer opens Files during Focus,
+        // and collapses the activity bar to its narrow 48px icon rail.
+        function _syncFocusModeControls(active) {
+            var btn = document.getElementById('modalFocusBtn');
+            if (btn) {
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            }
+            var sw = document.getElementById('modalFocusSwitch');
+            if (sw) sw.setAttribute('aria-checked', active ? 'true' : 'false');
+            var editBtn = document.getElementById('sceneEditFocusBtn');
+            if (editBtn) {
+                editBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                editBtn.setAttribute('data-tip', 'Focus mode: ' + (active ? 'On' : 'Off')
+                    + '. Auto-hide toolbar and hide sidebars.');
+            }
+            var reveal = document.getElementById('sceneToolbarReveal');
+            if (reveal) {
+                var label = active ? 'Show toolbar (Focus mode is on)' : 'Show scene toolbar';
+                reveal.setAttribute('aria-label', label);
+                reveal.setAttribute('title', label);
+            }
+        }
+
+        function _applyFocusModeState(entering) {
+            var root = document.documentElement;
+            root.classList.toggle('pv-scene-focus', entering);
+            root.classList.remove('pv-scene-focus-sidebar');
+            var panel = document.getElementById('discussPanel');
+            if (panel) panel.inert = entering;
+            if (typeof syncSidebarInteractiveState === 'function') syncSidebarInteractiveState();
+            _syncFocusModeControls(entering);
+            requestAnimationFrame(function() {
+                window.dispatchEvent(new Event('proseview:workspace-metrics'));
+                if (typeof _typewriterCenterCaret === 'function') _typewriterCenterCaret(true);
+            });
+        }
+
         function toggleFocusMode() {
             var mc = document.querySelector('#sceneModal .modal-content');
             if (!mc) return;
             var entering = !mc.classList.contains('modal-focus');
             clearSceneToolbarHideTimer();
             mc.classList.toggle('modal-focus', entering);
-            var btn = document.getElementById('modalFocusBtn');
-            if (btn) {
-                btn.classList.toggle('is-active', entering);
-                btn.setAttribute('aria-pressed', entering ? 'true' : 'false');
-            }
+            _applyFocusModeState(entering);
             closeSceneToolbarMenus();
             setSceneToolbarHidden(entering || _sceneToolbarMode === 'hidden');
         }
@@ -930,11 +967,7 @@
             clearSceneToolbarHideTimer();
             var mc = document.querySelector('#sceneModal .modal-content');
             if (mc) mc.classList.remove('modal-focus');
-            var btn = document.getElementById('modalFocusBtn');
-            if (btn) {
-                btn.classList.remove('is-active');
-                btn.setAttribute('aria-pressed', 'false');
-            }
+            _applyFocusModeState(false);
             setSceneToolbarHidden(_sceneToolbarMode === 'hidden');
         }
 
@@ -1002,7 +1035,11 @@
                 toggleSceneEdit();
             } else if ((e.key === 'b' || e.key === 'B') && !_pmEditMode) {
                 e.preventDefault();
-                setSidebarOpen(document.documentElement.dataset.sidebar === 'closed');
+                var root = document.documentElement;
+                var isOpen = root.classList.contains('pv-scene-focus')
+                    ? root.classList.contains('pv-scene-focus-sidebar')
+                    : root.dataset.sidebar !== 'closed';
+                setSidebarOpen(!isOpen);
             } else if ((e.key === 'm' || e.key === 'M') && !_pmEditMode && !e.shiftKey && !document.querySelector('dialog[open]')) {
                 if (typeof bookmarkCurrentSpot === 'function') {
                     e.preventDefault();

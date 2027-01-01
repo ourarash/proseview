@@ -306,7 +306,10 @@
 
         function toggleSidebarMode(mode) {
             if (mode !== 'source-control') mode = 'files';
-            var closed = document.documentElement.dataset.sidebar === 'closed';
+            var html = document.documentElement;
+            var closed = html.classList.contains('pv-scene-focus')
+                ? !html.classList.contains('pv-scene-focus-sidebar')
+                : html.dataset.sidebar === 'closed';
             if (!closed && _scActiveMode() === mode) {
                 setSidebarOpen(false);
                 return;

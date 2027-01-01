@@ -953,8 +953,12 @@ let currentTab = 'overview';
             // when open (app.css) rather than stepping aside.
             const covers = root.classList.contains('pv-phone') || window.matchMedia('(max-width: 700px)').matches;
             const compactDock = !covers && utilityDockOpen && window.matchMedia('(max-width: 1120px)').matches;
-            const responsivelyRetracted = root.dataset.cssZoom === 'true' || compactDock;
-            const hidden = root.dataset.sidebar === 'closed' || responsivelyRetracted;
+            const inSceneFocus = !covers && root.classList.contains('pv-scene-focus');
+            const responsivelyRetracted = root.dataset.cssZoom === 'true' || (!inSceneFocus && compactDock);
+            const sidebarClosed = inSceneFocus
+                ? !root.classList.contains('pv-scene-focus-sidebar')
+                : root.dataset.sidebar === 'closed';
+            const hidden = sidebarClosed || responsivelyRetracted;
             sidebar.inert = hidden;
             // Beside the compact dock only the file browser steps aside: the
             // activity bar stays, so the way between views never moves while

@@ -1354,6 +1354,10 @@
 
         function toggleScenePanel(trigger) {
             const panel = document.getElementById('discussPanel');
+            if (document.documentElement.classList.contains('pv-scene-focus')) {
+                if (typeof exitFocusMode === 'function') exitFocusMode();
+                if (panel && !panel.hidden) return;
+            }
             if (panel && !panel.hidden) { closeScenePanel(); return; }
             if (!_sceneScopedViewIsOpen()) {
                 var fallbackDoc = discussFallbackDocument();

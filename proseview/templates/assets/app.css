@@ -1619,9 +1619,8 @@
             scroll-behavior: auto;
         }
 
-        /* Keep the bottommost block and inline comment editor reachable above
-           the floating Edit-mode bar. */
-        .modal-content.editing-prose #sceneProseHost {
+        /* Leave room for the edit bar and keep the paper margin after saving. */
+        .modal-content:is(.editing-prose, .typewriter-lamp) #sceneProseHost {
             padding-bottom: 96px;
         }
 
@@ -1644,6 +1643,301 @@
 
         .modal-content:not(.editing-prose.typewriter-scrolling) .typewriter-line-highlight {
             display: none;
+        }
+
+        .modal-content.typewriter-lamp {
+            overflow-x: clip;
+        }
+
+        /* Typewriter mode only: clean solid white in light themes, solid black
+           in dark themes. Use Matte or Cream for tinted full-bleed paper. */
+        .modal-content.typewriter-lamp:is(:not([data-tw-paper]), [data-tw-paper="theme"]) {
+            background: #ffffff;
+        }
+
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .modal-content.typewriter-lamp:is(:not([data-tw-paper]), [data-tw-paper="theme"]) {
+            background: #000000;
+        }
+
+        .modal-content.typewriter-lamp #sceneProseHost {
+            padding-block-start: clamp(24px, 4cqi, 52px);
+            padding-inline: clamp(16px, 5cqi, 64px);
+            background: transparent;
+            border-radius: 0;
+            box-shadow: none;
+            isolation: isolate;
+        }
+
+        /* Full-bleed Matte (Alhora-inspired warm taupe) and Cream paper sheets. */
+        .modal-content.typewriter-lamp[data-tw-paper="matte"] {
+            --tw-sheet-ink: #1e1915;
+            --tw-sheet-muted: #4a423b;
+            background:
+                repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.016) 0 1px, rgba(0, 0, 0, 0.020) 1px 2px),
+                radial-gradient(ellipse 92% 88% at 50% 48%, #a69c93 0%, #948b82 62%, #7f766f 100%);
+            color: var(--tw-sheet-ink);
+        }
+
+        .modal-content.typewriter-lamp[data-tw-paper="cream"] {
+            --tw-sheet-ink: #26211c;
+            --tw-sheet-muted: #655b50;
+            background:
+                repeating-linear-gradient(90deg, rgba(120, 96, 64, 0.012) 0 1px, rgba(255, 255, 255, 0.022) 1px 2px),
+                radial-gradient(ellipse 92% 88% at 50% 48%, #f8f2e6 0%, #f1e8d6 64%, #e5dac4 100%);
+            color: var(--tw-sheet-ink);
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) #sceneProseHost {
+            background: transparent;
+            box-shadow: none;
+            border-radius: 0;
+            color: var(--tw-sheet-ink);
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) #sceneProseHost .ProseMirror {
+            color: var(--tw-sheet-ink);
+            caret-color: var(--tw-sheet-ink);
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .modal-header[data-toolbar-hidden="false"] {
+            background: color-mix(in srgb, #8e857c 42%, transparent);
+            border-bottom-color: rgba(30, 25, 21, 0.14);
+        }
+
+        .modal-content.typewriter-lamp[data-tw-paper="cream"] .modal-header[data-toolbar-hidden="false"] {
+            background: color-mix(in srgb, #f1e8d6 72%, transparent);
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .modal-header :is(#modalTitle, .scene-toolbar-button) {
+            color: var(--tw-sheet-ink);
+        }
+
+        /* Hide margin line numbers while writing in Typewriter mode so the paper stays calm. */
+        #sceneModal .modal-content.typewriter-lamp.line-numbers .modal-body {
+            padding-left: 0 !important;
+        }
+
+        #sceneModal .modal-content.typewriter-lamp.line-numbers .ProseMirror > [data-line]::before,
+        #sceneModal .modal-content.typewriter-lamp.line-numbers.editing-prose .ProseMirror > [data-line]::before,
+        #sceneModal .modal-content.typewriter-lamp.line-numbers .ProseMirror > [data-line] .pm-line-jump,
+        #sceneModal .modal-content.typewriter-lamp.line-numbers.editing-prose .ProseMirror > [data-line] .pm-line-jump,
+        #sceneModal .modal-content.typewriter-lamp .source-wrap-gutter {
+            display: none !important;
+        }
+
+        .modal-content.typewriter-lamp:is(:not([data-tw-font]), [data-tw-font="courier"]) #sceneProseHost {
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .modal-content.typewriter-lamp[data-tw-font="slab"] #sceneProseHost {
+            font-family: 'American Typewriter', 'Rockwell', 'Courier New', serif;
+        }
+
+        .modal-content.typewriter-lamp[data-tw-font="mono"] #sceneProseHost {
+            font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+        }
+
+        .modal-content.typewriter-lamp #sceneProseHost .ProseMirror {
+            z-index: 1;
+            line-height: 1.67;
+        }
+
+        .editing-prose.typewriter-lamp .typewriter-line-highlight {
+            display: none;
+        }
+
+        .typewriter-lamp-layer {
+            --glow-warmth: var(--typewriter-glow-warmth, 65%);
+            /* Each pair has matched luminance. Linear mixing keeps it steady. */
+            --glow-core: color-mix(in srgb-linear, #fff0b8 var(--glow-warmth), #f0f0f0);
+            --glow-light: color-mix(in srgb-linear, #ffdb90 var(--glow-warmth), #dfdfdf);
+            display: none;
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: var(--tw-rail-left, 0px);
+            width: var(--tw-rail-width, 100%);
+            overflow-x: clip;
+            overflow-y: visible;
+            border-radius: inherit;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .editing-prose.typewriter-lamp .pv-callout > .typewriter-lamp-layer {
+            overflow: clip;
+        }
+
+        .modal-content.editing-prose.typewriter-lamp .typewriter-lamp-layer {
+            display: block;
+        }
+
+        .editing-prose.typewriter-lamp .pv-callout:has(> .typewriter-lamp-layer) {
+            isolation: isolate;
+        }
+
+        .editing-prose.typewriter-lamp .pv-callout:has(> .typewriter-lamp-layer) > .pv-callout-body {
+            isolation: isolate;
+        }
+
+        .typewriter-lamp-beam {
+            --beam-angle: var(--typewriter-glow-angle, 150deg);
+            --beam-reach: var(--typewriter-glow-reach, 1);
+            --beam-rise: calc(min(360px, 95cqi) * var(--beam-reach));
+            position: absolute;
+            left: calc(var(--typewriter-lamp-x) - var(--tw-rail-left, 0px));
+            top: var(--typewriter-lamp-y);
+            width: calc(min(780px, 130%) * var(--beam-reach));
+            /* The cone can spread below the lamp at wide angles. */
+            height: calc(var(--beam-rise) * 1.5);
+            transform: translate(-50%, calc(-100% / 1.5));
+            /* A bright pool at the carriage and a softer cone across the page. */
+            background:
+                radial-gradient(ellipse 76px 52px at 50% calc(100% - 5px) in srgb-linear,
+                    var(--glow-core) 0%, color-mix(in srgb-linear, var(--glow-core) 94%, transparent) 20%,
+                    color-mix(in srgb-linear, var(--glow-light) 72%, transparent) 40%,
+                    color-mix(in srgb-linear, var(--glow-light) 28%, transparent) 66%,
+                    transparent 100%) 0 0 / 100% var(--beam-rise) no-repeat,
+                conic-gradient(from calc(-3.5deg - var(--beam-angle) / 2) at 50% var(--beam-rise) in srgb-linear,
+                    transparent 0deg, color-mix(in srgb-linear, var(--glow-light) 6%, transparent) calc(var(--beam-angle) * 0.067),
+                    color-mix(in srgb-linear, var(--glow-light) 33%, transparent) calc(var(--beam-angle) * 0.161),
+                    color-mix(in srgb-linear, var(--glow-light) 68%, transparent) calc(var(--beam-angle) * 0.282),
+                    color-mix(in srgb-linear, var(--glow-light) 88%, transparent) calc(var(--beam-angle) * 0.537),
+                    color-mix(in srgb-linear, var(--glow-light) 72%, transparent) calc(var(--beam-angle) * 0.758),
+                    color-mix(in srgb-linear, var(--glow-light) 31%, transparent) calc(var(--beam-angle) * 0.879),
+                    color-mix(in srgb-linear, var(--glow-light) 7%, transparent) calc(var(--beam-angle) * 0.940),
+                    transparent var(--beam-angle) 360deg);
+            mask-image: radial-gradient(ellipse 56% calc(var(--beam-rise) * 1.1) at 50% var(--beam-rise),
+                #000 4%, #000b 20%, #0004 46%, transparent 72%);
+            filter: blur(8px);
+            opacity: var(--typewriter-glow, 0.6);
+        }
+
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .modal-content.typewriter-lamp:not([data-tw-paper="matte"]):not([data-tw-paper="cream"]) .typewriter-lamp-beam {
+            opacity: calc(var(--typewriter-glow, 0.6) * 0.22 / 0.6);
+        }
+
+        .modal-content.typewriter-lamp[data-tw-paper="matte"] .typewriter-lamp-beam {
+            opacity: calc(var(--typewriter-glow, 0.6) * 1.12);
+        }
+
+        /* Full-bleed metallic carriage rail with dark knurled end caps. */
+        .typewriter-lamp-rail {
+            position: absolute;
+            top: calc(var(--typewriter-lamp-y) + 2px);
+            inset-inline: 0;
+            height: 5px;
+            border-block: 1px solid #2e3137;
+            background: linear-gradient(180deg, #8b8f96 0%, #4b4f56 42%, #2c2f35 72%, #5c6067 100%);
+            box-shadow: 0 2px 3px rgba(18, 16, 14, 0.42), 0 6px 12px rgba(18, 16, 14, 0.22);
+        }
+
+        .typewriter-lamp-rail::before,
+        .typewriter-lamp-rail::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 9px;
+            height: 12px;
+            transform: translateY(-50%);
+            border: 1px solid #1e2024;
+            background:
+                repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0 1px, rgba(0, 0, 0, 0.35) 1px 2px),
+                linear-gradient(180deg, #4b4e54, #202226 55%, #373a40);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+        }
+
+        .typewriter-lamp-rail::before {
+            left: 0;
+            border-radius: 0 2px 2px 0;
+        }
+
+        .typewriter-lamp-rail::after {
+            right: 0;
+            border-radius: 2px 0 0 2px;
+        }
+
+        /* Slim porcelain pill carriage with 3 subtle indicator dots and T-guide. */
+        .typewriter-lamp-carriage {
+            position: absolute;
+            top: calc(var(--typewriter-lamp-y) + 2px);
+            left: calc(var(--typewriter-lamp-x) - var(--tw-rail-left, 0px));
+            width: 34px;
+            height: 13px;
+            border: 1px solid rgba(110, 108, 104, 0.55);
+            border-radius: 999px;
+            transform: translate(-50%, -33%);
+            background: linear-gradient(180deg, #fbfaf7 0%, #eae6de 55%, #cbc6be 100%);
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.9), 0 2px 5px rgba(20, 18, 15, 0.42);
+        }
+
+        .typewriter-lamp-carriage::before,
+        .typewriter-lamp-carriage::after {
+            content: '';
+            position: absolute;
+            opacity: calc(var(--typewriter-glow, 0.6) / 0.6);
+        }
+
+        .typewriter-lamp-carriage::before {
+            inset: -1px 10px auto;
+            height: 2px;
+            border-radius: 50%;
+            background: var(--glow-core);
+            box-shadow: 0 -2px 8px 2px color-mix(in srgb-linear, var(--glow-light) 70%, transparent);
+        }
+
+        .typewriter-lamp-carriage::after {
+            top: 4.5px;
+            left: 6px;
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: #d87a5f;
+            box-shadow: 5px 0 #d8b566, 10px 0 #89aa83;
+        }
+
+        /* Crisp dark T-shaped typing guide rising up to the active baseline. */
+        .typewriter-lamp-guide {
+            position: absolute;
+            left: 50%;
+            bottom: calc(100% + 1px);
+            width: 1.5px;
+            height: 6px;
+            transform: translateX(-50%);
+            background: rgba(24, 20, 16, 0.86);
+            pointer-events: none;
+        }
+
+        .typewriter-lamp-guide::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 9px;
+            height: 1.5px;
+            transform: translateX(-50%);
+            background: rgba(24, 20, 16, 0.86);
+        }
+
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .modal-content.typewriter-lamp:not([data-tw-paper="matte"]):not([data-tw-paper="cream"]) .typewriter-lamp-guide,
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .modal-content.typewriter-lamp:not([data-tw-paper="matte"]):not([data-tw-paper="cream"]) .typewriter-lamp-guide::before {
+            background: rgba(235, 232, 224, 0.65);
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .editing-prose :is(.typewriter-lamp-beam, .typewriter-lamp-rail, .typewriter-lamp-carriage) {
+                transition: left 100ms ease-out, top 130ms ease-out;
+            }
+        }
+
+        @media (forced-colors: active) {
+            .modal-content.editing-prose.typewriter-lamp .typewriter-lamp-layer {
+                display: none;
+            }
+
+            .editing-prose.typewriter-scrolling.typewriter-lamp .typewriter-line-highlight {
+                display: block;
+            }
         }
 
         /* The sentence being read aloud. */
@@ -1926,8 +2220,13 @@
             color: var(--primary);
         }
 
-        .scene-toolbar-text-size {
+        .scene-toolbar-text-size,
+        .scene-toolbar-size-field:has(> output.text-size-value) {
             grid-template-columns: 72px minmax(0, 1fr) auto;
+        }
+
+        .scene-typewriter-popover .scene-toolbar-size-field output.text-size-value {
+            min-width: 42px;
         }
 
         .text-size-actions {
@@ -12963,12 +13262,49 @@
         }
 
         /* ── Modal focus mode ──────────────────────────────────────────── */
-        /* Scene chrome that has not moved into the dock. The stat grid, the
-           pass list and the task rows live in the panel now, and focus mode
-           closes the panel outright. */
+        /* Hides the top toolbar (auto-hide with reveal handle), stats, alerts,
+           right utility dock (non-destructively via inert + display:none so
+           live streams and drafts stay intact), and left file sidebar (unless
+           the writer explicitly opens Files in Focus). Keeps the narrow 48px
+           icon activity bar visible. */
         #sceneModal .modal-content.modal-focus #modalStats,
         #sceneModal .modal-content.modal-focus #modalAlerts {
             display: none;
+        }
+
+        html.pv-scene-focus:not(.pv-phone):not([data-css-zoom="true"]) #discussPanel {
+            display: none !important;
+        }
+
+        html.pv-scene-focus:not(.pv-phone):not([data-css-zoom="true"]) body,
+        html.pv-scene-focus:not(.pv-phone):not([data-css-zoom="true"]) body.discuss-open,
+        html.pv-scene-focus:not(.pv-phone):not([data-css-zoom="true"]) body.discuss-open.btw-split-open:not(.btw-split-stacked) {
+            margin-right: 0 !important;
+            margin-left: var(--activity-w) !important;
+            width: calc(100% - var(--activity-w)) !important;
+        }
+
+        @media (min-width: 701px) {
+            html.pv-scene-focus.pv-scene-focus-sidebar:not(.pv-phone):not([data-css-zoom="true"]) body,
+            html.pv-scene-focus.pv-scene-focus-sidebar:not(.pv-phone):not([data-css-zoom="true"]) body.discuss-open,
+            html.pv-scene-focus.pv-scene-focus-sidebar:not(.pv-phone):not([data-css-zoom="true"]) body.discuss-open.btw-split-open:not(.btw-split-stacked) {
+                margin-left: calc(var(--activity-w) + var(--sidebar-w)) !important;
+                width: calc(100% - var(--activity-w) - var(--sidebar-w)) !important;
+            }
+        }
+
+        html.pv-scene-focus:not(.pv-scene-focus-sidebar):not(.pv-phone):not([data-css-zoom="true"]) .repo-sidebar {
+            transform: translateX(calc(-1 * (var(--activity-w) + var(--sidebar-w))));
+            pointer-events: none;
+        }
+
+        html.pv-scene-focus.pv-scene-focus-sidebar:not(.pv-phone):not([data-css-zoom="true"]) .repo-sidebar {
+            transform: none;
+            pointer-events: auto;
+        }
+
+        html.pv-scene-focus .activity-nav-toggle {
+            display: none !important;
         }
 
         @media (max-width: 700px) {
@@ -22266,10 +22602,420 @@
             outline-offset: 2px;
         }
 
-        .scene-edit-typewriter-btn[aria-checked="true"] {
+        .scene-edit-typewriter-btn[aria-checked="true"],
+        .scene-edit-focus-btn[aria-pressed="true"] {
             border-color: color-mix(in srgb, var(--primary) 25%, var(--border));
             background: color-mix(in srgb, var(--primary) 8%, var(--surface-card));
             color: var(--primary);
+        }
+
+        .scene-edit-typewriter-split {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid transparent;
+            border-radius: 6px;
+        }
+
+        .scene-edit-typewriter-split.is-on {
+            border-color: color-mix(in srgb, var(--primary) 28%, var(--border));
+            background: color-mix(in srgb, var(--primary) 8%, var(--surface-card));
+        }
+
+        .scene-edit-typewriter-split .scene-edit-typewriter-btn {
+            border: 0;
+            background: transparent;
+            border-radius: 5px;
+        }
+
+        .scene-edit-typewriter-split.is-on .scene-edit-typewriter-btn {
+            color: var(--primary);
+        }
+
+        .scene-edit-typewriter-split .scene-edit-typewriter-chev {
+            width: 18px;
+            border-left: 1px solid transparent;
+            border-radius: 0 5px 5px 0;
+        }
+
+        .scene-edit-typewriter-split.is-on .scene-edit-typewriter-chev {
+            border-left-color: color-mix(in srgb, var(--primary) 22%, var(--border));
+        }
+
+        .scene-edit-typewriter-split .scene-edit-typewriter-chev[aria-expanded="true"] {
+            background: color-mix(in srgb, var(--primary) 16%, transparent);
+            color: var(--primary);
+        }
+
+        /* ── Anchored Typewriter & Centered typing popovers ────────────── */
+        .scene-toolbar-menu-subheading {
+            margin: 8px 0 2px;
+            padding: 8px 6px 2px;
+            border-top: 1px solid var(--border);
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.055em;
+        }
+
+        .scene-toolbar-select-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .scene-toolbar-select-wrap select {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .scene-toolbar-override-badge {
+            flex: 0 0 auto;
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: color-mix(in srgb, var(--primary) 12%, transparent);
+            color: var(--primary);
+            white-space: nowrap;
+        }
+
+        .scene-toolbar-workspace-switches {
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px solid var(--border);
+        }
+
+        .tw-settings-link {
+            justify-content: space-between;
+            color: var(--primary);
+            font-weight: 500;
+            min-height: 32px;
+            padding: 5px 6px;
+        }
+
+        .tw-settings-link > span:first-child {
+            width: auto;
+            color: inherit;
+            text-align: left;
+        }
+
+        .tw-pos-row {
+            margin: 2px 0 4px;
+            padding: 2px 6px 4px;
+            border: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .tw-pos-row legend {
+            float: left;
+            padding: 0;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .tw-pos-segmented {
+            flex: 0 0 auto;
+            width: 132px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .tw-pos-segmented span {
+            padding: 4px 8px;
+            font-size: 11px;
+        }
+
+        .scene-center-popover {
+            position: fixed;
+            top: auto;
+            right: 18px;
+            bottom: 64px;
+            width: min(286px, calc(100vw - 20px));
+            max-height: none;
+            overflow: visible;
+            padding: 10px 12px;
+            z-index: 3250;
+        }
+
+        .scene-typewriter-popover {
+            position: fixed;
+            top: auto;
+            right: 18px;
+            bottom: 64px;
+            width: min(560px, calc(100vw - 20px));
+            max-height: none;
+            overflow: visible;
+            padding: 12px 14px;
+            z-index: 3250;
+        }
+
+        .scene-typewriter-popover:has(#twPopoverBody[hidden]) {
+            width: min(312px, calc(100vw - 20px));
+        }
+
+        .tw-pop-top-heading {
+            padding-bottom: 4px;
+        }
+
+        .tw-paper-switch {
+            padding-top: 5px;
+            padding-bottom: 6px;
+        }
+
+        .tw-pop-grid {
+            margin-top: 6px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+            gap: 14px;
+            align-items: start;
+        }
+
+        .scene-typewriter-popover:has(#twPopoverBody[hidden]) .tw-pop-grid {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0;
+        }
+
+        .tw-pop-col {
+            min-width: 0;
+        }
+
+        .tw-pop-col-right {
+            padding-left: 14px;
+            border-left: 1px solid var(--border);
+        }
+
+        @media (max-width: 560px) {
+            .scene-typewriter-popover,
+            .scene-typewriter-popover:has(#twPopoverBody[hidden]) {
+                width: calc(100vw - 20px);
+                max-height: calc(100vh - 20px);
+                overflow-y: auto;
+            }
+
+            .tw-pop-grid {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 10px;
+            }
+
+            .tw-pop-col-right {
+                padding-left: 0;
+                padding-top: 10px;
+                border-left: 0;
+                border-top: 1px solid var(--border);
+            }
+        }
+
+        @media (max-height: 460px) {
+            .scene-typewriter-popover {
+                max-height: calc(100vh - 20px);
+                overflow-y: auto;
+            }
+        }
+
+        .tw-pop-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 2px 4px 6px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.055em;
+        }
+
+        .tw-pop-subhint {
+            font-weight: 500;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .tw-link-reset {
+            border: 0;
+            background: transparent;
+            color: var(--text-muted);
+            font: inherit;
+            font-size: 11px;
+            font-weight: 500;
+            text-transform: none;
+            letter-spacing: 0;
+            padding: 2px 6px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .tw-link-reset:hover {
+            background: var(--surface-muted);
+            color: var(--text-main);
+        }
+
+        .tw-link-reset:focus-visible,
+        .tw-font-chip:focus-visible,
+        .tw-preset-chip:focus-visible,
+        .tw-disclosure-btn:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .tw-pop-divider {
+            height: 1px;
+            background: var(--border);
+            margin: 8px 2px;
+        }
+
+        .tw-font-chips {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 5px;
+            padding: 0 2px 2px;
+        }
+
+        .tw-font-chip {
+            padding: 6px 8px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--surface-field);
+            color: var(--text-soft);
+            font-size: 12px;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .tw-font-chip[data-tw-font="courier"] { font-family: 'Courier New', Courier, monospace; }
+        .tw-font-chip[data-tw-font="slab"] { font-family: 'American Typewriter', 'Rockwell', 'Courier New', serif; }
+        .tw-font-chip[data-tw-font="mono"] { font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace; }
+        .tw-font-chip[data-tw-font="reading"] { font-family: var(--font-reading); }
+
+        .tw-font-chip:hover {
+            border-color: var(--border-strong);
+            color: var(--text-main);
+        }
+
+        .tw-font-chip[aria-pressed="true"] {
+            border-color: var(--primary);
+            background: color-mix(in srgb, var(--primary) 12%, var(--surface-field));
+            color: var(--text-main);
+        }
+
+        .tw-paper-heading {
+            margin-top: 8px;
+        }
+
+        .tw-paper-chips {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 5px;
+            padding: 0 2px 2px;
+        }
+
+        .tw-paper-chip {
+            padding: 5px 6px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--surface-field);
+            color: var(--text-soft);
+            font: inherit;
+            font-size: 11.5px;
+            cursor: pointer;
+        }
+
+        .tw-paper-chip:hover {
+            border-color: var(--border-strong);
+            color: var(--text-main);
+        }
+
+        .tw-paper-chip[aria-pressed="true"] {
+            border-color: var(--primary);
+            background: color-mix(in srgb, var(--primary) 12%, var(--surface-field));
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .tw-paper-chip:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .tw-preset-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 5px;
+            padding: 0 2px 6px;
+        }
+
+        .tw-preset-chip {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 4px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--surface-field);
+            color: var(--text-soft);
+            font: inherit;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .tw-preset-chip:hover {
+            border-color: var(--border-strong);
+            color: var(--text-main);
+        }
+
+        .tw-preset-chip[aria-pressed="true"] {
+            border-color: var(--primary);
+            background: color-mix(in srgb, var(--primary) 12%, var(--surface-field));
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .tw-preset-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1px solid color-mix(in srgb, var(--border-strong) 80%, transparent);
+        }
+
+        .tw-preset-dot.is-warm { background: radial-gradient(circle, #fff0b8, #d99a3e); }
+        .tw-preset-dot.is-daylight { background: radial-gradient(circle, #f4f4f4, #b8c1cc); }
+        .tw-preset-dot.is-night { background: radial-gradient(circle, #ffcf7d, #6e4e20); }
+        .tw-preset-dot.is-off { background: var(--surface-muted); }
+
+        .tw-warmth-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #d8d8d8 0%, #f5dfa8 55%, #f5bd5c 100%);
+        }
+
+        .tw-warmth-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--surface-card);
+            border: 2px solid var(--text-main);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+            cursor: pointer;
+        }
+
+        .tw-warmth-slider::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--surface-card);
+            border: 2px solid var(--text-main);
+            cursor: pointer;
         }
 
         .scene-edit-sprint-btn {
@@ -22304,6 +23050,8 @@
         .scene-edit-bar.is-at-selection .scene-edit-todo-btn,
         .scene-edit-bar.is-at-selection .scene-edit-footnote-btn,
         .scene-edit-bar.is-at-selection .scene-edit-email-btn,
+        .scene-edit-bar.is-at-selection .scene-edit-typewriter-split,
+        .scene-edit-bar.is-at-selection .scene-edit-focus-btn,
         .scene-edit-bar.is-at-selection .scene-edit-momentum-divider,
         .scene-edit-bar.is-at-selection .scene-edit-word-counts,
         .scene-edit-bar.is-at-selection .scene-edit-sprint-btn {
@@ -27825,7 +28573,18 @@
         html.pv-phone #modalExportChapterBtn,
         html.pv-phone #modalFullscreenBtn,
         html.pv-phone #modalFocusBtn,
+        html.pv-phone #modalFocusSwitch,
         html.pv-phone #modalTypewriterBtn,
+        html.pv-phone #modalTypewriterPosWrap,
+        html.pv-phone #modalTypewriterLampBtn,
+        html.pv-phone #modalTypewriterSettingsBtn,
+        html.pv-phone #modalTypewriterGlowControls,
+        html.pv-phone #modalTypewriterSoundsBtn,
+        html.pv-phone #sceneEditCenterWrap,
+        html.pv-phone #sceneCenterPopover,
+        html.pv-phone #sceneEditTypewriterWrap,
+        html.pv-phone #sceneEditFocusBtn,
+        html.pv-phone #sceneTypewriterPopover,
         html.pv-phone #modalFindReplaceBtn,
         html.pv-phone .scene-toolbar-mode-field,
         html.pv-phone #filePreviewEditBtn,
@@ -29061,7 +29820,7 @@ li.task-list-item > p:first-of-type { display: inline; }
 
         /* Use the same wide breakpoint as the split workspace. */
         @media (min-width: 1121px) {
-            html:not([data-activity-bar="compact"]) {
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) {
                 --activity-w: 176px;
             }
         }
@@ -29201,16 +29960,16 @@ li.task-list-item > p:first-of-type { display: inline; }
                 display: inline-flex;
             }
 
-            html:not([data-activity-bar="compact"]) .activity-group {
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) .activity-group {
                 width: 100%;
             }
 
-            html:not([data-activity-bar="compact"]) .activity-group::before,
-            html:not([data-activity-bar="compact"]) .activity-btn {
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) .activity-group::before,
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) .activity-btn {
                 width: calc(100% - 12px);
             }
 
-            html:not([data-activity-bar="compact"]) .activity-btn {
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) .activity-btn {
                 justify-content: flex-start;
                 gap: 8px;
                 padding: 0 8px;
@@ -29218,11 +29977,11 @@ li.task-list-item > p:first-of-type { display: inline; }
                 text-align: left;
             }
 
-            html:not([data-activity-bar="compact"]) .activity-btn > svg {
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) .activity-btn > svg {
                 flex: none;
             }
 
-            html:not([data-activity-bar="compact"]) .activity-label {
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) .activity-label {
                 display: block;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -29230,20 +29989,20 @@ li.task-list-item > p:first-of-type { display: inline; }
                 color: var(--text-main);
             }
 
-            html:not([data-activity-bar="compact"]) .activity-nav-toggle .activity-label {
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) .activity-nav-toggle .activity-label {
                 color: inherit;
             }
 
-            html:not([data-activity-bar="compact"]) .activity-btn[aria-pressed="true"],
-            html:not([data-activity-bar="compact"], [data-view], [data-opening]) .activity-btn[data-tab].active {
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) .activity-btn[aria-pressed="true"],
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus):not([data-view]):not([data-opening]) .activity-btn[data-tab].active {
                 background: var(--surface-muted);
             }
 
-            html:not([data-activity-bar="compact"]) .activity-btn[aria-pressed="true"] .sidebar-chrome-icon {
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) .activity-btn[aria-pressed="true"] .sidebar-chrome-icon {
                 color: var(--primary);
             }
 
-            html:not([data-activity-bar="compact"]) .activity-badge {
+            html:not([data-activity-bar="compact"]):not(.pv-scene-focus) .activity-badge {
                 position: static;
                 flex: none;
                 margin-left: auto;

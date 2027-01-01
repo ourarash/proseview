@@ -111,6 +111,21 @@
         function setSidebarOpen(open) {
             const html = document.documentElement;
             const covers = sidebarCoversPage();
+            if (!covers && html.classList.contains('pv-scene-focus')) {
+                html.classList.toggle('pv-scene-focus-sidebar', !!open);
+                if (open && !window.__sidebarRendered) {
+                    try {
+                        renderSidebarTree();
+                        window.__sidebarRendered = true;
+                    } catch(e) { console.error('proseview: sidebar render failed', e); }
+                }
+                if (typeof syncSidebarInteractiveState === 'function') syncSidebarInteractiveState();
+                requestAnimationFrame(function() {
+                    window.dispatchEvent(new Event('proseview:workspace-metrics'));
+                    if (typeof _typewriterCenterCaret === 'function') _typewriterCenterCaret(true);
+                });
+                return;
+            }
             if (open) {
                 html.dataset.sidebar = 'open';
                 if (!covers) { try { localStorage.setItem('proseview-sidebar', 'open'); } catch(e) {} }

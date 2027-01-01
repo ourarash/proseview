@@ -41,7 +41,7 @@ def test_read_preview_apply_and_undo_preserve_prose(page, wrapping_scene, server
     expect(page.locator('.source-wrap-detail code')).to_contain_text('*folded letter*')
     expect(page.get_by_role('button', name='Rewrapped', exact=True)).to_have_count(0)
     assert page.locator('.source-wrap-detail code').inner_text() == BODY
-    page.get_by_role('button', name='Preview rewrap', exact=True).click()
+    page.get_by_role('button', name='Preview Markdown line breaks', exact=True).click()
     expect(page.get_by_role('button', name='Apply wrapping', exact=True)).to_be_enabled()
     assert page.evaluate('_pmView.state.doc.toJSON()') == doc
     page.get_by_role('button', name='Apply wrapping', exact=True).click()
@@ -103,13 +103,19 @@ def test_book_preference_wraps_only_edited_paragraphs_on_save(page, wrapping_sce
     open_scene(page, server)
     page.evaluate("setSceneWrappingMode('preview')")
     expect(page.locator('#sceneWrapApply')).to_be_enabled()
-    page.locator('#sceneWrapAuto').check()
+    wrap_on_save = page.get_by_role('checkbox', name='Wrap Markdown on save for this book', exact=True)
+    expect(wrap_on_save).to_have_accessible_description(
+        'The scene editor wraps new and edited paragraphs at the selected width. '
+        'Chat agents are asked to wrap the full scenes they edit.'
+    )
+    wrap_on_save.check()
     page.wait_for_function('() => _sceneWrap.automatic')
     page.locator('#sceneWrapWidth').select_option('72')
     page.wait_for_function('() => !_sceneWrap.setting && !_sceneWrap.busy')
     page.evaluate('() => _sourcePreferencesSave')
     assert 'wrap_width: 72' in (server.root / '.proseview.yaml').read_text()
     assert 'wrap_on_save: true' in (server.root / '.proseview.yaml').read_text()
+    assert wrapping_scene.read_text() == RAW
     page.locator('#sceneWrapCancel').click()
     page.locator('#sceneWrapClose').click()
     page.keyboard.press('e')

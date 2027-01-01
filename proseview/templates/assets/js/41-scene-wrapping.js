@@ -177,14 +177,17 @@ function renderSceneWrappingControls() {
     var preview = _sceneWrap.mode === 'preview';
     var applied = _sceneWrap.mode === 'applied';
     strip.innerHTML = '<div class="source-wrap-controls">'
-        + '<strong>' + (applied ? 'Wrapping applied' : preview ? 'Rewrap preview' : 'Line wrapping') + '</strong>'
+        + '<strong>' + (applied ? 'Wrapping applied' : preview ? 'Preview Markdown line breaks' : 'Line wrapping') + '</strong>'
         + (applied ? '' : '<label>Wrap at <select id="sceneWrapWidth" aria-label="Source wrap width"></select></label>')
         + (preview ? '<div class="source-wrap-segmented" aria-label="Compare source wrapping"><button type="button" data-wrap-version="before">Current</button><button type="button" data-wrap-version="after">Preview</button></div>' : '')
         + '<span id="sceneWrapSummary" class="source-wrap-summary" role="status" aria-live="polite"></span>'
-        + (applied ? '<button type="button" id="sceneWrapUndo">Undo</button>' : preview ? '<button type="button" id="sceneWrapCancel">Cancel</button><button type="button" id="sceneWrapApply" class="source-wrap-primary">' + (_pmEditMode ? 'Apply to draft' : 'Apply wrapping') + '</button>' : '<button type="button" id="sceneWrapPreview">Preview rewrap</button>')
+        + (applied ? '<button type="button" id="sceneWrapUndo">Undo</button>' : preview ? '<button type="button" id="sceneWrapCancel">Cancel</button><button type="button" id="sceneWrapApply" class="source-wrap-primary">' + (_pmEditMode ? 'Apply to draft' : 'Apply wrapping') + '</button>' : '<button type="button" id="sceneWrapPreview">Preview Markdown line breaks</button>')
         + '<button type="button" id="sceneWrapClose" aria-label="Hide line wrapping">×</button></div>'
-        + (preview && !window.PROSEVIEW_STATIC ? '<label class="source-wrap-auto"><input type="checkbox" id="sceneWrapAuto"> Keep wrapping consistent when saving this book</label>' : '')
-        + (preview ? '<p class="source-wrap-preview-note">Preview only. The manuscript changes when you apply wrapping.</p>' : '')
+        + (preview && !window.PROSEVIEW_STATIC
+            ? '<label class="source-wrap-auto"><input type="checkbox" id="sceneWrapAuto" aria-describedby="sceneWrapAutoHint"> Wrap Markdown on save for this book</label>'
+                + '<p class="source-wrap-preview-note" id="sceneWrapAutoHint">The scene editor wraps new and edited paragraphs at the selected width. Chat agents are asked to wrap the full scenes they edit.</p>'
+            : '')
+        + (preview ? '<p class="source-wrap-preview-note">Preview only. Apply to use these line breaks in your Markdown.</p>' : '')
         + '<p class="source-wrap-legend"><span aria-hidden="true">↵</span> ' + (preview && _sceneWrap.version === 'after' ? 'Proposed source line endings' : 'Source line endings') + ' · <span aria-hidden="true">¶</span> Paragraph ending · Select a margin number to open its Markdown</p>';
     var summary = document.getElementById('sceneWrapSummary');
     var count = result ? result.changed_paragraphs : _sceneWrap.appliedCount;
@@ -298,12 +301,12 @@ function updateSceneWrappingDecorations() {
         if (blocks.length === _pmView.state.doc.childCount) _pmView.state.doc.forEach(function(node, offset, index) {
             var block = blocks[index], token = block.token;
             var kind = token.type === 'paragraph_open' && node.type.name === 'paragraph' ? 'paragraph'
+                : token.type === 'blockquote_open' && node.type.name === 'blockquote' ? 'quote'
                 : (token.type === 'bullet_list_open' && node.type.name === 'bullet_list'
                     || token.type === 'ordered_list_open' && node.type.name === 'ordered_list') ? 'list' : null;
             if (!kind) return;
-            if (kind === 'list') {
-                // markdown-it includes a following blank separator in list
-                // maps. Keep the visible range beside the list's own lines.
+            if (kind !== 'paragraph') {
+                // A following blank separator belongs outside the range.
                 var end = token.map[1];
                 while (end > token.map[0] && !rows[end - 1].trim()) end--;
                 token = Object.assign({},token,{map:[token.map[0],end]});
@@ -337,6 +340,7 @@ function buildSceneSourceGutter(token, index, kind) {
         button.style.setProperty('--source-line-digits',String(end).length);
         var stem = document.createElement('span'); stem.className = 'source-wrap-range-stem'; stem.setAttribute('aria-hidden','true');
         button.append(number(start),stem,number(end));
+        button.setAttribute('aria-description', 'Ends at line ' + end);
     } else button.appendChild(number(start));
     button.setAttribute('aria-label', 'Inspect Markdown source at line ' + start);
     button.setAttribute('aria-expanded', String(_sceneWrap.expanded === index));
@@ -347,7 +351,7 @@ function buildSceneSourceGutter(token, index, kind) {
             else updateSceneWrappingDecorations();
             var next = document.querySelector('.source-wrap-gutter[data-source-block="' + index + '"]');
             if (next) next.focus({preventScroll:true});
-            if (kind === 'list' && _sceneWrap.expanded === index) {
+            if (kind !== 'paragraph' && _sceneWrap.expanded === index) {
                 var panel = document.querySelector('.source-wrap-detail');
                 if (panel) panel.scrollIntoView({block:'nearest',behavior:'instant'});
             }
@@ -361,9 +365,9 @@ function buildSceneSourceGutter(token, index, kind) {
 
 function buildSceneWrappingDetail(info, fallback, line,index,kind) {
     if (_paragraphSourceDraft && _paragraphSourceDraft.ctx.index === index && _paragraphSourceDraft.ctx.path === paths[curIdx]) return buildParagraphSourceEditor(_paragraphSourceDraft);
-    var ctx = paragraphSourceContext(index);
-    var list = kind === 'list';
-    var box = document.createElement('section'); box.className = 'source-wrap-detail'; box.contentEditable = 'false'; box.setAttribute('aria-label', list ? 'List Markdown source' : 'Paragraph Markdown source');
+    var ctx = kind === 'paragraph' ? paragraphSourceContext(index) : null;
+    var blockLabel = kind === 'list' ? 'List' : kind === 'quote' ? 'Block quote' : 'Paragraph';
+    var box = document.createElement('section'); box.className = 'source-wrap-detail'; box.contentEditable = 'false'; box.setAttribute('aria-label', blockLabel + ' Markdown source');
     var head = document.createElement('div'); head.className = 'source-wrap-detail-head';
     var title = document.createElement('span'); title.textContent = 'Markdown source'; head.appendChild(title);
     var shown = paragraphSourceText(ctx ? ctx.before : info ? info.before : fallback);
@@ -391,8 +395,8 @@ function buildSceneWrappingDetail(info, fallback, line,index,kind) {
     }
     var foot = document.createElement('p');
     foot.textContent = 'Source line ' + firstLine + (field.tabIndex === 0 ? ' · Click the text to edit' : '');
-    if (list) {
-        foot.textContent += ' · Use Edit mode to edit this list.';
+    if (kind !== 'paragraph') {
+        foot.textContent += ' · Use Edit mode to edit this ' + blockLabel.toLowerCase() + '.';
         box.append(head,pre,foot); return box;
     }
     var actions = document.createElement('div'); actions.className = 'source-wrap-detail-actions';

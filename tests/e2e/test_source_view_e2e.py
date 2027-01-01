@@ -163,6 +163,66 @@ def test_line_endings_include_nested_prose_and_paragraph_ends(page,repo,server):
     assert scene.read_bytes() == before
 
 
+QUOTE = '> The letter arrived on a rainy morning.\n>\n> The seal was still intact.'
+
+
+@pytest.fixture
+def scene_with_block_quote(repo):
+    path = repo / 'manuscript/ch01/01-opening.md'
+    prose = 'The postman waited at the door while she fetched a towel and found her glasses. ' * 3
+    raw = f'---\ntitle: The letter\n---\n\n# The letter\n\n{prose.rstrip()}\n\n{QUOTE}\n\nShe read it twice.\n'
+    path.write_text(raw)
+    return path, raw
+
+
+@pytest.mark.parametrize('width', [1500, 390])
+def test_block_quote_source_range_and_inspector_follow_scene_wrapping(page, scene_with_block_quote, server, width):
+    path, raw = scene_with_block_quote
+    page.set_viewport_size({'width': width, 'height': 850})
+    open_scene(page, server)
+    page.evaluate("selectTheme('graphite-dark'); setSceneToolbarMode('pinned')")
+    if width > 1000:
+        page.evaluate("setSidebarOpen(true); openDiscuss(document.querySelector('#utilityTabCodex'))")
+        page.wait_for_function("() => !_discussOpeningKey && document.querySelector('#discussComposerArea').contains(document.activeElement)")
+
+    quote = page.locator('#sceneProseHost .ProseMirror > blockquote')
+    gutter = quote.locator('.source-wrap-gutter')
+    numbers = gutter.locator('.source-wrap-line')
+    first = raw[:raw.index(QUOTE)].count('\n') + 1
+    expect(numbers.first).to_have_attribute('data-source-line', str(first))
+    expect(numbers.last).to_have_attribute('data-source-line', str(first + 2))
+    expect(gutter).to_have_accessible_description(f'Ends at line {first + 2}')
+    assert gutter.evaluate('''el => {
+        const paragraph = document.querySelector('#sceneProseHost .source-wrap-paragraph > .source-wrap-gutter');
+        return Math.abs(el.getBoundingClientRect().right - paragraph.getBoundingClientRect().right) <= 1;
+    }''')
+
+    gutter.focus()
+    gutter.press('Enter')
+    panel = page.get_by_role('region', name='Block quote Markdown source')
+    expect(panel).to_be_visible()
+    assert panel.locator('code').text_content() == QUOTE
+    expect(panel.locator('.source-editor-line-number')).to_have_text([str(first + i) for i in range(3)])
+    expect(gutter).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(panel).to_have_count(0)
+
+    page.locator('#sceneMoreBtn').click()
+    page.get_by_role('button', name='Preview Markdown line breaks…', exact=True).click()
+    apply = page.locator('#sceneWrapApply')
+    expect(apply).to_be_enabled()
+    assert path.read_text() == raw
+    preview_first = int(numbers.first.get_attribute('data-source-line'))
+    assert preview_first > first
+    expect(numbers.last).to_have_attribute('data-source-line', str(preview_first + 2))
+    apply.click()
+    expect(page.locator('#sceneWrapUndo')).to_be_enabled()
+    saved = path.read_text()
+    assert saved[:saved.index(QUOTE)].count('\n') + 1 == preview_first
+    expect(numbers.first).to_have_attribute('data-source-line', str(preview_first))
+    expect(numbers.last).to_have_attribute('data-source-line', str(preview_first + 2))
+
+
 def test_source_text_size_tracks_the_reading_text_without_losing_a_draft(page,paragraph_scene,server):
     _source(page,server)
     for size in (24,16):

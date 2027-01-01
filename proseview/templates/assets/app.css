@@ -28780,13 +28780,14 @@ li.task-list-item > p:first-of-type { display: inline; }
 .source-wrap-auto {display: flex; gap: 7px; align-items: center; margin-top: 10px; color: var(--text-muted); font-size: 11px;}
 .source-wrap-auto input {accent-color: var(--text-soft);}
 .source-wrap-legend {margin: 9px 0 0; font-size: 11px; color: var(--text-muted);}
-.source-wrap-paragraph, .source-wrap-list {position: relative;}
-.source-wrap-gutter {position: absolute; right: calc(100% + 9px); top: .35em; width: calc(var(--source-gutter-digits, 2) * 1ch + 8px); padding: 3px 4px; border: 0; border-radius: 4px; background: transparent; color: var(--text-muted); font: 10px/1.5 ui-monospace, monospace; text-align: right; cursor: pointer; user-select: none;}
+.source-wrap-paragraph, .source-wrap-list, .source-wrap-quote {position: relative;}
+.source-wrap-gutter {position: absolute; right: calc(100% + var(--source-gutter-gap, 9px) + var(--source-gutter-indent, 0px)); top: .35em; width: calc(var(--source-gutter-digits, 2) * 1ch + 8px); padding: 3px 4px; border: 0; border-radius: 4px; background: transparent; color: var(--text-muted); font: 10px/1.5 ui-monospace, monospace; text-align: right; cursor: pointer; user-select: none;}
+.source-wrap-quote > .source-wrap-gutter {--source-gutter-indent: calc(1.5 * var(--scene-text-size, 18px) + 2px); top: calc(.35em + .75 * var(--scene-text-size, 18px));}
 .source-wrap-gutter:hover, .source-wrap-gutter:focus-visible {background: var(--surface-muted); color: var(--text-main);}
 .source-wrap-changed > .source-wrap-gutter {border-right: 2px solid var(--border-strong); border-radius: 0;}
 .source-wrap-mark {position: relative; display: inline-block; width: 0; height: 0; user-select: none; pointer-events: none;}
 .source-wrap-mark::after {content: '↵'; position: absolute; bottom: .2em; left: 0; transform: translateY(-.25em); font: 10px/1 ui-monospace, monospace; color: var(--text-muted); background: var(--surface-card);}
-.ProseMirror > :is(.source-wrap-paragraph,.source-wrap-list)[data-line]::before, :is(.source-wrap-paragraph,.source-wrap-list) .pm-line-jump {display: none;}
+.ProseMirror > :is(.source-wrap-paragraph,.source-wrap-list,.source-wrap-quote)[data-line]::before, :is(.source-wrap-paragraph,.source-wrap-list,.source-wrap-quote) .pm-line-jump {display: none;}
 .source-wrap-detail {margin: 12px 0 24px; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--surface-note); color: var(--text-soft); font: 12px/1.5 system-ui, sans-serif; text-indent: 0;}
 .source-wrap-detail-head {display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 9px 12px; border-bottom: 1px solid var(--border);}
 .source-wrap-detail-head > span {flex: 1; min-width: 100px;}
@@ -28800,7 +28801,7 @@ li.task-list-item > p:first-of-type { display: inline; }
 @media (max-width: 680px) {
     .source-wrap-strip {padding: 10px 14px;}
     .source-wrap-controls {gap: 7px;}
-    .source-wrap-gutter {right: calc(100% + 4px); font-size: 9px;}
+    .source-wrap-gutter {--source-gutter-gap: 4px; font-size: 9px;}
     #sceneModal .modal-content.line-numbers .modal-body {padding-left: 60px;}
     .source-wrap-summary {font-size: 11px;}
 }
@@ -28916,6 +28917,7 @@ li.task-list-item > p:first-of-type { display: inline; }
 @media(max-width:600px) {.source-wrap-detail-actions {gap: 7px;} .source-wrap-detail-status {flex-basis: 100%;}}
 .source-wrap-gutter {line-height: 1.3;}
 .source-wrap-gutter-range {bottom: .35em; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 1px;}
+.source-wrap-quote > .source-wrap-gutter-range {bottom: calc(.35em + .75 * var(--scene-text-size, 18px));}
 .source-wrap-range-stem {flex: 1; min-height: 3px; width: 1px; margin-right: calc(var(--source-line-digits,2) * .5ch); border-left: 1px dotted var(--border-strong);}
 .source-wrap-line {display: block;}
 .source-wrap-line::before {content: attr(data-source-line);}

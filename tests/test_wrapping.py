@@ -33,12 +33,32 @@ def test_protected_blocks_and_frontmatter_are_byte_for_byte():
                  '```md\n' + PROSE + '\n```\n\n'
                  '| one | two |\n| --- | --- |\n| ' + PROSE + ' | cell |\n\n'
                  '<!-- NOTE: ' + PROSE + ' -->\n\n'
-                 '> [!letter] Letter\n> ' + PROSE + '\n\n')
+                 '> [!letter] Letter\n> ' + PROSE + ' \n> Signed.\n\n')
     raw = protected + PROSE + '\n'
     result = rewrap_markdown(raw, 72)
     assert result['content'].startswith(protected)
     assert result['changed_paragraphs'] == 1
     assert wrapping_equivalent(raw, result['content'])
+
+
+@pytest.mark.parametrize('header', [
+    '> [!letter] A letter\n',
+    '> [!email]\n> From: Lena Ortiz\n> Subject: The spare key\n>\n',
+])
+@pytest.mark.parametrize('newline', ['\n', '\r\n'])
+def test_callout_wrapping_preserves_the_marker_header_and_quote_prefixes(header, newline):
+    raw = (PROSE.rstrip() + '\n\n' + header + '> ' + PROSE.rstrip() + '\n\nAfter.\n').replace('\n', newline)
+    result = rewrap_markdown(raw, 72)
+    assert result['changed_paragraphs'] == 2
+    callout, = result['callouts']
+    assert callout['line'] == 3 and callout['preview_line'] > 3
+    assert callout['before'].startswith(header.replace('\n', newline))
+    assert callout['after'].startswith(header.replace('\n', newline))
+    assert all(row.startswith('>') and len(row) <= 72 for row in callout['after'].splitlines())
+    assert result['content'].endswith(newline * 2 + 'After.' + newline)
+    assert wrapping_equivalent(raw, result['content'])
+    assert wrapping_equivalent(result['content'], raw)
+    assert rewrap_markdown(result['content'], 72)['content'] == result['content']
 
 
 @pytest.mark.parametrize('raw', [PROSE + '  \nIntentional hard break.\n',

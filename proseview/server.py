@@ -3741,9 +3741,10 @@ class _Handler(BaseHTTPRequestHandler):
                 raise _FileConflictError("The scene changed while preparing this save. Your paragraph draft is kept.")
             new_raw = result["content"]
             if new_raw != raw:
-                label = "Paragraph wrapping" if body.get("formatting_only") else "Paragraph source edit"
+                kind = result["kind"]
+                label = f"{kind.title()} wrapping" if body.get("formatting_only") else f"{kind.title()} source edit"
                 if body.get("undo"):
-                    label = "Undo paragraph change"
+                    label = f"Undo {kind} change"
                 _create_file_backup(target, raw, new_raw, label, str(root))
                 if target.read_bytes() != raw.encode("utf-8"):
                     raise _FileConflictError("The scene changed while preparing this save. Your paragraph draft is kept.")

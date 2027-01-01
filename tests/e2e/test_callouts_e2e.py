@@ -212,3 +212,45 @@ def test_insert_a_blank_email_from_the_edit_bar(page: Page, callout_server: Pros
     page.keyboard.press("ControlOrMeta+s")
     page.wait_for_function("() => window._pmEditMode === false")
     expect(email).to_contain_text("The spare key is under the blue pot.")
+
+@pytest.mark.parametrize(("header", "width"), [
+    ("> [!letter] A letter\n", 1250),
+    ("> [!email]\n> From: Lena Ortiz\n> Subject: The spare key\n>\n", 390),
+])
+def test_callout_gutter_opens_its_source_and_wraps_only_the_body(page, callout_server, header, width):
+    message = "I left it under the blue pot beside the back door. The cat keeps knocking the pot over, so please pick up the key before she gets out."
+    front = "---\ntitle: The Letter\n---\n\nBefore the message.\n\n"
+    after = "\n\nAfter the message.\n"
+    source = header + "> " + message
+    path = _scene(callout_server)
+    path.write_text(front + source + after, encoding="utf-8")
+    callout_server.restart()
+    page.set_viewport_size({"width": width, "height": 800})
+    _open(page, callout_server, "graphite-dark")
+
+    box = page.locator("#sceneProseHost .pv-callout")
+    gutter = box.locator(".source-wrap-gutter")
+    first_line = front.count("\n") + 1
+    expect(gutter).to_have_accessible_name(f"Inspect Markdown source at line {first_line}")
+    expect(gutter.locator(".source-wrap-line").last).to_have_attribute("data-source-line", str(first_line + source.count("\n")))
+    gutter.click()
+    panel = page.get_by_role("region", name="Callout Markdown source")
+    assert panel.locator("code").text_content() == source
+
+    panel.get_by_role("button", name="Rewrap this callout").click()
+    expect(panel.get_by_role("status")).to_have_text("Callout rewrapped · 0 words changed")
+    wrapped = path.read_text(encoding="utf-8")
+    wrapped_source = wrapped.removeprefix(front).removesuffix(after)
+    assert wrapped == front + wrapped_source + after
+    assert wrapped_source.startswith(header)
+    assert all(row.startswith("> ") and len(row) <= 80 for row in wrapped_source[len(header):].splitlines())
+    assert "\n> " in wrapped_source[len(header):]
+    expect(gutter.locator(".source-wrap-line").last).to_have_attribute("data-source-line", str(first_line + wrapped_source.count("\n")))
+
+    panel.get_by_role("button", name="Edit callout Markdown").press("Enter")
+    editor = panel.get_by_role("textbox", name="Callout Markdown")
+    edited = wrapped_source.replace("blue pot", "green pot")
+    editor.fill(edited)
+    panel.get_by_role("button", name="Save callout").click()
+    expect(box).to_contain_text("green pot")
+    assert path.read_text(encoding="utf-8") == front + edited + after

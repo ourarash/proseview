@@ -1,4 +1,4 @@
-"""Replace one explicit paragraph span without serializing its surroundings."""
+"""Replace a paragraph or callout without serializing its surroundings."""
 from __future__ import annotations
 
 import re
@@ -14,6 +14,18 @@ def paragraph_text(text: str) -> str:
     """Remove one terminating line ending, retaining spaces and hard breaks."""
     text = normalized(text)
     return text[:-1] if text.endswith("\n") else text
+
+
+def _source_blocks(tokens: list, rows: list[str]):
+    for index, token in enumerate(tokens):
+        if token.level != 0 or not token.map or token.type not in {"paragraph_open", "callout_open"}:
+            continue
+        first, end = token.map
+        closing = token.type.replace("_open", "_close")
+        stop = next(i + 1 for i in range(index + 1, len(tokens)) if tokens[i].type == closing and tokens[i].level == 0)
+        while end > first and not rows[end - 1].strip():
+            end -= 1
+        yield index, stop, first, end, token.type
 
 
 def replace_paragraph(raw: str, line: int, expected: str, replacement: str,
@@ -32,24 +44,22 @@ def replace_paragraph(raw: str, line: int, expected: str, replacement: str,
     prefix_lines = len(re.findall(r"\r\n|\n|\r", raw[:start]))
     md = _parser()
     tokens = md.parse(body)
-    matches = [(i, t) for i, t in enumerate(tokens)
-               if t.type == "paragraph_open" and t.level == 0 and t.map
-               and prefix_lines + t.map[0] + 1 == line]
-    if len(matches) != 1:
-        raise ValueError("This source line no longer identifies an ordinary paragraph. Reopen its preview.")
-    index, token = matches[0]
     rows = body.splitlines(keepends=True)
-    first, end = token.map
+    matches = [block for block in _source_blocks(tokens, rows) if prefix_lines + block[2] + 1 == line]
+    if len(matches) != 1:
+        raise ValueError("This source line no longer identifies a paragraph or callout. Reopen its preview.")
+    index, stop, first, end, kind = matches[0]
+    label = "callout" if kind == "callout_open" else "paragraph"
     before = "".join(rows[first:end])
     if paragraph_text(before) != paragraph_text(expected):
-        raise ValueError("The paragraph changed. Reopen its preview before saving.")
+        raise ValueError(f"The {label} changed. Reopen its preview before saving.")
     text = paragraph_text(replacement)
     if not text.strip() or re.search(r"(?:^|\n)[ \t]*(?:\n|$)", text):
-        raise ValueError("Keep this source as one paragraph. Use Edit mode to add or remove paragraphs.")
+        raise ValueError(f"Keep this source as one {label}. Use Edit mode to change the scene structure.")
     isolated = md.parse(text)
-    if ([t.type for t in isolated] != ["paragraph_open", "inline", "paragraph_close"]
-            or isolated[0].map != [0, len(text.splitlines())]):
-        raise ValueError("Keep this source as one paragraph. Lists, headings and other blocks belong in Edit mode.")
+    new_rows = text.splitlines()
+    if list(_source_blocks(isolated, new_rows)) != [(0, len(isolated), 0, len(new_rows), kind)]:
+        raise ValueError(f"Keep this source as one {label}. Use Edit mode to change the scene structure.")
     newline = (re.search(r"\r\n|\n|\r", before) or re.search(r"\r\n|\n|\r", raw) or ["\n"])[0]
     suffix = (re.search(r"(?:\r\n|\n|\r)$", before) or [""])[0]
     after = text.replace("\n", newline) + suffix
@@ -59,8 +69,9 @@ def replace_paragraph(raw: str, line: int, expected: str, replacement: str,
     hi = lo + len(before)
     content = raw[:lo] + after + raw[hi:]
     now = md.parse(content[start:])
-    if (len(now) != len(tokens) or now[index].type != "paragraph_open" or now[index].level != 0
-            or _tokens_signature(tokens[:index] + tokens[index + 3:])
-            != _tokens_signature(now[:index] + now[index + 3:])):
-        raise ValueError("That source would affect Markdown outside this paragraph; nothing was saved")
-    return {"content": content, "before": before, "after": after}
+    now_rows = content[start:].splitlines(keepends=True)
+    next_block = next((block for block in _source_blocks(now, now_rows) if block[0] == index), None)
+    if (not next_block or next_block[2:] != (first, first + len(new_rows), kind)
+            or _tokens_signature(tokens[:index] + tokens[stop:]) != _tokens_signature(now[:index] + now[next_block[1]:])):
+        raise ValueError(f"That source would affect Markdown outside this {label}; nothing was saved")
+    return {"content": content, "before": before, "after": after, "kind": label}

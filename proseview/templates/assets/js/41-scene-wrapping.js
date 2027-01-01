@@ -250,6 +250,27 @@ function sceneWrappingBlocks(source) {
     return blocks;
 }
 
+function sceneSourceBlockKind(token, node) {
+    if (token.type === 'paragraph_open' && node.type.name === 'paragraph') return 'paragraph';
+    if (token.type === 'callout_open' && node.type.name === 'callout') return 'callout';
+    if (token.type === 'blockquote_open' && node.type.name === 'blockquote') return 'quote';
+    if ((token.type === 'bullet_list_open' && node.type.name === 'bullet_list')
+        || (token.type === 'ordered_list_open' && node.type.name === 'ordered_list')) return 'list';
+    return null;
+}
+
+function sceneSourceBlockRange(token, rows) {
+    var first = token.map[0], end = token.map[1];
+    while (end > first && !rows[end - 1].trim()) end--;
+    return [first, end];
+}
+
+function sceneWrappingInfo(kind, line, preview) {
+    var result = _sceneWrap.result;
+    var entries = result && (kind === 'paragraph' ? result.paragraphs : kind === 'callout' ? result.callouts : null);
+    return entries && entries.find(function(entry) { return (preview ? entry.preview_line : entry.line) === line; });
+}
+
 function addSourceBreakDecorations(source, decorations) {
     var PM = window._PM;
     function mark(position, ending) {
@@ -261,9 +282,10 @@ function addSourceBreakDecorations(source, decorations) {
     }
     var inline = _sceneWrapTokenizer.parse(source, {}).filter(function(t) { return t.type === 'inline'; });
     var textblocks = [];
-    _pmView.state.doc.descendants(function(node, pos) {
+    _pmView.state.doc.descendants(function(node, pos, parent) {
         if (!node.isTextblock) return;
-        if (node.type.name === 'callout_title' && !node.content.size) return false;
+        if (!node.content.size && (node.type.name === 'callout_title'
+            || (parent.type.name === 'callout' && node.type.name === 'paragraph'))) return false;
         if (node.type.spec.code) {
             for (var at = node.textContent.indexOf('\n'); at !== -1; at = node.textContent.indexOf('\n', at + 1)) mark(pos + 1 + at, false);
             mark(pos + 1 + node.content.size, true);
@@ -292,32 +314,25 @@ function updateSceneWrappingDecorations() {
     if (!_pmView || !_sceneWrapKey || !_sceneWrapTokenizer) return;
     var focusedGutter = document.activeElement && document.activeElement.matches('.source-wrap-gutter')
         ? document.activeElement.dataset.sourceBlock : null;
-    var PM = window._PM, decorations = [], result = _sceneWrap.result;
+    var PM = window._PM, decorations = [];
     if (_lineNumbersOn || sourceWrappingConfig.line_breaks || _sceneWrap.mode !== 'off' || _sceneWrap.expanded !== null) {
-        var source = _sceneWrap.mode === 'preview' && _sceneWrap.version === 'after' && result ? result.content : sceneWrappingSource();
+        var preview = _sceneWrap.mode === 'preview' && _sceneWrap.version === 'after' && !!_sceneWrap.result;
+        var source = preview ? _sceneWrap.result.content : sceneWrappingSource();
         var blocks = sceneWrappingBlocks(source), rows = source.split('\n');
         var sourceBase = (meta[paths[curIdx]] && meta[paths[curIdx]].txt_line_offset) || 0;
         _pmView.dom.style.setProperty('--source-gutter-digits', String(rows.length + sourceBase).length);
         if (blocks.length === _pmView.state.doc.childCount) _pmView.state.doc.forEach(function(node, offset, index) {
             var block = blocks[index], token = block.token;
-            var kind = token.type === 'paragraph_open' && node.type.name === 'paragraph' ? 'paragraph'
-                : token.type === 'blockquote_open' && node.type.name === 'blockquote' ? 'quote'
-                : (token.type === 'bullet_list_open' && node.type.name === 'bullet_list'
-                    || token.type === 'ordered_list_open' && node.type.name === 'ordered_list') ? 'list' : null;
+            var kind = sceneSourceBlockKind(token, node);
             if (!kind) return;
-            if (kind !== 'paragraph') {
-                // A following blank separator belongs outside the range.
-                var end = token.map[1];
-                while (end > token.map[0] && !rows[end - 1].trim()) end--;
-                token = Object.assign({},token,{map:[token.map[0],end]});
-            }
-            var info = kind === 'paragraph' && result && result.paragraphs.filter(function(p) { return (_sceneWrap.mode === 'preview' && _sceneWrap.version === 'after' ? p.preview_line : p.line) === token.map[0] + 1; })[0];
+            var range = sceneSourceBlockRange(token, rows);
+            var info = sceneWrappingInfo(kind, range[0] + 1, preview);
             decorations.push(PM.Decoration.node(offset, offset + node.nodeSize, {class: 'source-wrap-' + kind + (info && info.changed ? ' source-wrap-changed' : '')}));
             if (_lineNumbersOn) decorations.push(PM.Decoration.widget(offset + 1, function() {
-                return buildSceneSourceGutter(token,index,kind);
+                return buildSceneSourceGutter(range,index,kind);
             }, {side: -1, ignoreSelection: true}));
             if (_sceneWrap.expanded === index) decorations.push(PM.Decoration.widget(offset + node.nodeSize, function() {
-                return buildSceneWrappingDetail(info, rows.slice(token.map[0], token.map[1]).join('\n'), token.map[0] + 1,index,kind);
+                return buildSceneWrappingDetail(info, rows.slice(range[0], range[1]).join('\n'), range[0] + 1,index,kind);
             }, {side: -1, ignoreSelection: true, key:_paragraphSourceDraft && _paragraphSourceDraft.ctx.index === index ? 'paragraph-source-' + _paragraphSourceDraft.session : undefined, stopEvent: function() { return true; }}));
         });
         if (sourceWrappingConfig.line_breaks || _sceneWrap.mode === 'preview') addSourceBreakDecorations(source, decorations);
@@ -328,12 +343,12 @@ function updateSceneWrappingDecorations() {
     syncSceneBookmarkSourcePositions();
 }
 
-function buildSceneSourceGutter(token, index, kind) {
+function buildSceneSourceGutter(range, index, kind) {
     var button = document.createElement('button');
     button.type = 'button'; button.className = 'source-wrap-gutter'; button.contentEditable = 'false';
     button.dataset.sourceBlock = String(index);
     var base = (meta[paths[curIdx]] && meta[paths[curIdx]].txt_line_offset) || 0;
-    var start = token.map[0] + base + 1, end = token.map[1] + base;
+    var start = range[0] + base + 1, end = range[1] + base;
     function number(value) { var el = document.createElement('span'); el.className = 'source-wrap-line'; el.dataset.sourceLine = value; el.setAttribute('aria-hidden','true'); return el; }
     if (end > start && _sourceLineNumberStyle === 'range') {
         button.classList.add('source-wrap-gutter-range');
@@ -365,19 +380,20 @@ function buildSceneSourceGutter(token, index, kind) {
 
 function buildSceneWrappingDetail(info, fallback, line,index,kind) {
     if (_paragraphSourceDraft && _paragraphSourceDraft.ctx.index === index && _paragraphSourceDraft.ctx.path === paths[curIdx]) return buildParagraphSourceEditor(_paragraphSourceDraft);
-    var ctx = kind === 'paragraph' ? paragraphSourceContext(index) : null;
-    var blockLabel = kind === 'list' ? 'List' : kind === 'quote' ? 'Block quote' : 'Paragraph';
+    var editable = kind === 'paragraph' || kind === 'callout';
+    var ctx = editable ? paragraphSourceContext(index) : null;
+    var blockLabel = kind === 'list' ? 'List' : kind === 'quote' ? 'Block quote' : kind === 'callout' ? 'Callout' : 'Paragraph';
     var box = document.createElement('section'); box.className = 'source-wrap-detail'; box.contentEditable = 'false'; box.setAttribute('aria-label', blockLabel + ' Markdown source');
     var head = document.createElement('div'); head.className = 'source-wrap-detail-head';
     var title = document.createElement('span'); title.textContent = 'Markdown source'; head.appendChild(title);
     var shown = paragraphSourceText(ctx ? ctx.before : info ? info.before : fallback);
     var base = (meta[paths[curIdx]] && meta[paths[curIdx]].txt_line_offset) || 0;
     var firstLine = base + (ctx ? ctx.line : info ? info.line : line);
-    var pre = buildSourceColumnBox('pre',shown,firstLine);
+    var pre = buildSourceColumnBox('pre',shown,firstLine,blockLabel);
     var field = pre.querySelector('pre');
     if (ctx && !_pmEditMode && !window.PROSEVIEW_STATIC) {
-        field.tabIndex = 0; field.setAttribute('role','button'); field.setAttribute('aria-label','Edit paragraph Markdown');
-        field.title = 'Click to edit this paragraph’s Markdown';
+        field.tabIndex = 0; field.setAttribute('role','button'); field.setAttribute('aria-label','Edit ' + kind + ' Markdown');
+        field.title = 'Click to edit this ' + kind + '’s Markdown';
         field.onclick = function(event) {
             var selection = window.getSelection();
             if (selection && !selection.isCollapsed && field.contains(selection.anchorNode) && field.contains(selection.focusNode)) return;
@@ -395,20 +411,20 @@ function buildSceneWrappingDetail(info, fallback, line,index,kind) {
     }
     var foot = document.createElement('p');
     foot.textContent = 'Source line ' + firstLine + (field.tabIndex === 0 ? ' · Click the text to edit' : '');
-    if (kind !== 'paragraph') {
+    if (!editable) {
         foot.textContent += ' · Use Edit mode to edit this ' + blockLabel.toLowerCase() + '.';
         box.append(head,pre,foot); return box;
     }
     var actions = document.createElement('div'); actions.className = 'source-wrap-detail-actions';
     var status = document.createElement('span'); status.className = 'source-wrap-detail-status'; status.setAttribute('role','status');
     if (_paragraphSourceNotice && _paragraphSourceNotice.path === paths[curIdx] && _paragraphSourceNotice.index === index) status.textContent = _paragraphSourceNotice.text;
-    var rewrap = document.createElement('button'); rewrap.type = 'button'; rewrap.textContent = 'Rewrap this paragraph'; rewrap.disabled = !ctx || !ctx.info || !ctx.info.changed || _sceneWrap.busy || _sceneWrap.writing || window.PROSEVIEW_STATIC; rewrap.onclick = function() { rewrapThisParagraph(ctx); };
+    var rewrap = document.createElement('button'); rewrap.type = 'button'; rewrap.textContent = 'Rewrap this ' + kind; rewrap.disabled = !ctx || !ctx.info || !ctx.info.changed || _sceneWrap.busy || _sceneWrap.writing || window.PROSEVIEW_STATIC; rewrap.onclick = function() { rewrapThisParagraph(ctx); };
     var canUndo = _paragraphSourceUndo && _paragraphSourceUndo.path === paths[curIdx] && _paragraphSourceUndo.index === index && !_pmEditMode;
-    if (!status.textContent) status.textContent = _sceneWrap.error || (_sceneWrap.writing ? 'Saving paragraph…' : _sceneWrap.busy ? 'Checking wrapping…' : ctx && ctx.info && !ctx.info.changed ? 'Already wrapped at ' + _sceneWrap.width + ' columns' : 'Wrap at ' + _sceneWrap.width + ' columns · prose is preserved');
+    if (!status.textContent) status.textContent = _sceneWrap.error || (_sceneWrap.writing ? 'Saving ' + kind + '…' : _sceneWrap.busy ? 'Checking wrapping…' : ctx && ctx.info && !ctx.info.changed ? 'Already wrapped at ' + _sceneWrap.width + ' columns' : 'Wrap at ' + _sceneWrap.width + ' columns · prose is preserved');
     actions.appendChild(status);
     if (!canUndo || (ctx && ctx.info && ctx.info.changed)) actions.appendChild(rewrap);
     if (canUndo) {
-        var undo = document.createElement('button'); undo.type = 'button'; undo.textContent = 'Undo'; undo.setAttribute('aria-label','Undo paragraph change'); undo.disabled = _sceneWrap.writing; undo.onclick = undoParagraphSource; actions.appendChild(undo);
+        var undo = document.createElement('button'); undo.type = 'button'; undo.textContent = 'Undo'; undo.setAttribute('aria-label','Undo ' + kind + ' change'); undo.disabled = _sceneWrap.writing; undo.onclick = undoParagraphSource; actions.appendChild(undo);
     }
     box.append(head, pre, foot,actions); return box;
 }

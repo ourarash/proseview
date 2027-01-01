@@ -1,4 +1,4 @@
-// A source editor for one paragraph, independent of the prose editor's mode.
+// A source editor for one paragraph or callout, independent of the prose editor's mode.
 var _paragraphSourceDraft = null, _paragraphSourcePending = null;
 var _paragraphSourceUndo = null, _paragraphSourceNotice = null, _paragraphSourceSession = 0;
 
@@ -14,36 +14,40 @@ function paragraphSourceNode(tag, cls, text) {
 function paragraphSourceContext(index) {
     if (!_pmView || !_sceneWrapTokenizer) return null;
     var source = sceneWrappingSource(), blocks = sceneWrappingBlocks(source), block = blocks[index];
-    if (blocks.length !== _pmView.state.doc.childCount || !block || block.token.type !== 'paragraph_open') return null;
+    var doc = _pmView.state.doc;
+    if (blocks.length !== doc.childCount || !block) return null;
+    var kind = sceneSourceBlockKind(block.token, doc.child(index));
+    if (kind !== 'paragraph' && kind !== 'callout') return null;
     var starts = [0];
     for (var i = source.indexOf('\n'); i !== -1; i = source.indexOf('\n', i + 1)) starts.push(i + 1);
-    var first = block.token.map[0], end = block.token.map[1];
+    var range = sceneSourceBlockRange(block.token, source.split('\n'));
+    var first = range[0], end = range[1];
     var lo = starts[first], hi = end < starts.length ? starts[end] : source.length;
-    var info = _sceneWrap.result && _sceneWrap.source === source && _sceneWrap.result.paragraphs.find(function(p) { return p.line === first + 1; });
-    return {index:index, path:paths[curIdx], scene:source, line:first + 1, before:source.slice(lo,hi),
-        lo:lo, hi:hi, info:info, doc:_pmView.state.doc, mtime:_pmEditMode ? _pmOpenMtime : meta[paths[curIdx]].mtime};
+    var info = _sceneWrap.source === source && sceneWrappingInfo(kind, first + 1, false);
+    return {index:index, kind:kind, path:paths[curIdx], scene:source, line:first + 1, before:source.slice(lo,hi),
+        lo:lo, hi:hi, info:info, doc:doc, mtime:_pmEditMode ? _pmOpenMtime : meta[paths[curIdx]].mtime};
 }
 
 function paragraphSourceCandidate(ctx, value, formattingOnly) {
-    if (!ctx || paths[curIdx] !== ctx.path || sceneWrappingSource() !== ctx.scene) throw new Error('The scene changed. Reopen this paragraph’s source.');
+    if (!ctx || paths[curIdx] !== ctx.path || sceneWrappingSource() !== ctx.scene) throw new Error('The scene changed. Reopen the Markdown source.');
     var text = paragraphSourceText(value);
-    if (!text.trim() || /(^|\n)[ \t]*(\n|$)/.test(text)) throw new Error('Keep this as one paragraph. Use Edit mode to add or remove paragraphs.');
+    if (!text.trim() || /(^|\n)[ \t]*(\n|$)/.test(text)) throw new Error('Keep this as one ' + ctx.kind + '. Use Edit mode to change the scene structure.');
     var blocks = sceneWrappingBlocks(text);
-    if (blocks.length !== 1 || blocks[0].token.type !== 'paragraph_open' || blocks[0].token.map[0] !== 0 || blocks[0].token.map[1] !== text.split('\n').length) throw new Error('Keep this as one paragraph; headings, lists and other blocks belong in Edit mode.');
+    if (blocks.length !== 1 || blocks[0].token.type !== ctx.kind + '_open' || blocks[0].token.map[0] !== 0 || blocks[0].token.map[1] !== text.split('\n').length) throw new Error('Keep this as one ' + ctx.kind + '. Use Edit mode to change the scene structure.');
     var replacement = text + (ctx.before.endsWith('\n') ? '\n' : '');
     var content = ctx.scene.slice(0,ctx.lo) + replacement + ctx.scene.slice(ctx.hi);
     var doc = _sceneWrapParser.parse(content);
-    if (doc.childCount !== ctx.doc.childCount || doc.child(ctx.index).type.name !== 'paragraph') throw new Error('That Markdown changes the paragraph structure.');
+    if (doc.childCount !== ctx.doc.childCount || doc.child(ctx.index).type.name !== ctx.kind) throw new Error('That Markdown changes the ' + ctx.kind + ' structure.');
     for (var k = 0; k < doc.childCount; k++) {
-        if (k !== ctx.index && !doc.child(k).eq(ctx.doc.child(k))) throw new Error('That Markdown would affect another paragraph.');
+        if (k !== ctx.index && !doc.child(k).eq(ctx.doc.child(k))) throw new Error('That Markdown would affect text outside this ' + ctx.kind + '.');
     }
     if (formattingOnly && !doc.eq(ctx.doc)) throw new Error('Rewrapping must preserve the prose and Markdown structure.');
     return {content:content, replacement:replacement, doc:doc};
 }
 
-function buildSourceColumnBox(tag, text, startLine) {
+function buildSourceColumnBox(tag, text, startLine, label) {
     var editor = SourceEditor.create({value:text, editable:tag === 'textarea', language:'markdown',
-        startLine:startLine, margin:_sceneWrap.width, label:'Paragraph Markdown'});
+        startLine:startLine, margin:_sceneWrap.width, label:label + ' Markdown'});
     editor.element.classList.add('source-wrap-column-box');
     return editor.element;
 }
@@ -84,7 +88,8 @@ function syncParagraphSourceEditor() {
     var draft = _paragraphSourceDraft; if (!draft) return;
     var status = document.getElementById('paragraphSourceStatus');
     var error = draft.error || paragraphSourceDraftValidation();
-    if (status) status.textContent = draft.busy ? 'Saving paragraph…' : error || (draft.value === draft.original ? 'One paragraph · manual line breaks are kept' : 'Unsaved paragraph changes');
+    var kind = draft.ctx.kind;
+    if (status) status.textContent = draft.busy ? 'Saving ' + kind + '…' : error || (draft.value === draft.original ? 'Manual line breaks are kept' : 'Unsaved ' + kind + ' changes');
     var save = document.getElementById('paragraphSourceSave');
     if (save) save.disabled = !!_paragraphSourcePending || draft.busy || !!error || draft.value === draft.original;
     ['paragraphSourceWrap','paragraphSourceCancel','paragraphSourceMargin'].forEach(function(id) { var el = document.getElementById(id); if (el) el.disabled = !!_paragraphSourcePending || draft.busy; });
@@ -96,23 +101,24 @@ function syncParagraphSourceEditor() {
 }
 
 function buildParagraphSourceEditor(draft) {
-    var box = paragraphSourceNode('section','source-wrap-detail source-wrap-editing'); box.contentEditable = 'false'; box.setAttribute('aria-label','Paragraph Markdown source');
+    var kind = draft.ctx.kind, label = kind === 'callout' ? 'Callout' : 'Paragraph';
+    var box = paragraphSourceNode('section','source-wrap-detail source-wrap-editing'); box.contentEditable = 'false'; box.setAttribute('aria-label',label + ' Markdown source');
     var head = paragraphSourceNode('div','source-wrap-detail-head');
-    head.appendChild(paragraphSourceNode('span','','Edit paragraph Markdown'));
+    head.appendChild(paragraphSourceNode('span','','Edit ' + kind + ' Markdown'));
     var margin = paragraphSourceNode('label','source-wrap-margin-label','Margin ');
     var number = document.createElement('input'); number.type = 'number'; number.min = 40; number.max = 200; number.step = 1; number.value = _sceneWrap.width; number.id = 'paragraphSourceMargin'; number.setAttribute('aria-label','Source margin column');
     number.oninput = function() { var width = Number(number.value); if (number.validity.valid && Number.isInteger(width)) setParagraphSourceMargin(width); };
     number.onchange = function() { if (!number.validity.valid) { number.reportValidity(); number.value = _sceneWrap.width; } };
     margin.append(number,paragraphSourceNode('span','',' columns')); head.appendChild(margin);
     var base = (meta[draft.ctx.path] && meta[draft.ctx.path].txt_line_offset) || 0;
-    var area = buildSourceColumnBox('textarea',draft.value,base + draft.ctx.line), field = area.querySelector('textarea');
+    var area = buildSourceColumnBox('textarea',draft.value,base + draft.ctx.line,label), field = area.querySelector('textarea');
     field.setAttribute('aria-describedby','paragraphSourceStatus');
     field.oninput = function() { draft.value = field.value; draft.error = ''; syncParagraphSourceEditor(); renderSceneWrappingControls(); };
     var actions = paragraphSourceNode('div','source-wrap-detail-actions');
     var status = paragraphSourceNode('span','source-wrap-detail-status'); status.id = 'paragraphSourceStatus'; status.setAttribute('role','status'); status.setAttribute('aria-live','polite');
     var wrap = paragraphSourceNode('button','','Wrap text'); wrap.type = 'button'; wrap.id = 'paragraphSourceWrap'; wrap.onclick = wrapParagraphSourceDraft;
     var cancel = paragraphSourceNode('button','','Cancel'); cancel.type = 'button'; cancel.id = 'paragraphSourceCancel'; cancel.onclick = function() { cancelParagraphSourceEdit(); };
-    var save = paragraphSourceNode('button','source-wrap-detail-primary','Save paragraph'); save.type = 'button'; save.id = 'paragraphSourceSave'; save.onclick = function() { saveParagraphSourceEdit(); };
+    var save = paragraphSourceNode('button','source-wrap-detail-primary','Save ' + kind); save.type = 'button'; save.id = 'paragraphSourceSave'; save.onclick = function() { saveParagraphSourceEdit(); };
     actions.append(status,wrap,cancel,save); box.append(head,area,actions);
     setTimeout(syncParagraphSourceEditor,0); return box;
 }
@@ -152,7 +158,7 @@ function rewrapThisParagraph(ctx) {
         var candidate = paragraphSourceCandidate(ctx,ctx.info.after,true);
         if (_pmEditMode) {
             _sceneWrap.source = ctx.scene;
-            _sceneWrap.result = {content:candidate.content,changed_paragraphs:1};
+            _sceneWrap.result = {content:candidate.content,changed_paragraphs:ctx.info.changed_paragraphs || 1};
             applySceneWrapping(); _sceneWrap.expanded = ctx.index; updateSceneWrappingDecorations();
         } else writeParagraphSource(ctx,ctx.info.after,true,false);
     } catch (e) { _sceneWrap.error = e.message; renderSceneWrappingControls(); }
@@ -162,7 +168,7 @@ function undoParagraphSource() {
     var undo = _paragraphSourceUndo;
     if (!undo || _pmEditMode || sceneParagraphSourceEditing()) return;
     var ctx = paragraphSourceContext(undo.index);
-    if (!ctx || ctx.path !== undo.path || ctx.scene !== undo.after) { _sceneWrap.error = 'The scene changed after this paragraph save. Its earlier version is in History.'; renderSceneWrappingControls(); return; }
+    if (!ctx || ctx.path !== undo.path || ctx.scene !== undo.after) { _sceneWrap.error = 'The scene changed after this source edit. Its earlier version is in History.'; renderSceneWrappingControls(); return; }
     return writeParagraphSource(ctx,undo.beforeParagraph,false,true);
 }
 
@@ -180,11 +186,12 @@ function writeParagraphSource(ctx,value,formattingOnly,undoing,onSaved) {
     })}).then(function(r) { return r.json().catch(function() {
         throw new Error(r.status === 404 ? 'Restart Proseview to load paragraph source saving. Your draft is kept.' : 'Could not reach the paragraph writer. Your draft is kept.');
     }); }).then(function(data) {
-        if (!data.ok) throw new Error(data.error || 'The paragraph could not be saved');
+        if (!data.ok) throw new Error(data.error || 'The ' + ctx.kind + ' could not be saved');
         _paragraphSourceDraft = null; _paragraphSourcePending = null;
         _sceneWrap.writing = _sceneWrap.busy = false;
         _paragraphSourceUndo = undoing ? null : {path:ctx.path,index:ctx.index,after:data.content,beforeParagraph:ctx.before};
-        _paragraphSourceNotice = {path:ctx.path,index:ctx.index,text:undoing ? 'Paragraph change undone.' : formattingOnly ? 'Paragraph rewrapped · 0 words changed' : 'Paragraph saved.'};
+        var label = ctx.kind === 'callout' ? 'Callout' : 'Paragraph';
+        _paragraphSourceNotice = {path:ctx.path,index:ctx.index,text:undoing ? label + ' change undone.' : formattingOnly ? label + ' rewrapped · 0 words changed' : label + ' saved.'};
         contents[ctx.path] = data.content;
         if (meta[ctx.path]) { meta[ctx.path].mtime = data.mtime; meta[ctx.path].revision = data.revision; meta[ctx.path].words = _countDocWords(_sceneWrapParser.parse(data.content)); }
         if (!formattingOnly) _dashboardStale = true;

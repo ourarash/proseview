@@ -7,6 +7,8 @@ token check must pass; uncertain paragraphs are left alone.
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
+from itertools import accumulate
 from typing import Any
 
 from markdown_it import MarkdownIt
@@ -51,22 +53,59 @@ def _tokens_signature(tokens: list) -> tuple:
     return tuple(out)
 
 
+_QUOTE_PREFIX = re.compile(r"^(?:[ \t]{0,3}>[ \t]?)+")
+
+
+def _paragraphs(tokens: list, rows: list[str]):
+    """Ordinary paragraphs and direct callout body paragraphs with explicit quote prefixes."""
+    callout_levels = []
+    for i, token in enumerate(tokens):
+        if token.type == "callout_open":
+            callout_levels.append(token.level)
+        elif token.type == "callout_close":
+            callout_levels.pop()
+        elif token.type == "paragraph_open" and token.map and not token.meta.get("keep_source_lines"):
+            first, end = token.map
+            if token.level == 0:
+                yield first, end, tokens[i + 1], ""
+            elif callout_levels and token.level == callout_levels[-1] + 1:
+                prefix = _QUOTE_PREFIX.match(rows[first])
+                if prefix and all(row.startswith(prefix[0]) for row in rows[first:end]):
+                    yield first, end, tokens[i + 1], prefix[0]
+
+
+def _flatten(source: str) -> str:
+    return re.sub(r"\r\n|\r|\n", " ", source)
+
+
+def _flat_source(source: str, tokens: list) -> str:
+    rows = source.splitlines(keepends=True)
+    for first, end, _, prefix in _paragraphs(tokens, rows):
+        if prefix:
+            for line in range(first + 1, end):
+                rows[line] = rows[line][len(prefix):]
+    return _flatten("".join(rows))
+
+
 def wrapping_equivalent(before: str, after: str) -> bool:
     """True only for soft-break changes with identical inline source and AST."""
     if before == after:
         return True
-    # Keep blank lines and all horizontal whitespace meaningful. Only a single
-    # source newline can stand for a single space.
-    flat = lambda s: re.sub(r"\r\n|\r|\n", " ", s)
-    if flat(before) != flat(after):
-        return False
     if _body_start(before) != _body_start(after):
         return False
     start = _body_start(before)
     if before[:start] != after[:start]:
         return False
+    left, right = before[start:], after[start:]
+    flat_equal = _flatten(left) == _flatten(right)
+    if not flat_equal and ("[!" not in left or "[!" not in right):
+        return False
     md = _parser()
-    return _tokens_signature(md.parse(before[start:])) == _tokens_signature(md.parse(after[start:]))
+    left_tokens, right_tokens = md.parse(left), md.parse(right)
+    # Continuation quote markers belong to the callout. Other source syntax
+    # stays literal while line endings can stand for single spaces.
+    return ((flat_equal or _flat_source(left, left_tokens) == _flat_source(right, right_tokens))
+            and _tokens_signature(left_tokens) == _tokens_signature(right_tokens))
 
 
 def _protected(text: str) -> set[int]:
@@ -170,6 +209,7 @@ def rewrap_markdown(text: str, width: int = 80, *, changed_from: str | None = No
     validate_width(width)
     start = _body_start(text)
     body = text[start:]
+    offset = len(re.findall(r"\r\n|\r|\n", text[:start]))
     lines = body.splitlines(keepends=True)
     newline = (re.search(r"\r\n|\r|\n", text) or ["\n"])[0]
     md = _parser()
@@ -178,16 +218,11 @@ def rewrap_markdown(text: str, width: int = 80, *, changed_from: str | None = No
     if changed_from is not None:
         old_body = changed_from[_body_start(changed_from):]
         old_lines = old_body.splitlines(keepends=True)
-        old_sources = {"".join(old_lines[t.map[0]:t.map[1]]) for t in md.parse(old_body)
-                       if t.type == "paragraph_open" and t.level == 0 and t.map}
+        old_sources = {"".join(old_lines[first:end]) for first, end, _, _ in _paragraphs(md.parse(old_body), old_lines)}
     changes, paragraphs, skipped = [], [], 0
     shift = 0
-    for i, token in enumerate(tokens):
-        if token.type != "paragraph_open" or token.level != 0 or not token.map:
-            continue
-        first, end = token.map
+    for first, end, inline, prefix in _paragraphs(tokens, lines):
         source = "".join(lines[first:end])
-        inline = tokens[i + 1]
         overlong = any(len(row.rstrip("\r\n")) > width for row in lines[first:end])
         opaque = any(t.type in {"hardbreak", "html_inline"} for t in inline.children or [])
         # Preserve wiki embeds/links and dialect-specific layouts not modeled
@@ -195,24 +230,45 @@ def rewrap_markdown(text: str, width: int = 80, *, changed_from: str | None = No
         opaque = opaque or "[[" in source or "==" in source
         after = source
         if (overlong or reflow_short_lines) and not opaque and (changed_from is None or source not in old_sources):
-            candidate = _reflow(source, width, newline)
-            if wrapping_equivalent(source, candidate):
-                after = candidate
+            plain = "".join(row[len(prefix):] for row in lines[first:end])
+            candidate = _reflow(plain, max(1, width - len(prefix)), newline)
+            if candidate != plain and wrapping_equivalent(plain, candidate):
+                after = "".join(prefix + row for row in candidate.splitlines(keepends=True))
         if overlong and after == source and (changed_from is None or source not in old_sources):
             skipped += 1
         count = len(after.splitlines())
-        paragraphs.append({"line": first + 1 + text[:start].count("\n"),
-                           "end_line": end + text[:start].count("\n"),
-                           "preview_line": first + shift + 1 + text[:start].count("\n"),
+        paragraphs.append({"line": first + 1 + offset,
+                           "end_line": end + offset,
+                           "preview_line": first + shift + 1 + offset,
                            "before": source, "after": after,
                            "changed": after != source})
         if after != source:
             changes.append((first, end, after))
             shift += count - (end - first)
+    shifts = [0] * (len(lines) + 1)
+    original = lines.copy()
     for first, end, after in reversed(changes):
+        shifts[end] += len(after.splitlines()) - (end - first)
         lines[first:end] = [after]
     content = text[:start] + "".join(lines)
     if not wrapping_equivalent(text, content):
         raise ValueError("Rewrapping would change Markdown structure; the document was left untouched")
-    return {"content": content, "changed_paragraphs": len(changes),
-            "skipped_paragraphs": skipped, "paragraphs": paragraphs, "width": width}
+    shifts = list(accumulate(shifts))
+    updated = content[start:].splitlines(keepends=True)
+    changed_lines = [first for first, _, _ in changes]
+    callouts = []
+    for token in tokens:
+        if token.type != "callout_open" or token.level != 0 or not token.map:
+            continue
+        first, end = token.map
+        while end > first and not original[end - 1].strip():
+            end -= 1
+        before = "".join(original[first:end])
+        preview_first = first + shifts[first]
+        after = "".join(updated[preview_first:end + shifts[end]])
+        callouts.append({"line": first + offset + 1, "end_line": end + offset,
+                         "preview_line": preview_first + offset + 1, "before": before,
+                         "after": after, "changed": before != after,
+                         "changed_paragraphs": bisect_left(changed_lines, end) - bisect_left(changed_lines, first)})
+    return {"content": content, "changed_paragraphs": len(changes), "skipped_paragraphs": skipped,
+            "paragraphs": paragraphs, "callouts": callouts, "width": width}

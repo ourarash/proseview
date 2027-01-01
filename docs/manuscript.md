@@ -197,6 +197,10 @@ the selected paragraphs) in a callout, or takes the text back out of one.
 While editing, the type sits on the box's top edge, where you can change it,
 and an empty title line waits for a title.
 
+Select the callout’s margin line numbers to inspect or edit its Markdown.
+**Rewrap this callout** wraps its prose at the source margin and keeps the
+callout marker, email headers, and intentional hard breaks.
+
 ### Emails
 
 In scene edit mode, use **Insert email** in the edit bar to add a blank

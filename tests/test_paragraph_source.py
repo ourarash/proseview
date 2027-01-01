@@ -53,3 +53,14 @@ def test_reference_definition_outside_the_paragraph_is_untouched():
     out = replace_paragraph(RAW,7,FIRST,'New [link][ref] and *words*.')['content']
     assert out.endswith('[ref]: https://example.com\n')
     assert FIRST in out
+
+
+def test_callout_source_edit_can_change_its_paragraphs_and_keeps_its_surroundings():
+    original = '> [!email]\n> From: Lena Ortiz\n> Subject: The key\n>\n> It is under the planter.'
+    wrapped = original.replace('under the planter.', 'under\n> the planter.')
+    raw = 'Before.\n\n' + original + '\n\nAfter.\n'
+    assert replace_paragraph(raw, 3, original, wrapped, formatting_only=True)['content'] == raw.replace(original, wrapped)
+    edited = original + '\n>\n> Take it with you.'
+    assert replace_paragraph(raw, 3, original, edited)['content'] == raw.replace(original, edited)
+    with pytest.raises(ValueError, match='one callout'):
+        replace_paragraph(raw, 3, original, original + '\n\nA new scene paragraph.')

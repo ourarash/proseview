@@ -270,7 +270,7 @@
         }
 
         function _bmAlignPinWithSource(pin, blockEl) {
-            var gutter = blockEl && blockEl.querySelector(':scope > .source-wrap-gutter');
+            var gutter = blockEl && blockEl.querySelector(':scope > .source-wrap-gutter, :scope > .pv-callout-body > .source-wrap-gutter');
             var number = gutter && gutter.querySelector('.source-wrap-line');
             if (_pmEditMode || !_lineNumbersOn || !number || !pin.parentElement) {
                 pin.style.removeProperty('left'); pin.style.removeProperty('top');

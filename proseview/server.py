@@ -2578,6 +2578,25 @@ class _Handler(BaseHTTPRequestHandler):
                 raise ValueError("A Longform book keeps its order in its index; use New scene there.")
             state = self._discuss_state()
             groups = self._group_runtime()
+            if path.startswith("/api/chapters/insert"):
+                from .scene_order import apply_chapter_insert, preview_chapter_insert
+
+                args = (root, cfg, str(body.get("after") or ""), str(body.get("name") or ""),
+                        str(body.get("first") or ""))
+                template = str(body.get("template") or "") or None
+                if path == "/api/chapters/insert/preview":
+                    self._send_json({"ok": True, **preview_chapter_insert(*args, template=template)})
+                    return
+                hashes, mentions = body.get("expected_hashes"), body.get("mentions")
+                result = apply_chapter_insert(
+                    *args, template=template,
+                    expected_hashes={str(k): str(v) for k, v in hashes.items()} if isinstance(hashes, dict) else None,
+                    mentions=[str(m) for m in mentions] if isinstance(mentions, list) else (),
+                    discuss_state=state, group_runtime=groups, git=body.get("git") is True,
+                )
+                self.invalidate("content", tuple(result.pop("changed")))
+                self._send_json({"ok": True, **result}, 201)
+                return
             if path == "/api/scenes/insert/undo":
                 result = undo_insert(root, cfg, str(body.get("undo_id") or ""),
                                      discuss_state=state, group_runtime=groups)
@@ -5059,7 +5078,8 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/api/scenes/plan":
             self._handle_scene_plan()
             return
-        if path in {"/api/scenes/insert/preview", "/api/scenes/insert", "/api/scenes/insert/undo"}:
+        if path in {"/api/scenes/insert/preview", "/api/scenes/insert", "/api/scenes/insert/undo",
+                    "/api/chapters/insert/preview", "/api/chapters/insert"}:
             self._handle_scene_insert(path)
             return
         if path == "/api/files/add-folder":

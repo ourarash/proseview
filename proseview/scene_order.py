@@ -749,6 +749,9 @@ def undo_insert(root: Path, cfg: Config, undo_id: str, *, discuss_state: Any = N
     new_file = root / record["new_file"] if record.get("new_file") else None
     if new_file is not None and (not new_file.is_file() or _hash(new_file) != record["new_hash"]):
         raise Conflict(f"{record['new_file']} was edited, so the change can't be undone. Delete it by hand.")
+    folder = root / record["new_folder"] if record.get("new_folder") else None
+    if folder is not None and folder.is_dir() and any(p != new_file for p in folder.iterdir()):
+        raise Conflict(f"{record['new_folder']} has other files now, so the change can't be undone.")
     for edit in record["edits"]:
         path = root / edit["path"]
         if not path.is_file() or _hash(path) != edit["after_hash"]:
@@ -758,7 +761,7 @@ def undo_insert(root: Path, cfg: Config, undo_id: str, *, discuss_state: Any = N
             raise Conflict(f"{new} is no longer there, so the change can't be undone.")
     sources = {new for _, new in record["renames"]}
     for old, _ in record["renames"]:
-        if (root / old).exists() and old not in sources and old != record.get("new_file"):
+        if (root / old).exists() and old not in sources and old not in {record.get("new_file"), record.get("new_folder")}:
             raise Conflict(f"{old} exists again, so the change can't be undone.")
     trashed = record.get("trashed")
     if trashed:
@@ -768,6 +771,12 @@ def undo_insert(root: Path, cfg: Config, undo_id: str, *, discuss_state: Any = N
             raise Conflict(f"{trashed['path']} exists again, so the change can't be undone.")
     if new_file is not None:
         new_file.unlink()
+        # A new chapter's folder goes too, when nothing else was put in it.
+        if record.get("new_folder"):
+            try:
+                (root / record["new_folder"]).rmdir()
+            except OSError:
+                pass
     for edit in record["edits"]:
         atomic_write_text(root / edit["path"], edit["before"])
     _rename_all(root, [(root / new, root / old) for old, new in record["renames"]], bool(record.get("git")))
@@ -1198,4 +1207,207 @@ def apply_delete(root: Path, cfg: Config, path: str, *, close_gap: bool = False,
         "updated": sum(1 for e in undo_edits if e["path"] not in {new for _, new in pairs}),
         "undo_id": undo_id,
         "changed": [plan["rel"], *[p for pair in pairs for p in pair], *[e["path"] for e in undo_edits]],
+    }
+
+
+# ── a new chapter after another one ─────────────────────────────────────────
+
+_CHAPTER_RE = re.compile(r"^(\D*?)(\d+)(.*)$")
+
+
+def _chapter_number(name: str) -> tuple[str, str, str] | None:
+    """``ch08`` → ``("ch", "08", "")``; ``08-the-market`` → ``("", "08", "-the-market")``."""
+    if _DATE_RE.match(name):
+        return None
+    match = _CHAPTER_RE.match(name)
+    return (match.group(1), match.group(2), match.group(3)) if match else None
+
+
+def _fix_chapter_number(text: str, old: int, new: int) -> str:
+    lines = text.split("\n")
+    for i in range(1, _frontmatter_end(lines)):
+        match = re.match(r"^(chapter:\s*)(['\"]?)(\d+)(\2\s*(?:#.*)?)$", lines[i])
+        if match and int(match.group(3)) == old:
+            lines[i] = match.group(1) + match.group(2) + f"{new:0{len(match.group(3))}d}" + match.group(4)
+            break
+    return "\n".join(lines)
+
+
+def plan_chapter_insert(root: Path, cfg: Config, after: str, name: str = "", first: str = "",
+                        template: str | None = None) -> dict[str, Any]:
+    """A new chapter folder after *after* (a chapter folder, repository-relative)
+    with one first scene; the numbered chapters after it move up one number.
+    Writes nothing."""
+    from .obsidian import plan_link_renames_many
+    from .scenes import update_frontmatter_scalar
+
+    root = root.resolve()
+    manuscript = resolve_manuscript_dir(root, cfg.manuscript_subdir).resolve()
+    spine = load_spine(root, cfg)
+    chapters: list[Path] = []
+    for entry in spine:
+        if entry.path.parent != manuscript and entry.path.parent not in chapters:
+            chapters.append(entry.path.parent)
+    target = (root / str(after or "").strip("/")).resolve()
+    if target not in chapters:
+        raise FileNotFoundError("That folder is not a chapter of the manuscript")
+    own = _chapter_number(target.name)
+    if own is None:
+        raise ValueError(f"{target.name} has no number, so a chapter can't go after it. "
+                         "Rename the chapter folders with numbers first.")
+    prefix, digits, _ = own
+    new_number = int(digits) + 1
+    siblings = [c for c in chapters if c.parent == target.parent]
+    renames = []
+    numbers: dict[Path, tuple[int, int]] = {}
+    for folder in siblings:
+        parts = _chapter_number(folder.name)
+        if parts and parts[0] == prefix and int(parts[1]) >= new_number:
+            number = int(parts[1])
+            renames.append((folder, folder.parent / f"{prefix}{number + 1:0{len(parts[1])}d}{parts[2]}"))
+            numbers[folder] = (number, number + 1)
+    title = title_from_typed(name)
+    slug = scene_slug(title) if title else ""
+    new_folder = target.parent / (f"{prefix}{new_number:0{len(digits)}d}" + (f"-{slug}" if slug else ""))
+    first_title = title_from_typed(first) or "Untitled"
+    width = max([2, *(len(n[1]) for n in (_number_of(e.path.name) for e in spine if e.path.parent == target) if n)])
+    new_file = new_folder / f"{1:0{width}d}-{scene_slug(first_title)}.md"
+    sources = {old for old, _ in renames}
+    for path in [new for _, new in renames] + [new_folder]:
+        if path.exists() and path not in sources:
+            raise FileExistsError(f"{path.relative_to(root).as_posix()} already exists")
+    # The first scene: from the template, numbered like the chapter before.
+    text = new_scene_text(cfg, None, None, first_title, None, read_template(root, template))
+    before_first = next((e for e in spine if e.path.parent == target), None)
+    if before_first is not None:
+        fm = split_frontmatter(read_repo_text(before_first.path))[0]
+        if str(fm.get("chapter", "")).strip() == str(int(digits)) or str(fm.get("chapter", "")).strip() == digits:
+            text = update_frontmatter_scalar(text, "chapter", str(new_number))
+        if _fm_scene(read_repo_text(before_first.path)) is not None:
+            text = update_frontmatter_scalar(text, "scene", "1")
+    # Every file inside a moved chapter moves with it.
+    files = []
+    for old, new in renames:
+        for path in sorted(p for p in old.rglob("*") if p.is_file()):
+            files.append((path.relative_to(root).as_posix(), (new / path.relative_to(old)).relative_to(root).as_posix()))
+    chapter_fix = {}
+    for entry in spine:
+        if entry.path.parent in numbers:
+            old_number, next_number = numbers[entry.path.parent]
+            value = str(split_frontmatter(read_repo_text(entry.path))[0].get("chapter", "")).strip()
+            if value.isdigit() and int(value) == old_number:
+                chapter_fix[entry.path] = (old_number, next_number)
+    # Files that name a moved chapter: wikilinks, plans' scenes: entries,
+    # paths, scene URLs and short forms (ch09, ch09/03, ch09/03-05).
+    edits: list[dict[str, Any]] = []
+    if renames:
+        folder_map = {old.name: new.name for old, new in renames}
+        links = {c["path"]: c for c in plan_link_renames_many(root, dict(files))}
+        parent = target.parent
+        dirs = tuple(d for d in {parent.relative_to(root).as_posix(),
+                                 parent.relative_to(manuscript).as_posix() if parent.is_relative_to(manuscript) else ""}
+                     if d and d != ".")
+        pattern = _mention_pattern(folder_map)
+        for path in _text_files(root):
+            rel = path.relative_to(root).as_posix()
+            fix = chapter_fix.get(path)
+            link = links.get(rel)
+            try:
+                original = read_repo_text(path)
+            except (OSError, UnicodeError):
+                continue
+            if not link and not fix and not pattern.search(original):
+                continue
+            lines = (link["updated"] if link else original).split("\n")
+            mentions = []
+            for i, line in enumerate(lines):
+                updated, count = _rewrite_mentions(line, pattern, folder_map, dirs)
+                if count:
+                    lines[i] = updated
+                    mentions.append({"line": i + 1, "text": line.strip()[:160], "count": count})
+            with_mentions, without = "\n".join(lines), original
+            if fix:
+                with_mentions, without = _fix_chapter_number(with_mentions, *fix), _fix_chapter_number(without, *fix)
+            if with_mentions == original:
+                continue
+            edits.append({"path": rel, "before": original, "links": link["count"] if link else 0,
+                          "mentions": mentions, "with_mentions": with_mentions, "without_mentions": without,
+                          "chapter": list(fix) if fix else None})
+    return {"root": root, "manuscript": manuscript, "target": target, "siblings": siblings, "spine": spine,
+            "renames": renames, "numbers": numbers, "new_folder": new_folder, "new_file": new_file,
+            "new_text": text, "files": files, "chapter_fix": chapter_fix, "edits": edits}
+
+
+def _chapter_rows(plan: dict[str, Any]) -> list[dict[str, Any]]:
+    moved = dict(plan["renames"])
+    spine = plan["spine"]
+    fixes = plan["chapter_fix"]
+    rows = []
+
+    def number(name: str) -> str:
+        parts = _chapter_number(name)
+        return parts[1] if parts else ""
+
+    for folder in plan["siblings"]:
+        scenes = [e for e in spine if e.path.parent == folder]
+        label = next((e.chapter_title for e in scenes if e.chapter_title), "")
+        new = moved.get(folder, folder)
+        note = f"{len(scenes)} scene{'' if len(scenes) == 1 else 's'}"
+        fixed = [fixes[e.path] for e in scenes if e.path in fixes]
+        if fixed:
+            note += f" · chapter: {fixed[0][0]} → {fixed[0][1]}"
+        row = {"kind": "after" if folder in moved else "same", "name": new.name, "num": number(new.name),
+               "title": label or folder.name, "note": note}
+        if folder in moved:
+            row.update({"from": folder.name, "was": number(folder.name)})
+        rows.append(row)
+        if folder == plan["target"]:
+            rows.append({"kind": "new", "name": plan["new_folder"].name, "num": number(plan["new_folder"].name),
+                         "note": "1 scene · " + plan["new_file"].name})
+    return rows
+
+
+def preview_chapter_insert(root: Path, cfg: Config, after: str, name: str = "", first: str = "",
+                           template: str | None = None) -> dict[str, Any]:
+    plan = plan_chapter_insert(root, cfg, after, name, first, template)
+    root = plan["root"]
+    return {
+        "folder": plan["target"].parent.relative_to(root).as_posix(),
+        "new_folder": plan["new_folder"].name, "new_file": plan["new_file"].name,
+        "rows": _chapter_rows(plan),
+        "mentions": _mention_list(plan["edits"]),
+        "expected_hashes": {e["path"]: _hash(root / e["path"]) for e in plan["edits"]},
+        "git_tracked": _tracked(root, [old for old, _ in plan["renames"]]),
+    }
+
+
+def apply_chapter_insert(root: Path, cfg: Config, after: str, name: str = "", first: str = "", *,
+                         template: str | None = None, expected_hashes: dict[str, str] | None = None,
+                         mentions: Iterable[str] | None = None, discuss_state: Any = None,
+                         group_runtime: Any = None, git: bool = False) -> dict[str, Any]:
+    """Make the new chapter the preview showed; Undo reverses all of it."""
+    plan = plan_chapter_insert(root, cfg, after, name, first, template)
+    root = plan["root"]
+    chosen = set(mentions or ())
+    _check_hashes(root, [root / e["path"] for e in plan["edits"]], expected_hashes)
+    moved = {root / old: root / new for old, new in plan["files"]}
+    undo_edits = _write_edits(root, plan["edits"],
+                              lambda e: e["with_mentions"] if e["path"] in chosen else e["without_mentions"], moved)
+    git_failed = _rename_all(root, plan["renames"], git)
+    plan["new_folder"].mkdir()
+    with plan["new_file"].open("x", encoding="utf-8", newline="") as handle:
+        handle.write(plan["new_text"])
+    carry_renames(root, cfg, plan["files"], discuss_state=discuss_state, group_runtime=group_runtime, plans=False)
+    pairs = _pairs(root, plan["renames"])
+    new_file = plan["new_file"].relative_to(root).as_posix()
+    new_folder = plan["new_folder"].relative_to(root).as_posix()
+    undo_id = _save_undo(root, {"renames": pairs, "carry": plan["files"], "edits": undo_edits, "git": git,
+                                "new_file": new_file, "new_hash": _hash(plan["new_file"]), "new_folder": new_folder})
+    return {
+        "path": new_file, "folder": new_folder,
+        "scene_path": plan["new_file"].relative_to(plan["manuscript"]).as_posix(),
+        "renamed": len(pairs), "git_failed": git_failed, "undo_id": undo_id,
+        "updated": sum(1 for e in undo_edits if e["path"] not in set(dict(plan["files"]).values())),
+        "changed": [new_file, *[p for pair in pairs for p in pair], *[n for _, n in plan["files"]],
+                    *[e["path"] for e in undo_edits]],
     }

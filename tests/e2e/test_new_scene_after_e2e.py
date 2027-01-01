@@ -280,3 +280,35 @@ def test_delete_lists_short_references_to_the_deleted_scene(page: Page, book):
     expect(pop).to_have_count(0)
     assert (root / "manuscript/ch07/02-a-raven-and-a-writing-desk.md").exists()
     expect(page.locator("body")).to_contain_text("The riddle is in ch07/02.")
+
+
+def test_new_chapter_after_moves_the_later_chapters_and_undo_restores(page: Page, book):
+    root, server = book
+    manuscript = root / "manuscript"
+    chapters = sorted(p.name for p in manuscript.iterdir())
+    last = chapters[-1]
+    middle = chapters[-2]
+    page.goto(server.url("/"), wait_until="load")
+    page.evaluate("() => setSidebarOpen(true)")
+    page.locator(f'#sidebarTree .dir-toggle[data-path="manuscript/{middle}"]').click(button="right")
+    page.locator('#sidebarContextMenu [data-action="new-chapter-after"]').click()
+    pop = page.locator(".pv-new-scene")
+    expect(pop).to_contain_text(f"New chapter after “{middle}”")
+    expect(pop.locator(f'.pv-chapter-row.is-after[data-from="{last}"]')).to_have_count(1)
+    name, first = pop.locator(".pv-cd-name").nth(0), pop.locator(".pv-cd-name").nth(1)
+    expect(name).to_be_focused()
+    name.type("Tea Time")
+    first.type("the-hatter")
+    expect(pop.locator(".pv-chapter-row.is-new .pv-chapter-title")).to_have_text("Tea Time")
+    expect(pop.locator(".pv-chapter-row.is-new .pv-chapter-slug")).to_contain_text("01-the-hatter.md")
+    pop.get_by_role("button", name="Add chapter").click()
+    toast = page.locator("#sidebarFileToast")
+    expect(toast).to_contain_text("Renamed 1 chapter")
+    new = [p.name for p in manuscript.iterdir() if p.name.endswith("tea-time")]
+    assert len(new) == 1
+    text = (manuscript / new[0] / "01-the-hatter.md").read_text(encoding="utf-8")
+    assert "title: The Hatter" in text and text.endswith("Begin The Hatter.\n")
+    assert last not in {p.name for p in manuscript.iterdir()} or last == new[0]
+    toast.locator(".sidebar-toast-action", has_text="Undo").click()
+    expect(toast).to_contain_text("old names again")
+    assert sorted(p.name for p in manuscript.iterdir()) == chapters

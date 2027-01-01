@@ -720,3 +720,71 @@ def test_missing_historical_group_attachments_do_not_break_mentions(root: Path):
     assert "manuscript/ch08/08-perkinss-office.md (no longer there: it was moved or deleted)" in bundle.prompt
     assert "plans/PL-9999.md#comment-1 (no longer there: it was moved or deleted)" in bundle.prompt
     assert "manuscript/ch08/04-the-letter.md" in bundle.prompt
+
+
+def _chapters_book(tmp_path: Path) -> Path:
+    root = tmp_path
+    _scene(root / "manuscript" / "prologue" / "01-dawn.md", "title: Dawn")
+    for number in (8, 9, 10):
+        for scene in (1, 2):
+            _scene(root / "manuscript" / f"ch{number:02d}" / f"{scene:02d}-s{number}-{scene}.md",
+                   f"chapter: {number}\ntitle: S{number} {scene}" if number != 10 else f"chapter: Ten\ntitle: S{number} {scene}")
+    (root / "templates").mkdir()
+    (root / "templates" / "scene.md").write_text("---\nchapter:\ntitle:\ncharacters: # list\n---\n\n# Scene Title\n",
+                                                  encoding="utf-8")
+    (root / "notes.md").write_text(
+        "See ch09/02 and ch09, [[ch10/01-s10-1]], manuscript/ch09/01-s9-1.md, ch08/01.\n"
+        "[Open](http://localhost:7842/#/scene/ch10%2F02-s10-2.md); not ch099 or 00-prologue.\n", encoding="utf-8")
+    return root
+
+
+def test_new_chapter_moves_the_later_chapters_and_what_names_them(tmp_path: Path):
+    from proseview.scene_order import apply_chapter_insert, preview_chapter_insert, undo_insert
+
+    root = _chapters_book(tmp_path)
+    cfg = Config.load(root)
+    before = {p: p.read_text() for p in root.rglob("*.md")}
+    preview = preview_chapter_insert(root, cfg, "manuscript/ch08", "", "the-storm", template="templates/scene.md")
+    assert [(r["kind"], r.get("from"), r["name"]) for r in preview["rows"]] == [
+        ("same", None, "ch08"), ("new", None, "ch09"),
+        ("after", "ch09", "ch10"), ("after", "ch10", "ch11"), ("same", None, "prologue")]
+    assert preview["rows"][2]["note"] == "2 scenes · chapter: 9 → 10"
+    assert preview["rows"][3]["note"] == "2 scenes"
+    assert [m["path"] for m in preview["mentions"]] == ["notes.md"]
+    result = apply_chapter_insert(root, cfg, "manuscript/ch08", "", "the-storm", template="templates/scene.md",
+                                  expected_hashes=preview["expected_hashes"], mentions=["notes.md"])
+    assert sorted(p.name for p in (root / "manuscript").iterdir()) == ["ch08", "ch09", "ch10", "ch11", "prologue"]
+    assert (root / "manuscript/ch09/01-the-storm.md").read_text() == (
+        "---\nchapter: 9\ntitle: The Storm\ncharacters: # list\n---\n\n# The Storm\n")
+    assert (root / "manuscript/ch10/01-s9-1.md").read_text().startswith("---\nchapter: 10\n")
+    assert "chapter: Ten" in (root / "manuscript/ch11/01-s10-1.md").read_text()
+    assert (root / "notes.md").read_text() == (
+        "See ch10/02 and ch10, [[manuscript/ch11/01-s10-1]], manuscript/ch10/01-s9-1.md, ch08/01.\n"
+        "[Open](http://localhost:7842/#/scene/ch11%2F02-s10-2.md); not ch099 or 00-prologue.\n")
+    assert result["path"] == "manuscript/ch09/01-the-storm.md"
+    undo_insert(root, cfg, result["undo_id"])
+    assert {p: p.read_text() for p in root.rglob("*.md")} == before
+    assert not (root / "manuscript" / "ch11").exists()
+
+
+def test_new_chapter_after_an_unnumbered_folder_is_refused(tmp_path: Path):
+    from proseview.scene_order import preview_chapter_insert
+
+    root = _chapters_book(tmp_path)
+    with pytest.raises(ValueError, match="has no number"):
+        preview_chapter_insert(root, Config.load(root), "manuscript/prologue")
+
+
+def test_new_chapter_in_a_git_book_stages_folder_renames(tmp_path: Path):
+    from proseview.scene_order import apply_chapter_insert, preview_chapter_insert
+
+    root = _chapters_book(tmp_path)
+    _git_book(root)
+    cfg = Config.load(root)
+    preview = preview_chapter_insert(root, cfg, "manuscript/ch09", "Rain", "")
+    assert preview["git_tracked"] and preview["new_folder"] == "ch10-rain"
+    apply_chapter_insert(root, cfg, "manuscript/ch09", "Rain", "", expected_hashes=preview["expected_hashes"],
+                         mentions=[], git=True)
+    status = _status(root)
+    assert "R  manuscript/ch10/02-s10-2.md -> manuscript/ch11/02-s10-2.md" in status
+    assert "?? manuscript/ch10-rain/01-untitled.md" in status

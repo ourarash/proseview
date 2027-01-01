@@ -260,7 +260,9 @@
         list.setAttribute('aria-label', opts.label || 'Scenes');
         function number(row) {
             var b = pvEl('span', 'pv-chapter-num');
-            var was = row.from ? pvSplitName(row.from).number : '', now = pvSplitName(row.name).number;
+            // A chapter row gives its numbers (ch09 → 09); a scene's come from its name.
+            var was = row.from ? (row.was != null ? row.was : pvSplitName(row.from).number) : '';
+            var now = row.num != null ? row.num : pvSplitName(row.name).number;
             if (row.from && was && now && was !== now) {
                 b.append(pvEl('span', 'pv-chapter-was', was), pvEl('span', 'pv-chapter-arrow', '\u2192'),
                          pvEl('span', 'pv-chapter-now', now));
@@ -315,9 +317,10 @@
             var open = pvEl('button', 'pv-cd-row pv-chapter-row is-more');
             open.type = 'button';
             open.setAttribute('aria-expanded', 'false');
-            var from = pvSplitName(rows[0].name).number, to = pvSplitName(rows[hidden - 1].name).number;
+            var numOf = function(r) { return r.num != null ? r.num : pvSplitName(r.name).number; };
+            var from = numOf(rows[0]), to = numOf(rows[hidden - 1]);
             open.append(pvEl('span', 'pv-chapter-num', from && to ? from + '\u2013' + to : ''),
-                        pvEl('span', 'pv-cd-text', pvPlural(hidden, 'earlier scene') + ' stay'));
+                        pvEl('span', 'pv-cd-text', pvPlural(hidden, 'earlier ' + (opts.noun || 'scene')) + ' stay'));
             open.onclick = function() {
                 opts.state.showEarlier = true;
                 opts.onChange();
@@ -793,6 +796,161 @@
         refresh(0);
     }
 
+    // ── New chapter after this: the New scene dialog, one level up ─────
+    // folderPath is the chapter folder, repository-relative.
+    function sidebarNewChapterAfter(folderPath, anchor) {
+        var folderName = folderPath.split('/').pop();
+        var state = {preview: null, busy: false, timer: null, request: 0, skipped: {}, showEarlier: false,
+                     template: pvDefaultTemplate(), prefixed: false};
+        var dlg = pvChangeDialog({label: 'New chapter after ' + folderName,
+                                  title: 'New chapter after \u201c' + folderName + '\u201d', onSubmit: submit});
+        var name = pvNameField('Name');
+        var input = name.input;
+        input.maxLength = 100;
+        input.placeholder = 'Optional';
+        name.prefix.readOnly = true;
+        name.prefix.tabIndex = -1;
+        var first = pvNameField('First scene');
+        first.input.maxLength = 130;
+        first.input.placeholder = 'Untitled';
+        first.prefix.readOnly = true;
+        first.prefix.tabIndex = -1;
+        dlg.fields.append(name.el, first.el);
+        dlg.fields.appendChild(pvTemplatePicker(state.template, function(path) {
+            state.template = path;
+            refresh(0);
+        }));
+        var addBtn = dlg.button('Add chapter', true, submit);
+        dlg.setActions([addBtn]);
+        var hashAtOpen = window.location.hash;
+
+        function wanted() {
+            return JSON.stringify([input.value.trim(), first.input.value.trim(), state.template]);
+        }
+        function render() {
+            var data = state.preview;
+            dlg.gitOption(!!(data && data.git_tracked));
+            addBtn.disabled = state.busy || !data || !!data.error;
+            if (!data) { dlg.layout(pvEl('div', 'pv-new-scene-note', 'Checking\u2026')); return; }
+            if (data.error) { dlg.layout(pvEl('div', 'pv-new-scene-note is-error', data.error)); return; }
+            var moved = (data.rows || []).filter(function(r) { return r.kind === 'after'; }).length;
+            dlg.subtitle.textContent = moved ? 'The chapters after it move down one number.' : 'No other folder is renamed.';
+            var left = pvChapterList(data.rows || [], {
+                label: data.folder || 'Chapters', count: moved ? moved + ' renamed' : '', noun: 'chapter',
+                newTitle: pvTitleFromTyped(input.value), state: state, onChange: render
+            });
+            var right = moved ? pvFileChecklist({
+                files: data.mentions || [], state: state,
+                isChecked: function(path) { return !state.skipped[path]; },
+                setChecked: function(path, on) { if (on) delete state.skipped[path]; else state.skipped[path] = true; },
+                label: 'Update old names in your files',
+                title: 'Links, plans\u2019 scene lists and other places in the book\u2019s files that name the renamed chapters.',
+                empty: 'None of your other files name these chapters.'
+            }) : null;
+            dlg.layout(left, right);
+        }
+        // Typing changes only the new row, in place.
+        function patchNewRow(data) {
+            var row = dlg.body.querySelector('.pv-chapter-row.is-new');
+            if (!row) return;
+            var title = pvTitleFromTyped(input.value);
+            var titleEl = row.querySelector('.pv-chapter-title');
+            titleEl.textContent = title || 'Untitled';
+            titleEl.classList.toggle('is-untitled', !title);
+            var newRow = data && (data.rows || []).filter(function(r) { return r.kind === 'new'; })[0];
+            if (newRow) {
+                row.dataset.name = newRow.name;
+                row.querySelector('.pv-chapter-slug').textContent = newRow.note;
+            }
+        }
+        function shape(data) {
+            if (!data) return '';
+            return JSON.stringify([data.error, (data.rows || []).filter(function(r) { return r.kind !== 'new'; }),
+                (data.mentions || []).map(function(m) { return [m.path, m.count]; })]);
+        }
+        function refresh(delay) {
+            clearTimeout(state.timer);
+            state.timer = setTimeout(function() {
+                var request = ++state.request;
+                var key = wanted();
+                sidebarApi('/api/chapters/insert/preview', {
+                    after: folderPath, name: input.value, first: first.input.value, template: state.template
+                }).then(function(data) {
+                    if (request !== state.request) return;
+                    if (!state.prefixed && data.new_folder) {
+                        state.prefixed = true;
+                        var digits = /^(\D*\d+)/.exec(data.new_folder);
+                        name.showPrefix(digits ? digits[1] : data.new_folder, '');
+                        var scene = /^(\d+)/.exec(data.new_file || '');
+                        first.showPrefix(scene ? scene[1] : '01', '');
+                    }
+                    var same = shape(data) === shape(state.preview);
+                    state.preview = data;
+                    state.previewKey = key;
+                    if (same) {
+                        patchNewRow(data);
+                        addBtn.disabled = state.busy || !!data.error;
+                    } else {
+                        render();
+                    }
+                    if (state.submitWhenReady) {
+                        var armed = state.submitWhenReady === key;
+                        state.submitWhenReady = false;
+                        if (armed && key === wanted() && !data.error) submit();
+                    }
+                }).catch(function(error) {
+                    if (request !== state.request) return;
+                    state.submitWhenReady = false;
+                    state.preview = {error: error.message};
+                    render();
+                });
+            }, delay);
+        }
+        function submit() {
+            var data = state.preview;
+            if (!state.busy && (!data || state.previewKey !== wanted())) {
+                state.submitWhenReady = wanted();
+                refresh(0);
+                return;
+            }
+            if (state.busy || data.error) return;
+            if (pvOpenEditsBlock()) {
+                state.preview = {error: 'Save or cancel your open edits first.'};
+                render();
+                return;
+            }
+            state.busy = true;
+            render();
+            sidebarApi('/api/chapters/insert', {
+                after: folderPath, name: input.value, first: first.input.value, template: state.template,
+                expected_hashes: data.expected_hashes, git: dlg.useGit(),
+                mentions: (data.mentions || []).filter(function(m) { return !state.skipped[m.path]; })
+                    .map(function(m) { return m.path; })
+            }).then(function(result) {
+                var did = [];
+                if (result.renamed) did.push('Renamed ' + pvPlural(result.renamed, 'chapter'));
+                if (result.updated) did.push((did.length ? 'updated ' : 'Updated ') + result.updated + ' other' + (result.updated === 1 ? '' : 's'));
+                sidebarStoreFlash('Added ' + result.folder.split('/').pop() + '.' + (did.length ? ' ' + did.join(' and ') + '.' : '') + pvGitNote(result));
+                pvRememberUndo(result.undo_id, hashAtOpen || '#/tab/overview', 'Undone. The chapters have their old names again.');
+                sidebarRememberExpanded({operation: 'create'});
+                window._sidebarReloading = true;
+                try { sessionStorage.setItem('proseview-auto-edit-scene', result.scene_path); } catch (error) {}
+                history.replaceState(history.state, '', '#/scene/' + encodeURIComponent(result.scene_path));
+                location.reload();
+            }).catch(function(error) {
+                state.busy = false;
+                state.preview = {error: error.message};
+                render();
+                setTimeout(function() { if (dlg.pop.isConnected) refresh(0); }, 1500);
+            });
+        }
+        input.addEventListener('input', function() { patchNewRow(); refresh(250); });
+        first.input.addEventListener('input', function() { refresh(250); });
+        render();
+        dlg.open(anchor, input);
+        refresh(0);
+    }
+
     // ── Rename a file, with the files that name it ──────────────────────
     // preview is /api/files/rename/preview's answer for the name typed in
     // the tree; the dialog can change the name again.
@@ -1038,6 +1196,7 @@
 
     window.proseviewChangeDialogs = {
         newSceneAfter: sidebarNewSceneAfter,
+        newChapterAfter: sidebarNewChapterAfter,
         rename: sidebarRenameDialog,
         submitRename: sidebarSubmitRename,
         remove: sidebarDeleteDialog

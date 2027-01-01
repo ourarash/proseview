@@ -206,6 +206,8 @@ NOT_AI_ROUTES = {
     '/api/scenes/insert',
     '/api/scenes/insert/preview',
     '/api/scenes/insert/undo',
+    '/api/chapters/insert',
+    '/api/chapters/insert/preview',
     '/api/files/rename/preview',
     '/api/files/delete/preview',
     '/api/scenes/plan',

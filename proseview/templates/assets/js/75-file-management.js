@@ -306,6 +306,14 @@
                 menu.appendChild(sidebarMenuButton('New file here', 'new-file', function() {
                     sidebarOpenCreateDialog('file', node.path);
                 }));
+                if (!window.PROSEVIEW_STATIC && (typeof longformIndex === 'undefined' || !longformIndex)
+                    && typeof sidebarChapterFolder === 'function' && sidebarChapterFolder(node)) {
+                    var newChapterBtn = sidebarMenuButton('New chapter after this\u2026', 'new-chapter-after', function() {
+                        sidebarRunAfterDirtyGuard(function() { sidebarNewChapterAfter(node.path, anchor); });
+                    });
+                    newChapterBtn.title = 'Adds a chapter here and moves the numbers of the chapters after it up by one.';
+                    menu.appendChild(newChapterBtn);
+                }
                 menu.appendChild(sidebarMenuButton('New folder here', 'new-folder', function() {
                     sidebarOpenCreateDialog('folder', node.path);
                 }));
@@ -809,6 +817,10 @@
             return withChangeDialogs(function(d) { d.newSceneAfter(scenePath, anchor, options); });
         }
         window.sidebarNewSceneAfter = sidebarNewSceneAfter;
+        function sidebarNewChapterAfter(folderPath, anchor) {
+            return withChangeDialogs(function(d) { d.newChapterAfter(folderPath, anchor); });
+        }
+        window.sidebarNewChapterAfter = sidebarNewChapterAfter;
         function sidebarRenameDialog(node, preview, anchor) {
             return withChangeDialogs(function(d) { d.rename(node, preview, anchor); });
         }

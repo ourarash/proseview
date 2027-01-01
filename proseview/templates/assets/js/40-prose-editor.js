@@ -135,7 +135,7 @@
                 lnPlugin,
                 buildSceneWrappingPlugin(PM),
                 buildReadAloudStartPlugin(PM),
-                buildCalloutTitlePlugin(PM),
+                buildCalloutDecorationsPlugin(PM),
                 buildFootnotePlugin(PM),
                 (typeof buildInlineHtmlCommentPlugin === 'function' ? buildInlineHtmlCommentPlugin(PM) : null),
                 (typeof buildObsidianPlugin === 'function' ? buildObsidianPlugin(PM) : null),

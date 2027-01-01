@@ -6878,6 +6878,33 @@
                 else titleEl.textContent = marker.title;
                 box.appendChild(titleEl);
             }
+            var remaining = kids.slice(firstIdx + 1);
+            if (kind === 'email') {
+                var headerIndex = rest.trim() ? -1 : remaining.findIndex(function(child) { return child.type !== 'space'; });
+                var headerSource = headerIndex < 0 ? rest : remaining[headerIndex].type === 'paragraph' ? remaining[headerIndex].text : '';
+                var lines = emailHeaderLines(headerSource.replace(/\n+$/, ''));
+                if (lines && typeof marked !== 'undefined' && marked.Lexer && marked.Lexer.lexInline) {
+                    var header = document.createElement('div');
+                    header.className = 'pv-email-header';
+                    emailSubjectFirst(emailHeaderFields(lines)).forEach(function(field) {
+                        var row = document.createElement('div');
+                        var subject = field.name === 'subject' && field.content.slice(field.label.length).trim();
+                        row.className = 'pv-email-row';
+                        var labelEl = document.createElement('span');
+                        labelEl.className = 'pv-email-label' + (subject ? ' pv-email-subject-label' : '');
+                        labelEl.textContent = field.label;
+                        var valueEl = document.createElement('span');
+                        if (subject) valueEl.className = 'pv-email-subject';
+                        var value = field.content.slice(field.label.length);
+                        appendMarkdownTokens(valueEl, marked.Lexer.lexInline(value.trim(), {gfm: true}), ctx);
+                        row.append(labelEl, valueEl);
+                        header.appendChild(row);
+                    });
+                    box.appendChild(header);
+                    if (headerIndex < 0) rest = '';
+                    else remaining.splice(headerIndex, 1);
+                }
+            }
             if (rest.trim()) {
                 var restTokens = (typeof marked !== 'undefined' && marked.lexer)
                     ? marked.lexer(rest, {gfm: true})
@@ -6889,7 +6916,6 @@
                     box.appendChild(pEl);
                 }
             }
-            var remaining = kids.slice(firstIdx + 1);
             if (remaining.length) appendMarkdownTokens(box, remaining, ctx);
             parent.appendChild(box);
             return true;

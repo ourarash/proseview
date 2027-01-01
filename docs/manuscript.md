@@ -197,6 +197,27 @@ the selected paragraphs) in a callout, or takes the text back out of one.
 While editing, the type sits on the box's top edge, where you can change it,
 and an empty title line waits for a title.
 
+### Emails
+
+In scene edit mode, use **Insert email** in the edit bar to add a blank
+email beside the current paragraph. The same button in the selection toolbar
+wraps the selected paragraphs as the message body. Edit the header and message
+directly in the scene. Use **Shift+Enter** to add a header line, such as `Date:`.
+
+```markdown
+> [!email]
+> Subject: The spare key
+> From: Lena Ortiz
+> To: Sam Reed
+>
+> I left it under the blue pot.
+```
+
+Put `From:`, `To:`, `Subject:`, or `Date:` on separate lines in the first
+paragraph. Include only the fields this message needs. Leave a quoted blank
+line before the body. The reader and export previews put the subject first.
+The email stays editable text in Word.
+
 ## Footnotes
 
 Footnotes use the syntax GitHub, Obsidian and Pandoc read: `[^label]` where

@@ -20,7 +20,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from .book import SHORT_OPENER, ExportError
-from .callouts import callout_plugin
+from .callouts import callout_plugin, email_header_fields
 from .footnotes import Footnotes, footnote_plugin
 from .obsidian import plain_obsidian
 from .raw_html import HtmlBreak, HtmlClose, HtmlImage, HtmlOpen, HtmlText, MarkStack, image_only, read_html, straighten_tag_quotes
@@ -172,9 +172,24 @@ class TypstRenderer:
         if tokens[i].type == "callout_title_open":
             title = "[" + self._inline(tokens[i + 1].children or [], ctx) + "]"
             i += 3
+        is_email = tokens[i].type == "email_header_open"
+        subject = "none"
+        rows = []
+        if is_email:
+            fields, i = email_header_fields(tokens, i)
+            for field, label, value in fields:
+                rendered = self._inline(value, ctx)
+                if field == "subject" and rendered:
+                    subject = f"[{rendered}]"
+                else:
+                    rows.append(f"  ([{escape(label)}], [{rendered}]),\n")
         inner, i = self._blocks(tokens, i, ctx, opener=False, stop="callout_close")
         fill = ctx.callout_fills.get(kind)
         fill = f"rgb({string(fill)})" if fill else "none"
+        if is_email:
+            args = "".join(rows)
+            inner.insert(0, f"#email-header({subject}, (\n{args}), has-message: {str(bool(inner)).lower()})")
+            return f"#email-callout(title: {title}, fill: {fill})[" + "\n\n".join(inner) + "]", i
         return f"#callout({string(kind)}, title: {title}, fill: {fill})[" + "\n\n".join(inner) + "]", i
 
     def _list_items(self, tokens: list, i: int, ctx: RenderContext, close: str):

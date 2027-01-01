@@ -31,8 +31,10 @@ import { readFileSync } from 'node:fs';
 globalThis.window = {};
 const load = (file, names) => new Function(readFileSync(file, 'utf8') + `\nreturn { ${names} };`)();
 const C = load(%(callouts)s, 'parseCalloutMarker, calloutPlugin, calloutNodeSpec, calloutTitleNodeSpec, '
-    + 'calloutParserTokens, calloutSerializerNodes');
-const L = load(%(lossless)s, 'markdownSourceBlocks, serializeKeepingSource, tokenizerKeepingInlineHtml');
+    + 'calloutParserTokens, calloutSerializerNodes, emailHeaderLines, restoreEmailHeader');
+const L = new Function('emailHeaderLines', 'restoreEmailHeader', readFileSync(%(lossless)s, 'utf8')
+    + '\nreturn { markdownSourceBlocks, serializeKeepingSource, tokenizerKeepingInlineHtml };')(
+        C.emailHeaderLines, C.restoreEmailHeader);
 
 defaultMarkdownParser.tokenizer.set({ html: true });
 C.calloutPlugin(defaultMarkdownParser.tokenizer);
@@ -180,3 +182,12 @@ def test_an_edited_callout_keeps_the_lines_of_its_paragraphs(tmp_path: Path):
     assert out["saved"] == WRAPPED.replace("> — D.", "> — D. (Burn this.)")
     out = _run(tmp_path, markdown=WRAPPED, edit={"title": "A note", "append": "!"})
     assert out["saved"] == WRAPPED.replace("hedge", "").replace("[!letter] A note pinned to the ", "[!letter] A note").replace("— D.", "— D.!")
+
+
+def test_a_body_edit_preserves_an_email_header_as_written(tmp_path: Path):
+    markdown = "> [!email]\n> From: Lena Ortiz\n> Subject: The *spare* key\n>\n> Look under the pot.\n"
+    out = _run(tmp_path, markdown=markdown, edit={"append": " The blue one."})
+    header = out["tree"]["content"][0]["content"][1]
+    assert [part["type"] for part in header["content"]] == ["text", "text", "text", "hard_break", "text"]
+    assert header["content"][0]["text"] == "Subject: The "
+    assert out["saved"] == markdown.replace("the pot.", "the pot. The blue one.")

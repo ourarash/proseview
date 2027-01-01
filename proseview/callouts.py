@@ -18,6 +18,7 @@ everywhere, or one per screen theme with ``default`` and ``print`` keys.
 from __future__ import annotations
 
 import re
+from html import escape
 from typing import Any
 
 #: ``[!type]``, its fold sign and its title, at the start of a quotation.
@@ -25,6 +26,8 @@ MARKER_RE = re.compile(r"^\[!([A-Za-z][A-Za-z0-9-]*)\]([+-]?)(?:[ \t]+(.*?))?[ \
 #: The same marker at the start of a Markdown line, after its ``>`` prefixes.
 LINE_MARKER_RE = re.compile(r"^((?:[ \t]{0,3}>[ \t]?)+)\[![A-Za-z][A-Za-z0-9-]*\][+-]?[ \t]*", re.MULTILINE)
 TYPE_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+EMAIL_LABEL_RE = re.compile(r"^((?:From|To|Subject|Date):)(?=[ \t]|\\$|$)", re.IGNORECASE | re.ASCII)
+_HARD_BREAK_RE = re.compile(r"(?: {2,}|(?<!\\)((?:\\\\)*)\\)$")
 _HEX_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 _OPAQUE_HEX_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
@@ -55,6 +58,59 @@ def strip_markers(text: str) -> str:
     return LINE_MARKER_RE.sub(r"\1", text)
 
 
+def _email_header(tokens: list, i: int) -> bool:
+    """Replace a paragraph of distinct email fields with labeled rows of inline Markdown."""
+    from markdown_it.token import Token
+
+    paragraph, inline, end = tokens[i:i + 3]
+    rows = []
+    seen = set()
+    lines = inline.content.split("\n")
+    for index, line in enumerate(lines):
+        match = EMAIL_LABEL_RE.match(line)
+        if not match or match[1].lower() in seen:
+            return False
+        label = match[1]
+        seen.add(label.lower())
+        value = line[len(label):]
+        if index < len(lines) - 1:
+            value = _HARD_BREAK_RE.sub(r"\1", value)
+        kind = label[:-1].lower()
+        value = value.strip()
+        css = f"callout-email-field callout-email-{kind}"
+        if kind == "subject" and value:
+            css += " callout-email-headline"
+        rows.append([
+            Token("email_field_open", "div", 1, meta={"label": label, "kind": kind}, block=True,
+                  level=paragraph.level + 1, attrs={"class": css}),
+            Token("inline", "", 0, content=value, children=[], level=paragraph.level + 2),
+            Token("email_field_close", "div", -1, block=True, level=paragraph.level + 1),
+        ])
+    paragraph.type, paragraph.tag = "email_header_open", "div"
+    paragraph.attrSet("class", "callout-email-header")
+    end.type, end.tag = "email_header_close", "div"
+    rows.sort(key=lambda row: row[0].meta["kind"] != "subject")
+    tokens[i + 1:i + 2] = [token for row in rows for token in row]
+    return True
+
+
+def email_header_fields(tokens: list, i: int) -> tuple[list[tuple[str, str, list]], int]:
+    """The field names, printed labels, and inline content after an email header opener."""
+    fields = []
+    i += 1
+    while tokens[i].type == "email_field_open":
+        field = tokens[i].meta
+        fields.append((field["kind"], field["label"], tokens[i + 1].children or []))
+        i += 3
+    return fields, i + 1
+
+
+def _render_email_field(renderer, tokens, i, options, env) -> str:
+    label = escape(tokens[i].meta["label"])
+    return (renderer.renderToken(tokens, i, options, env)
+            + f'<span class="callout-email-label">{label}</span> <span class="callout-email-value">')
+
+
 # --------------------------------------------------------------------------
 # markdown-it
 
@@ -68,6 +124,8 @@ def callout_plugin(md) -> None:
     own HTML renderer writes them with no rules of its own.
     """
     md.core.ruler.after("block", "callouts", _callout_rule)
+    md.add_render_rule("email_field_open", _render_email_field)
+    md.add_render_rule("email_field_close", lambda *_: "</span></div>\n")
 
 
 def _callout_rule(state) -> None:
@@ -103,11 +161,19 @@ def _callout_rule(state) -> None:
             closer = Token("callout_title_close", "p", -1, level=token.level + 1, block=True)
             title_tokens = [opener, text, closer]
         if rest.strip():
+            para.map = inline.map = [inline.map[0] + 1, inline.map[1]]
             inline.content = rest
             tokens[i + 1:i + 1] = title_tokens
         else:
             # The marker was the whole paragraph: drop it.
             tokens[i + 1:i + 4] = title_tokens
+        header_index = i + 1 + len(title_tokens)
+        if kind == "email" and tokens[header_index].type == "paragraph_open":
+            if _email_header(tokens, header_index):
+                token.attrJoin("class", "callout-email-message")
+            elif EMAIL_LABEL_RE.match(tokens[header_index + 1].content):
+                # Reflow could turn a partial header into a different block.
+                tokens[header_index].meta["keep_source_lines"] = True
         i += 1
 
 

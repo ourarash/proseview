@@ -149,10 +149,12 @@
             if (!before || before.type !== type) return text;
             var oldParts = _unquote(before.source).split('\n\n');
             var newParts = _unquote(text).split('\n\n');
-            if (oldParts.length !== newParts.length) return text;
+            var email = type === 'callout' && /^\[!email\]/i.test(newParts[0]);
+            var canKeepWrap = oldParts.length === newParts.length;
+            if (!canKeepWrap && !email) return text;
             var parts = [];
             for (var i = 0; i < newParts.length; i++) {
-                var head = '', part = newParts[i], oldPart = oldParts[i];
+                var head = '', part = newParts[i], oldPart = oldParts[i] || '';
                 if (i === 0 && type === 'callout') {
                     var cut = part.indexOf('\n'), oldCut = oldPart.indexOf('\n');
                     if (cut < 0 || oldCut < 0) return text;
@@ -161,7 +163,14 @@
                     oldPart = oldPart.slice(oldCut + 1);
                 }
                 if (_NOT_PLAIN.test(part) || _NOT_PLAIN.test(oldPart)) return text;
-                parts.push(head + _keepWrap(part, 'paragraph', {type: 'paragraph', source: oldPart}));
+                var header = email && i === 0 && emailHeaderLines(part);
+                if (header) {
+                    var oldHeader = emailHeaderLines(oldPart);
+                    if (oldHeader) part = restoreEmailHeader(header, oldHeader);
+                } else if (canKeepWrap) {
+                    part = _keepWrap(part, 'paragraph', {type: 'paragraph', source: oldPart});
+                }
+                parts.push(head + part);
             }
             return parts.map(function(part) {
                 return part.split('\n').map(function(line) { return line ? '> ' + line : '>'; }).join('\n');

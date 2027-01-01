@@ -15,6 +15,7 @@ from proseview.book_styles import load_style
 from proseview.config import Config
 from proseview.docx import document_paragraphs
 from proseview.export import export_book
+from proseview.export_dashboard import PreviewCache, build_preview
 from proseview.pdf import PdfOptions, typst_source
 from tests.test_epub import check_epub
 
@@ -42,11 +43,26 @@ COLOURS = """callouts:
 """
 
 
-def _novel(tmp_path: Path, config: str = COLOURS) -> Path:
+EMAIL = r"""The door clicked shut.
+
+> [!email]
+> From: Lena Ortiz\
+> To: Sam Reed
+> Subject: The *spare* key
+> Date: March 3
+>
+> I left it under the blue pot.
+
+> [!email] A forwarded message
+> Whatever you do, keep the door locked.
+"""
+
+
+def _novel(tmp_path: Path, config: str = COLOURS, scene: str = SCENE) -> Path:
     root = tmp_path / "novel"
     (root / "manuscript" / "ch01").mkdir(parents=True)
     (root / "manuscript" / "ch01" / "01-atlas.md").write_text(
-        "---\ntitle: The Atlas\nchapter: The Atlas\n---\n\n" + SCENE, encoding="utf-8",
+        "---\ntitle: The Atlas\nchapter: The Atlas\n---\n\n" + scene, encoding="utf-8",
     )
     (root / ".proseview.yaml").write_text(config, encoding="utf-8")
     return root
@@ -146,3 +162,43 @@ def test_the_word_preview_shows_the_box_and_its_shading(tmp_path: Path):
     assert '<p class="Callout Callout-letter CalloutTitle-letter">A <em>letter</em>, undated</p>' in page
     assert ".Callout-letter{background:#F7F1E6}" in page
     assert ".Callout{" in page and "border:0.5pt solid #888" in page
+
+
+@pytest.mark.parametrize("fmt", ["epub", "pdf-print", "pdf-share", "docx"])
+def test_email_headers_render_in_export_and_preview(tmp_path: Path, fmt: str):
+    root = _novel(tmp_path, scene=EMAIL)
+    style = "manuscript" if fmt in {"docx", "pdf-share"} else "classic"
+    result = _export(tmp_path, root, fmt, style=style)
+    cfg = Config.load(root)
+    cache = PreviewCache()
+    preview = build_preview(root, cfg, {"details": {"title": "The Atlas", "style": style, "format": fmt}}, cache)
+    files = {page["href"]: cache.file(preview["token"], page["href"]) for page in preview["pages"]}
+    assert files and all(files.values())
+    if fmt == "epub":
+        chapter = check_epub(result.path)["OEBPS/text/chapter-001.xhtml"]
+        assert chapter == files["OEBPS/text/chapter-001.xhtml"]
+        assert chapter.count(b'class="callout-email-header"') == 1
+        assert b'<span class="callout-email-label">From:</span>' in chapter
+        assert b'<span class="callout-email-label">Subject:</span>' in chapter
+        assert b'class="callout-email-field callout-email-subject callout-email-headline"' in chapter
+        assert chapter.index(b"callout-email-subject") < chapter.index(b"callout-email-from")
+        assert b'<span class="callout-email-value">The <em>spare</em> key</span>' in chapter
+        assert b"<p>I left it under the blue pot.</p>" in chapter
+    elif fmt == "docx":
+        paragraphs = [(r["style"], "".join(t for t, _ in r["runs"]))
+                      for r in document_paragraphs(result.path.read_bytes()) if "table" not in r]
+        assert ("CalloutEmailHeader", "Subject: The spare key\nFrom: Lena Ortiz\nTo: Sam Reed\nDate: March 3") in paragraphs
+        body = paragraphs.index(("Callout", "I left it under the blue pot."))
+        assert paragraphs[body + 1:body + 3] == [("EmailCalloutGap", ""), ("CalloutTitle", "A forwarded message")]
+        chapter = next(data for data in files.values() if b"I left it under the blue pot." in data)
+        assert b'class="Callout CalloutEmailHeader"' in chapter
+        assert b"<strong>From:</strong> Lena Ortiz<br/>" in chapter
+        assert b'<strong>Subject:</strong> <span style="font-size:14pt"><strong>The </strong></span>' in chapter
+    else:
+        source = typst_source(result.book, PdfOptions(layout="print" if fmt == "pdf-print" else "share", style=load_style(style)))
+        assert "sticky: has-message" in source
+        assert "field-label[Subject:]" in source
+        assert r"([From\:], [Lena Ortiz])" in source
+        assert "#email-header([The #emph[spare] key], (" in source
+        assert result.path.read_bytes().startswith(b"%PDF")
+        assert files and all(data.startswith(b"\x89PNG") for data in files.values())

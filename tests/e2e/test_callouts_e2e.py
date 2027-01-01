@@ -152,3 +152,63 @@ def test_the_toolbar_wraps_a_paragraph_in_a_callout_with_a_title(page: Page, cal
     page.wait_for_function("() => window._pmEditMode === false")
     assert _scene(callout_server).read_text(encoding="utf-8") == SCENE.replace(
         "Her phone buzzed twice on the table.\n", "> [!note] Jonah, 11:42 pm\n> Her phone buzzed twice on the table.\n")
+
+
+def test_insert_and_edit_an_email_inline(page: Page, callout_server: ProseviewServer):
+    page.set_viewport_size({"width": 950, "height": 760})
+    _open(page, callout_server, "graphite-dark")
+    page.click("#sceneEditBtn")
+    page.wait_for_function("() => window._pmEditMode === true")
+    prose = page.locator("#sceneProseHost .ProseMirror")
+    prose.locator("p", has_text="Her phone buzzed").click(click_count=3)
+    page.locator("#sceneEditFormat").get_by_role("button", name="Insert email").click()
+    email = prose.locator('.pv-callout[data-callout="email"]')
+    header = email.locator(".pv-email-header")
+    expect(header.locator(".pv-email-label")).to_have_text(["Subject:", "From:", "To:"])
+    expect(email.locator(".pv-callout-title")).to_be_hidden()
+    page.keyboard.type("The spare key")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.type("Lena Ortiz")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.type("Sam Reed")
+    page.keyboard.press("Shift+Enter")
+    page.keyboard.type("Date: March 3")
+    expect(header.locator(".pv-email-label")).to_have_text(["Subject:", "From:", "To:", "Date:"])
+    expect(header.locator(".pv-email-subject")).to_have_text("The spare key")
+    page.keyboard.press("ControlOrMeta+s")
+    page.wait_for_function("() => window._pmEditMode === false")
+    expected = "> [!email]\n> Subject: The spare key\\\n> From: Lena Ortiz\\\n> To: Sam Reed\\\n> Date: March 3\n>\n> Her phone buzzed twice on the table.\n"
+    assert _scene(callout_server).read_text(encoding="utf-8") == SCENE.replace("Her phone buzzed twice on the table.\n", expected)
+    page.reload()
+    expect(header).to_contain_text("Lena Ortiz")
+    expect(header.locator(".pv-email-subject-label")).to_have_css("display", "inline-block")
+    expect(header.locator(".pv-email-subject")).to_have_text("The spare key")
+    assert header.evaluate("""el => {
+        const label = el.querySelector('.pv-email-subject-label');
+        const subject = el.querySelector('.pv-email-subject');
+        const labelBox = label.getBoundingClientRect();
+        const subjectBox = subject.getBoundingClientRect();
+        return labelBox.right <= subjectBox.left && labelBox.top < subjectBox.bottom
+            && subjectBox.top < labelBox.bottom
+            && parseFloat(getComputedStyle(subject).fontSize) > parseFloat(getComputedStyle(label).fontSize);
+    }""")
+    expect(email.locator("p").last).to_have_text("Her phone buzzed twice on the table.")
+
+
+def test_insert_a_blank_email_from_the_edit_bar(page: Page, callout_server: ProseviewServer):
+    page.set_viewport_size({"width": 390, "height": 780})
+    _open(page, callout_server)
+    page.click("#sceneEditBtn")
+    prose = page.locator("#sceneProseHost .ProseMirror")
+    prose.locator("p", has_text="Her phone buzzed").click()
+    page.locator("#sceneEditEmailBtn").click()
+    email = prose.locator('.pv-callout[data-callout="email"]')
+    expect(email.locator(".pv-email-header")).to_be_visible()
+    assert "Her phone buzzed" not in email.inner_text()
+    body = email.locator(".pv-callout-body > p").last
+    body.click()
+    page.keyboard.type("The spare key is under the blue pot.")
+    expect(page.locator("#sceneEditBar").get_by_role("button", name="Save", exact=True)).to_be_in_viewport()
+    page.keyboard.press("ControlOrMeta+s")
+    page.wait_for_function("() => window._pmEditMode === false")
+    expect(email).to_contain_text("The spare key is under the blue pot.")

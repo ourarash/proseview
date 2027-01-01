@@ -320,7 +320,7 @@
                     host.className = 'file-edit-host';
                     body.appendChild(host);
                     var plugins = [
-                        buildCalloutTitlePlugin(PM),
+                        buildCalloutDecorationsPlugin(PM),
                         (typeof buildFootnotePlugin === 'function' ? buildFootnotePlugin(PM) : null),
                         (typeof buildInlineHtmlCommentPlugin === 'function' ? buildInlineHtmlCommentPlugin(PM) : null),
                         (typeof buildObsidianPlugin === 'function' ? buildObsidianPlugin(PM) : null),

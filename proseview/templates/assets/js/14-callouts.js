@@ -10,6 +10,8 @@
 
         var CALLOUT_MARKER_RE = /^\[!([A-Za-z][A-Za-z0-9-]*)\]([+-]?)(?:[ \t]+(.*?))?[ \t]*$/;
         var CALLOUT_TYPE_RE = /^[A-Za-z][A-Za-z0-9-]*$/;
+        var EMAIL_LABEL_RE = /^((?:From|To|Subject|Date):)(?=[ \t]|\\$|$)/i;
+        var EMAIL_HARD_BREAK_RE = /(?: {2,}|(?<!\\)((?:\\\\)*)\\)$/;
         // The types GitHub draws; a book's own (letter, sms) come from the config.
         var CALLOUT_GITHUB_TYPES = ['note', 'tip', 'important', 'warning', 'caution'];
 
@@ -18,6 +20,52 @@
             var match = CALLOUT_MARKER_RE.exec(line);
             if (!match) return null;
             return {type: match[1], fold: match[2], title: (match[3] || '').trim()};
+        }
+
+        function emailHeaderLines(text) {
+            var lines = text.split('\n');
+            var labels = new Set();
+            for (var line of lines) {
+                var match = EMAIL_LABEL_RE.exec(line);
+                if (!match || labels.has(match[1].toLowerCase())) return null;
+                labels.add(match[1].toLowerCase());
+            }
+            return lines;
+        }
+
+        function emailHeaderFields(lines) {
+            return lines.map(function(line, index) {
+                var label = EMAIL_LABEL_RE.exec(line)[1];
+                var content = index < lines.length - 1 ? line.replace(EMAIL_HARD_BREAK_RE, '$1') : line;
+                content = content.trimEnd();
+                return {label: label, name: label.slice(0, -1).toLowerCase(), content: content,
+                    ending: line.slice(content.length)};
+            });
+        }
+
+        function emailSubjectFirst(fields) {
+            return fields.sort(function(a, b) { return Number(b.name === 'subject') - Number(a.name === 'subject'); });
+        }
+
+        function emailHeaderMarkdown(lines) {
+            var fields = emailSubjectFirst(emailHeaderFields(lines));
+            return fields.map(function(field, index) {
+                return field.content + (index < fields.length - 1 ? '  ' : '');
+            }).join('\n');
+        }
+
+        // The viewer leads with the subject. When editing an existing email,
+        // save its fields in the writer's order and keep their line endings.
+        function restoreEmailHeader(lines, oldLines) {
+            var fields = emailHeaderFields(lines);
+            var old = new Map(emailHeaderFields(oldLines).map(function(field) { return [field.name, field]; }));
+            var current = new Map(fields.map(function(field) { return [field.name, field]; }));
+            var ordered = Array.from(old.keys()).filter(function(name) { return current.has(name); })
+                .concat(fields.filter(function(field) { return !old.has(field.name); }).map(function(field) { return field.name; }));
+            return ordered.map(function(name, index) {
+                var field = current.get(name);
+                return field.content + (index === ordered.length - 1 ? '' : (old.get(name) || field).ending);
+            }).join('\n');
         }
 
         // Adds the callout rule to a markdown-it instance, once.
@@ -48,6 +96,15 @@
                 token.meta = {type: kind, raw: marker.type, fold: marker.fold, title: marker.title};
                 tokens[close].type = 'callout_close';
                 tokens[close].tag = 'div';
+                if (kind === 'email') {
+                    var headerIndex = i + (rest.trim() ? 1 : 4);
+                    if (headerIndex < close && tokens[headerIndex].type === 'paragraph_open') {
+                        var body = tokens[headerIndex + 1];
+                        var lines = emailHeaderLines(headerIndex === i + 1 ? rest : body.content);
+                        if (lines && headerIndex === i + 1) rest = emailHeaderMarkdown(lines);
+                        else if (lines) body.content = emailHeaderMarkdown(lines);
+                    }
+                }
                 var titleTokens = [];
                 if (marker.title) {
                     var opener = new state.Token('callout_title_open', 'p', 1);
@@ -217,23 +274,47 @@
             return this.head.contains(event.target);
         };
         CalloutNodeView.prototype.ignoreMutation = function(mutation) {
-            return this.head.contains(mutation.target);
+            // The type control and lamp are outside the editable body.
+            return this.head.contains(mutation.target)
+                || (mutation.type !== 'selection' && !this.contentDOM.contains(mutation.target));
         };
 
         function createCalloutNodeView(node, view, getPos) {
             return new CalloutNodeView(node, view, getPos);
         }
 
-        // Marks a callout's empty title line so it can show a placeholder
-        // while editing and take no room while reading.
+        // Decorate callout titles and email headers without changing the
+        // document model. Header lines are editable prose with hard breaks.
         // Found once per change to the document, looking only through blocks
         // that hold blocks, so a long scene costs little per keystroke.
-        function buildCalloutTitlePlugin(PM) {
+        function buildCalloutDecorationsPlugin(PM) {
             function find(doc) {
                 var found = [];
-                doc.descendants(function(node, pos) {
+                doc.descendants(function(node, pos, parent, index) {
                     if (node.type.name === 'callout_title' && node.content.size === 0) {
                         found.push(PM.Decoration.node(pos, pos + node.nodeSize, {'class': 'is-empty'}));
+                    }
+                    if (index === 1 && node.type.name === 'paragraph' && parent.type.name === 'callout'
+                        && parent.attrs.type.toLowerCase() === 'email') {
+                        var lines = emailHeaderLines(node.textBetween(0, node.content.size, null, function(leaf) {
+                            return leaf.type.name === 'hard_break' ? '\n' : '\ufffc';
+                        }));
+                        if (lines) {
+                            found.push(PM.Decoration.node(pos, pos + node.nodeSize, {'class': 'pv-email-header'}));
+                            var offset = pos + 1;
+                            lines.forEach(function(line) {
+                                var label = EMAIL_LABEL_RE.exec(line)[1];
+                                var subject = label.toLowerCase() === 'subject:' && line.slice(label.length).trim();
+                                var labelEnd = label.length + /^[ \t]*/.exec(line.slice(label.length))[0].length;
+                                found.push(PM.Decoration.inline(offset, offset + labelEnd,
+                                    {'class': 'pv-email-label' + (subject ? ' pv-email-subject-label' : '')}));
+                                if (subject) {
+                                    found.push(PM.Decoration.inline(offset + labelEnd, offset + line.length,
+                                        {'class': 'pv-email-subject'}));
+                                }
+                                offset += line.length + 1;
+                            });
+                        }
                     }
                     return !node.isTextblock;
                 });
@@ -245,10 +326,57 @@
                     apply: function(tr, set) { return tr.docChanged ? find(tr.doc) : set; }
                 },
                 props: {
-                    decorations: function(state) { return this.getState(state); }
+                    decorations: function(state) { return this.getState(state); },
+                    handleKeyDown: function(view, event) {
+                        if (event.key !== 'Enter' || !event.shiftKey || event.metaKey || event.ctrlKey
+                            || event.altKey || !view.editable) return false;
+                        var $from = view.state.selection.$from;
+                        if ($from.parent.type.name !== 'paragraph') return false;
+                        for (var depth = $from.depth - 1; depth > 0; depth--) {
+                            var node = $from.node(depth);
+                            if (node.type.name !== 'callout') continue;
+                            if (node.attrs.type.toLowerCase() !== 'email') return false;
+                            var hardBreak = view.state.schema.nodes.hard_break.create();
+                            view.dispatch(view.state.tr.replaceSelectionWith(hardBreak).scrollIntoView());
+                            return true;
+                        }
+                        return false;
+                    }
                 }
             });
         }
+
+        window.insertEmailCallout = function() {
+            var view = activeEditableProseView();
+            if (!view || !window._PM) return;
+            var PM = window._PM;
+            var state = view.state;
+            var selection = state.selection;
+            var range = selection.$from.blockRange(selection.$to, function(parent) {
+                return parent === state.doc;
+            });
+            if (!range) return;
+            var paragraph = state.schema.nodes.paragraph;
+            var hardBreak = state.schema.nodes.hard_break.create();
+            var header = paragraph.create(null, [state.schema.text('Subject: '), hardBreak,
+                state.schema.text('From: '), hardBreak, state.schema.text('To: ')]);
+            var content = selection.empty ? PM.Fragment.from(paragraph.create())
+                : state.doc.slice(range.start, range.end).content;
+            var email = state.schema.nodes.callout.createChecked({type: 'email'}, PM.Fragment.fromArray([
+                state.schema.nodes.callout_title.create(), header
+            ]).append(content));
+            var from = range.start, to = range.end;
+            var block = state.doc.maybeChild(range.startIndex);
+            if (selection.empty && block && (block.type !== paragraph || block.content.size)) {
+                if (selection.from === from + 1) to = from;
+                else from = to;
+            }
+            var tr = state.tr.replaceWith(from, to, email);
+            tr.setSelection(PM.TextSelection.create(tr.doc, from + 4 + 'Subject: '.length));
+            view.dispatch(tr.scrollIntoView());
+            view.focus();
+            if (window.refreshSelectionPillAfterFormat) window.refreshSelectionPillAfterFormat();
+        };
 
         // Wraps the selected blocks in a callout of *type*, or lifts the
         // blocks out of the callout the caret is in. The caret goes to the

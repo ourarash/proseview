@@ -1,6 +1,6 @@
 """What every chat is told about Proseview itself, on top of the book's own
-AGENTS.md or CLAUDE.md: what the app is, how this book is laid out, and what
-plans and subplans are.
+AGENTS.md or CLAUDE.md: what the app is, how this book is laid out, and how
+manuscript callouts, plans and subplans work.
 
 It is added after the standing instructions and never replaces them, so the
 rules agents already follow stay word for word. The layout line is filled in
@@ -30,6 +30,25 @@ ABOUT = (
 BOOK = (
     "The book: {layout} A scene's `chapter:` frontmatter field is only the chapter's label. Every other Markdown "
     "file in the folder (outline, story bible, notes, the rest of an Obsidian vault) is a \"file\", not a scene."
+)
+
+CALLOUTS = (
+    "Use manuscript callouts for text the reader should see inside the story. Start with `> [!type]` followed "
+    "by an optional title. Use types such as `letter`, `sms`, and `sign` for letters, text messages, and signs. "
+    "Prefix every content line with `>` and put a quoted blank line between paragraphs. Callouts count as prose "
+    "and appear in the reader, PDF, EPUB, and Word. Keep private notes and TODOs in manuscript comments. "
+    "Preserve the callout type, title, and quote markers when revising its body.\n\n"
+    "For an in-story email, use `> [!email]`. Put the applicable `From:`, `To:`, `Subject:`, and optional `Date:` "
+    "fields on separate lines in a single paragraph at the top. Put a quoted blank line before the message. "
+    "The reader and exports put the subject first. The message body uses ordinary Markdown.\n\n"
+    "```markdown\n"
+    "> [!email]\n"
+    "> Subject: The spare key\n"
+    "> From: Lena Ortiz\n"
+    "> To: Sam Reed\n"
+    ">\n"
+    "> I left it under the blue pot.\n"
+    "```"
 )
 
 PLANS = (
@@ -137,4 +156,4 @@ def guide(root: Path, cfg: "Config | None") -> str:
         book = BOOK.format(layout=layout(root, cfg)) if cfg is not None else ""
     except Exception:  # noqa: BLE001 -- intentional: the guide must never block a chat
         book = ""
-    return "\n\n".join(part for part in (ABOUT, book, SCENE_REFERENCES, PLANS, CHECKLISTS, SUBPLANS) if part)
+    return "\n\n".join(part for part in (ABOUT, book, SCENE_REFERENCES, CALLOUTS, PLANS, CHECKLISTS, SUBPLANS) if part)

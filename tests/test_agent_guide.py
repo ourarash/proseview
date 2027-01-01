@@ -65,12 +65,15 @@ def test_the_guide_goes_on_top_of_todays_instructions(tmp_path):
     assert agent_guide.PLANS in text and "The book: Scenes are in `manuscript/`" in text
     side = manager._side_thread_params("codex")["developerInstructions"]
     assert side.startswith(DiscussManager.SIDE_DEVELOPER_INSTRUCTIONS) and agent_guide.PLANS in side
+    for instructions in (text, side):
+        assert "> [!email]\n> Subject: The spare key\n> From: Lena Ortiz\n> To: Sam Reed\n>\n" in instructions
 
 
 def test_a_custom_prompt_still_gets_the_guide(tmp_path):
     root = _book(tmp_path, "discuss:\n  developer_instructions: Mine.\n")
     text = _manager(root)._effective_developer_instructions()
     assert text.startswith("Mine.") and agent_guide.ABOUT in text
+    assert agent_guide.CALLOUTS in text
 
 
 def test_a_bad_config_leaves_out_the_layout_not_the_chat(tmp_path):

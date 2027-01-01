@@ -152,6 +152,40 @@ _CALLOUT_FALLBACK = (
     "{ set par(first-line-indent: 0pt); if title != none { block(strong(title)) }; body })\n"
 )
 
+_EMAIL_LAYOUT = """#let email-callout(title: none, fill: none, body) = block(
+  width: 100%, breakable: true, above: 1.4em, below: 1.4em,
+  stroke: (top: 0.85pt + luma(80), bottom: 0.45pt + luma(150)), fill: fill,
+  inset: (x: 0.5em, y: 0.85em),
+  {
+    set align(left)
+    set par(first-line-indent: 0pt, justify: false)
+    if title != none { block(sticky: true, below: 0.55em, smallcaps(title)) }
+    body
+  },
+)
+
+#let email-header(subject, rows, has-message: true) = block(
+  width: 100%, sticky: has-message, below: 0.9em,
+  {
+    let field-label(label) = text(size: 0.78em, fill: luma(85), tracking: 0.04em, smallcaps(label))
+    let cells = rows.map(((label, value)) => (
+      field-label(label),
+      text(size: 0.9em, value),
+    )).flatten()
+    if subject != none {
+      cells = (field-label[Subject:], text(size: 1.53em, weight: "semibold", subject)) + cells
+    }
+    if cells.len() > 0 {
+      grid(columns: (3.9em, 1fr), column-gutter: 0.55em, row-gutter: 0.36em, align: left + horizon, ..cells)
+    }
+    if has-message {
+      v(0.55em)
+      line(length: 100%, stroke: 0.4pt + luma(175))
+    }
+  },
+)
+"""
+
 #: Where each scene starts, as a PDF named destination ("scene-ch01/01-opening"),
 #: so a reader can jump to it. Typst names a destination for a labelled
 #: heading; this one is placed, hidden and kept out of the contents and the
@@ -240,7 +274,7 @@ class _Source:
         theme = ",\n  ".join(
             f"{key.replace('_', '-')}: {_typst_value(value)}" for key, value in self.style.pdf_settings
         )
-        return f"#let config = (\n  {body},\n)\n#let theme = (\n  {theme},\n)\n{_CALLOUT_FALLBACK}"
+        return f"#let config = (\n  {body},\n)\n#let theme = (\n  {theme},\n)\n{_CALLOUT_FALLBACK}{_EMAIL_LAYOUT}"
 
     def _inside(self, path: Path, what: str) -> Path:
         if self.root is None:

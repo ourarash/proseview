@@ -41,7 +41,7 @@ from xml.sax.saxutils import escape as _xml_escape
 
 from .book import Book, BookChapter, ExportError, MatterPage, chapter_label, smart_punctuation
 from .book_styles import BookStyle
-from .callouts import print_fills
+from .callouts import email_header_fields, print_fills
 from .obsidian import plain_obsidian
 from .raw_html import HtmlBreak, HtmlClose, HtmlImage, HtmlOpen, HtmlText, MarkStack, image_only, read_html, straighten_tag_quotes
 
@@ -118,6 +118,7 @@ class _Style:
     line: float | None = None  # a multiple of single spacing
     page_break_before: bool = False
     keep_next: bool = False
+    keep_lines: bool = False
     outline: int | None = None
     color: str = ""
     underline: bool = False
@@ -221,8 +222,13 @@ def _styles(layout: str, style: BookStyle | None) -> list[_Style]:
 
 
 def _callout_styles(layout: str, fills: dict[str, str]) -> list[_Style]:
-    """A Callout and a Callout Title style for each type with a print colour, shaded with it."""
-    out = []
+    """Email headers and the callout styles with a print colour."""
+    header = _Style("CalloutEmailHeader", "Email Header", based="Callout", next="Callout", keep_next=True,
+                    keep_lines=True)
+    if layout != "manuscript":
+        header = replace(header, size=10.5, line=1.2, after=7)
+    out = [header, _Style("EmailCalloutGap", "Email Callout Spacing", size=5, first_line=0,
+                          before=0, after=0, line=1.0, keep_next=True)]
     for kind, fill in fills.items():
         shading = fill.lstrip("#").upper()
         box = _Style(f"Callout-{kind}", f"Callout {kind}", based="Callout", shading=shading)
@@ -231,6 +237,9 @@ def _callout_styles(layout: str, fills: dict[str, str]) -> list[_Style]:
         if layout != "manuscript":
             title = replace(title, small_caps=True, letter_spacing=0.5, color="555555")
         out += [box, title]
+        if kind == "email":
+            out.append(replace(header, id="CalloutEmailHeader-email", name="Email Header Shaded",
+                               based=box.id, next=box.id, shading=shading))
     return out
 
 
@@ -248,13 +257,13 @@ def _callout_fills_in(styles: ET.Element) -> dict[str, str]:
 
 def _preview_classes(style: str) -> str:
     """A paragraph's classes in the preview: a callout style with the styles it is based on."""
-    if not style.startswith(("Callout", "CalloutTitle")):
+    if not style.startswith("Callout"):
         return style
     base, _, kind = style.partition("-")
     classes = ["Callout"]
     if kind:
         classes.append(f"Callout-{kind}")
-    if base == "CalloutTitle":
+    if base != "Callout":
         classes.append(style)
     return " ".join(dict.fromkeys(classes))
 
@@ -293,6 +302,8 @@ def _para_props_xml(s: _Style) -> str:
     parts = []
     if s.keep_next:
         parts.append("<w:keepNext/>")
+    if s.keep_lines:
+        parts.append("<w:keepLines/>")
     if s.page_break_before:
         parts.append("<w:pageBreakBefore/>")
     if s.border:
@@ -492,10 +503,10 @@ class _Writer:
         self.paragraphs.append(f'<w:p><w:pPr><w:pStyle w:val="{style}"/>{extra}</w:pPr>{runs}</w:p>')
 
     @staticmethod
-    def run(text: str, props: tuple[str, ...] = (), *, style: str = "") -> str:
+    def run(text: str, props: tuple[str, ...] = (), *, style: str = "", size: float = 0) -> str:
         if not text:
             return ""
-        rpr = _rpr(props, style)
+        rpr = _rpr(props, style, size)
         pieces = []
         for n, chunk in enumerate(_INVALID_XML.sub("", text).split("\t")):
             if n:
@@ -723,6 +734,7 @@ class _Writer:
 
     def _blocks(self, tokens: list, i: int, ctx: _Context, *, stop: str | None, state: dict, level: int, quote: str):
         """Write blocks up to *stop*; inside a quotation or callout, *quote* is its paragraphs' style."""
+        previous_email = False
         while i < len(tokens):
             token = tokens[i]
             kind = token.type
@@ -746,11 +758,27 @@ class _Writer:
                 state["next"] = state["every"]
             elif kind == "callout_open":
                 suffix = "-" + token.meta["type"] if token.meta["type"] in self.callout_fills else ""
+                adjacent = i > 0 and tokens[i - 1].type == "callout_close"
                 i += 1
-                if tokens[i].type == "callout_title_open":
+                has_title = tokens[i].type == "callout_title_open"
+                has_header = tokens[i + (3 if has_title else 0)].type == "email_header_open"
+                if adjacent and (has_header or previous_email):
+                    # Word joins identical borders on consecutive paragraphs.
+                    self.para("EmailCalloutGap", "")
+                if has_title:
                     self.para("CalloutTitle" + suffix, self._inline(tokens[i + 1].children or [], ctx))
                     i += 3
+                if has_header:
+                    fields, i = email_header_fields(tokens, i)
+                    runs = self.line_break().join(
+                        self.run(label, ("b",)) + self.run(" ")
+                        + self._inline(value, ctx, bold=field == "subject", size=14 if field == "subject" else 0)
+                        for field, label, value in fields
+                    )
+                    extra = '<w:keepNext w:val="0"/>' if tokens[i].type == "callout_close" else ""
+                    self.para("CalloutEmailHeader" + suffix, runs, extra=extra)
                 i = self._blocks(tokens, i, ctx, stop="callout_close", state=state, level=level, quote="Callout" + suffix)
+                previous_email = has_header
                 state["next"] = state["every"]
             elif kind in {"bullet_list_open", "ordered_list_open"}:
                 i = self._list(tokens, i, ctx, level)
@@ -846,7 +874,7 @@ class _Writer:
 
     # -- inline -------------------------------------------------------------------
 
-    def _inline(self, children: list, ctx: _Context, *, bold: bool = False) -> str:
+    def _inline(self, children: list, ctx: _Context, *, bold: bool = False, size: float = 0) -> str:
         groups: list[list[str]] = [[]]  # the innermost is where runs go; a link opens one
         links: list[str | None] = []
         props: list[str] = ["b"] if bold else []
@@ -864,7 +892,7 @@ class _Writer:
                 if not marks.skipping:
                     for event in read_html(child.content):
                         if isinstance(event, HtmlText):
-                            emit(self.run(event.text, current()))
+                            emit(self.run(event.text, current(), size=size))
                         elif isinstance(event, HtmlBreak):
                             emit(self.line_break(current()))
                         elif isinstance(event, HtmlImage):
@@ -878,13 +906,13 @@ class _Writer:
             if marks.skipping:
                 continue
             if kind == "text":
-                emit(self.run(child.content, current()))
+                emit(self.run(child.content, current(), size=size))
             elif kind == "softbreak":
-                emit(self.run(" ", current()))
+                emit(self.run(" ", current(), size=size))
             elif kind == "hardbreak":
                 emit(self.line_break(current()))
             elif kind == "code_inline":
-                emit(self.run(child.content, current() + ("code",)))
+                emit(self.run(child.content, current() + ("code",), size=size))
             elif kind in _MD_MARKS:
                 props.append(_MD_MARKS[kind])
             elif kind in {"em_close", "strong_close", "s_close"}:
@@ -998,9 +1026,9 @@ _MD_MARKS = {"em_open": "i", "strong_open": "b", "s_open": "s"}
 _HTML_MARKS = {"em": "i", "strong": "b", "sup": "sup", "sub": "sub"}
 
 
-def _rpr(props: tuple[str, ...], style: str) -> str:
+def _rpr(props: tuple[str, ...], style: str, size: float = 0) -> str:
     """Run properties, in the order the schema lists them."""
-    if not props and not style:
+    if not (props or style or size):
         return ""
     parts = [f'<w:rStyle w:val="{style}"/>'] if style else []
     if "code" in props:
@@ -1011,6 +1039,9 @@ def _rpr(props: tuple[str, ...], style: str) -> str:
         parts.append("<w:i/><w:iCs/>")
     if "s" in props:
         parts.append("<w:strike/>")
+    if size:
+        half_points = round(size * 2)
+        parts.append(f'<w:sz w:val="{half_points}"/><w:szCs w:val="{half_points}"/>')
     if "sup" in props:
         parts.append('<w:vertAlign w:val="superscript"/>')
     elif "sub" in props:
@@ -1284,6 +1315,10 @@ def _paragraph_record(node) -> dict:
                     rstyle = rpr.find(f"{_W}rStyle")
                     if rstyle is not None:
                         props.append("style:" + rstyle.get(f"{_W}val", ""))
+                    size = rpr.find(f"{_W}sz")
+                    half_points = size.get(f"{_W}val", "") if size is not None else ""
+                    if re.fullmatch(r"[1-9][0-9]{0,3}", half_points):
+                        props.append(f"size:{int(half_points) / 2:g}")
                     if rpr.find(f"{_W}rFonts") is not None and "Courier" in (rpr.find(f"{_W}rFonts").get(f"{_W}ascii") or ""):
                         props.append("code")
                 for item in child:
@@ -1349,6 +1384,7 @@ def preview_pages(data: bytes, layout: str, style: BookStyle | None) -> tuple[di
         # Word draws one box round a run of callout paragraphs.
         ".Callout+.Callout{border-top:none;margin-top:0;padding-top:0}"
         ".Callout:has(+ .Callout){border-bottom:none;margin-bottom:0;padding-bottom:0}"
+        ".Callout:is(.CalloutEmailHeader,.CalloutEmailHeader-email):has(+ .Callout){padding-bottom:0.5em}"
     )
     pages: list[tuple[str, list[str]]] = [("Title page", [])]
     files: dict[str, bytes] = {}
@@ -1383,6 +1419,8 @@ def preview_pages(data: bytes, layout: str, style: BookStyle | None) -> tuple[di
                     piece = f"<{tag}>{piece}</{tag}>"
                 elif prop.startswith("style:"):
                     piece = f'<span class="{prop[6:]}">{piece}</span>'
+                elif prop.startswith("size:"):
+                    piece = f'<span style="font-size:{prop[5:]}pt">{piece}</span>'
             html.append(piece)
         for rid, alt in record["images"]:
             target = targets.get(rid, "")

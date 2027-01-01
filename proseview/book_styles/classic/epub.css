@@ -318,6 +318,58 @@ blockquote p {
   margin-bottom: 0.3em;
 }
 
+.callout-email-message {
+  margin: 1.45em 0;
+  padding: 0.85em 0.65em;
+  border: 0;
+  border-top: 1pt solid #777;
+  border-bottom: 0.5pt solid #aaa;
+  border-radius: 0;
+}
+
+.callout-email-header {
+  position: relative;
+  font-size: 0.88em;
+  line-height: 1.5;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.callout-email-header:not(:last-child) {
+  margin-bottom: 0.85em;
+  padding-bottom: 0.65em;
+  border-bottom: 0.5pt solid #bbb;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.callout-email-field {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  align-items: baseline;
+  overflow-wrap: break-word;
+}
+
+.callout-email-label {
+  display: inline-block;
+  min-width: 5em;
+  font-variant: small-caps;
+  opacity: 0.8;
+}
+
+.callout-email-headline {
+  margin-bottom: 0.35em;
+}
+
+.callout-email-headline .callout-email-label {
+  letter-spacing: 0.04em;
+}
+
+.callout-email-headline .callout-email-value {
+  font-size: 1.7em;
+  font-weight: bold;
+}
+
 ul,
 ol {
   margin: 0.8em 0 0.8em 1.5em;

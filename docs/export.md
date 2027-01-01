@@ -387,6 +387,10 @@ table-of-contents depth so they do not compete with your chapters.
   with a *Callout letter* style for each coloured type, so you can restyle
   them there. A PDF style of your own can draw them its own way by defining
   `callout(kind, title: none, fill: none, body)` in its `pdf.typ`.
+- **Emails** use the subject as a heading, with the addressing details below
+  it. Print gives the email its own inset and rules. A custom PDF style can
+  define `email-callout(title: none, fill: none, body)` and
+  `email-header(subject, rows, has-message: true)` to style structured emails.
 - **Footnotes** (`[^1]`, see "Footnotes" in [the manuscript guide](manuscript.md))
   are numbered through the whole book. A PDF sets each note at the foot of its
   page. A Word document gets real Word footnotes, in the *footnote text* and

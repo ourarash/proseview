@@ -2350,6 +2350,32 @@
             pointer-events: none;
         }
 
+        .pv-callout .pv-email-header {
+            font: 0.83em/1.55 Inter, system-ui, sans-serif;
+            overflow-wrap: anywhere;
+        }
+
+        .pv-callout .pv-email-header:not(:last-child) {
+            padding-bottom: 0.6em;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .pv-email-label {
+            display: inline-block;
+            min-width: 4.4em;
+            font-weight: 500;
+            color: var(--text-soft);
+        }
+
+        .pv-email-subject {
+            font-size: 1.45em;
+            font-weight: 600;
+        }
+
+        .ProseMirror[contenteditable="true"] .pv-callout-title.is-empty:has(+ .pv-email-header) {
+            display: none;
+        }
+
         /* The type, editable on the frame's top edge while editing only. */
         .pv-callout-type {
             display: none;
@@ -13320,6 +13346,15 @@
             cursor: grab;
         }
 
+        @media (max-width: 480px) {
+            .scene-edit-bar {
+                max-width: calc(100% - 28px);
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                gap: 4px;
+            }
+        }
+
         .scene-edit-bar.is-dragging,
         .scene-edit-bar.is-dragging * {
             cursor: grabbing;
@@ -22268,6 +22303,7 @@
 
         .scene-edit-bar.is-at-selection .scene-edit-todo-btn,
         .scene-edit-bar.is-at-selection .scene-edit-footnote-btn,
+        .scene-edit-bar.is-at-selection .scene-edit-email-btn,
         .scene-edit-bar.is-at-selection .scene-edit-momentum-divider,
         .scene-edit-bar.is-at-selection .scene-edit-word-counts,
         .scene-edit-bar.is-at-selection .scene-edit-sprint-btn {

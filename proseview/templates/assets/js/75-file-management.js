@@ -19,9 +19,29 @@
         }
 
         function sidebarCanManage(path) {
-            return sidebarManagedRoots.some(function(root) {
-                return root === '.' || path === root || path.startsWith(root + '/');
+            if (!path) return true;
+            return String(path).replace(/\\/g, '/').split('/').every(function(part) {
+                return part && part !== '..' && !part.startsWith('.');
             });
+        }
+
+        function sidebarIsProtected(path) {
+            var rel = String(path || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+            if (!rel || rel === '.' || rel === '.proseview.yaml') return true;
+            var protectedList = (typeof sidebarProtectedPaths !== 'undefined' && Array.isArray(sidebarProtectedPaths))
+                ? sidebarProtectedPaths : [];
+            return protectedList.indexOf(rel) !== -1;
+        }
+
+        function sidebarDeleteWarning(node) {
+            if (!node || node.is_file) return '';
+            var rel = String(node.path || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+            var map = (typeof sidebarDeleteWarnings !== 'undefined' && sidebarDeleteWarnings)
+                ? sidebarDeleteWarnings : {};
+            if (Object.prototype.hasOwnProperty.call(map, rel)) return map[rel];
+            var lower = rel.toLowerCase();
+            var match = Object.keys(map).find(function(key) { return key.toLowerCase() === lower; });
+            return match ? map[match] : '';
         }
 
         function sidebarFolderHasScenes(node) {
@@ -372,23 +392,36 @@
             menu.appendChild(sidebarMenuButton('Copy relative path', 'copy-relative-path', function() {
                 sidebarCopyNodePath(node, anchor, true);
             }));
-            if (sidebarCanManage(node.path) && !sidebarManagedRoots.includes(node.path)
-                && node.path !== '.proseview.yaml') {
+            if (!sidebarIsProtected(node.path)) {
                 menu.appendChild(document.createElement('hr'));
                 menu.appendChild(sidebarMenuButton('Rename', 'rename', function() {
                     sidebarRunAfterDirtyGuard(function() { sidebarBeginRename(node, anchor); });
                 }));
-                // Delete confirms in place: the first press asks, the second
-                // moves it to .proseview/trash. The menu stays open between.
+                // Delete confirms in place (or via popover when the folder carries
+                // a warning): moves the entry to .proseview/trash.
+                var deleteWarning = sidebarDeleteWarning(node);
                 var deleteItem = document.createElement('button');
                 deleteItem.type = 'button';
                 deleteItem.role = 'menuitem';
                 deleteItem.textContent = 'Delete…';
                 deleteItem.dataset.action = 'delete';
-                deleteItem.title = 'Moves it to .proseview/trash. Nothing is permanently erased.';
+                deleteItem.title = (deleteWarning ? deleteWarning + ' ' : '')
+                    + 'Moves it to .proseview/trash. Nothing is permanently erased.';
                 deleteItem.addEventListener('click', function(event) {
                     event.stopPropagation();
                     function confirmInline() {
+                        if (deleteWarning) {
+                            sidebarCloseMenus(false);
+                            pvConfirmPopover(anchor, {
+                                title: 'Move ' + node.name + '/ to trash?',
+                                hint: deleteWarning + ' Nothing is permanently erased.',
+                                confirmLabel: 'Move to trash',
+                                onConfirm: function() {
+                                    sidebarRunAfterDirtyGuard(function() { sidebarSubmitDelete(node); });
+                                }
+                            });
+                            return;
+                        }
                         pvConfirmInline(deleteItem, node.is_file ? 'Move to trash' : 'Move folder and contents to trash', function() {
                             sidebarCloseMenus(false);
                             sidebarRunAfterDirtyGuard(function() { sidebarSubmitDelete(node); });
@@ -635,7 +668,7 @@
                     // Folder books: a file or folder, through the rename
                     // dialog when other files name it, with Undo afterwards.
                     sidebarApi('/api/files/rename/preview', {path: node.path, name: nextName}).then(function(preview) {
-                        if (!(preview.mentions || []).length) {
+                        if (!(preview.mentions || []).length && !preview.warning && !preview.characters_path_update) {
                             return sidebarSubmitRename(node, nextName, preview, []);
                         }
                         input.remove();
@@ -689,7 +722,21 @@
                 }
                 sidebarApi('/api/obsidian/rename-plan', {path: node.path, name: nextName}).then(function(plan) {
                     var changes = (plan && Array.isArray(plan.changes)) ? plan.changes : [];
+                    var renameWarning = (plan && plan.warning) || '';
                     if (!changes.length) {
+                        if (renameWarning) {
+                            input.remove();
+                            label.hidden = false;
+                            moreButton.hidden = false;
+                            pvConfirmPopover(primary, {
+                                title: 'Rename ' + node.name + '/?',
+                                hint: renameWarning,
+                                confirmLabel: 'Rename',
+                                onConfirm: function() { finishRename(false); },
+                                onCancel: function() { finished = false; cancel(); }
+                            });
+                            return;
+                        }
                         finishRename(false);
                         return;
                     }
@@ -704,6 +751,13 @@
                         ? 'Save unsaved changes before renaming'
                         : 'Update links in ' + changes.length + ' file' + (changes.length === 1 ? '' : 's') + '?';
                     pop.appendChild(title);
+                    if (renameWarning && !unsaved.length) {
+                        var warnEl = document.createElement('p');
+                        warnEl.className = 'pv-obsidian-popover-status is-warning';
+                        warnEl.setAttribute('role', 'alert');
+                        warnEl.textContent = renameWarning;
+                        pop.appendChild(warnEl);
+                    }
                     var list = document.createElement('ul');
                     list.className = 'pv-obsidian-rename-list';
                     (unsaved.length ? unsaved : changes).slice(0, 12).forEach(function(c) {

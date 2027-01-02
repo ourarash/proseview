@@ -1846,6 +1846,8 @@
         const repoTree = {{ repo_tree_json | safe }};
         const sidebarTree = {{ sidebar_tree_json | safe }};
         const sidebarManagedRoots = {{ sidebar_managed_roots_json | safe }};
+        const sidebarProtectedPaths = {{ sidebar_protected_paths_json | default('[]') | safe }};
+        const sidebarDeleteWarnings = {{ sidebar_path_warnings_json | default('{}') | safe }};
         const repositoryTree = {{ repository_tree_json | safe }};
         window.obsidianVaultIndex = {{ obsidian_index_json | default('{"files":[],"aliases":{}}') | safe }};
         const repoPreviewMax = {{ repo_preview_max }};

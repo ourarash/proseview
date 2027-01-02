@@ -291,7 +291,7 @@ def lists_whole_folder(root: Path, cfg: Config) -> bool:
 
 
 def managed_repository_roots(root: Path, cfg: Config) -> tuple[Path, ...]:
-    """Existing folders where the file browser can create, rename or trash entries."""
+    """Existing configured sidebar roots (manuscript and ``repo_tab.folders``)."""
     resolved_root = root.resolve()
     if lists_whole_folder(resolved_root, cfg):
         return (resolved_root,)
@@ -310,13 +310,174 @@ def managed_repository_roots(root: Path, cfg: Config) -> tuple[Path, ...]:
     return tuple(managed)
 
 
-def _resolve_managed_repository_path(root: Path, cfg: Config, value: str) -> tuple[Path, tuple[Path, ...]]:
+def _same_path(a: Path, b: Path) -> bool:
+    """True when *a* and *b* refer to the same existing filesystem entry.
+
+    Uses ``samefile()`` so case-insensitive filesystems (APFS, Windows) cannot
+    bypass protection checks with different casing like ``BOOK`` or ``Book/Manuscript``.
+    """
+    try:
+        return a.exists() and b.exists() and a.samefile(b)
+    except OSError:
+        return False
+
+
+def protected_repository_paths(root: Path, cfg: Config) -> tuple[Path, ...]:
+    """Visible paths the file browser must not rename or trash.
+
+    Protects ``.proseview.yaml``, the configured manuscript directory, and any
+    directory containing the manuscript directory (for nested paths like
+    ``book/manuscript``).
+    """
+    from .scenes import resolve_manuscript_dir
+
+    resolved_root = root.resolve()
+    protected: list[Path] = []
+    config_file = resolved_root / ".proseview.yaml"
+    if config_file.exists():
+        protected.append(config_file)
+    manuscript_dir = resolve_manuscript_dir(resolved_root, cfg.manuscript_subdir).resolve()
+    if (
+        manuscript_dir != resolved_root
+        and manuscript_dir.is_relative_to(resolved_root)
+        and manuscript_dir.is_dir()
+    ):
+        current = manuscript_dir
+        while current != resolved_root and current.is_relative_to(resolved_root):
+            if current not in protected:
+                protected.append(current)
+            current = current.parent
+    return tuple(protected)
+
+
+def check_mutable_repository_path(
+    root: Path,
+    cfg: Config,
+    value: str,
+    *,
+    action: str,
+) -> Path:
+    """Resolve a visible repository path and refuse protected entries."""
+    from .scenes import resolve_manuscript_dir
+
     resolved_root = root.resolve()
     candidate = resolve_visible_repository_path(resolved_root, value)
-    managed = managed_repository_roots(resolved_root, cfg)
-    if not any(candidate == folder or candidate.is_relative_to(folder) for folder in managed):
-        raise PermissionError("path is outside a managed file-browser folder")
-    return candidate, managed
+    if _same_path(candidate, resolved_root) or candidate == resolved_root:
+        raise PermissionError(f"the repository root cannot be {action}")
+    match = next(
+        (path for path in protected_repository_paths(resolved_root, cfg) if _same_path(candidate, path)),
+        None,
+    )
+    if match is not None:
+        if _same_path(match, resolved_root / ".proseview.yaml"):
+            raise PermissionError(f".proseview.yaml cannot be {action}")
+        manuscript_dir = resolve_manuscript_dir(resolved_root, cfg.manuscript_subdir).resolve()
+        if _same_path(match, manuscript_dir):
+            raise PermissionError(f"the manuscript folder cannot be {action}")
+        raise PermissionError(f"folders containing the manuscript cannot be {action}")
+    return candidate
+
+
+def _matched_characters_ancestor(root: Path, cfg: Config, target: Path) -> tuple[str, Path, Path] | None:
+    """Return ``(chars_rel, chars_dir, matched_ancestor)`` when *target* is or contains ``characters_path``."""
+    chars_rel = str(cfg.characters_path or "").strip().replace("\\", "/").strip("/")
+    if not chars_rel or chars_rel == ".":
+        return None
+    chars_dir = (root / chars_rel).resolve()
+    if not chars_dir.is_dir() or not chars_dir.is_relative_to(root):
+        return None
+    if _same_path(target, chars_dir):
+        return chars_rel, chars_dir, chars_dir
+    for parent in chars_dir.parents:
+        if parent == root or not parent.is_relative_to(root):
+            break
+        if _same_path(target, parent):
+            return chars_rel, chars_dir, parent
+    return None
+
+
+def characters_path_after_folder_rename(
+    root: Path,
+    cfg: Config,
+    old: Path,
+    new_rel: str,
+) -> dict[str, str] | None:
+    """Return ``{"old": ..., "new": ...}`` when renaming *old* moves ``characters_path``."""
+    resolved_root = root.resolve()
+    matched = _matched_characters_ancestor(resolved_root, cfg, old)
+    if matched is None:
+        return None
+    chars_rel, chars_dir, anchor = matched
+    new_clean = str(new_rel or "").strip().replace("\\", "/").strip("/")
+    if _same_path(anchor, chars_dir):
+        updated = new_clean
+    else:
+        suffix = chars_dir.relative_to(anchor).as_posix()
+        updated = f"{new_clean}/{suffix}"
+    if updated == chars_rel:
+        return None
+    return {"old": chars_rel, "new": updated}
+
+
+def repository_path_warning(root: Path, cfg: Config, path: str, action: str) -> str:
+    """Return an optional warning when renaming or deleting a folder read by convention."""
+    resolved_root = root.resolve()
+    rel = str(path or "").strip().replace("\\", "/").strip("/")
+    if not rel or rel == ".":
+        return ""
+    target = resolved_root / rel
+    if not target.is_dir():
+        return ""
+    warnings: list[str] = []
+    if _same_path(target, resolved_root / "plans"):
+        if action == "delete":
+            warnings.append(
+                "Plans in plans/ will no longer appear in Plans (moved to .proseview/trash; plan numbers stay retired)."
+            )
+        else:
+            warnings.append(
+                "Renaming plans/ hides existing plans from Plans and lets new plans reuse their PL- numbers, "
+                "which will collide if you move it back."
+            )
+    matched = _matched_characters_ancestor(resolved_root, cfg, target)
+    if matched is not None:
+        chars_rel = matched[0]
+        if action == "delete":
+            warnings.append(
+                f"Character roster and stopword lookups use {chars_rel}/. "
+                "Update characters_path in .proseview.yaml or move it back if needed."
+            )
+        else:
+            warnings.append(f"Character roster and stopword lookups use {chars_rel}/.")
+    return " ".join(warnings)
+
+
+def repository_path_warnings(root: Path, cfg: Config) -> dict[str, str]:
+    """Delete warnings keyed by on-disk relative folder path."""
+    resolved_root = root.resolve()
+    warnings: dict[str, str] = {}
+    candidates: list[Path] = []
+    plans_dir = resolved_root / "plans"
+    if plans_dir.is_dir():
+        candidates.append(plans_dir)
+    chars_rel = str(cfg.characters_path or "").strip().replace("\\", "/").strip("/")
+    if chars_rel and chars_rel != ".":
+        chars_dir = (resolved_root / chars_rel).resolve()
+        if chars_dir.is_dir() and chars_dir.is_relative_to(resolved_root):
+            current = chars_dir
+            while current != resolved_root and current.is_relative_to(resolved_root):
+                candidates.append(current)
+                current = current.parent
+    seen: set[str] = set()
+    for candidate in candidates:
+        rel = candidate.relative_to(resolved_root).as_posix()
+        if rel in seen:
+            continue
+        seen.add(rel)
+        warning = repository_path_warning(resolved_root, cfg, rel, "delete")
+        if warning:
+            warnings[rel] = warning
+    return warnings
 
 
 def _entry_name_for_kind(name: str, kind: str, source: Path | None = None) -> str:
@@ -344,10 +505,11 @@ def create_repository_entry(
     never overwritten. The returned path is repository-relative POSIX text.
     """
     resolved_root = root.resolve()
-    if not str(parent_path or "").strip("/").strip() and resolved_root in managed_repository_roots(resolved_root, cfg):
-        parent = resolved_root  # the top level of a folder that is all manuscript
+    parent_rel = str(parent_path or "").strip().replace("\\", "/").strip("/")
+    if not parent_rel or parent_rel == ".":
+        parent = resolved_root
     else:
-        parent, _managed = _resolve_managed_repository_path(resolved_root, cfg, parent_path)
+        parent = resolve_visible_repository_path(resolved_root, parent_rel)
     if not parent.is_dir():
         raise FileNotFoundError("parent folder does not exist")
     entry_name = _entry_name_for_kind(name, kind)
@@ -375,11 +537,9 @@ def rename_repository_entry(
 ) -> str:
     """Rename a visible file or nested folder without changing its parent."""
     resolved_root = root.resolve()
-    source, managed = _resolve_managed_repository_path(resolved_root, cfg, path)
+    source = check_mutable_repository_path(resolved_root, cfg, path, action="renamed")
     if not source.exists():
         raise FileNotFoundError(f"{path} does not exist")
-    if source in managed:
-        raise PermissionError("top-level managed folders cannot be renamed")
     if not (source.is_file() or source.is_dir()):
         raise ValueError("path must name a regular file or folder")
     kind = "file" if source.is_file() else "folder"
@@ -487,11 +647,9 @@ def trash_repository_entry(root: Path, cfg: Config, path: str) -> dict[str, Any]
     filesystem under ``.proseview/``, so the move is a single rename.
     """
     resolved_root = root.resolve()
-    source, managed = _resolve_managed_repository_path(resolved_root, cfg, path)
+    source = check_mutable_repository_path(resolved_root, cfg, path, action="deleted")
     if not source.exists():
         raise FileNotFoundError(f"{path} does not exist")
-    if source in managed:
-        raise PermissionError("top-level managed folders cannot be deleted")
     return trash_checked_path(resolved_root, source, copy_only=False)
 
 

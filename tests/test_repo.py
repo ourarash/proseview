@@ -411,21 +411,28 @@ def test_create_repository_entry_adds_empty_markdown_and_one_folder(tmp_path: Pa
     assert (tmp_path / folder).is_dir()
 
 
-def test_create_repository_entry_never_overwrites_or_reaches_unmanaged_paths(tmp_path: Path):
+def test_create_repository_entry_allows_non_manuscript_folders_and_blocks_unsafe_paths(tmp_path: Path):
     cfg = _managed_repo(tmp_path)
     existing = tmp_path / "manuscript" / "ch01" / "existing.md"
     existing.write_bytes(b"keep me")
     (tmp_path / "private").mkdir()
+    (tmp_path / ".proseview").mkdir()
 
     with pytest.raises(FileExistsError):
         create_repository_entry(tmp_path, cfg, "manuscript/ch01", "existing", "file")
-    with pytest.raises(PermissionError, match="managed file-browser folder"):
-        create_repository_entry(tmp_path, cfg, "private", "escape", "file")
     with pytest.raises(ValueError, match="single visible name"):
         create_repository_entry(tmp_path, cfg, "manuscript/ch01", "../escape", "file")
+    with pytest.raises(ValueError, match="safe visible repository"):
+        create_repository_entry(tmp_path, cfg, ".proseview", "escape", "file")
 
+    created_in_other = create_repository_entry(tmp_path, cfg, "private", "notes", "file")
+    created_at_root = create_repository_entry(tmp_path, cfg, "", "scratch", "file")
+
+    assert created_in_other == "private/notes.md"
+    assert created_at_root == "scratch.md"
+    assert (tmp_path / created_in_other).read_bytes() == b""
+    assert (tmp_path / created_at_root).read_bytes() == b""
     assert existing.read_bytes() == b"keep me"
-    assert not (tmp_path / "private" / "escape.md").exists()
 
 
 def test_a_folder_without_manuscript_manages_files_anywhere_in_it(tmp_path: Path):
@@ -503,17 +510,131 @@ def test_renaming_a_file_or_its_folder_keeps_its_history(tmp_path: Path):
 
 def test_rename_repository_entry_protects_roots_and_existing_destinations(tmp_path: Path):
     cfg = _managed_repo(tmp_path)
+    (tmp_path / ".proseview.yaml").write_text("manuscript_path: manuscript\n", encoding="utf-8")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "guide.md").write_text("guide", encoding="utf-8")
     chapter = tmp_path / "manuscript" / "ch01"
     (chapter / "one.md").write_text("one", encoding="utf-8")
     (chapter / "two.md").write_text("two", encoding="utf-8")
 
-    with pytest.raises(PermissionError, match="top-level managed folder"):
+    with pytest.raises(PermissionError, match="manuscript folder cannot be renamed"):
         rename_repository_entry(tmp_path, cfg, "manuscript", "draft")
+    with pytest.raises(PermissionError, match=r"\.proseview\.yaml cannot be renamed"):
+        rename_repository_entry(tmp_path, cfg, ".proseview.yaml", "config.yaml")
+    with pytest.raises(PermissionError, match="repository root cannot be renamed"):
+        rename_repository_entry(tmp_path, cfg, ".", "elsewhere")
     with pytest.raises(FileExistsError):
         rename_repository_entry(tmp_path, cfg, "manuscript/ch01/one.md", "two")
 
+    renamed_docs = rename_repository_entry(tmp_path, cfg, "docs", "reference")
+    assert renamed_docs == "reference"
+    assert (tmp_path / "reference" / "guide.md").read_text(encoding="utf-8") == "guide"
     assert (chapter / "one.md").read_text(encoding="utf-8") == "one"
     assert (chapter / "two.md").read_text(encoding="utf-8") == "two"
+
+
+def test_rename_and_delete_protect_nested_manuscript_ancestors_and_config(tmp_path: Path):
+    from proseview.scene_order import plan_delete, plan_folder_rename, plan_rename
+
+    (tmp_path / "book" / "manuscript" / "ch01").mkdir(parents=True)
+    (tmp_path / "book" / "manuscript" / "ch01" / "01.md").write_text("Scene\n", encoding="utf-8")
+    (tmp_path / ".proseview.yaml").write_text("manuscript_path: book/manuscript\n", encoding="utf-8")
+    (tmp_path / "notes").mkdir()
+    (tmp_path / "notes" / "todo.md").write_text("Keep\n", encoding="utf-8")
+    cfg = Config.load(tmp_path)
+
+    for target in ("book", "book/manuscript"):
+        with pytest.raises(PermissionError, match="cannot be renamed"):
+            rename_repository_entry(tmp_path, cfg, target, "renamed")
+        with pytest.raises(PermissionError, match="cannot be deleted"):
+            trash_repository_entry(tmp_path, cfg, target)
+        with pytest.raises(PermissionError, match="cannot be renamed"):
+            plan_folder_rename(tmp_path, cfg, target, "renamed")
+
+    with pytest.raises(PermissionError, match=r"\.proseview\.yaml cannot be renamed"):
+        plan_rename(tmp_path, cfg, ".proseview.yaml", "other.yaml")
+    with pytest.raises(PermissionError, match=r"\.proseview\.yaml cannot be deleted"):
+        plan_delete(tmp_path, cfg, ".proseview.yaml")
+
+    trashed = trash_repository_entry(tmp_path, cfg, "notes")
+    assert trashed["kind"] == "folder"
+    assert not (tmp_path / "notes").exists()
+    assert (tmp_path / trashed["trash_path"] / "todo.md").read_text(encoding="utf-8") == "Keep\n"
+
+
+def test_repository_path_warning_flags_plans_and_characters_path(tmp_path: Path):
+    from proseview.repo import repository_path_warning, repository_path_warnings
+
+    (tmp_path / "plans").mkdir()
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "story-bible").mkdir()
+    cfg = Config()
+
+    assert "Plans" in repository_path_warning(tmp_path, cfg, "plans", "delete")
+    rename_plans_warning = repository_path_warning(tmp_path, cfg, "plans", "rename")
+    assert "PL-" in rename_plans_warning and "collide" in rename_plans_warning
+    assert repository_path_warning(tmp_path, cfg, "docs", "delete") == ""
+    assert repository_path_warning(tmp_path, cfg, "story-bible", "delete") == ""
+
+    (tmp_path / "story-bible" / "characters").mkdir()
+    assert "story-bible/characters/" in repository_path_warning(tmp_path, cfg, "story-bible", "delete")
+    assert "story-bible/characters/" in repository_path_warning(tmp_path, cfg, "story-bible/characters", "rename")
+    assert "story-bible/characters/" in repository_path_warning(tmp_path, cfg, "story-bible/characters", "delete")
+
+    warnings = repository_path_warnings(tmp_path, cfg)
+    assert set(warnings) == {"plans", "story-bible", "story-bible/characters"}
+    assert "Plans" in warnings["plans"]
+
+
+def test_case_variant_cannot_bypass_protected_paths(tmp_path: Path):
+    (tmp_path / "book" / "manuscript" / "ch01").mkdir(parents=True)
+    (tmp_path / "book" / "manuscript" / "ch01" / "01.md").write_text("Scene\n", encoding="utf-8")
+    (tmp_path / ".proseview.yaml").write_text("manuscript_path: book/manuscript\n", encoding="utf-8")
+    if not (tmp_path / "BOOK").exists():
+        pytest.skip("filesystem is case-sensitive")
+    cfg = Config.load(tmp_path)
+
+    for variant in ("BOOK", "Book/Manuscript"):
+        with pytest.raises(PermissionError, match="cannot be renamed"):
+            rename_repository_entry(tmp_path, cfg, variant, "renamed")
+        with pytest.raises(PermissionError, match="cannot be deleted"):
+            trash_repository_entry(tmp_path, cfg, variant)
+
+
+def test_folder_rename_can_update_characters_path_and_undo(tmp_path: Path):
+    from proseview.scene_order import apply_folder_rename, preview_folder_rename, undo_insert
+
+    (tmp_path / "manuscript" / "ch01").mkdir(parents=True)
+    (tmp_path / "manuscript" / "ch01" / "01.md").write_text("Scene\n", encoding="utf-8")
+    (tmp_path / "story-bible" / "characters").mkdir(parents=True)
+    (tmp_path / "story-bible" / "characters" / "alice.md").write_text("# Alice\n", encoding="utf-8")
+    config_file = tmp_path / ".proseview.yaml"
+    original_yaml = "# Keep comment\nmanuscript_path: manuscript\ncharacters_path: story-bible/characters\n"
+    config_file.write_text(original_yaml, encoding="utf-8")
+    cfg = Config.load(tmp_path)
+
+    preview = preview_folder_rename(tmp_path, cfg, "story-bible", "bible")
+    assert preview["characters_path_update"] == {
+        "old": "story-bible/characters",
+        "new": "bible/characters",
+    }
+    assert ".proseview.yaml" in preview["expected_hashes"]
+
+    result = apply_folder_rename(
+        tmp_path, cfg, "story-bible", "bible",
+        expected_hashes=preview["expected_hashes"],
+        mentions=[],
+        update_characters_path=True,
+    )
+    updated_yaml = config_file.read_text(encoding="utf-8")
+    assert "# Keep comment" in updated_yaml
+    assert "characters_path: bible/characters" in updated_yaml
+    assert (tmp_path / "bible" / "characters" / "alice.md").is_file()
+    assert ".proseview.yaml" in result["changed"]
+
+    undo_insert(tmp_path, cfg, result["undo_id"])
+    assert config_file.read_text(encoding="utf-8") == original_yaml
+    assert (tmp_path / "story-bible" / "characters" / "alice.md").is_file()
 
 
 def test_rename_repository_entry_changes_only_the_case_of_a_name(tmp_path: Path):
@@ -548,18 +669,26 @@ def test_trash_repository_entry_preserves_a_nonempty_folder_for_recovery(tmp_pat
     assert (trashed / "notes" / "private.txt").read_bytes() == b"recoverable\n"
 
 
-def test_trash_repository_entry_rejects_managed_roots_and_symlinks(tmp_path: Path):
+def test_trash_repository_entry_rejects_protected_paths_and_symlinks(tmp_path: Path):
     cfg = _managed_repo(tmp_path)
+    (tmp_path / ".proseview.yaml").write_text("manuscript_path: manuscript\n", encoding="utf-8")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "old.md").write_text("old", encoding="utf-8")
     outside = tmp_path / "delete-outside.md"
     outside.write_text("safe", encoding="utf-8")
     link = tmp_path / "manuscript" / "ch01" / "link.md"
     link.symlink_to(outside)
 
-    with pytest.raises(PermissionError, match="top-level managed folder"):
+    with pytest.raises(PermissionError, match="manuscript folder cannot be deleted"):
         trash_repository_entry(tmp_path, cfg, "manuscript")
+    with pytest.raises(PermissionError, match=r"\.proseview\.yaml cannot be deleted"):
+        trash_repository_entry(tmp_path, cfg, ".proseview.yaml")
     with pytest.raises(ValueError, match="safe visible repository"):
         trash_repository_entry(tmp_path, cfg, "manuscript/ch01/link.md")
 
+    trashed = trash_repository_entry(tmp_path, cfg, "docs")
+    assert trashed["kind"] == "folder"
+    assert not (tmp_path / "docs").exists()
     assert outside.read_text(encoding="utf-8") == "safe"
 
 

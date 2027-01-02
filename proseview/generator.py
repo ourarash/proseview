@@ -59,7 +59,7 @@ from .reentry import (
 )
 from .repo import (
     build_repository_tree, build_sidebar_tree, build_tree, managed_repository_roots,
-    read_repo_text, recent_changes,
+    protected_repository_paths, read_repo_text, recent_changes, repository_path_warnings,
 )
 from .story import resolve_label_catalog, story_payload
 from .scenes import (
@@ -1864,6 +1864,10 @@ def render_html_report(
         "sidebar_managed_roots_json": _js_json([
             path.relative_to(root.resolve()).as_posix() for path in managed_repository_roots(root, cfg)
         ]),
+        "sidebar_protected_paths_json": _js_json([
+            path.relative_to(root.resolve()).as_posix() for path in protected_repository_paths(root, cfg)
+        ]),
+        "sidebar_path_warnings_json": _js_json(repository_path_warnings(root, cfg)),
         # No manuscript folder: the folder opens as plain Markdown, and the
         # book features wait for the writer to say where the book is.
         "manuscript_missing": cfg.book_setup_required or manuscript_missing(root, cfg.manuscript_subdir),

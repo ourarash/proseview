@@ -1237,7 +1237,7 @@ def test_file_api_handles_folders_without_overwriting_content(server: ProseviewS
     assert (server.root / removed.json()["trash_path"] / "market.md").read_text(encoding="utf-8") == "Keep this.\n"
 
 
-def test_file_api_rejects_unsafe_or_unmanaged_mutations(server: ProseviewServer):
+def test_file_api_allows_non_manuscript_folders_and_rejects_protected_or_unsafe_mutations(server: ProseviewServer):
     tokenless = server.post_json(
         "/api/files/create",
         {"parent": "manuscript/ch01", "name": "blocked", "kind": "file"},
@@ -1245,11 +1245,30 @@ def test_file_api_rejects_unsafe_or_unmanaged_mutations(server: ProseviewServer)
     )
     assert tokenless.status == 403
 
-    outside = server.post_json(
-        "/api/files/create", {"parent": "scripts", "name": "blocked", "kind": "file"}
+    in_scripts = server.post_json(
+        "/api/files/create", {"parent": "scripts", "name": "note", "kind": "file"}
     )
-    assert outside.status == 403
-    assert not (server.root / "scripts/blocked.md").exists()
+    assert in_scripts.status == 201, in_scripts.text
+    assert in_scripts.json()["path"] == "scripts/note.md"
+    renamed_note = server.post_json(
+        "/api/files/rename", {"path": "scripts/note.md", "name": "renamed-note"}
+    )
+    assert renamed_note.status == 200, renamed_note.text
+    assert renamed_note.json()["path"] == "scripts/renamed-note.md"
+    deleted_note = server.post_json("/api/files/delete", {"path": "scripts/renamed-note.md"})
+    assert deleted_note.status == 200, deleted_note.text
+
+    top_folder = server.post_json(
+        "/api/files/create", {"parent": "", "name": "scratch-folder", "kind": "folder"}
+    )
+    assert top_folder.status == 201, top_folder.text
+    renamed_folder = server.post_json(
+        "/api/files/rename", {"path": "scratch-folder", "name": "scratch-renamed"}
+    )
+    assert renamed_folder.status == 200, renamed_folder.text
+    deleted_folder = server.post_json("/api/files/delete", {"path": "scratch-renamed"})
+    assert deleted_folder.status == 200, deleted_folder.text
+    assert deleted_folder.json()["kind"] == "folder"
 
     traversal = server.post_json(
         "/api/files/create",
@@ -1257,10 +1276,31 @@ def test_file_api_rejects_unsafe_or_unmanaged_mutations(server: ProseviewServer)
     )
     assert traversal.status == 400
 
-    protected = server.post_json(
-        "/api/files/rename", {"path": "manuscript", "name": "draft"}
-    )
-    assert protected.status == 403
+    config_file = server.root / ".proseview.yaml"
+    if not config_file.exists():
+        config_file.write_text("manuscript_path: manuscript\n", encoding="utf-8")
+    (server.root / "plans").mkdir(exist_ok=True)
+    (server.root / "story-bible" / "characters").mkdir(parents=True, exist_ok=True)
+
+    for endpoint, payload in (
+        ("/api/files/rename", {"path": "manuscript", "name": "draft"}),
+        ("/api/files/rename/preview", {"path": "manuscript", "name": "draft"}),
+        ("/api/files/delete", {"path": "manuscript"}),
+        ("/api/files/rename", {"path": ".proseview.yaml", "name": "other.yaml"}),
+        ("/api/files/rename/preview", {"path": ".proseview.yaml", "name": "other.yaml"}),
+        ("/api/files/delete", {"path": ".proseview.yaml"}),
+        ("/api/files/delete/preview", {"path": ".proseview.yaml"}),
+    ):
+        reply = server.post_json(endpoint, payload)
+        assert reply.status == 403, f"{endpoint} {payload}: {reply.status} {reply.text}"
+
+    plans_preview = server.post_json("/api/files/rename/preview", {"path": "plans", "name": "roadmap"})
+    assert plans_preview.status == 200, plans_preview.text
+    assert "Plans" in plans_preview.json()["warning"]
+
+    chars_preview = server.post_json("/api/files/rename/preview", {"path": "story-bible", "name": "bible"})
+    assert chars_preview.status == 200, chars_preview.text
+    assert "story-bible/characters/" in chars_preview.json()["warning"]
 
     linked = server.root / "story-bible/linked"
     try:

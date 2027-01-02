@@ -966,18 +966,39 @@
         var renameBtn = dlg.button('Rename', true, submit);
         dlg.setActions([renameBtn]);
         dlg.subtitle.textContent = (chapterLabel ? chapterLabel + '. ' : '') + (preview.folder ? 'In ' + preview.folder + '.' : '');
+        var charsOpt = pvEl('label', 'pv-cd-git');
+        charsOpt.hidden = true;
+        var charsCheck = pvEl('input');
+        charsCheck.type = 'checkbox';
+        charsCheck.checked = true;
+        var charsLabel = pvEl('span', '', 'Update characters_path');
+        charsOpt.append(charsCheck, charsLabel);
+        dlg.options.appendChild(charsOpt);
 
         function render() {
             var data = state.preview;
             dlg.gitOption(!!(data && data.git_tracked));
+            var charsUpdate = data && data.characters_path_update;
+            charsOpt.hidden = !charsUpdate;
+            if (charsUpdate) {
+                charsLabel.textContent = 'Update characters_path (' + charsUpdate.new + ')';
+                charsOpt.title = 'Updates characters_path in .proseview.yaml: ' + charsUpdate.old + ' \u2192 ' + charsUpdate.new + '.';
+            }
             renameBtn.disabled = state.busy || !data || !!data.error || data.new_path === data.old_path;
             if (!data) { dlg.layout(pvEl('div', 'pv-new-scene-note', 'Checking\u2026')); return; }
             if (data.error) { dlg.layout(pvEl('div', 'pv-new-scene-note is-error', data.error)); return; }
-            var left = pvChapterList(data.rows || [], {
+            var leftWrap = pvEl('div', 'pv-new-scene-main');
+            if (data.warning) {
+                var warnNote = pvEl('p', 'pv-new-scene-note is-warning', data.warning);
+                warnNote.setAttribute('role', 'alert');
+                leftWrap.appendChild(warnNote);
+            }
+            leftWrap.appendChild(pvChapterList(data.rows || [], {
                 label: chapterLabel || data.folder || 'Book',
                 count: data.new_path === data.old_path ? '' : data.is_folder ? pvPlural(data.files, 'file') + ' move' : '1 renamed',
                 state: state, onChange: render
-            });
+            }));
+            var left = leftWrap;
             var right = pvFileChecklist({
                 files: data.mentions || [], state: state,
                 isChecked: function(path) { return !state.skipped[path]; },
@@ -1014,7 +1035,7 @@
             render();
             sidebarSubmitRename(node, input.value.trim(), data, (data.mentions || []).filter(function(m) {
                 return !state.skipped[m.path];
-            }).map(function(m) { return m.path; }), dlg.useGit()).catch(function(error) {
+            }).map(function(m) { return m.path; }), dlg.useGit(), !charsOpt.hidden && charsCheck.checked).catch(function(error) {
                 state.busy = false;
                 state.preview = {error: error.message};
                 render();
@@ -1031,14 +1052,16 @@
     // Rename through the dialog's endpoint: one file or folder, the ticked
     // files' mentions, Proseview's data, and Undo in the toast. With no
     // dialog (nothing names it), git follows the remembered choice.
-    function sidebarSubmitRename(node, name, preview, mentions, git) {
+    function sidebarSubmitRename(node, name, preview, mentions, git, updateCharactersPath) {
         var activeBefore = sidebarCurrentPath();
         var routeBefore = typeof parseHashRoute === 'function' ? parseHashRoute() : null;
         var hashBefore = window.location.hash;
         if (git === undefined) git = !!preview.git_tracked && pvGitPreference();
-        return sidebarApi('/api/files/rename', {
+        var payload = {
             path: node.path, name: name, expected_hashes: preview.expected_hashes, mentions: mentions, git: git
-        }).then(function(data) {
+        };
+        if (updateCharactersPath) payload.update_characters_path = true;
+        return sidebarApi('/api/files/rename', payload).then(function(data) {
             var flash = 'Renamed to ' + data.path + '.';
             if (data.updated) flash += ' Updated ' + pvPlural(data.updated, 'other file') + '.';
             flash += pvGitNote(data);

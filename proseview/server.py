@@ -2310,12 +2310,14 @@ class _Handler(BaseHTTPRequestHandler):
         """Preview wikilink and embed updates for a proposed file or folder rename."""
         try:
             from .obsidian import plan_link_renames
+            from .repo import check_mutable_repository_path, repository_path_warning
 
             body = self._read_json_limited(16 * 1024)
             root = Path(self.repo_root).resolve()
+            cfg = Config.load(root)
             old_path = str(body.get("path") or "")
             new_name = str(body.get("name") or "")
-            old_target = resolve_visible_repository_path(root, old_path)
+            old_target = check_mutable_repository_path(root, cfg, old_path, action="renamed")
             if not old_target.exists():
                 self._send_json({"ok": False, "error": f"{old_path} does not exist"}, 404)
                 return
@@ -2340,8 +2342,11 @@ class _Handler(BaseHTTPRequestHandler):
                 "new_path": new_rel,
                 "kind": kind,
                 "changes": changes,
+                "warning": repository_path_warning(root, cfg, old_path, "rename"),
             })
-        except (PermissionError, FileNotFoundError, ValueError) as exc:
+        except PermissionError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 403)
+        except (FileNotFoundError, ValueError) as exc:
             self._send_json({"ok": False, "error": str(exc)}, 400)
         except OSError as exc:
             self._send_json({"ok": False, "error": str(exc)}, 500)
@@ -2385,12 +2390,16 @@ class _Handler(BaseHTTPRequestHandler):
                                             target=Path(str(body.get("name") or "")).stem,
                                             confirmed=body.get("obsidian_quit_confirmed") is True,
                                             expected=str(body.get("index_revision") or "")):
-                        result = rename(root, cfg, old_path, str(body.get("name") or ""),
-                                              expected_hashes=_string_map(body.get("expected_hashes")),
-                                              mentions=[str(m) for m in body["mentions"]],
-                                              discuss_state=self._discuss_state(),
-                                              group_runtime=self._group_runtime(),
-                                              git=body.get("git") is True)
+                        rename_kwargs: dict[str, Any] = {
+                            "expected_hashes": _string_map(body.get("expected_hashes")),
+                            "mentions": [str(m) for m in body["mentions"]],
+                            "discuss_state": self._discuss_state(),
+                            "group_runtime": self._group_runtime(),
+                            "git": body.get("git") is True,
+                        }
+                        if is_folder:
+                            rename_kwargs["update_characters_path"] = body.get("update_characters_path") is True
+                        result = rename(root, cfg, old_path, str(body.get("name") or ""), **rename_kwargs)
                 except Conflict as exc:
                     self._send_json({"ok": False, "error": str(exc)}, 409)
                     return
@@ -2513,7 +2522,10 @@ class _Handler(BaseHTTPRequestHandler):
                     payload["scene_path"] = scene_path
             if cfg.longform_index:
                 changed_paths = (*changed_paths, cfg.longform_index)
-            self.invalidate("content", changed_paths)
+            if ".proseview.yaml" in changed_paths:
+                self.invalidate()
+            else:
+                self.invalidate("content", changed_paths)
             self._send_json(payload, status)
         except ObsidianRunning as exc:
             self._send_json({"ok": False, "error": str(exc), "obsidian_running": exc.status,
@@ -2600,7 +2612,11 @@ class _Handler(BaseHTTPRequestHandler):
             if path == "/api/scenes/insert/undo":
                 result = undo_insert(root, cfg, str(body.get("undo_id") or ""),
                                      discuss_state=state, group_runtime=groups)
-                self.invalidate("content", tuple(result.pop("changed")))
+                changed = tuple(result.pop("changed"))
+                if ".proseview.yaml" in changed:
+                    self.invalidate()
+                else:
+                    self.invalidate("content", changed)
                 self._send_json({"ok": True, **result})
                 return
             after, title = str(body.get("after") or ""), str(body.get("title") or "")

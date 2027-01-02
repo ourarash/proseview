@@ -796,21 +796,14 @@ def undo_insert(root: Path, cfg: Config, undo_id: str, *, discuss_state: Any = N
 # ── rename and delete from the sidebar ──────────────────────────────────────
 
 
-def _visible_file(root: Path, cfg: Config, path: str) -> Path:
-    from .repo import resolve_visible_repository_path
-
-    target = resolve_visible_repository_path(root, str(path or "").strip("/"))
-    if not target.is_file():
-        raise FileNotFoundError(f"{path} is not a file")
-    return target
-
-
 def plan_rename(root: Path, cfg: Config, path: str, name: str) -> dict[str, Any]:
     """The rename of one file, and what its new name changes elsewhere."""
-    from .repo import _entry_name_for_kind
+    from .repo import _entry_name_for_kind, check_mutable_repository_path
 
     root = root.resolve()
-    old = _visible_file(root, cfg, path)
+    old = check_mutable_repository_path(root, cfg, str(path or "").strip("/"), action="renamed")
+    if not old.is_file():
+        raise FileNotFoundError(f"{path} is not a file")
     new = old.parent / _entry_name_for_kind(name, "file", old)
     if new.exists() and not new.samefile(old):
         raise FileExistsError(f"{new.relative_to(root).as_posix()} already exists")
@@ -870,10 +863,10 @@ def plan_folder_rename(root: Path, cfg: Config, path: str, name: str) -> dict[st
     """A folder's rename: every file inside moves, and files outside that name
     a path inside it (wikilinks, plans' scenes: entries, plain paths) can follow."""
     from .obsidian import plan_link_renames_many
-    from .repo import _entry_name_for_kind, resolve_visible_repository_path
+    from .repo import _entry_name_for_kind, characters_path_after_folder_rename, check_mutable_repository_path
 
     root = root.resolve()
-    old = resolve_visible_repository_path(root, str(path or "").strip("/"))
+    old = check_mutable_repository_path(root, cfg, str(path or "").strip("/"), action="renamed")
     if not old.is_dir() or old == root:
         raise FileNotFoundError(f"{path} is not a folder")
     new = old.parent / _entry_name_for_kind(name, "folder", old)
@@ -883,6 +876,9 @@ def plan_folder_rename(root: Path, cfg: Config, path: str, name: str) -> dict[st
     inside = sorted(p for p in old.rglob("*") if p.is_file())
     files = [(p.relative_to(root).as_posix(), f"{new_rel}/{p.relative_to(old).as_posix()}") for p in inside]
     edits: list[dict[str, Any]] = []
+    characters_path_update = (
+        characters_path_after_folder_rename(root, cfg, old, new_rel) if new.name != old.name else None
+    )
     if new.name != old.name:
         links = {c["path"]: c for c in plan_link_renames_many(root, dict(files))}
         # A path into the folder, from the book's root or from the manuscript
@@ -916,18 +912,28 @@ def plan_folder_rename(root: Path, cfg: Config, path: str, name: str) -> dict[st
                 continue
             edits.append({"path": rel, "before": original, "links": link["count"] if link else 0,
                           "mentions": mentions, "with_mentions": with_mentions, "without_mentions": original})
-    return {"root": root, "old": old, "new": new, "files": files, "edits": edits}
+    return {"root": root, "old": old, "new": new, "files": files, "edits": edits,
+            "characters_path_update": characters_path_update}
 
 
 def preview_folder_rename(root: Path, cfg: Config, path: str, name: str) -> dict[str, Any]:
+    from .repo import repository_path_warning
+
     plan = plan_folder_rename(root, cfg, path, name)
     root, old, new = plan["root"], plan["old"], plan["new"]
+    old_rel = old.relative_to(root).as_posix()
     hashes = {e["path"]: _hash(root / e["path"]) for e in plan["edits"]}
+    chars_update = plan["characters_path_update"]
+    config_file = root / ".proseview.yaml"
+    if chars_update and config_file.is_file():
+        hashes[".proseview.yaml"] = _hash(config_file)
     count = len(plan["files"])
     return {
-        "old_path": old.relative_to(root).as_posix(), "new_path": new.relative_to(root).as_posix(),
+        "old_path": old_rel, "new_path": new.relative_to(root).as_posix(),
         "folder": old.parent.relative_to(root).as_posix() if old.parent != root else "",
         "is_folder": True, "files": count,
+        "warning": repository_path_warning(root, cfg, old_rel, "rename"),
+        "characters_path_update": chars_update,
         "rows": [{"kind": "rename", "from": old.name + "/", "name": new.name + "/", "folder": True,
                   "title": f"{old.name}/ \u2192 {new.name}/", "note": f"{count} file{'' if count == 1 else 's'} inside"}],
         "mentions": _mention_list(plan["edits"]), "expected_hashes": hashes,
@@ -937,15 +943,38 @@ def preview_folder_rename(root: Path, cfg: Config, path: str, name: str) -> dict
 
 def apply_folder_rename(root: Path, cfg: Config, path: str, name: str, *,
                         expected_hashes: dict[str, str] | None = None, mentions: Iterable[str] | None = None,
-                        discuss_state: Any = None, group_runtime: Any = None, git: bool = False) -> dict[str, Any]:
+                        discuss_state: Any = None, group_runtime: Any = None, git: bool = False,
+                        update_characters_path: bool = False) -> dict[str, Any]:
+    from .config import render_characters_path_update
+
     plan = plan_folder_rename(root, cfg, path, name)
     root, old, new = plan["root"], plan["old"], plan["new"]
     old_rel = old.relative_to(root).as_posix()
     if new.name == old.name:
         return {"path": old_rel, "old_path": old_rel, "renamed": 0, "updated": 0, "undo_id": "", "changed": []}
     edits, chosen = plan["edits"], set(mentions or ())
-    _check_hashes(root, [root / e["path"] for e in edits], expected_hashes)
+    chars_update = plan["characters_path_update"] if update_characters_path else None
+    config_file = root / ".proseview.yaml"
+    touched = [root / e["path"] for e in edits]
+    if chars_update and config_file.is_file():
+        touched.append(config_file)
+    _check_hashes(root, touched, expected_hashes)
     undo_edits = _write_edits(root, edits, lambda e: e["with_mentions"] if e["path"] in chosen else e["without_mentions"], {})
+    config_changed: list[str] = []
+    if chars_update:
+        if config_file.is_file():
+            before_cfg = read_repo_text(config_file)
+            after_cfg = render_characters_path_update(before_cfg, chars_update["new"])
+            undo_edits.extend(_write_edits(
+                root,
+                [{"path": ".proseview.yaml", "before": before_cfg, "with_mentions": after_cfg,
+                  "without_mentions": after_cfg}],
+                lambda e: e["with_mentions"],
+                {},
+            ))
+        else:
+            atomic_write_text(config_file, render_characters_path_update("", chars_update["new"]))
+        config_changed.append(".proseview.yaml")
     git_failed = _rename_all(root, [(old, new)], git)
     carry_renames(root, cfg, plan["files"], discuss_state=discuss_state, group_runtime=group_runtime, plans=False)
     new_rel = new.relative_to(root).as_posix()
@@ -954,7 +983,7 @@ def apply_folder_rename(root: Path, cfg: Config, path: str, name: str, *,
     return {
         "path": new_rel, "old_path": old_rel, "renamed": len(plan["files"]), "git_failed": git_failed,
         "updated": len(undo_edits), "undo_id": undo_id,
-        "changed": [old_rel, new_rel, *[n for _, n in plan["files"]], *[e["path"] for e in undo_edits]],
+        "changed": [old_rel, new_rel, *[n for _, n in plan["files"]], *[e["path"] for e in undo_edits], *config_changed],
     }
 
 
@@ -1012,9 +1041,12 @@ def _drop_plan_entry(text: str, scene_key: str) -> tuple[str, int]:
 def plan_delete(root: Path, cfg: Config, path: str, *, close_gap: bool = False) -> dict[str, Any]:
     """A file going to trash: what names it, and the renames that close its gap."""
     from .obsidian import build_vault_index
+    from .repo import check_mutable_repository_path
 
     root = root.resolve()
-    target = _visible_file(root, cfg, path)
+    target = check_mutable_repository_path(root, cfg, str(path or "").strip("/"), action="deleted")
+    if not target.is_file():
+        raise FileNotFoundError(f"{path} is not a file")
     rel = target.relative_to(root).as_posix()
     manuscript = resolve_manuscript_dir(root, cfg.manuscript_subdir).resolve()
     spine = load_spine(root, cfg) if not cfg.longform_index else []

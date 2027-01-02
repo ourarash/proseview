@@ -27993,6 +27993,9 @@ li.task-list-item > p:first-of-type { display: inline; }
             color: var(--text-muted);
             font-size: 12px;
         }
+        .pv-obsidian-popover-status.is-warning {
+            color: var(--text-warning, var(--warning));
+        }
         .pv-obsidian-popover-actions {
             display: flex;
             justify-content: flex-end;

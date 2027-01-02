@@ -750,6 +750,31 @@ def add_repo_tab_folder(repo_root: Path, folder: str) -> list[str]:
     return current_folders
 
 
+def render_characters_path_update(original: str, characters_path: str) -> str:
+    """Return *original* ``.proseview.yaml`` text with ``characters_path`` updated.
+
+    Uses ruamel.yaml so comments, quotes, and unrelated formatting are preserved.
+    """
+    import io
+    import ruamel.yaml
+
+    value = str(characters_path or "").strip().replace("\\", "/").strip("/")
+    if not value or value == "." or ".." in value.split("/"):
+        raise ValueError(f"Invalid characters_path: {characters_path!r}")
+
+    yaml = ruamel.yaml.YAML()
+    yaml.preserve_quotes = True
+    yaml.indent(mapping=2, sequence=4, offset=2)
+
+    data = yaml.load(original) if original.strip() else {}
+    if not isinstance(data, dict):
+        data = {}
+    data["characters_path"] = value
+    buf = io.StringIO()
+    yaml.dump(data, buf)
+    return buf.getvalue()
+
+
 class ConfigError(ValueError):
     """Raised when ``.proseview.yaml`` contains an invalid value for a known key."""
 

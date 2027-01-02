@@ -112,7 +112,9 @@ def test_forked_group_copies_the_transcript_through_the_reply_and_can_continue(t
         assert not fork["turns"][1].get("tool_conversation_id")
 
         command(manager, "submit", key=fork["id"], message_id="follow-up", text="Follow up", seats=[1])
-        finished = wait_for(lambda: (state := command(manager, key=fork["id"]))["status"] == "idle" and state)
+        # Submit queues the step while the status is still idle: wait for the reply.
+        finished = wait_for(lambda: (state := command(manager, key=fork["id"]))["status"] == "idle"
+                            and state["turns"][-1]["text"] == "A reply in the fork." and state)
         assert finished["turns"][-1]["text"] == "A reply in the fork."
         retry = command(manager, "fork", request_id="forked-group", turn_count=2)
         assert retry["turns"] == finished["turns"]

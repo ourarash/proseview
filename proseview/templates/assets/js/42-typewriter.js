@@ -111,8 +111,8 @@
             if (editBtn) {
                 editBtn.setAttribute('aria-checked', _typewriterOn ? 'true' : 'false');
                 var posLabel = _typewriterPosition === 'bottom' ? 'Bottom' : 'Center';
-                editBtn.setAttribute('data-tip', 'Centered typing: ' + (_typewriterOn ? 'On (' + posLabel + ')' : 'Off')
-                    + '. Keep the active line at one height.');
+                editBtn.setAttribute('data-tip', 'Keep line steady: ' + (_typewriterOn ? 'On (' + posLabel + ')' : 'Off')
+                    + '. The page scrolls under your active line.');
             }
             var lampBtn = document.getElementById('modalTypewriterLampBtn');
             if (lampBtn) lampBtn.setAttribute('aria-checked', String(_typewriterLampOn));
@@ -240,6 +240,16 @@
         }
         window.resetTypewriterLamp = resetTypewriterLamp;
 
+        function _focusPopoverEntry(pop, preferredId) {
+            if (!pop || pop.hidden) return;
+            var target = preferredId ? document.getElementById(preferredId) : null;
+            if (!target || target.hidden || target.disabled || !pop.contains(target)) {
+                target = pop.querySelector('button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])');
+            }
+            if (!target) return;
+            try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+        }
+
         function _positionFloatingPopover(pop, anchor, fallbackWidth) {
             if (!pop || pop.hidden) return;
             var ref = anchor;
@@ -249,32 +259,52 @@
                 ref = (editOpts && editOpts.getClientRects().length) ? editOpts : aaBtn;
             }
             if (!ref) return;
+            var zoom = (typeof workspaceZoomFactor === 'function' ? workspaceZoomFactor() : 1) || 1;
+            var vw = window.innerWidth / zoom;
+            var vh = window.innerHeight / zoom;
+            var margin = 10;
             pop.style.maxHeight = '';
             pop.style.overflowY = '';
+            pop.classList.toggle('is-narrow', vw <= 560);
             var r = ref.getBoundingClientRect();
-            var popW = pop.offsetWidth || fallbackWidth;
+            var refRight = r.right / zoom;
+            var refTop = r.top / zoom;
+            var refBottom = r.bottom / zoom;
+            var maxPopW = Math.max(120, vw - margin * 2);
+            var popW = Math.min(pop.offsetWidth || fallbackWidth, maxPopW);
             var popH = pop.offsetHeight || 260;
-            var margin = 10;
-            var left = Math.max(margin, Math.min(window.innerWidth - popW - margin, r.right - popW));
+            var left = Math.max(margin, Math.min(vw - popW - margin, refRight - popW));
             pop.style.left = left + 'px';
             pop.style.right = 'auto';
-            var openAbove = r.top > window.innerHeight * 0.45;
-            if (openAbove) {
-                var bottom = Math.max(margin, window.innerHeight - r.top + 10);
-                var availAbove = r.top - 20;
+            var availAbove = refTop - 10 - margin;
+            var availBelow = vh - (refBottom + 8) - margin;
+            var openAbove = refTop > vh * 0.45;
+            if (openAbove && popH > availAbove && availBelow > availAbove) openAbove = false;
+            else if (!openAbove && popH > availBelow && availAbove > availBelow) openAbove = true;
+            if (Math.max(availAbove, availBelow) < 120) {
+                pop.style.top = margin + 'px';
+                pop.style.bottom = 'auto';
+                var fullAvail = Math.max(80, vh - margin * 2);
+                if (popH > fullAvail) {
+                    pop.style.maxHeight = fullAvail + 'px';
+                    pop.style.overflowY = 'auto';
+                }
+            } else if (openAbove) {
+                var bottom = Math.max(margin, vh - refTop + 10);
+                var cappedAbove = Math.max(120, vh - bottom - margin);
                 pop.style.top = 'auto';
                 pop.style.bottom = bottom + 'px';
-                if (popH > availAbove && availAbove > 120) {
-                    pop.style.maxHeight = availAbove + 'px';
+                if (popH > cappedAbove) {
+                    pop.style.maxHeight = cappedAbove + 'px';
                     pop.style.overflowY = 'auto';
                 }
             } else {
-                var top = Math.max(margin, Math.min(window.innerHeight - popH - margin, r.bottom + 8));
-                var availBelow = window.innerHeight - top - margin;
+                var top = Math.max(margin, Math.min(vh - Math.min(popH, vh - margin * 2) - margin, refBottom + 8));
+                var cappedBelow = Math.max(120, vh - top - margin);
                 pop.style.bottom = 'auto';
                 pop.style.top = top + 'px';
-                if (popH > availBelow && availBelow > 120) {
-                    pop.style.maxHeight = availBelow + 'px';
+                if (popH > cappedBelow) {
+                    pop.style.maxHeight = cappedBelow + 'px';
                     pop.style.overflowY = 'auto';
                 }
             }
@@ -298,6 +328,7 @@
             if (opener) opener.setAttribute('aria-expanded', 'true');
             window._scenePopoverOpener = opener || null;
             _positionFloatingPopover(pop, opener, 286);
+            _focusPopoverEntry(pop, 'centerPopoverToggleBtn');
         }
         window.toggleCenterPopover = toggleCenterPopover;
 
@@ -312,6 +343,7 @@
             if (opener) opener.setAttribute('aria-expanded', 'true');
             window._scenePopoverOpener = opener || null;
             positionTypewriterPopover(opener);
+            _focusPopoverEntry(pop, 'twPopoverPaperBtn');
         }
         window.toggleTypewriterPopover = toggleTypewriterPopover;
 
@@ -329,6 +361,7 @@
             if (editAnchor) editAnchor.setAttribute('aria-expanded', 'true');
             else if (restoreTarget) restoreTarget.setAttribute('aria-expanded', 'true');
             positionTypewriterPopover(editAnchor || restoreTarget);
+            _focusPopoverEntry(pop, 'twPopoverPaperBtn');
         }
         window.openTypewriterPopoverFromMenu = openTypewriterPopoverFromMenu;
 

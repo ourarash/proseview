@@ -366,7 +366,7 @@ def test_typewriter_toggle_is_visible_remembers_state_and_preserves_selection(pa
     assert 0 <= box["y"] < box["y"] + box["height"] <= 900
     page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     expect(button).to_have_attribute("aria-checked", "true")
-    expect(button).to_have_accessible_name("Centered typing")
+    expect(button).to_have_accessible_name("Keep line steady")
     _settle(page)
     assert abs(_scroll(page) - before) <= 1
     assert page.evaluate("({from: _pmView.state.selection.from, to: _pmView.state.selection.to})") == selection
@@ -699,3 +699,98 @@ def test_typewriter_font_chips_and_lamp_presets_persist(page, server):
     open_scene_appearance(page)
     expect(page.locator('#modalFontOverrideBadge')).to_be_hidden()
     expect(page.locator('#modalFontSelect')).to_be_enabled()
+
+
+def test_typewriter_popover_stays_in_viewport_at_200_percent_zoom(page, server):
+    _ready(page, server, enabled=False)
+    page.set_viewport_size({'width': 1280, 'height': 720})
+    page.evaluate("""() => {
+        document.body.style.zoom = '2';
+        syncCssZoomViewport();
+    }""")
+    page.locator('#sceneEditTypewriterOptionsBtn').click()
+    pop = page.locator('#sceneTypewriterPopover')
+    pop.locator('#twPopoverPaperBtn').click()
+    _settle(page)
+    rect = pop.evaluate("""el => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom,
+                 width: r.width, scrollW: el.scrollWidth, clientW: el.clientWidth,
+                 vw: window.innerWidth, vh: window.innerHeight };
+    }""")
+    assert rect['left'] >= 0, rect
+    assert rect['top'] >= 0, rect
+    assert rect['right'] <= rect['vw'] + 1, rect
+    assert rect['bottom'] <= rect['vh'] + 1, rect
+    assert rect['width'] >= 1000, rect
+    assert rect['scrollW'] <= rect['clientW'] + 1, rect
+
+    # Narrower viewport at 200% zoom collapses cleanly without horizontal clipping.
+    page.set_viewport_size({'width': 900, 'height': 720})
+    page.evaluate('syncCssZoomViewport()')
+    _settle(page)
+    narrow = pop.evaluate("""el => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom,
+                 width: r.width, scrollW: el.scrollWidth, clientW: el.clientWidth,
+                 vw: window.innerWidth, vh: window.innerHeight,
+                 isNarrow: el.classList.contains('is-narrow') };
+    }""")
+    assert narrow['isNarrow'], narrow
+    assert narrow['left'] >= 0 and narrow['top'] >= 0, narrow
+    assert narrow['right'] <= narrow['vw'] + 1 and narrow['bottom'] <= narrow['vh'] + 1, narrow
+    assert narrow['width'] >= 800, narrow
+    assert narrow['scrollW'] <= narrow['clientW'] + 1, narrow
+
+
+def test_typewriter_popover_receives_keyboard_focus_from_appearance_menu(page, server):
+    open_scene(page, server, LARGE_SCENE_REL)
+    page.evaluate("setSceneToolbarMode('pinned')")
+    open_scene_appearance(page)
+    page.locator('#modalTypewriterSettingsBtn').click()
+    pop = page.locator('#sceneTypewriterPopover')
+    expect(pop).to_be_visible()
+    expect(page.locator('#twPopoverPaperBtn')).to_be_focused()
+    page.keyboard.press('Space')
+    expect(page.locator('#twPopoverPaperBtn')).to_have_attribute('aria-checked', 'true')
+    page.keyboard.press('Tab')
+    assert page.evaluate("() => document.getElementById('sceneTypewriterPopover').contains(document.activeElement)")
+    page.keyboard.press('Escape')
+    expect(pop).to_be_hidden()
+    expect(page.locator('#sceneAppearanceBtn')).to_be_focused()
+
+
+def test_typewriter_mode_keeps_source_gutter_in_read_mode_when_line_numbers_on(page, server):
+    open_scene(page, server, LARGE_SCENE_REL)
+    page.evaluate("setSceneToolbarMode('pinned')")
+    page.evaluate("() => { if (!_lineNumbersOn) toggleLineNumbers(); }")
+    open_scene_appearance(page)
+    page.get_by_role('switch', name='Typewriter mode').click()
+    page.keyboard.press('Escape')
+    gutter = page.locator('#sceneProseHost .source-wrap-gutter').first
+    expect(gutter).to_be_visible()
+    pad_left = page.locator('#modalBody').evaluate('el => parseFloat(getComputedStyle(el).paddingLeft) || 0')
+    assert pad_left > 0
+
+    enter_edit_mode(page)
+    expect(gutter).to_be_hidden()
+    assert page.locator('#modalBody').evaluate('el => parseFloat(getComputedStyle(el).paddingLeft) || 0') == 0
+
+
+def test_typewriter_theme_paper_adds_grain_over_the_scene_surface(page, server):
+    open_scene(page, server, LARGE_SCENE_REL)
+    scroller = page.locator(SCROLLER)
+    themes = ('light', 'dark', 'docsify', 'hopscotch', 'graphite-light', 'graphite-dark')
+    surfaces = {}
+    for theme in themes:
+        page.evaluate('selectTheme', theme)
+        surfaces[theme] = scroller.evaluate('el => getComputedStyle(el).backgroundColor')
+
+    open_scene_appearance(page)
+    page.get_by_role('switch', name='Typewriter mode').click()
+    page.keyboard.press('Escape')
+    expect(scroller).to_have_attribute('data-tw-paper', 'theme')
+    for theme in themes:
+        page.evaluate('selectTheme', theme)
+        expect(scroller).to_have_css('background-color', surfaces[theme])
+        assert 'repeating-linear-gradient' in scroller.evaluate('el => getComputedStyle(el).backgroundImage')

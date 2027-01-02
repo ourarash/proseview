@@ -48,7 +48,7 @@ def test_edit_toolbar_tooltips_show_on_hover_and_keyboard_focus(page, server):
     expect(toolbar.locator('.scene-edit-save')).to_be_enabled()
     for selector, text in (
         ('#sceneEditWordCounts', 'click to toggle format'),
-        ('#sceneEditTypewriterBtn', 'Centered typing: Off'),
+        ('#sceneEditTypewriterBtn', 'Keep line steady: Off'),
         ('#sceneSprintBtn', '15-minute writing sprint'),
         ('#sceneEditTodoBtn', 'Insert an inline'),
         ('#sceneEditFootnoteBtn', 'Add a footnote'),
@@ -63,13 +63,13 @@ def test_edit_toolbar_tooltips_show_on_hover_and_keyboard_focus(page, server):
     page.keyboard.press('Tab')
     typewriter = toolbar.locator('#sceneEditTypewriterBtn')
     expect(typewriter).to_be_focused()
-    expect(tip).to_contain_text('Centered typing: Off')
+    expect(tip).to_contain_text('Keep line steady: Off')
     page.keyboard.press('Space')
     expect(typewriter).to_have_attribute('aria-checked', 'true')
     expect(tip).to_be_hidden()
     page.mouse.move(0, 0)
     typewriter.hover()
-    expect(tip).to_contain_text('Centered typing: On')
+    expect(tip).to_contain_text('Keep line steady: On')
 
 
 @pytest.mark.parametrize('width,height,zoom', [

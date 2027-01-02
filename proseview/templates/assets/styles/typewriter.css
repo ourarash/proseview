@@ -23,14 +23,12 @@
             overflow-x: clip;
         }
 
-        /* Typewriter mode only: clean solid white in light themes, solid black
-           in dark themes. Use Matte or Cream for tinted full-bleed paper. */
+        /* Tint the matte finish with the active theme's paper color. */
         .modal-content.typewriter-lamp:is(:not([data-tw-paper]), [data-tw-paper="theme"]) {
-            background: #ffffff;
-        }
-
-        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .modal-content.typewriter-lamp:is(:not([data-tw-paper]), [data-tw-paper="theme"]) {
-            background: #000000;
+            background:
+                repeating-linear-gradient(90deg, rgb(255 255 255 / 0.012) 0 1px, rgb(0 0 0 / 0.018) 1px 2px),
+                radial-gradient(ellipse 92% 88% at 50% 48%, transparent 58%, rgb(0 0 0 / 0.045)),
+                var(--surface-card);
         }
 
         .modal-content.typewriter-lamp #sceneProseHost {
@@ -45,7 +43,7 @@
         /* Full-bleed Matte (Alhora-inspired warm taupe) and Cream paper sheets. */
         .modal-content.typewriter-lamp[data-tw-paper="matte"] {
             --tw-sheet-ink: #1e1915;
-            --tw-sheet-muted: #4a423b;
+            --tw-sheet-muted: #241f1b;
             background:
                 repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.016) 0 1px, rgba(0, 0, 0, 0.020) 1px 2px),
                 radial-gradient(ellipse 92% 88% at 50% 48%, #a69c93 0%, #948b82 62%, #7f766f 100%);
@@ -82,21 +80,46 @@
             background: color-mix(in srgb, #f1e8d6 72%, transparent);
         }
 
-        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .modal-header :is(#modalTitle, .scene-toolbar-button) {
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .modal-header :is(#modalTitle, .scene-literary-title, .scene-toolbar-button) {
             color: var(--tw-sheet-ink);
         }
 
-        /* Hide margin line numbers while writing in Typewriter mode so the paper stays calm. */
-        #sceneModal .modal-content.typewriter-lamp.line-numbers .modal-body {
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .modal-header .scene-technical-path,
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .fm-toggle,
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .fm-age {
+            color: var(--tw-sheet-muted);
+            opacity: 1;
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .fm-toggle:hover,
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .fm-toggle:focus-visible {
+            color: var(--tw-sheet-ink);
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .fm-dot:not(.is-fresh):not(.is-stale) {
+            background: color-mix(in srgb, var(--tw-sheet-muted) 65%, transparent);
+        }
+
+        /* Hide margin line numbers while drafting in Typewriter mode so the paper stays calm;
+           keep Read-mode line numbers and the Markdown source gutter available when enabled. */
+        #sceneModal .modal-content.typewriter-lamp.editing-prose.line-numbers .modal-body {
             padding-left: 0 !important;
         }
 
-        #sceneModal .modal-content.typewriter-lamp.line-numbers .ProseMirror > [data-line]::before,
-        #sceneModal .modal-content.typewriter-lamp.line-numbers.editing-prose .ProseMirror > [data-line]::before,
-        #sceneModal .modal-content.typewriter-lamp.line-numbers .ProseMirror > [data-line] .pm-line-jump,
-        #sceneModal .modal-content.typewriter-lamp.line-numbers.editing-prose .ProseMirror > [data-line] .pm-line-jump,
-        #sceneModal .modal-content.typewriter-lamp .source-wrap-gutter {
+        #sceneModal .modal-content.typewriter-lamp.editing-prose.line-numbers .ProseMirror > [data-line]::before,
+        #sceneModal .modal-content.typewriter-lamp.editing-prose.line-numbers .ProseMirror > [data-line] .pm-line-jump,
+        #sceneModal .modal-content.typewriter-lamp.editing-prose .source-wrap-gutter {
             display: none !important;
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .source-wrap-gutter {
+            color: var(--tw-sheet-muted);
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .source-wrap-gutter:hover,
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .source-wrap-gutter:focus-visible {
+            background: rgba(30, 25, 21, 0.08);
+            color: var(--tw-sheet-ink);
         }
 
         .modal-content.typewriter-lamp:is(:not([data-tw-font]), [data-tw-font="courier"]) #sceneProseHost {
@@ -188,7 +211,7 @@
         }
 
         :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .modal-content.typewriter-lamp:not([data-tw-paper="matte"]):not([data-tw-paper="cream"]) .typewriter-lamp-beam {
-            opacity: calc(var(--typewriter-glow, 0.6) * 0.22 / 0.6);
+            opacity: calc(var(--typewriter-glow, 0.6) * 0.28 / 0.6);
         }
 
         .modal-content.typewriter-lamp[data-tw-paper="matte"] .typewriter-lamp-beam {

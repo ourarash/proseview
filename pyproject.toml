@@ -85,6 +85,7 @@ proseview = [
     "templates/assets/js/*",
     "templates/assets/lazy/*",
     "templates/assets/scene-styles/*",
+    "templates/assets/styles/*.css",
     "templates/assets/themes/*",
     "templates/vendor/*",
     "templates/vendor/pm/*",

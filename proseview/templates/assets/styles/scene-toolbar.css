@@ -1,0 +1,597 @@
+        .modal-header {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            flex: 0 0 auto;
+            height: 49px;
+            background: color-mix(in srgb, var(--surface-card) 94%, transparent);
+            border-bottom: 1px solid var(--border);
+            container-type: inline-size;
+            overflow: visible;
+            isolation: isolate;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+        }
+
+        /* Hiding keeps the toolbar's space: giving it back to the text would
+           shift the page under the reader on every hide and reveal. */
+        .modal-header[data-toolbar-hidden="true"] {
+            border-color: transparent;
+            background: transparent;
+            box-shadow: none;
+            pointer-events: none;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+
+        .modal-header-inner {
+            height: 48px;
+            padding: 6px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            transition: transform 150ms ease;
+        }
+
+        .modal-header[data-toolbar-hidden="true"] .modal-header-inner {
+            transform: translateY(-100%);
+        }
+
+        .scene-toolbar-leading,
+        .modal-header-controls,
+        .scene-toolbar-nav {
+            display: flex;
+            align-items: center;
+            flex-wrap: nowrap;
+        }
+
+        .scene-toolbar-leading {
+            gap: 4px;
+            flex: 0 0 auto;
+        }
+
+        .modal-header-controls {
+            gap: 4px;
+            flex: 0 0 auto;
+            min-width: 0;
+        }
+
+        .scene-toolbar-nav {
+            gap: 0;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .scene-toolbar-nav .scene-toolbar-button {
+            border: 0;
+            border-radius: 0;
+        }
+
+        .scene-toolbar-nav .scene-toolbar-button+.scene-toolbar-button {
+            border-left: 1px solid var(--border);
+        }
+
+        .scene-toolbar-button {
+            min-width: 32px;
+            height: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            flex: 0 0 auto;
+            padding: 0 9px;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-soft);
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 650;
+            line-height: 1;
+            text-decoration: none;
+        }
+
+        .scene-toolbar-icon-button {
+            width: 34px;
+            padding: 0;
+        }
+
+        .scene-toolbar-button:hover,
+        .scene-toolbar-button[aria-expanded="true"],
+        .scene-toolbar-button[aria-pressed="true"],
+        .scene-toolbar-button.is-active,
+        body.discuss-open .discuss-open-btn {
+            background: var(--button-hover);
+            color: var(--text-main);
+        }
+
+        .scene-toolbar-button:focus-visible,
+        .scene-toolbar-menu-action:focus-visible,
+        #sceneToolbarReveal:focus-visible {
+            outline: 3px solid color-mix(in srgb, var(--primary) 58%, transparent);
+            outline-offset: 1px;
+        }
+
+        .scene-back-btn {
+            border-color: var(--border);
+            background: var(--surface-muted);
+            color: var(--text-main);
+        }
+
+        .scene-back-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        #modalTitle {
+            margin: 0;
+            min-width: 52px;
+            max-width: none;
+            flex: 1 1 auto;
+            text-align: center;
+            font-size: 13px !important;
+            font-weight: 700;
+        }
+
+        #modalTitle>span {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .scene-literary-title {
+            color: var(--text-main);
+        }
+
+        .scene-technical-path {
+            margin-top: 1px;
+            color: var(--text-muted);
+            font-size: 9px;
+            font-weight: 500;
+        }
+
+        .scene-toolbar-menu-wrap {
+            position: relative;
+            display: inline-flex;
+            flex: 0 0 auto;
+        }
+
+        .file-path-copy .scene-toolbar-button.file-path-copy-chevron {
+            min-width: 16px;
+            width: 16px;
+            padding: 0;
+            margin-left: -4px;
+        }
+
+        .scene-toolbar-popover.file-path-copy-menu {
+            width: 190px;
+            left: 0;
+            right: auto;
+        }
+
+        .scene-toolbar-popover,
+        .hl-suggest-menu {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            z-index: 3200;
+            width: min(320px, calc(100vw - 20px));
+            max-height: min(620px, calc(100vh - 72px));
+            overflow-y: auto;
+            padding: 8px;
+            border: 1px solid var(--border-strong);
+            border-radius: 12px;
+            background: var(--surface-card);
+            color: var(--text-main);
+            box-shadow: var(--shadow-card);
+        }
+
+        .scene-toolbar-popover[hidden] {
+            display: none;
+        }
+
+        .scene-toolbar-menu-heading {
+            padding: 5px 6px 9px;
+            font-size: 11px;
+            font-weight: 750;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: .055em;
+        }
+
+        .scene-toolbar-field {
+            display: grid;
+            grid-template-columns: 72px minmax(0, 1fr);
+            align-items: center;
+            gap: 10px;
+            padding: 6px;
+            font-size: 12px;
+            color: var(--text-soft);
+        }
+
+        .scene-toolbar-field select {
+            width: 100%;
+            min-width: 0;
+            height: 32px;
+        }
+
+        .scene-toolbar-size-field input {
+            width: 100%;
+            min-width: 0;
+        }
+
+        .scene-toolbar-menu-action {
+            width: 100%;
+            min-height: 36px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 9px;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--text-main);
+            cursor: pointer;
+            text-align: left;
+            text-decoration: none;
+            font-size: 12px;
+        }
+
+        .scene-toolbar-menu-action>span:first-child {
+            width: 18px;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        .scene-toolbar-menu-action:hover,
+        .scene-toolbar-menu-action.is-active {
+            background: var(--surface-muted);
+            color: var(--primary);
+        }
+
+        .scene-toolbar-text-size,
+        .scene-toolbar-size-field:has(> output.text-size-value) {
+            grid-template-columns: 72px minmax(0, 1fr) auto;
+        }
+
+        .scene-typewriter-popover .scene-toolbar-size-field output.text-size-value {
+            min-width: 42px;
+        }
+
+        .text-size-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .text-size-value {
+            font-variant-numeric: tabular-nums;
+            color: var(--text-muted);
+        }
+
+        .text-size-reset {
+            width: auto;
+            min-height: 28px;
+            padding: 3px 6px;
+        }
+
+        .text-size-reset:disabled {
+            /* Keep the slider's hit area stable as it crosses the default. */
+            visibility: hidden;
+        }
+
+        .wheel-font-zoom-feedback {
+            position: fixed;
+            inset-block-end: 76px;
+            inset-inline-start: 50%;
+            transform: translateX(-50%);
+            z-index: 3300;
+            pointer-events: none;
+            padding: 4px 10px;
+            border: 1px solid var(--border-strong);
+            border-radius: 20px;
+            background: var(--surface-card);
+            color: var(--text-main);
+            box-shadow: var(--shadow-card);
+            font-size: 12px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .scene-toolbar-compact-action {
+            display: none;
+        }
+
+        /* On/off settings: the whole row is the switch. */
+        .scene-toolbar-switches {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            margin-top: 4px;
+        }
+
+        .scene-toolbar-switch {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 8px 6px;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--text-main);
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .scene-toolbar-switch:hover {
+            background: var(--surface-muted);
+        }
+
+        .scene-toolbar-switch:focus-visible {
+            outline: 3px solid color-mix(in srgb, var(--primary) 58%, transparent);
+            outline-offset: 1px;
+        }
+
+        .scene-toolbar-switch-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .scene-toolbar-switch-label {
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .scene-toolbar-switch-hint {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .scene-toolbar-switch[aria-checked="true"] .export-switch-track {
+            background: var(--primary);
+        }
+
+        .scene-toolbar-switch[aria-checked="true"] .export-switch-track::after {
+            transform: translateX(14px);
+        }
+
+        .scene-toolbar-mode-field,
+        .scene-toolbar-read-aloud {
+            margin: 8px 0 2px;
+            padding: 10px 0 2px;
+            border: 0;
+            border-top: 1px solid var(--border);
+            min-width: 0;
+        }
+
+        .settings-speech {
+            max-width: 480px;
+            margin-bottom: 16px;
+        }
+
+        .settings-speech .scene-toolbar-read-aloud {
+            border-top: 0;
+            margin-top: 0;
+        }
+
+        /* Same look as the menu's "Reading appearance" heading. A legend
+           sits on the fieldset's border, so float it inside instead. */
+        .scene-toolbar-read-aloud legend,
+        .scene-toolbar-mode-field legend {
+            float: left;
+            width: 100%;
+            padding: 0 6px 4px;
+            font-size: 11px;
+            font-weight: 750;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: .055em;
+        }
+
+        .scene-toolbar-read-aloud legend + *,
+        .scene-toolbar-mode-field legend + * {
+            clear: both;
+        }
+
+        /* Toolbar visibility: one segmented control. */
+        .scene-toolbar-segmented {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2px;
+            margin: 2px 6px 4px;
+            padding: 2px;
+            border-radius: 8px;
+            background: var(--surface-muted);
+        }
+
+        .scene-toolbar-segmented label {
+            position: relative;
+            display: block;
+            cursor: pointer;
+        }
+
+        .scene-toolbar-segmented input {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+        }
+
+        .scene-toolbar-segmented span {
+            display: block;
+            padding: 6px 4px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            text-align: center;
+            color: var(--text-soft);
+            white-space: nowrap;
+            transition: background 120ms ease, color 120ms ease;
+        }
+
+        .scene-toolbar-segmented label:hover span {
+            color: var(--text-main);
+        }
+
+        .scene-toolbar-segmented input:checked + span {
+            background: var(--surface-card);
+            color: var(--text-main);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+        }
+
+        .scene-toolbar-segmented input:focus-visible + span {
+            outline: 2px solid color-mix(in srgb, var(--primary) 58%, transparent);
+            outline-offset: 1px;
+        }
+
+        #sceneMoreMenu {
+            width: 230px;
+        }
+
+        #sceneToolbarReveal {
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            width: 48px;
+            height: 24px;
+            transform: translateX(-50%);
+            border: 0;
+            border-radius: 0 0 8px 8px;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            z-index: 2;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 120ms ease;
+        }
+
+        #sceneToolbarReveal::before {
+            content: "";
+            position: absolute;
+            top: 2px;
+            left: 7px;
+            right: 7px;
+            height: 3px;
+            border-radius: 999px;
+            background: var(--border-strong);
+        }
+
+        #sceneToolbarReveal span {
+            position: relative;
+            top: 1px;
+        }
+
+        .modal-header[data-toolbar-hidden="true"] #sceneToolbarReveal {
+            top: 0;
+            opacity: .82;
+            pointer-events: auto;
+        }
+
+        .modal-header[data-toolbar-hidden="false"] #sceneToolbarReveal:focus {
+            opacity: 0;
+        }
+
+        @container (max-width: 700px) {
+
+            .modal-header-controls {
+                gap: 2px;
+            }
+
+            .modal-header-controls .scene-toolbar-button {
+                min-width: 28px;
+                width: 28px;
+                padding: 0;
+            }
+
+            .scene-toolbar-button-label,
+            .scene-toolbar-action-label {
+                display: none;
+            }
+
+            .scene-back-btn {
+                width: 34px;
+                padding: 0;
+            }
+
+            #modalTitle {
+                text-align: left;
+            }
+        }
+
+        html:not([data-sidebar="closed"]) .modal-content,
+        html:not([data-sidebar="closed"]) #file-preview-panel {
+            border-left-width: 0;
+        }
+
+        /* Beside the dock at 1024px the scene pane is about 550px: tighter
+           spacing keeps every control on one row there instead of the row
+           running past the pane and scrolling it sideways. */
+        @container (min-width: 421px) and (max-width: 620px) {
+            .modal-header-inner {
+                padding-inline: 6px;
+                gap: 4px;
+            }
+
+            .modal-header-controls,
+            .scene-toolbar-leading {
+                gap: 0;
+            }
+
+            .modal-header-controls .scene-toolbar-button {
+                min-width: 26px;
+                width: 26px;
+            }
+        }
+
+        @container (max-width: 420px) {
+            .modal-header-inner {
+                padding-inline: 4px;
+                gap: 4px;
+            }
+
+            .modal-header-controls,
+            .scene-toolbar-leading {
+                gap: 0;
+            }
+
+            /* Narrow enough for every action, read aloud included, to fit
+               on one row beside the dock at 200% zoom. */
+            .scene-toolbar-button {
+                min-width: 26px;
+                width: 26px;
+                padding: 0;
+            }
+
+            .scene-toolbar-button.modal-close {
+                min-width: 26px;
+            }
+
+            .scene-toolbar-nav {
+                flex: 0 0 auto;
+            }
+
+            #modalTitle {
+                min-width: 20px;
+                font-size: 11px !important;
+            }
+
+            /* Close already returns to the dashboard. Put search in More
+               at this width so the copy button and its dropdown still fit. */
+            #sceneModal .scene-toolbar-leading,
+            #sceneModal .modal-header-controls > [aria-label="Search files"] {
+                display: none;
+            }
+
+            .scene-toolbar-compact-action {
+                display: flex;
+            }
+        }

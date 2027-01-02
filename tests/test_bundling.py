@@ -29,13 +29,12 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from proseview.config import Config  # noqa: E402
-from proseview.generator import _load_app_js, build_dashboard, build_scene_data  # noqa: E402
+from proseview.generator import _load_app_css, _load_app_js, build_dashboard, build_scene_data  # noqa: E402
 from proseview.scenes import collect_scene_stats  # noqa: E402
 
 FIXTURE = REPO_ROOT / "fixtures" / "demo-repo"
 TEMPLATES = REPO_ROOT / "proseview" / "templates"
 JS_DIR = TEMPLATES / "assets" / "js"
-APP_CSS = TEMPLATES / "assets" / "app.css"
 
 
 # ── Item 8: JS bundle layout ─────────────────────────────────────────────────
@@ -91,6 +90,18 @@ def test_css_indentation_preserves_quoted_values_and_comments():
     assert "--label: 'a \\\'quoted\\\' value';" in compact
     assert 'background: url("data:image/svg+xml,<svg/> ");' in compact
     assert len(compact) < len(css)
+
+
+def test_css_include_preserves_cascade_order(monkeypatch, tmp_path):
+    from proseview import generator
+
+    assets = {
+        'assets/app.css': '.prose { color: black; }\n/* @include styles/scene-editor.css */\n.prose { color: blue; }\n',
+        'assets/styles/scene-editor.css': '.prose { color: red; }\n',
+    }
+    monkeypatch.setattr(generator, 'TEMPLATE_DIR', tmp_path)
+    monkeypatch.setattr(generator, '_load_asset', assets.__getitem__)
+    assert _load_app_css() == '.prose { color: black; }\n.prose { color: red; }\n.prose { color: blue; }\n'
 
 
 def test_dashboard_inlines_concatenated_bundle():
@@ -161,7 +172,7 @@ def test_tone_label_replaces_pensive_emoji():
 
 
 def test_hl_adverb_dead_css_removed():
-    css = APP_CSS.read_text(encoding="utf-8")
+    css = _load_app_css()
     assert "hl-adverb" not in css, ".hl-adverb has no matching highlight pass; CSS should be gone"
 
 
@@ -183,7 +194,7 @@ def test_scene_view_uses_data_view_routing():
     document element, not by toggling ``display`` on the modal node.
     """
     bundle = _load_app_js()
-    css = APP_CSS.read_text(encoding="utf-8")
+    css = _load_app_css()
 
     assert 'document.documentElement.dataset.view = \'scene\'' in bundle
     # Closing the scene clears the view.
@@ -497,7 +508,7 @@ def test_scene_and_file_views_hide_the_dashboard_chrome():
     footer took the ``display: none`` declaration with it and silently left the
     chrome on screen in scene view. The rule is worth pinning.
     """
-    css = APP_CSS.read_text(encoding="utf-8")
+    css = _load_app_css()
     block = css.split('[data-view="scene"] .top-banner,')[1].split("}")[0]
     assert "display: none" in block
     for selector in ('[data-view="scene"] .app-toolbar',

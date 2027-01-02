@@ -1,0 +1,315 @@
+        /* Typewriter scrolling: room under the last line, so it can rise to
+           the typing height and stay put when leaving Edit mode. */
+        .modal-content.typewriter-scrolling #sceneProseHost {
+            padding-bottom: 50vh;
+        }
+
+        .typewriter-line-highlight {
+            position: absolute;
+            inset-inline: -6px;
+            border-radius: 5px;
+            background: linear-gradient(90deg, transparent,
+                color-mix(in srgb, var(--primary) 6%, transparent) 8%,
+                color-mix(in srgb, var(--primary) 6%, transparent) 92%, transparent);
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .modal-content:not(.editing-prose.typewriter-scrolling) .typewriter-line-highlight {
+            display: none;
+        }
+
+        .modal-content.typewriter-lamp {
+            overflow-x: clip;
+        }
+
+        /* Typewriter mode only: clean solid white in light themes, solid black
+           in dark themes. Use Matte or Cream for tinted full-bleed paper. */
+        .modal-content.typewriter-lamp:is(:not([data-tw-paper]), [data-tw-paper="theme"]) {
+            background: #ffffff;
+        }
+
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .modal-content.typewriter-lamp:is(:not([data-tw-paper]), [data-tw-paper="theme"]) {
+            background: #000000;
+        }
+
+        .modal-content.typewriter-lamp #sceneProseHost {
+            padding-block-start: clamp(24px, 4cqi, 52px);
+            padding-inline: clamp(16px, 5cqi, 64px);
+            background: transparent;
+            border-radius: 0;
+            box-shadow: none;
+            isolation: isolate;
+        }
+
+        /* Full-bleed Matte (Alhora-inspired warm taupe) and Cream paper sheets. */
+        .modal-content.typewriter-lamp[data-tw-paper="matte"] {
+            --tw-sheet-ink: #1e1915;
+            --tw-sheet-muted: #4a423b;
+            background:
+                repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.016) 0 1px, rgba(0, 0, 0, 0.020) 1px 2px),
+                radial-gradient(ellipse 92% 88% at 50% 48%, #a69c93 0%, #948b82 62%, #7f766f 100%);
+            color: var(--tw-sheet-ink);
+        }
+
+        .modal-content.typewriter-lamp[data-tw-paper="cream"] {
+            --tw-sheet-ink: #26211c;
+            --tw-sheet-muted: #655b50;
+            background:
+                repeating-linear-gradient(90deg, rgba(120, 96, 64, 0.012) 0 1px, rgba(255, 255, 255, 0.022) 1px 2px),
+                radial-gradient(ellipse 92% 88% at 50% 48%, #f8f2e6 0%, #f1e8d6 64%, #e5dac4 100%);
+            color: var(--tw-sheet-ink);
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) #sceneProseHost {
+            background: transparent;
+            box-shadow: none;
+            border-radius: 0;
+            color: var(--tw-sheet-ink);
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) #sceneProseHost .ProseMirror {
+            color: var(--tw-sheet-ink);
+            caret-color: var(--tw-sheet-ink);
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .modal-header[data-toolbar-hidden="false"] {
+            background: color-mix(in srgb, #8e857c 42%, transparent);
+            border-bottom-color: rgba(30, 25, 21, 0.14);
+        }
+
+        .modal-content.typewriter-lamp[data-tw-paper="cream"] .modal-header[data-toolbar-hidden="false"] {
+            background: color-mix(in srgb, #f1e8d6 72%, transparent);
+        }
+
+        .modal-content.typewriter-lamp:is([data-tw-paper="matte"], [data-tw-paper="cream"]) .modal-header :is(#modalTitle, .scene-toolbar-button) {
+            color: var(--tw-sheet-ink);
+        }
+
+        /* Hide margin line numbers while writing in Typewriter mode so the paper stays calm. */
+        #sceneModal .modal-content.typewriter-lamp.line-numbers .modal-body {
+            padding-left: 0 !important;
+        }
+
+        #sceneModal .modal-content.typewriter-lamp.line-numbers .ProseMirror > [data-line]::before,
+        #sceneModal .modal-content.typewriter-lamp.line-numbers.editing-prose .ProseMirror > [data-line]::before,
+        #sceneModal .modal-content.typewriter-lamp.line-numbers .ProseMirror > [data-line] .pm-line-jump,
+        #sceneModal .modal-content.typewriter-lamp.line-numbers.editing-prose .ProseMirror > [data-line] .pm-line-jump,
+        #sceneModal .modal-content.typewriter-lamp .source-wrap-gutter {
+            display: none !important;
+        }
+
+        .modal-content.typewriter-lamp:is(:not([data-tw-font]), [data-tw-font="courier"]) #sceneProseHost {
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .modal-content.typewriter-lamp[data-tw-font="slab"] #sceneProseHost {
+            font-family: 'American Typewriter', 'Rockwell', 'Courier New', serif;
+        }
+
+        .modal-content.typewriter-lamp[data-tw-font="mono"] #sceneProseHost {
+            font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+        }
+
+        .modal-content.typewriter-lamp #sceneProseHost .ProseMirror {
+            z-index: 1;
+            line-height: 1.67;
+        }
+
+        .editing-prose.typewriter-lamp .typewriter-line-highlight {
+            display: none;
+        }
+
+        .typewriter-lamp-layer {
+            --glow-warmth: var(--typewriter-glow-warmth, 65%);
+            /* Each pair has matched luminance. Linear mixing keeps it steady. */
+            --glow-core: color-mix(in srgb-linear, #fff0b8 var(--glow-warmth), #f0f0f0);
+            --glow-light: color-mix(in srgb-linear, #ffdb90 var(--glow-warmth), #dfdfdf);
+            display: none;
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: var(--tw-rail-left, 0px);
+            width: var(--tw-rail-width, 100%);
+            overflow-x: clip;
+            overflow-y: visible;
+            border-radius: inherit;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .editing-prose.typewriter-lamp .pv-callout > .typewriter-lamp-layer {
+            overflow: clip;
+        }
+
+        .modal-content.editing-prose.typewriter-lamp .typewriter-lamp-layer {
+            display: block;
+        }
+
+        .editing-prose.typewriter-lamp .pv-callout:has(> .typewriter-lamp-layer) {
+            isolation: isolate;
+        }
+
+        .editing-prose.typewriter-lamp .pv-callout:has(> .typewriter-lamp-layer) > .pv-callout-body {
+            isolation: isolate;
+        }
+
+        .typewriter-lamp-beam {
+            --beam-angle: var(--typewriter-glow-angle, 150deg);
+            --beam-reach: var(--typewriter-glow-reach, 1);
+            --beam-rise: calc(min(360px, 95cqi) * var(--beam-reach));
+            position: absolute;
+            left: calc(var(--typewriter-lamp-x) - var(--tw-rail-left, 0px));
+            top: var(--typewriter-lamp-y);
+            width: calc(min(780px, 130%) * var(--beam-reach));
+            /* The cone can spread below the lamp at wide angles. */
+            height: calc(var(--beam-rise) * 1.5);
+            transform: translate(-50%, calc(-100% / 1.5));
+            /* A bright pool at the carriage and a softer cone across the page. */
+            background:
+                radial-gradient(ellipse 76px 52px at 50% calc(100% - 5px) in srgb-linear,
+                    var(--glow-core) 0%, color-mix(in srgb-linear, var(--glow-core) 94%, transparent) 20%,
+                    color-mix(in srgb-linear, var(--glow-light) 72%, transparent) 40%,
+                    color-mix(in srgb-linear, var(--glow-light) 28%, transparent) 66%,
+                    transparent 100%) 0 0 / 100% var(--beam-rise) no-repeat,
+                conic-gradient(from calc(-3.5deg - var(--beam-angle) / 2) at 50% var(--beam-rise) in srgb-linear,
+                    transparent 0deg, color-mix(in srgb-linear, var(--glow-light) 6%, transparent) calc(var(--beam-angle) * 0.067),
+                    color-mix(in srgb-linear, var(--glow-light) 33%, transparent) calc(var(--beam-angle) * 0.161),
+                    color-mix(in srgb-linear, var(--glow-light) 68%, transparent) calc(var(--beam-angle) * 0.282),
+                    color-mix(in srgb-linear, var(--glow-light) 88%, transparent) calc(var(--beam-angle) * 0.537),
+                    color-mix(in srgb-linear, var(--glow-light) 72%, transparent) calc(var(--beam-angle) * 0.758),
+                    color-mix(in srgb-linear, var(--glow-light) 31%, transparent) calc(var(--beam-angle) * 0.879),
+                    color-mix(in srgb-linear, var(--glow-light) 7%, transparent) calc(var(--beam-angle) * 0.940),
+                    transparent var(--beam-angle) 360deg);
+            mask-image: radial-gradient(ellipse 56% calc(var(--beam-rise) * 1.1) at 50% var(--beam-rise),
+                #000 4%, #000b 20%, #0004 46%, transparent 72%);
+            filter: blur(8px);
+            opacity: var(--typewriter-glow, 0.6);
+        }
+
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .modal-content.typewriter-lamp:not([data-tw-paper="matte"]):not([data-tw-paper="cream"]) .typewriter-lamp-beam {
+            opacity: calc(var(--typewriter-glow, 0.6) * 0.22 / 0.6);
+        }
+
+        .modal-content.typewriter-lamp[data-tw-paper="matte"] .typewriter-lamp-beam {
+            opacity: calc(var(--typewriter-glow, 0.6) * 1.12);
+        }
+
+        /* Full-bleed metallic carriage rail with dark knurled end caps. */
+        .typewriter-lamp-rail {
+            position: absolute;
+            top: calc(var(--typewriter-lamp-y) + 2px);
+            inset-inline: 0;
+            height: 5px;
+            border-block: 1px solid #2e3137;
+            background: linear-gradient(180deg, #8b8f96 0%, #4b4f56 42%, #2c2f35 72%, #5c6067 100%);
+            box-shadow: 0 2px 3px rgba(18, 16, 14, 0.42), 0 6px 12px rgba(18, 16, 14, 0.22);
+        }
+
+        .typewriter-lamp-rail::before,
+        .typewriter-lamp-rail::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 9px;
+            height: 12px;
+            transform: translateY(-50%);
+            border: 1px solid #1e2024;
+            background:
+                repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0 1px, rgba(0, 0, 0, 0.35) 1px 2px),
+                linear-gradient(180deg, #4b4e54, #202226 55%, #373a40);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+        }
+
+        .typewriter-lamp-rail::before {
+            left: 0;
+            border-radius: 0 2px 2px 0;
+        }
+
+        .typewriter-lamp-rail::after {
+            right: 0;
+            border-radius: 2px 0 0 2px;
+        }
+
+        /* Slim porcelain pill carriage with 3 subtle indicator dots and T-guide. */
+        .typewriter-lamp-carriage {
+            position: absolute;
+            top: calc(var(--typewriter-lamp-y) + 2px);
+            left: calc(var(--typewriter-lamp-x) - var(--tw-rail-left, 0px));
+            width: 34px;
+            height: 13px;
+            border: 1px solid rgba(110, 108, 104, 0.55);
+            border-radius: 999px;
+            transform: translate(-50%, -33%);
+            background: linear-gradient(180deg, #fbfaf7 0%, #eae6de 55%, #cbc6be 100%);
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.9), 0 2px 5px rgba(20, 18, 15, 0.42);
+        }
+
+        .typewriter-lamp-carriage::before,
+        .typewriter-lamp-carriage::after {
+            content: '';
+            position: absolute;
+            opacity: calc(var(--typewriter-glow, 0.6) / 0.6);
+        }
+
+        .typewriter-lamp-carriage::before {
+            inset: -1px 10px auto;
+            height: 2px;
+            border-radius: 50%;
+            background: var(--glow-core);
+            box-shadow: 0 -2px 8px 2px color-mix(in srgb-linear, var(--glow-light) 70%, transparent);
+        }
+
+        .typewriter-lamp-carriage::after {
+            top: 4.5px;
+            left: 6px;
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: #d87a5f;
+            box-shadow: 5px 0 #d8b566, 10px 0 #89aa83;
+        }
+
+        /* Crisp dark T-shaped typing guide rising up to the active baseline. */
+        .typewriter-lamp-guide {
+            position: absolute;
+            left: 50%;
+            bottom: calc(100% + 1px);
+            width: 1.5px;
+            height: 6px;
+            transform: translateX(-50%);
+            background: rgba(24, 20, 16, 0.86);
+            pointer-events: none;
+        }
+
+        .typewriter-lamp-guide::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 9px;
+            height: 1.5px;
+            transform: translateX(-50%);
+            background: rgba(24, 20, 16, 0.86);
+        }
+
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .modal-content.typewriter-lamp:not([data-tw-paper="matte"]):not([data-tw-paper="cream"]) .typewriter-lamp-guide,
+        :is([data-theme="dark"], [data-theme="docsify"], [data-theme="hopscotch"], [data-theme="graphite-dark"]) .modal-content.typewriter-lamp:not([data-tw-paper="matte"]):not([data-tw-paper="cream"]) .typewriter-lamp-guide::before {
+            background: rgba(235, 232, 224, 0.65);
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .editing-prose :is(.typewriter-lamp-beam, .typewriter-lamp-rail, .typewriter-lamp-carriage) {
+                transition: left 100ms ease-out, top 130ms ease-out;
+            }
+        }
+
+        @media (forced-colors: active) {
+            .modal-content.editing-prose.typewriter-lamp .typewriter-lamp-layer {
+                display: none;
+            }
+
+            .editing-prose.typewriter-scrolling.typewriter-lamp .typewriter-line-highlight {
+                display: block;
+            }
+        }

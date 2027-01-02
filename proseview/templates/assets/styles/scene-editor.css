@@ -1,0 +1,588 @@
+        /* ── ProseMirror annotation affordance + inline editor ─────────── */
+        .pm-insert-affordance {
+            position: fixed;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--surface-muted);
+            border: 1px solid var(--border-strong);
+            color: var(--text-muted);
+            font-size: 16px;
+            line-height: 20px;
+            text-align: center;
+            cursor: pointer;
+            z-index: 1200;
+            user-select: none;
+            transition: background 0.12s, color 0.12s;
+        }
+
+        .pm-insert-affordance:hover {
+            background: var(--surface-soft);
+            color: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .pm-annotation-save {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 14px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .pm-annotation-save:hover {
+            opacity: 0.88;
+        }
+
+        .pm-annotation-delete {
+            background: none;
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            border-radius: 4px;
+            padding: 4px 10px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .pm-annotation-delete:hover {
+            background: var(--surface-danger);
+        }
+
+        .pm-annotation-cancel {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            border-radius: 4px;
+            padding: 4px 10px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .pm-annotation-cancel:hover {
+            border-color: var(--text-muted);
+        }
+
+        /* ── ProseMirror scene editor ──────────────────────────────────── */
+        #sceneProseHost .ProseMirror {
+            outline: none;
+            position: relative;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-family: inherit;
+            font-size: inherit;
+            line-height: 1.8;
+            color: var(--text-reading);
+            cursor: default;
+            min-height: 200px;
+            padding: 0 0 40px;
+        }
+
+        #sceneProseHost {
+            position: relative;
+            width: min(100%, var(--reading-measure, 760px));
+            margin-inline: auto;
+        }
+
+        #sceneProseHost .ProseMirror[contenteditable="true"] {
+            cursor: text;
+        }
+
+        #sceneProseHost .ProseMirror p {
+            margin: 0 0 1.1em;
+        }
+
+        #sceneProseHost .ProseMirror-focused {
+            outline: none;
+        }
+
+        /* TODO/NOTE marker rendered inside ProseMirror. The marker inherits
+           the scene typography so the modal font-size slider affects TODO
+           text the same way it affects surrounding prose, and long TODOs
+           wrap in place instead of hiding behind hover-only truncation. */
+        /* A TODO or note is a remark about the prose, not part of it, so it
+           reads as a small tag in the app's own type rather than as a block
+           of the book: a quote has a bar down its left and runs the full
+           width in the reading font. */
+        .pm-annotation {
+            --annotation-accent: var(--warning);
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            width: fit-content;
+            max-width: 100%;
+            box-sizing: border-box;
+            font-family: Inter, system-ui, sans-serif;
+            line-height: 1.5;
+            color: var(--text-soft);
+            background: color-mix(in srgb, var(--annotation-accent) 6%, var(--surface-card));
+            border: 1px solid color-mix(in srgb, var(--annotation-accent) 22%, transparent);
+            border-radius: 12px;
+            padding: 4px 14px 4px 5px;
+            box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+            margin: 6px 0;
+            user-select: none;
+            cursor: pointer;
+        }
+
+        .pm-annotation-todo {
+            --annotation-accent: var(--primary);
+        }
+
+        .pm-annotation-comment {
+            --annotation-accent: var(--text-muted);
+        }
+
+        .pm-annotation-edit-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 6px;
+            flex-wrap: wrap;
+        }
+
+        .pm-annotation-tag-select {
+            border: 1px solid var(--border-strong);
+            border-radius: 5px;
+            padding: 2px 6px;
+            font-size: 11px;
+            color: var(--text-main);
+            background: var(--surface-field);
+        }
+
+        /* TODOs and notes in a row keep a line's height between them, so
+           there is room to click in between and type. The gap cursor sits
+           between them while it is there, hence the second selector. */
+        .pm-annotation+.pm-annotation,
+        .pm-annotation+.ProseMirror-gapcursor+.pm-annotation {
+            margin-top: 1.5em;
+        }
+
+        .pm-annotation:not(.pm-annotation-editing):hover {
+            border-color: color-mix(in srgb, var(--annotation-accent) 45%, transparent);
+        }
+
+        /* Smaller type on the contents, not the box, so the line number and
+           arrow in the gutter (sized in the box's em) stay lined up. */
+        .pm-annotation>.pm-annotation-text,
+        .pm-annotation-edit-body {
+            font-size: 0.8em;
+        }
+
+        .pm-annotation-editing {
+            width: auto;
+            min-width: min(380px, 100%);
+            max-width: 100%;
+            border-radius: 10px;
+            padding: 8px 12px 10px 8px;
+            cursor: default;
+            align-items: flex-start;
+        }
+
+        /* A quiet word label in place of the emoji: TODO or Note. */
+        .pm-annotation-icon {
+            flex: 0 0 auto;
+            font-size: 0;
+            line-height: 1;
+            align-self: flex-start;
+            margin-top: 1px;
+        }
+
+        .pm-annotation-icon::before {
+            content: attr(data-label);
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: color-mix(in srgb, var(--annotation-accent) 80%, var(--text-main));
+            background: color-mix(in srgb, var(--annotation-accent) 14%, transparent);
+            border-radius: 999px;
+            padding: 3px 7px;
+        }
+
+        .pm-annotation-icon:not([data-label])::before {
+            content: "Note";
+        }
+
+        .pm-annotation-comment .pm-annotation-icon:not([data-label])::before {
+            content: "Comment";
+        }
+
+        .pm-annotation-todo .pm-annotation-icon:not([data-label])::before {
+            content: "TODO";
+        }
+
+        .pm-annotation-editing .pm-annotation-icon {
+            margin-top: 2px;
+        }
+
+        .pm-annotation .pm-annotation-text {
+            flex: 1 1 auto;
+            min-width: 0;
+            white-space: pre-wrap;
+            overflow: visible;
+            text-overflow: clip;
+            overflow-wrap: anywhere;
+        }
+
+        .pm-annotation-edit-body {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .pm-annotation-edit-text {
+            cursor: text;
+            color: var(--text-reading);
+            outline: none;
+            min-height: 44px;
+        }
+
+        .pm-annotation-edit-text:empty::before {
+            content: attr(data-placeholder);
+            color: var(--text-muted);
+            opacity: 0.7;
+        }
+
+        .pm-annotation-edit-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+            justify-content: flex-end;
+        }
+
+        .ProseMirror-selectednode .pm-annotation {
+            outline: 2px solid var(--primary);
+        }
+
+        /* The caret between two blocks with no text in them (prosemirror-gapcursor). */
+        .ProseMirror-gapcursor {
+            display: none;
+            pointer-events: none;
+            position: absolute;
+        }
+
+        .ProseMirror-gapcursor:after {
+            content: "";
+            display: block;
+            position: absolute;
+            top: -2px;
+            width: 20px;
+            border-top: 1px solid var(--text-main);
+            animation: ProseMirror-cursor-blink 1.1s steps(2, start) infinite;
+        }
+
+        @keyframes ProseMirror-cursor-blink {
+            to {
+                visibility: hidden;
+            }
+        }
+
+        .ProseMirror-focused .ProseMirror-gapcursor {
+            display: block;
+        }
+
+        /* Compact floating edit-mode pill, anchored to the bottom-right
+           of the scrolling modal. Doesn't span the full width and is small
+           enough that the prose stays the dominant element on the page. */
+        .scene-edit-bar {
+            position: sticky;
+            bottom: 14px;
+            margin: 12px 14px 0 auto;
+            width: fit-content;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            padding: 6px 8px 6px 12px;
+            background: var(--surface-card);
+            border: 1px solid var(--border-strong);
+            border-radius: 999px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+            z-index: 10;
+            font-size: 12px;
+            cursor: grab;
+        }
+
+        @media (max-width: 480px) {
+            .scene-edit-bar {
+                max-width: calc(100% - 28px);
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                gap: 4px;
+            }
+        }
+
+        .scene-edit-bar.is-dragging,
+        .scene-edit-bar.is-dragging * {
+            cursor: grabbing;
+        }
+
+        .scene-edit-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            color: var(--text-muted);
+            user-select: none;
+        }
+
+        .scene-edit-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            transition: background 0.15s, box-shadow 0.15s;
+        }
+
+        .scene-edit-bar.is-dirty .scene-edit-state {
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .scene-edit-bar.is-dirty .scene-edit-dot {
+            background: #f0883e;
+            box-shadow: 0 0 0 3px rgba(240, 136, 62, 0.18);
+        }
+
+        .scene-edit-bar.is-saving .scene-edit-dot {
+            background: var(--primary);
+        }
+
+        .scene-edit-bar.is-saved .scene-edit-dot {
+            background: #3fb950;
+        }
+
+        .scene-edit-save {
+            background: var(--surface-muted);
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+
+        .scene-edit-save:disabled {
+            cursor: default;
+        }
+
+        .scene-edit-bar.is-dirty .scene-edit-save {
+            background: var(--primary, #2563eb);
+            color: #fff;
+            border-color: var(--primary, #2563eb);
+        }
+
+        .scene-edit-bar.is-dirty .scene-edit-save:hover {
+            opacity: 0.9;
+        }
+
+        .scene-edit-cancel {
+            background: none;
+            border: 1px solid var(--border);
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+        }
+
+        .scene-edit-cancel:hover {
+            border-color: var(--text-muted);
+            color: var(--text-main);
+        }
+
+        .scene-edit-cancel:disabled {
+            cursor: wait;
+            opacity: .55;
+        }
+
+        .scene-conflict-reopen {
+            border: 1px solid var(--warning);
+            border-radius: 999px;
+            padding: 4px 10px;
+            background: var(--surface-warn);
+            color: var(--text-warning);
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        .scene-edit-hint {
+            font-size: 10px;
+            color: var(--text-muted);
+            padding-left: 2px;
+            user-select: none;
+        }
+
+        .scene-conflict-dialog {
+            width: min(520px, calc(100vw - 32px));
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 22px;
+            background: var(--surface-card);
+            color: var(--text-main);
+            box-shadow: 0 22px 70px rgba(15, 23, 42, .32);
+        }
+
+        .scene-conflict-dialog::backdrop {
+            background: rgba(15, 23, 42, .48);
+        }
+
+        .scene-conflict-dialog h2 {
+            margin: 0 0 9px;
+            font-size: 18px;
+        }
+
+        .scene-conflict-dialog p {
+            margin: 0 0 14px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        .scene-conflict-status {
+            min-height: 1.5em;
+        }
+
+        .scene-conflict-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        /* The two actions that decide which version survives sit on their own
+           row, so a narrower dialog cannot reflow them in among the ones that
+           decide nothing. */
+        .scene-conflict-resolutions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+            flex-basis: 100%;
+        }
+
+        .scene-conflict-actions button {
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 7px 10px;
+            background: var(--surface-card);
+            color: var(--text-main);
+            cursor: pointer;
+        }
+
+        .scene-conflict-actions .scene-conflict-reload,
+        .scene-conflict-actions .scene-conflict-overwrite {
+            border-color: var(--warning);
+            color: var(--text-warning);
+        }
+
+        /* ── Source line-number gutter ────────────────────────────────────
+           Painted via Decoration.node attributes (data-line) on each top-
+           level block. CSS `::before` reads attr(data-line) and drops it
+           into the modal's existing left padding so the prose text stays
+           in place. */
+        .modal-content.line-numbers .ProseMirror>[data-line] {
+            position: relative;
+        }
+
+        .modal-content.line-numbers .ProseMirror>[data-line]::before {
+            content: attr(data-line);
+            position: absolute;
+            left: -3em;
+            top: 0.35em;
+            width: 2.4em;
+            text-align: right;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.65em;
+            color: var(--text-muted);
+            opacity: 0.55;
+            user-select: none;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .modal-content.line-numbers .ProseMirror>[data-line].para-flash::before,
+        .modal-content.line-numbers .ProseMirror>[data-line].para-flash-hold::before {
+            color: var(--primary, #58a6ff);
+            opacity: 1;
+            font-weight: 600;
+        }
+
+        /* A block quote is indented past its rule, so its number and
+           arrow step back by that indent and the rule to stay in the
+           gutter column with every other line's, and the number drops by
+           the panel's top padding to sit beside the first line. */
+        .modal-content.line-numbers .ProseMirror>blockquote[data-line]::before {
+            left: calc(-3em - 1.5em / 0.65 - 2px);
+            top: calc(0.35em + 0.75em / 0.65);
+        }
+
+        .modal-content.line-numbers .ProseMirror>blockquote[data-line] .pm-line-jump {
+            left: calc(-3em - 1.5em / 0.5 - 2px);
+        }
+
+        /* A callout's number drops by its frame's top padding to sit beside
+           its first line, and steps out past the frame's left padding. */
+        .modal-content.line-numbers .ProseMirror>.pv-callout[data-line]::before {
+            top: calc(0.35em + 0.9em / 0.65);
+        }
+
+        /* A footnote's number steps back past the note's own number. */
+        .modal-content.line-numbers .ProseMirror>.pv-footnote-def[data-line]::before {
+            left: calc(-3em - 2.2em / 0.65);
+        }
+
+        /* In edit mode the source-line offsets go stale on every keystroke;
+           hide the gutter rather than recompute on every transaction. */
+        .modal-content.line-numbers.editing-prose .ProseMirror>[data-line]::before {
+            display: none;
+        }
+
+        /* Per-block "open in editor" arrow injected as a widget decoration
+           at the start of each [data-line] block. Sits just above the line
+           number in the gutter and inherits the same visibility rules — it
+           appears only when the line-number toggle is on, and is hidden
+           while editing (offsets are stale until the next remount). */
+        .pm-line-jump {
+            display: none;
+        }
+
+        .modal-content.line-numbers .ProseMirror>[data-line] .pm-line-jump {
+            display: inline-block;
+            position: absolute;
+            left: -3em;
+            top: -0.45em;
+            width: 2.4em;
+            text-align: right;
+            font-size: 0.5em;
+            line-height: 1;
+            color: var(--text-muted);
+            opacity: 0.18;
+            text-decoration: none;
+            transition: opacity 0.12s ease, color 0.12s ease;
+            user-select: none;
+        }
+
+        .modal-content.line-numbers .ProseMirror>[data-line]:hover .pm-line-jump {
+            opacity: 0.6;
+        }
+
+        .modal-content.line-numbers .ProseMirror>[data-line] .pm-line-jump:hover {
+            opacity: 1;
+            color: var(--primary, #58a6ff);
+        }
+
+        .modal-content.line-numbers.editing-prose .ProseMirror>[data-line] .pm-line-jump {
+            display: none;
+        }

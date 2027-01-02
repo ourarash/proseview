@@ -180,7 +180,7 @@ def test_css_custom_properties_without_fallback_are_defined():
 
     root = Path(__file__).resolve().parents[1]
     assets = root / "proseview" / "templates" / "assets"
-    css_files = [assets / "app.css", *sorted((assets / "lazy").glob("*.css"))]
+    css_files = [assets / "app.css", *sorted((assets / "styles").glob("*.css")), *sorted((assets / "lazy").glob("*.css"))]
     scan_files = [
         *css_files,
         root / "proseview" / "templates" / "index.html.j2",

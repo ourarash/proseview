@@ -101,6 +101,7 @@ _CSS_LAYOUT_RE = re.compile(
     r"""/\*[\s\S]*?\*/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?P<indent>^[ \t]+)""",
     re.MULTILINE,
 )
+_CSS_INCLUDE_RE = re.compile(r"^/\* @include (styles/[a-z][a-z0-9-]*\.css) \*/\n", re.MULTILINE)
 
 
 def _without_css_indent(css: str) -> str:
@@ -109,14 +110,14 @@ def _without_css_indent(css: str) -> str:
 
 
 def _load_app_css() -> str:
-    """Concatenate ``assets/app.css`` with every theme in ``assets/themes``.
+    """Expand the app stylesheet in place, then append image styles and themes.
 
-    Themes live in their own files so one can be added or edited without
-    touching the main stylesheet — the same reason the front-end JS is split.
-    Order is app.css first, then themes lexically, so a theme's ``[data-theme]``
-    block always wins over the defaults it overrides.
+    The include markers in ``assets/app.css`` place each feature stylesheet
+    in the cascade. Themes follow in lexical order so their ``[data-theme]``
+    blocks override the defaults.
     """
-    parts = [_load_asset("assets/app.css")]
+    app_css = _CSS_INCLUDE_RE.sub(lambda match: _load_asset(f"assets/{match[1]}"), _load_asset("assets/app.css"))
+    parts = [app_css]
     if (TEMPLATE_DIR / "assets" / "scene-image.css").is_file():
         parts.append(_load_asset("assets/scene-image.css"))
     themes_dir = TEMPLATE_DIR / "assets" / "themes"

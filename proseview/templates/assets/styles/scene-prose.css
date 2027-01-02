@@ -1,0 +1,288 @@
+        .modal-body {
+            padding: 40px 60px;
+            font-family: var(--font-reading);
+            font-size: 18px;
+            line-height: 1.8;
+            color: var(--text-reading);
+        }
+
+        .modal-body blockquote {
+            /* Indented on both sides, with a thin accent rule on a soft
+               panel. */
+            margin: 1.6em 2em 1.6em 1.5em;
+            padding: 0.75em 1.25em;
+            border-left: 2px solid var(--primary);
+            background: var(--surface-muted);
+            border-radius: 0 8px 8px 0;
+            color: var(--text-soft);
+        }
+
+        /* The text is a touch smaller than the scene's. It is set on the
+           paragraphs, so the quote's indent and gutter number keep the
+           scene's size and stay lined up. The scene editor's own paragraph
+           margin outranks these by its id, so it is named here too;
+           otherwise the last line keeps a full paragraph gap inside the
+           quote. */
+        .modal-body blockquote p,
+        #sceneProseHost .ProseMirror blockquote p {
+            margin: 0 0 0.6em;
+            font-size: 0.94em;
+        }
+
+        .modal-body blockquote p:last-child,
+        #sceneProseHost .ProseMirror blockquote p:last-child {
+            margin-bottom: 0;
+        }
+
+        /* A callout (> [!letter] Title): book text in a box, such as a
+           letter or a text message. Full width, a thin neutral frame and the
+           reading type at full size, so it looks like neither a quotation
+           (hanging mark, inset) nor a TODO or note (tinted, labelled chip).
+           A type's background comes from .proseview.yaml as --callout-bg. */
+        .pv-callout {
+            position: relative;
+            margin: 1.4em 0;
+            padding: 0.9em 1.25em;
+            border: 1px solid var(--border-strong);
+            border-radius: 4px;
+            background: var(--callout-bg, transparent);
+            color: var(--text-main);
+        }
+
+        .modal-body .pv-callout p,
+        #sceneProseHost .ProseMirror .pv-callout p {
+            margin: 0 0 0.6em;
+        }
+
+        .modal-body .pv-callout p:last-child,
+        #sceneProseHost .ProseMirror .pv-callout p:last-child {
+            margin-bottom: 0;
+        }
+
+        .modal-body .pv-callout .pv-callout-title,
+        #sceneProseHost .ProseMirror .pv-callout .pv-callout-title {
+            margin-bottom: 0.3em;
+            font-variant: small-caps;
+            letter-spacing: 0.05em;
+            color: var(--text-soft);
+        }
+
+        /* No title: no room while reading, a faint prompt while editing. */
+        .pv-callout .pv-callout-title.is-empty {
+            display: none;
+        }
+
+        .ProseMirror[contenteditable="true"] .pv-callout .pv-callout-title.is-empty {
+            display: block;
+        }
+
+        .ProseMirror[contenteditable="true"] .pv-callout-title.is-empty::before {
+            content: "Title (optional)";
+            float: left;
+            height: 0;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .pv-callout .pv-email-header {
+            font: 0.83em/1.55 Inter, system-ui, sans-serif;
+            overflow-wrap: anywhere;
+        }
+
+        .pv-callout .pv-email-header:not(:last-child) {
+            padding-bottom: 0.6em;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .pv-email-label {
+            display: inline-block;
+            min-width: 4.4em;
+            font-weight: 500;
+            color: var(--text-soft);
+        }
+
+        .pv-email-subject {
+            font-size: 1.45em;
+            font-weight: 600;
+        }
+
+        .ProseMirror[contenteditable="true"] .pv-callout-title.is-empty:has(+ .pv-email-header) {
+            display: none;
+        }
+
+        /* The type, editable on the frame's top edge while editing only. */
+        .pv-callout-type {
+            display: none;
+        }
+
+        .ProseMirror[contenteditable="true"] .pv-callout-type {
+            display: block;
+            position: absolute;
+            top: -0.8em;
+            right: 0.9em;
+            font: 11px/1.4 Inter, system-ui, sans-serif;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+        }
+
+        .pv-callout-type label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 6px;
+            background: var(--surface-card);
+        }
+
+        .pv-callout-type input {
+            width: 10ch;
+            padding: 0;
+            border: 0;
+            border-bottom: 1px dashed var(--border-strong);
+            background: transparent;
+            color: var(--text-main);
+            font: inherit;
+        }
+
+        .pv-callout-type input:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .pv-callout-type input:invalid {
+            border-bottom-color: var(--danger);
+        }
+
+        /* Footnotes ([^1] in the text, [^1]: the note). The reference is a
+           small number in the prose colour's accent; the note keeps its place
+           in the scene, in smaller type, with its number in the margin. A
+           click on either number goes to the other. */
+        .pv-footnote-ref {
+            font-size: 0.68em;
+            line-height: 0;
+            vertical-align: super;
+            font-variant-numeric: lining-nums;
+            padding: 0 0.1em;
+            color: var(--primary);
+            cursor: pointer;
+        }
+
+        .pv-footnote-ref a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .ProseMirror .pv-footnote-ref::after {
+            content: attr(data-n);
+        }
+
+        .ProseMirror .pv-footnote-ref.is-missing {
+            color: var(--text-muted);
+        }
+
+        .ProseMirror .pv-footnote-ref.ProseMirror-selectednode {
+            outline: 2px solid var(--primary);
+            outline-offset: 1px;
+            border-radius: 2px;
+        }
+
+        .pv-footnote-def {
+            position: relative;
+            margin: 0.9em 0;
+            padding-left: 2.2em;
+            font-size: 0.88em;
+            color: var(--text-soft);
+        }
+
+        /* ::after, as ::before holds the line number when those are on. */
+        .pv-footnote-def::after {
+            content: attr(data-n) ".";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 1.8em;
+            text-align: right;
+            color: var(--primary);
+            font-variant-numeric: tabular-nums;
+            cursor: pointer;
+        }
+
+        .pv-footnote-def.is-unused::after {
+            content: "–";
+            color: var(--text-muted);
+            cursor: help;
+        }
+
+        #sceneProseHost .ProseMirror .pv-footnote-def p {
+            margin: 0 0 0.4em;
+            text-indent: 0;
+        }
+
+        #sceneProseHost .ProseMirror .pv-footnote-def p:last-child {
+            margin-bottom: 0;
+        }
+
+        .ProseMirror[contenteditable="true"] .pv-footnote-def p:only-child:has(> br.ProseMirror-trailingBreak:only-child)::before {
+            content: "Note";
+            float: left;
+            height: 0;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        /* The Book view: the scene's notes after it, numbered as in the book. */
+        .pv-footnotes {
+            margin: 1.6em 0 0;
+            padding: 0.7em 0 0 2.2em;
+            border-top: 1px solid var(--border);
+            font-size: 0.88em;
+            color: var(--text-soft);
+        }
+
+        .pv-footnotes li {
+            padding-left: 0.2em;
+        }
+
+        .pv-footnotes li::marker {
+            color: var(--primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .pv-footnotes li p {
+            margin: 0 0 0.35em;
+            text-indent: 0;
+        }
+
+        .pv-footnote-back {
+            margin-left: 0.35em;
+            color: var(--primary);
+            text-decoration: none;
+        }
+
+        .modal-body code {
+            background: var(--surface-code);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.87em;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            border: 1px solid var(--border);
+            color: var(--primary);
+        }
+
+        .modal-body pre {
+            background: var(--surface-code);
+            padding: 12px 16px;
+            border-radius: 8px;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .modal-body pre>code {
+            background: transparent;
+            padding: 0;
+            border: none;
+            color: inherit;
+            font-size: inherit;
+        }

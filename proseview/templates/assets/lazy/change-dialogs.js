@@ -65,7 +65,6 @@
         var scroller = pvEl('div', 'pv-new-scene-scroll');
         pop.appendChild(scroller);
         var head = pvEl('div', 'pv-new-scene-head');
-        head.title = 'Drag to move';
         var titleEl = pvEl('h2', 'pv-new-scene-title', opts.title);
         var subtitle = pvEl('p', 'pv-new-scene-subtitle', '\u00a0');
         var fields = pvEl('div', 'pv-new-scene-fields');
@@ -277,7 +276,7 @@
             li.dataset.name = row.name;
             if (row.from) li.dataset.from = row.from;
             var text = pvEl('span', 'pv-cd-text');
-            var title = row.kind === 'new' ? (opts.newTitle || '') : (row.title || '');
+            var title = row.kind === 'new' && opts.newTitle !== undefined ? opts.newTitle : (row.title || '');
             var titleEl = pvEl('span', 'pv-chapter-title' + (title ? '' : row.kind === 'new' ? ' is-untitled' : ''),
                                title || (row.kind === 'new' ? 'Untitled' : pvSplitName(row.name).slug));
             var oldSlug = row.from ? pvSplitName(row.from).slug : '';
@@ -292,8 +291,8 @@
             }
             text.append(titleEl, slug);
             var end = pvEl('span', 'pv-cd-end');
-            if (row.kind === 'new') end.appendChild(pvEl('span', 'pv-chapter-pill is-new', 'New'));
-            if (row.kind === 'deleted') end.appendChild(pvEl('span', 'pv-chapter-pill', 'To trash'));
+            if (row.kind === 'new') end.appendChild(pvEl('span', 'pv-chapter-pill is-new', row.pill || 'New'));
+            if (row.kind === 'deleted') end.appendChild(pvEl('span', 'pv-chapter-pill', row.pill || 'To trash'));
             if (row.scene) {
                 var was = pvSplitName(row.from).number, now = pvSplitName(row.name).number;
                 if (!(Number(was) === row.scene[0] && Number(now) === row.scene[1])) {
@@ -378,6 +377,12 @@
             var text = pvEl('span', 'pv-cd-text');
             text.append(pvEl('span', 'pv-file-title', f.title ? name + ' \u00b7 ' + f.title : name),
                         pvEl('code', 'pv-file-path', folder + (f.fixed ? ' \u00b7 ' + f.fixed : '')));
+            // A range that now names scenes in two chapters: what it becomes.
+            (f.splits || []).forEach(function(split) {
+                var line = pvEl('code', 'pv-cd-split', split.before + ' \u2192 ' + split.after);
+                line.title = 'Line ' + split.line + ': the same scenes at their new addresses.';
+                text.appendChild(line);
+            });
             var end = pvEl('span', 'pv-cd-end');
             end.appendChild(pvEl('span', 'pv-file-count', String(f.count)));
             row.append(check, text, end);
@@ -591,9 +596,10 @@
     // different number puts the scene there instead. options.onAdded(result)
     // replaces the default of opening the new scene (the Outline cards come
     // back to the new card).
+    // scenePath can be an empty chapter folder ("ch10/"): its first scene.
     function sidebarNewSceneAfter(scenePath, anchor, options) {
         var sceneMeta = (typeof meta === 'object' && meta) ? meta[scenePath] : null;
-        var label = (sceneMeta && sceneMeta.title) || scenePath.split('/').pop();
+        var label = (sceneMeta && sceneMeta.title) || scenePath.replace(/\/$/, '').split('/').pop();
         var chapterLabel = pvChapterLabel(scenePath);
         var state = {preview: null, numberChapter: false, busy: false, timer: null, request: 0,
                      skipped: {}, showEarlier: false, template: pvDefaultTemplate(), prefixed: false};
@@ -801,7 +807,7 @@
     function sidebarNewChapterAfter(folderPath, anchor) {
         var folderName = folderPath.split('/').pop();
         var state = {preview: null, busy: false, timer: null, request: 0, skipped: {}, showEarlier: false,
-                     template: pvDefaultTemplate(), prefixed: false};
+                     prefixed: false};
         var dlg = pvChangeDialog({label: 'New chapter after ' + folderName,
                                   title: 'New chapter after \u201c' + folderName + '\u201d', onSubmit: submit});
         var name = pvNameField('Name');
@@ -810,22 +816,13 @@
         input.placeholder = 'Optional';
         name.prefix.readOnly = true;
         name.prefix.tabIndex = -1;
-        var first = pvNameField('First scene');
-        first.input.maxLength = 130;
-        first.input.placeholder = 'Untitled';
-        first.prefix.readOnly = true;
-        first.prefix.tabIndex = -1;
-        dlg.fields.append(name.el, first.el);
-        dlg.fields.appendChild(pvTemplatePicker(state.template, function(path) {
-            state.template = path;
-            refresh(0);
-        }));
+        dlg.fields.appendChild(name.el);
         var addBtn = dlg.button('Add chapter', true, submit);
         dlg.setActions([addBtn]);
         var hashAtOpen = window.location.hash;
 
         function wanted() {
-            return JSON.stringify([input.value.trim(), first.input.value.trim(), state.template]);
+            return input.value.trim();
         }
         function render() {
             var data = state.preview;
@@ -874,15 +871,13 @@
                 var request = ++state.request;
                 var key = wanted();
                 sidebarApi('/api/chapters/insert/preview', {
-                    after: folderPath, name: input.value, first: first.input.value, template: state.template
+                    after: folderPath, name: input.value
                 }).then(function(data) {
                     if (request !== state.request) return;
                     if (!state.prefixed && data.new_folder) {
                         state.prefixed = true;
                         var digits = /^(\D*\d+)/.exec(data.new_folder);
                         name.showPrefix(digits ? digits[1] : data.new_folder, '');
-                        var scene = /^(\d+)/.exec(data.new_file || '');
-                        first.showPrefix(scene ? scene[1] : '01', '');
                     }
                     var same = shape(data) === shape(state.preview);
                     state.preview = data;
@@ -922,7 +917,7 @@
             state.busy = true;
             render();
             sidebarApi('/api/chapters/insert', {
-                after: folderPath, name: input.value, first: first.input.value, template: state.template,
+                after: folderPath, name: input.value,
                 expected_hashes: data.expected_hashes, git: dlg.useGit(),
                 mentions: (data.mentions || []).filter(function(m) { return !state.skipped[m.path]; })
                     .map(function(m) { return m.path; })
@@ -934,8 +929,6 @@
                 pvRememberUndo(result.undo_id, hashAtOpen || '#/tab/overview', 'Undone. The chapters have their old names again.');
                 sidebarRememberExpanded({operation: 'create'});
                 window._sidebarReloading = true;
-                try { sessionStorage.setItem('proseview-auto-edit-scene', result.scene_path); } catch (error) {}
-                history.replaceState(history.state, '', '#/scene/' + encodeURIComponent(result.scene_path));
                 location.reload();
             }).catch(function(error) {
                 state.busy = false;
@@ -945,7 +938,6 @@
             });
         }
         input.addEventListener('input', function() { patchNewRow(); refresh(250); });
-        first.input.addEventListener('input', function() { refresh(250); });
         render();
         dlg.open(anchor, input);
         refresh(0);
@@ -1136,32 +1128,8 @@
         // Short references such as ch08/04 to this scene: after renumbering
         // they would name the next scene, so they are listed to fix by hand.
         function deletedRefs(refs) {
-            var wrap = pvEl('div', 'pv-cd-section pv-cd-deleted-refs');
-            wrap.appendChild(pvColumnHead('Points to the scene you\u2019re deleting', pvPlural(refs.length, 'place')).el);
-            wrap.appendChild(pvEl('div', 'pv-cd-hint',
-                'These name it by number, which the next scene takes. Proseview leaves them for you to fix.'));
-            var list = pvEl('ul', 'pv-cd-rows');
-            refs.forEach(function(ref) {
-                var item = pvEl('li');
-                var row = pvEl('button', 'pv-cd-row pv-file-row pv-cd-ref-row');
-                row.type = 'button';
-                row.title = 'Open ' + ref.path + ' at line ' + ref.line;
-                var name = ref.path.split('/').pop().replace(/\.md$/i, '');
-                var text = pvEl('span', 'pv-cd-text');
-                text.append(pvEl('span', 'pv-file-title', ref.title ? name + ' \u00b7 ' + ref.title : name),
-                            pvEl('span', 'pv-file-path', ref.text));
-                var end = pvEl('span', 'pv-cd-end');
-                end.appendChild(pvEl('span', 'pv-file-count', 'line ' + ref.line));
-                row.append(text, end);
-                row.onclick = function() {
-                    dlg.close();
-                    if (typeof obsidianOpenTarget === 'function') obsidianOpenTarget(ref.path, '', ref.line);
-                };
-                item.appendChild(row);
-                list.appendChild(item);
-            });
-            wrap.appendChild(list);
-            return wrap;
+            return pvRefList(dlg, 'Points to the scene you\u2019re deleting', refs,
+                'These name it by number, which the next scene takes. Proseview leaves them for you to fix.');
         }
         function refresh() {
             var request = ++state.request;
@@ -1217,7 +1185,318 @@
         dlg.open(anchor, trashBtn);
     }
 
+    // Lines for the writer to fix by hand, each opening its file at the line.
+    function pvRefList(dlg, heading, refs, hint) {
+        var wrap = pvEl('div', 'pv-cd-section pv-cd-deleted-refs');
+        wrap.appendChild(pvColumnHead(heading, pvPlural(refs.length, 'place')).el);
+        wrap.appendChild(pvEl('div', 'pv-cd-hint', hint));
+        var list = pvEl('ul', 'pv-cd-rows');
+        refs.forEach(function(ref) {
+            var item = pvEl('li');
+            var row = pvEl('button', 'pv-cd-row pv-file-row pv-cd-ref-row');
+            row.type = 'button';
+            row.title = 'Open ' + ref.path + ' at line ' + ref.line;
+            var name = ref.path.split('/').pop().replace(/\.md$/i, '');
+            var text = pvEl('span', 'pv-cd-text');
+            text.append(pvEl('span', 'pv-file-title', ref.title ? name + ' \u00b7 ' + ref.title : name),
+                        pvEl('span', 'pv-file-path', ref.text));
+            var end = pvEl('span', 'pv-cd-end');
+            end.appendChild(pvEl('span', 'pv-file-count', 'line ' + ref.line));
+            row.append(text, end);
+            row.onclick = function() {
+                dlg.close();
+                if (typeof obsidianOpenTarget === 'function') obsidianOpenTarget(ref.path, '', ref.line);
+            };
+            item.appendChild(row);
+            list.appendChild(item);
+        });
+        wrap.appendChild(list);
+        return wrap;
+    }
+
+    // ── Move scenes to another chapter ──────────────────────────────────
+    // The Template picker's look, for a short list of choices
+    // ({value, label, sub}); onPick(value).
+    function pvChoicePicker(labelText, choices, value, onPick) {
+        var wrap = pvEl('div', 'pv-new-scene-field pv-template pv-choice');
+        var labelId = 'pvChoice' + Math.random().toString(36).slice(2, 8);
+        var label = pvEl('span', '', labelText);
+        label.id = labelId;
+        var opener = pvEl('button', 'pv-cd-box pv-template-btn');
+        opener.type = 'button';
+        opener.setAttribute('aria-haspopup', 'listbox');
+        opener.setAttribute('aria-expanded', 'false');
+        opener.setAttribute('aria-labelledby', labelId + ' ' + labelId + 'v');
+        var shown = pvEl('code', 'pv-template-value');
+        shown.id = labelId + 'v';
+        var caret = pvEl('span', 'pv-template-caret');
+        caret.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        opener.append(shown, caret);
+        wrap.append(label, opener);
+        var menu = null;
+        function show() {
+            var current = choices.filter(function(c) { return c.value === value; })[0];
+            shown.textContent = current ? current.label : '';
+            opener.title = current && current.sub ? current.sub : '';
+        }
+        function closeMenu(focus) {
+            if (!menu) return;
+            menu.remove();
+            menu = null;
+            opener.setAttribute('aria-expanded', 'false');
+            document.removeEventListener('pointerdown', onOutside, true);
+            window.removeEventListener('keydown', onKey, true);
+            if (focus) opener.focus();
+        }
+        function onOutside(event) { if (menu && !menu.contains(event.target) && !opener.contains(event.target)) closeMenu(false); }
+        function onKey(event) {
+            if (!menu) return;
+            var options = Array.prototype.slice.call(menu.querySelectorAll('button'));
+            var at = options.indexOf(document.activeElement);
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                closeMenu(true);
+            } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                var next = Math.max(0, Math.min(options.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1)));
+                if (options[next]) options[next].focus();
+            }
+        }
+        function openMenu() {
+            menu = pvEl('div', 'pv-template-menu');
+            var list = pvEl('ul');
+            list.setAttribute('role', 'listbox');
+            choices.forEach(function(c) {
+                var li = pvEl('li');
+                var b = pvEl('button', 'pv-template-option' + (c.value === value ? ' is-current' : ''));
+                b.type = 'button';
+                b.setAttribute('role', 'option');
+                b.setAttribute('aria-selected', c.value === value ? 'true' : 'false');
+                b.appendChild(pvEl('code', '', c.label));
+                if (c.sub) b.appendChild(pvEl('span', 'pv-choice-sub', c.sub));
+                b.onclick = function() {
+                    value = c.value;
+                    show();
+                    closeMenu(true);
+                    onPick(c.value);
+                };
+                li.appendChild(b);
+                list.appendChild(li);
+            });
+            menu.appendChild(list);
+            wrap.appendChild(menu);
+            opener.setAttribute('aria-expanded', 'true');
+            document.addEventListener('pointerdown', onOutside, true);
+            window.addEventListener('keydown', onKey, true);
+            var current = menu.querySelector('.is-current') || menu.querySelector('button');
+            if (current) current.focus();
+        }
+        opener.onclick = function() { if (menu) closeMenu(true); else openMenu(); };
+        show();
+        return {el: wrap, set: function(next, list) { value = next; if (list) choices = list; show(); }};
+    }
+
+    // scenePath as the page knows it (ch08/04-the-laptop.md).
+    function sidebarMoveScene(scenePath, anchor) {
+        var sceneMeta = (typeof meta === 'object' && meta) ? meta[scenePath] : null;
+        var label = (sceneMeta && sceneMeta.title) || scenePath.split('/').pop();
+        var state = {preview: null, busy: false, timer: null, request: 0, skipped: {}, showEarlier: false,
+                     target: '', closeGap: true, prefixed: false, to: {showEarlier: false}, paths: [scenePath]};
+        var dlg = pvChangeDialog({label: 'Move ' + label, title: 'Move \u201c' + label + '\u201d to another chapter',
+                                  onSubmit: submit});
+        var picker = pvChoicePicker('Chapter', [], '', function(value) {
+            state.target = value;
+            state.prefixed = false;
+            name.prefix.value = '';
+            refresh(0);
+        });
+        var name = pvNameField('New name');
+        name.input.readOnly = true;
+        name.input.tabIndex = -1;
+        dlg.fields.append(picker.el, name.el);
+        var gap = pvEl('label', 'pv-cd-git');
+        var gapCheck = pvEl('input');
+        gapCheck.type = 'checkbox';
+        gapCheck.checked = true;
+        gapCheck.onchange = function() { state.closeGap = gapCheck.checked; refresh(0); };
+        gap.append(gapCheck, pvEl('span', '', 'Renumber the scenes after it'));
+        gap.title = 'The scenes after the moved ones in the old chapter take the free numbers, so no gap is left.';
+        dlg.options.prepend(gap);
+        var moveBtn = dlg.button('Move scene', true, submit);
+        dlg.setActions([moveBtn]);
+        var hashAtOpen = window.location.hash;
+
+        function number() {
+            var digits = name.prefix.hidden ? '' : name.prefix.value;
+            return digits ? parseInt(digits, 10) : null;
+        }
+        function wanted() { return JSON.stringify([state.target, number(), state.closeGap, state.paths]); }
+        // The chapter's scenes, the ones to move ticked.
+        function sceneChecklist(scenes) {
+            var wrap = pvEl('div', 'pv-cd-section pv-cd-move-scenes');
+            var head = pvColumnHead('Scenes to move', pvPlural(state.paths.length, 'scene'));
+            wrap.appendChild(head.el);
+            var list = pvEl('ul', 'pv-cd-rows');
+            scenes.forEach(function(scene) {
+                var li = pvEl('li');
+                var row = pvEl('label', 'pv-cd-row pv-file-row' + (scene.checked ? '' : ' is-off'));
+                var check = pvEl('input');
+                check.type = 'checkbox';
+                check.checked = scene.checked;
+                check.dataset.scene = scene.path;
+                check.onchange = function() {
+                    state.focusScene = scene.path;
+                    var next = state.paths.filter(function(p) { return p !== scene.path; });
+                    if (check.checked) next.push(scene.path);
+                    if (!next.length) { check.checked = true; return; }
+                    state.paths = scenes.map(function(s) { return s.path; })
+                        .filter(function(p) { return next.indexOf(p) !== -1; });
+                    refresh(0);
+                };
+                var split = pvSplitName(scene.name);
+                var text = pvEl('span', 'pv-cd-text');
+                text.append(pvEl('span', 'pv-file-title', scene.title || split.slug),
+                            pvEl('code', 'pv-file-path', scene.name));
+                row.append(check, text);
+                li.appendChild(row);
+                list.appendChild(li);
+            });
+            wrap.appendChild(list);
+            return wrap;
+        }
+        function render() {
+            var data = state.preview;
+            dlg.gitOption(!!(data && data.git_tracked));
+            moveBtn.disabled = state.busy || !data || !!data.error;
+            if (!data) { dlg.layout(pvEl('div', 'pv-new-scene-note', 'Checking\u2026')); return; }
+            if (data.error) { dlg.layout(pvEl('div', 'pv-new-scene-note is-error', data.error)); return; }
+            var many = state.paths.length > 1;
+            dlg.titleEl.textContent = many ? 'Move ' + state.paths.length + ' scenes to another chapter'
+                : 'Move \u201c' + label + '\u201d to another chapter';
+            dlg.subtitle.textContent = 'From ' + data.from.split('/').pop() + ' to ' + data.to.split('/').pop()
+                + (data.chapter ? '. ' + (many ? 'Their' : 'Its') + ' chapter: becomes ' + data.chapter[1] + '.' : '.');
+            moveBtn.textContent = many ? 'Move ' + state.paths.length + ' scenes' : 'Move scene';
+            var left = pvEl('div', 'pv-new-scene-main');
+            left.appendChild(sceneChecklist(data.scenes || []));
+            var leaving = (data.rows_from || []).filter(function(r) { return r.kind === 'after'; }).length;
+            var arriving = (data.rows_to || []).filter(function(r) { return r.kind === 'after'; }).length;
+            left.appendChild(pvChapterList(data.rows_from || [], {
+                label: 'From ' + data.from.split('/').pop(), count: leaving ? leaving + ' renamed' : '',
+                state: state, onChange: render
+            }));
+            left.appendChild(pvChapterList(data.rows_to || [], {
+                label: 'To ' + data.to.split('/').pop(), count: arriving ? arriving + ' renamed' : '',
+                state: state.to, onChange: render
+            }));
+            var right = pvEl('div', 'pv-new-scene-main');
+            right.appendChild(pvFileChecklist({
+                files: data.mentions || [], state: state,
+                isChecked: function(path) { return !state.skipped[path]; },
+                setChecked: function(path, on) { if (on) delete state.skipped[path]; else state.skipped[path] = true; },
+                label: 'Update old names in your files',
+                title: 'Links, plans\u2019 scene lists, paths and short forms such as ch08/04 that name the moved scenes.',
+                empty: 'None of your other files name these scenes.'
+            }));
+            dlg.layout(left, right);
+            // The list is drawn again: keep the focus on the box just ticked.
+            var ticked = state.focusScene && Array.prototype.filter.call(
+                dlg.body.querySelectorAll('.pv-cd-move-scenes input'), function(box) {
+                    return box.dataset.scene === state.focusScene;
+                })[0];
+            if (ticked) {
+                ticked.focus();
+                state.focusScene = '';
+            }
+        }
+        function refresh(delay) {
+            clearTimeout(state.timer);
+            state.timer = setTimeout(function() {
+                var request = ++state.request;
+                var key = wanted();
+                sidebarApi('/api/scenes/move/preview', {
+                    paths: state.paths, target: state.target, number: number(), close_gap: state.closeGap
+                }).then(function(data) {
+                    if (request !== state.request) return;
+                    if (!state.target) state.target = data.to;
+                    picker.set(data.to, (data.targets || []).map(function(t) {
+                        return {value: t.path, label: t.name, sub: t.title};
+                    }));
+                    var names = data.new_names || [];
+                    var split = pvSplitName(names[0] || '');
+                    if (!state.prefixed && data.width) {
+                        state.prefixed = true;
+                        var n = String(data.number).padStart(data.width, '0');
+                        name.showPrefix(n, n);
+                        name.prefix.focus();
+                        name.prefix.select();
+                    }
+                    name.input.value = (split.number ? split.slug : names[0] || '')
+                        + (names.length > 1 ? ' + ' + (names.length - 1) + ' more' : '');
+                    state.preview = data;
+                    state.previewKey = wanted();
+                    render();
+                    if (state.submitWhenReady) {
+                        var armed = state.submitWhenReady === key;
+                        state.submitWhenReady = false;
+                        if (armed && !data.error) submit();
+                    }
+                }).catch(function(error) {
+                    if (request !== state.request) return;
+                    state.submitWhenReady = false;
+                    state.preview = {error: error.message};
+                    render();
+                });
+            }, delay);
+        }
+        function submit() {
+            var data = state.preview;
+            if (!state.busy && (!data || state.previewKey !== wanted())) {
+                state.submitWhenReady = wanted();
+                refresh(0);
+                return;
+            }
+            if (state.busy || data.error) return;
+            if (pvOpenEditsBlock()) {
+                state.preview = {error: 'Save or cancel your open edits first.'};
+                render();
+                return;
+            }
+            state.busy = true;
+            render();
+            sidebarApi('/api/scenes/move', {
+                paths: state.paths, target: state.target, number: number(), close_gap: state.closeGap,
+                expected_hashes: data.expected_hashes, git: dlg.useGit(),
+                mentions: (data.mentions || []).filter(function(m) { return !state.skipped[m.path]; })
+                    .map(function(m) { return m.path; })
+            }).then(function(result) {
+                var did = [];
+                if (result.renamed) did.push('Renamed ' + pvPlural(result.renamed, 'other scene'));
+                if (result.updated) did.push((did.length ? 'updated ' : 'Updated ') + result.updated + ' other file' + (result.updated === 1 ? '' : 's'));
+                var what = result.moved > 1 ? result.moved + ' scenes' : '\u201c' + label + '\u201d';
+                sidebarStoreFlash('Moved ' + what + ' to ' + data.to.split('/').pop() + '.'
+                    + (did.length ? ' ' + did.join(' and ') + '.' : '') + pvGitNote(result));
+                pvRememberUndo(result.undo_id, hashAtOpen || '#/tab/overview',
+                    result.moved > 1 ? 'Undone. The scenes are back in their chapter.' : 'Undone. The scene is back in its chapter.');
+                sidebarRememberExpanded({operation: 'create'});
+                window._sidebarReloading = true;
+                history.replaceState(history.state, '', '#/scene/' + encodeURIComponent(result.scene_path));
+                location.reload();
+            }).catch(function(error) {
+                state.busy = false;
+                state.preview = {error: error.message};
+                render();
+                setTimeout(function() { if (dlg.pop.isConnected) refresh(0); }, 1500);
+            });
+        }
+        name.prefix.addEventListener('input', function() { refresh(300); });
+        render();
+        dlg.open(anchor, picker.el.querySelector('button'));
+        refresh(0);
+    }
+
     window.proseviewChangeDialogs = {
+        moveScene: sidebarMoveScene,
         newSceneAfter: sidebarNewSceneAfter,
         newChapterAfter: sidebarNewChapterAfter,
         rename: sidebarRenameDialog,

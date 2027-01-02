@@ -744,24 +744,23 @@ def test_new_chapter_moves_the_later_chapters_and_what_names_them(tmp_path: Path
     root = _chapters_book(tmp_path)
     cfg = Config.load(root)
     before = {p: p.read_text() for p in root.rglob("*.md")}
-    preview = preview_chapter_insert(root, cfg, "manuscript/ch08", "", "the-storm", template="templates/scene.md")
+    preview = preview_chapter_insert(root, cfg, "manuscript/ch08", "")
     assert [(r["kind"], r.get("from"), r["name"]) for r in preview["rows"]] == [
         ("same", None, "ch08"), ("new", None, "ch09"),
         ("after", "ch09", "ch10"), ("after", "ch10", "ch11"), ("same", None, "prologue")]
     assert preview["rows"][2]["note"] == "2 scenes · chapter: 9 → 10"
     assert preview["rows"][3]["note"] == "2 scenes"
     assert [m["path"] for m in preview["mentions"]] == ["notes.md"]
-    result = apply_chapter_insert(root, cfg, "manuscript/ch08", "", "the-storm", template="templates/scene.md",
+    result = apply_chapter_insert(root, cfg, "manuscript/ch08", "",
                                   expected_hashes=preview["expected_hashes"], mentions=["notes.md"])
     assert sorted(p.name for p in (root / "manuscript").iterdir()) == ["ch08", "ch09", "ch10", "ch11", "prologue"]
-    assert (root / "manuscript/ch09/01-the-storm.md").read_text() == (
-        "---\nchapter: 9\ntitle: The Storm\ncharacters: # list\n---\n\n# The Storm\n")
+    assert list((root / "manuscript/ch09").iterdir()) == []
     assert (root / "manuscript/ch10/01-s9-1.md").read_text().startswith("---\nchapter: 10\n")
     assert "chapter: Ten" in (root / "manuscript/ch11/01-s10-1.md").read_text()
     assert (root / "notes.md").read_text() == (
         "See ch10/02 and ch10, [[manuscript/ch11/01-s10-1]], manuscript/ch10/01-s9-1.md, ch08/01.\n"
         "[Open](http://localhost:7842/#/scene/ch11%2F02-s10-2.md); not ch099 or 00-prologue.\n")
-    assert result["path"] == "manuscript/ch09/01-the-storm.md"
+    assert result["folder"] == "manuscript/ch09"
     undo_insert(root, cfg, result["undo_id"])
     assert {p: p.read_text() for p in root.rglob("*.md")} == before
     assert not (root / "manuscript" / "ch11").exists()
@@ -781,10 +780,30 @@ def test_new_chapter_in_a_git_book_stages_folder_renames(tmp_path: Path):
     root = _chapters_book(tmp_path)
     _git_book(root)
     cfg = Config.load(root)
-    preview = preview_chapter_insert(root, cfg, "manuscript/ch09", "Rain", "")
+    preview = preview_chapter_insert(root, cfg, "manuscript/ch09", "Rain")
     assert preview["git_tracked"] and preview["new_folder"] == "ch10-rain"
-    apply_chapter_insert(root, cfg, "manuscript/ch09", "Rain", "", expected_hashes=preview["expected_hashes"],
+    apply_chapter_insert(root, cfg, "manuscript/ch09", "Rain", expected_hashes=preview["expected_hashes"],
                          mentions=[], git=True)
     status = _status(root)
     assert "R  manuscript/ch10/02-s10-2.md -> manuscript/ch11/02-s10-2.md" in status
-    assert "?? manuscript/ch10-rain/01-untitled.md" in status
+    assert (root / "manuscript/ch10-rain").is_dir()
+
+
+def test_an_empty_chapter_counts_and_gets_its_first_scene(tmp_path: Path):
+    from proseview.scene_order import apply_chapter_insert, apply_insert, preview_chapter_insert, preview_insert
+
+    root = _chapters_book(tmp_path)
+    cfg = Config.load(root)
+    preview = preview_chapter_insert(root, cfg, "manuscript/ch08")
+    apply_chapter_insert(root, cfg, "manuscript/ch08", expected_hashes=preview["expected_hashes"], mentions=[])
+    # A chapter after the empty one moves it too.
+    preview = preview_chapter_insert(root, cfg, "manuscript/ch08")
+    assert [(r["kind"], r.get("from"), r["name"]) for r in preview["rows"]][:3] == [
+        ("same", None, "ch08"), ("new", None, "ch09"), ("after", "ch09", "ch10")]
+    scene = preview_insert(root, cfg, "ch09/", "The Storm", template="templates/scene.md")
+    assert [(r["kind"], r["name"]) for r in scene["rows"]] == [("new", "01-the-storm.md")]
+    assert scene["width"] == 2
+    apply_insert(root, cfg, "ch09/", "The Storm", template="templates/scene.md",
+                 expected_hashes=scene["expected_hashes"], mentions=[])
+    assert (root / "manuscript/ch09/01-the-storm.md").read_text() == (
+        "---\nchapter: 9\ntitle: The Storm\ncharacters: # list\n---\n\n# The Storm\n")

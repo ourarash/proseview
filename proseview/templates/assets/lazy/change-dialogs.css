@@ -72,6 +72,12 @@
     touch-action: none;
 }
 .pv-new-scene-head > .pv-new-scene-subtitle { margin-top: -12px; }
+/* The move cursor only where a drag starts, not over the fields. */
+.pv-new-scene-head button,
+.pv-new-scene-head input,
+.pv-new-scene-head label { cursor: auto; }
+.pv-new-scene-head button,
+.pv-new-scene-head label { cursor: pointer; }
 .pv-new-scene-title {
     margin: 0;
     font-family: var(--font-reading);
@@ -235,6 +241,35 @@
     background: none;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;
+}
+.pv-cd-split {
+    margin-top: 2px;
+    color: var(--text-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+    padding: 0;
+    background: none;
+}
+/* The chapter picker opens to the right of its box, and scrolls. */
+.pv-choice .pv-template-menu {
+    left: 0;
+    right: auto;
+    max-height: min(320px, 50vh);
+    overflow-y: auto;
+}
+.pv-choice .pv-template-option {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+.pv-choice-sub {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .pv-template-option:hover,
 .pv-template-option:focus-visible,

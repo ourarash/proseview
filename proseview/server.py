@@ -2590,18 +2590,38 @@ class _Handler(BaseHTTPRequestHandler):
                 raise ValueError("A Longform book keeps its order in its index; use New scene there.")
             state = self._discuss_state()
             groups = self._group_runtime()
+            if path.startswith("/api/scenes/move"):
+                from .scene_move import apply_scene_move, preview_scene_move
+
+                raw = body.get("number")
+                number = raw if isinstance(raw, int) and not isinstance(raw, bool) else None
+                paths = body.get("paths")
+                scenes = [str(p) for p in paths] if isinstance(paths, list) and paths else str(body.get("path") or "")
+                args = (root, cfg, scenes, str(body.get("target") or ""), number)
+                close_gap = body.get("close_gap") is not False
+                if path == "/api/scenes/move/preview":
+                    self._send_json({"ok": True, **preview_scene_move(*args, close_gap=close_gap)})
+                    return
+                hashes, mentions = body.get("expected_hashes"), body.get("mentions")
+                result = apply_scene_move(
+                    *args, close_gap=close_gap,
+                    expected_hashes={str(k): str(v) for k, v in hashes.items()} if isinstance(hashes, dict) else None,
+                    mentions=[str(m) for m in mentions] if isinstance(mentions, list) else (),
+                    discuss_state=state, group_runtime=groups, git=body.get("git") is True,
+                )
+                self.invalidate("content", tuple(result.pop("changed")))
+                self._send_json({"ok": True, **result}, 201)
+                return
             if path.startswith("/api/chapters/insert"):
                 from .scene_order import apply_chapter_insert, preview_chapter_insert
 
-                args = (root, cfg, str(body.get("after") or ""), str(body.get("name") or ""),
-                        str(body.get("first") or ""))
-                template = str(body.get("template") or "") or None
+                args = (root, cfg, str(body.get("after") or ""), str(body.get("name") or ""))
                 if path == "/api/chapters/insert/preview":
-                    self._send_json({"ok": True, **preview_chapter_insert(*args, template=template)})
+                    self._send_json({"ok": True, **preview_chapter_insert(*args)})
                     return
                 hashes, mentions = body.get("expected_hashes"), body.get("mentions")
                 result = apply_chapter_insert(
-                    *args, template=template,
+                    *args,
                     expected_hashes={str(k): str(v) for k, v in hashes.items()} if isinstance(hashes, dict) else None,
                     mentions=[str(m) for m in mentions] if isinstance(mentions, list) else (),
                     discuss_state=state, group_runtime=groups, git=body.get("git") is True,
@@ -4732,6 +4752,9 @@ class _Handler(BaseHTTPRequestHandler):
                 if res.get("has_brief") and isinstance(res.get("brief"), dict):
                     res["brief_html"] = _render_reentry_brief_html(res["brief"])
                 self._send_json(res)
+            except FileNotFoundError:
+                # The scene was renamed or moved while the page asked.
+                self._send_json({"ok": False, "error": "scene not found"}, 404)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 500)
             return
@@ -5095,7 +5118,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._handle_scene_plan()
             return
         if path in {"/api/scenes/insert/preview", "/api/scenes/insert", "/api/scenes/insert/undo",
-                    "/api/chapters/insert/preview", "/api/chapters/insert"}:
+                    "/api/chapters/insert/preview", "/api/chapters/insert",
+                    "/api/scenes/move/preview", "/api/scenes/move"}:
             self._handle_scene_insert(path)
             return
         if path == "/api/files/add-folder":

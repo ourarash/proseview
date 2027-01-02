@@ -743,11 +743,25 @@ def _dir_node_manuscript(
     """Walk the sidebar without reading bodies, ordering scenes by the spine."""
     children: list[dict[str, Any]] = []
     try:
-        entries = sorted(path.iterdir(), key=lambda p: (
-            ranks.get(p.relative_to(root).as_posix(), len(ranks)), p.is_file(), p.name.lower(),
-        ))
+        listed = list(path.iterdir())
     except OSError:
-        entries = []
+        listed = []
+
+    def rank(p: Path) -> float:
+        own = ranks.get(p.relative_to(root).as_posix())
+        if own is not None or not p.is_dir():
+            return len(ranks) if own is None else own
+        # A numbered folder with no scenes yet (a new chapter) sits among the
+        # chapters with its prefix: ch04-tea-time before ch05.
+        own_prefix = re.match(r"(\D*)\d", p.name)
+        if own_prefix is None:
+            return len(ranks)
+        later = [ranks[k] for q in listed if q.is_dir() and q.name.lower() > p.name.lower()
+                 and (m := re.match(r"(\D*)\d", q.name)) and m.group(1) == own_prefix.group(1)
+                 and (k := q.relative_to(root).as_posix()) in ranks]
+        return min(later) - 0.5 if later else len(ranks)
+
+    entries = sorted(listed, key=lambda p: (rank(p), p.is_file(), p.name.lower()))
     for child in entries:
         if child.name in CONTEXT_SKIP_DIRS or child.is_symlink():
             continue

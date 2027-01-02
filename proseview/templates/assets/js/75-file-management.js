@@ -18,6 +18,22 @@
             return found;
         }
 
+        // A numbered folder with no scenes yet, next to a folder of scenes
+        // (a chapter just added): its path as a scene folder ("ch10/"), or ''.
+        function sidebarEmptyChapter(node) {
+            if (!node || node.is_file || !/^\D*\d+/.test(node.name || '')) return '';
+            if ((node.children || []).some(function(child) { return child.is_scene; })) return '';
+            var parent = node.path.indexOf('/') === -1 ? '' : node.path.slice(0, node.path.lastIndexOf('/'));
+            var found = '';
+            sidebarWalk(sidebarTree, function(other) {
+                if (found || other.is_scene !== true || other.path.indexOf(parent ? parent + '/' : '') !== 0) return;
+                var rest = other.path.slice(parent ? parent.length + 1 : 0);
+                if (rest.split('/').length !== 2 || !other.scene_path.endsWith(rest)) return;
+                found = other.scene_path.slice(0, other.scene_path.length - rest.length) + node.name + '/';
+            });
+            return found;
+        }
+
         function sidebarCanManage(path) {
             if (!path) return true;
             return String(path).replace(/\\/g, '/').split('/').every(function(part) {
@@ -319,6 +335,11 @@
                         });
                         newSceneBtn.title = 'Adds a scene here and moves the numbers of the scenes after it up by one.';
                         menu.appendChild(newSceneBtn);
+                        var moveSceneBtn = sidebarMenuButton('Move to chapter\u2026', 'move-to-chapter', function() {
+                            sidebarRunAfterDirtyGuard(function() { sidebarMoveScene(node.scene_path, anchor); });
+                        });
+                        moveSceneBtn.title = 'Moves this scene into another chapter at the number you pick.';
+                        menu.appendChild(moveSceneBtn);
                     }
                 }
                 menu.appendChild(document.createElement('hr'));
@@ -326,8 +347,17 @@
                 menu.appendChild(sidebarMenuButton('New file here', 'new-file', function() {
                     sidebarOpenCreateDialog('file', node.path);
                 }));
+                var emptyChapter = !window.PROSEVIEW_STATIC && (typeof longformIndex === 'undefined' || !longformIndex)
+                    ? sidebarEmptyChapter(node) : '';
+                if (emptyChapter) {
+                    var firstSceneBtn = sidebarMenuButton('New scene here\u2026', 'new-scene-here', function() {
+                        sidebarRunAfterDirtyGuard(function() { sidebarNewSceneAfter(emptyChapter, anchor); });
+                    });
+                    firstSceneBtn.title = 'Adds the chapter\u2019s first scene, from your scene template.';
+                    menu.appendChild(firstSceneBtn);
+                }
                 if (!window.PROSEVIEW_STATIC && (typeof longformIndex === 'undefined' || !longformIndex)
-                    && typeof sidebarChapterFolder === 'function' && sidebarChapterFolder(node)) {
+                    && ((typeof sidebarChapterFolder === 'function' && sidebarChapterFolder(node)) || emptyChapter)) {
                     var newChapterBtn = sidebarMenuButton('New chapter after this\u2026', 'new-chapter-after', function() {
                         sidebarRunAfterDirtyGuard(function() { sidebarNewChapterAfter(node.path, anchor); });
                     });
@@ -875,6 +905,10 @@
             return withChangeDialogs(function(d) { d.newChapterAfter(folderPath, anchor); });
         }
         window.sidebarNewChapterAfter = sidebarNewChapterAfter;
+        function sidebarMoveScene(scenePath, anchor) {
+            return withChangeDialogs(function(d) { d.moveScene(scenePath, anchor); });
+        }
+        window.sidebarMoveScene = sidebarMoveScene;
         function sidebarRenameDialog(node, preview, anchor) {
             return withChangeDialogs(function(d) { d.rename(node, preview, anchor); });
         }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 from typing import Iterator
@@ -295,20 +296,101 @@ def test_new_chapter_after_moves_the_later_chapters_and_undo_restores(page: Page
     pop = page.locator(".pv-new-scene")
     expect(pop).to_contain_text(f"New chapter after “{middle}”")
     expect(pop.locator(f'.pv-chapter-row.is-after[data-from="{last}"]')).to_have_count(1)
-    name, first = pop.locator(".pv-cd-name").nth(0), pop.locator(".pv-cd-name").nth(1)
+    expect(pop.locator(".pv-cd-name")).to_have_count(1)
+    expect(pop.locator(".pv-template-btn")).to_have_count(0)
+    name = pop.locator(".pv-cd-name")
     expect(name).to_be_focused()
     name.type("Tea Time")
-    first.type("the-hatter")
     expect(pop.locator(".pv-chapter-row.is-new .pv-chapter-title")).to_have_text("Tea Time")
-    expect(pop.locator(".pv-chapter-row.is-new .pv-chapter-slug")).to_contain_text("01-the-hatter.md")
     pop.get_by_role("button", name="Add chapter").click()
     toast = page.locator("#sidebarFileToast")
     expect(toast).to_contain_text("Renamed 1 chapter")
-    new = [p.name for p in manuscript.iterdir() if p.name.endswith("tea-time")]
-    assert len(new) == 1
-    text = (manuscript / new[0] / "01-the-hatter.md").read_text(encoding="utf-8")
-    assert "title: The Hatter" in text and text.endswith("Begin The Hatter.\n")
-    assert last not in {p.name for p in manuscript.iterdir()} or last == new[0]
+    new = [p for p in manuscript.iterdir() if p.name.endswith("tea-time")]
+    assert len(new) == 1 and list(new[0].iterdir()) == []
     toast.locator(".sidebar-toast-action", has_text="Undo").click()
     expect(toast).to_contain_text("old names again")
     assert sorted(p.name for p in manuscript.iterdir()) == chapters
+
+
+def test_an_empty_chapter_gets_its_first_scene_from_the_template(page: Page, book):
+    root, server = book
+    page.goto(server.url("/"), wait_until="load")
+    page.evaluate("() => setSidebarOpen(true)")
+    page.evaluate("() => sidebarApi('/api/files/create', {parent: 'manuscript', name: 'ch13', kind: 'folder'})")
+    page.reload(wait_until="load")
+    page.evaluate("() => setSidebarOpen(true)")
+    page.locator('#sidebarTree .dir-toggle[data-path="manuscript/ch13"]').click(button="right")
+    menu = page.locator("#sidebarContextMenu")
+    expect(menu.locator('[data-action="new-chapter-after"]')).to_have_count(1)
+    menu.locator('[data-action="new-scene-here"]').click()
+    pop = page.locator(".pv-new-scene")
+    expect(pop.locator('.pv-cd-prefix')).to_have_value("01")
+    pop.locator(".pv-cd-name").fill("The Verdict")
+    expect(pop.locator('.pv-chapter-row.is-new[data-name="01-the-verdict.md"]')).to_have_count(1)
+    pop.get_by_role("button", name="Add scene").click()
+    expect(page).to_have_url(re.compile("ch13%2F01-the-verdict.md"))
+    text = (root / "manuscript" / "ch13" / "01-the-verdict.md").read_text(encoding="utf-8")
+    assert "title: The Verdict" in text and "Begin The Verdict." in text
+
+
+def test_move_to_chapter_renumbers_both_chapters_and_undo_restores(page: Page, book):
+    root, server = book
+    manuscript = root / "manuscript"
+    before = {p: p.read_bytes() for p in manuscript.rglob("*.md")}
+    page.goto(server.url("/"), wait_until="load")
+    page.evaluate("() => setSidebarOpen(true)")
+    page.locator('#sidebarTree .dir-toggle[data-path="manuscript/ch01"]').click()
+    page.locator('#sidebarTree .file-link[data-scene-path="ch01/02-down-down-down.md"]').click(button="right")
+    page.locator('#sidebarContextMenu [data-action="move-to-chapter"]').click()
+    pop = page.locator(".pv-new-scene")
+    expect(pop).to_contain_text("From ch01 to ch02")
+    number = pop.locator(".pv-cd-prefix")
+    expect(number).to_be_focused()
+    number.fill("1")
+    expect(pop.locator('.pv-chapter-row.is-new[data-name="01-down-down-down.md"]')).to_have_count(1)
+    expect(pop.locator('.pv-chapter-row[data-from="03-drink-me.md"][data-name="02-drink-me.md"]')).to_have_count(1)
+    # The chapter picker: Escape closes only the menu.
+    pop.locator(".pv-template-btn").click()
+    expect(pop.locator(".pv-template-menu")).to_contain_text("ch03")
+    page.keyboard.press("Escape")
+    expect(pop.locator(".pv-template-menu")).to_have_count(0)
+    expect(pop).to_be_visible()
+    pop.get_by_role("button", name="Move scene").click()
+    toast = page.locator("#sidebarFileToast")
+    expect(toast).to_contain_text("Moved")
+    assert (manuscript / "ch02" / "01-down-down-down.md").is_file()
+    assert (manuscript / "ch01" / "02-drink-me.md").is_file()
+    toast.locator(".sidebar-toast-action", has_text="Undo").click()
+    expect(toast).to_contain_text("back in its chapter")
+    assert {p: p.read_bytes() for p in manuscript.rglob("*.md")} == before
+
+
+def test_move_several_ticked_scenes_at_once_and_undo_restores(page: Page, book):
+    root, server = book
+    manuscript = root / "manuscript"
+    (root / "story-bible" / "order.md").write_text("Fix ch01/02-03 later.\n", encoding="utf-8")
+    before = {p: p.read_bytes() for p in root.rglob("*.md") if ".proseview" not in p.parts}
+    page.goto(server.url("/"), wait_until="load")
+    page.evaluate("() => setSidebarOpen(true)")
+    page.locator('#sidebarTree .dir-toggle[data-path="manuscript/ch01"]').click()
+    page.locator('#sidebarTree .file-link[data-scene-path="ch01/01-down-the-rabbit-hole.md"]').click(button="right")
+    page.locator('#sidebarContextMenu [data-action="move-to-chapter"]').click()
+    pop = page.locator(".pv-new-scene")
+    expect(pop.locator(".pv-cd-prefix")).to_be_focused()
+    pop.locator(".pv-cd-prefix").fill("1")
+    pop.locator(".pv-cd-move-scenes label", has_text="03-drink-me.md").click()
+    expect(pop).to_contain_text("Move 2 scenes to another chapter")
+    # 02 stays in ch01 and 03 goes along: the range names both chapters now.
+    expect(pop.locator(".pv-cd-split")).to_have_text("ch01/02-03 \u2192 ch01/01, ch02/02")
+    expect(pop.locator('.pv-chapter-row.is-new[data-name="02-drink-me.md"]')).to_have_count(1)
+    expect(pop.locator('.pv-chapter-row[data-from="02-down-down-down.md"][data-name="01-down-down-down.md"]')).to_have_count(1)
+    pop.get_by_role("button", name="Move 2 scenes").click()
+    toast = page.locator("#sidebarFileToast")
+    expect(toast).to_contain_text("Moved 2 scenes to ch02")
+    assert sorted(p.name for p in (manuscript / "ch01").iterdir()) == ["01-down-down-down.md"]
+    assert (manuscript / "ch02" / "01-down-the-rabbit-hole.md").is_file()
+    assert (manuscript / "ch02" / "05-a-french-mouse.md").is_file()
+    assert (root / "story-bible" / "order.md").read_text(encoding="utf-8") == "Fix ch01/01, ch02/02 later.\n"
+    toast.locator(".sidebar-toast-action", has_text="Undo").click()
+    expect(toast).to_contain_text("back in their chapter")
+    assert {p: p.read_bytes() for p in root.rglob("*.md") if ".proseview" not in p.parts} == before
